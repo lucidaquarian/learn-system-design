@@ -5,5 +5,6 @@ export * from './anim/interpolate';
 export * from './anim/geometry';
 export * from './anim/helpers';
 export * from './anim/clock';
+export * from './lib/hash-ring';
 export * from './primitives/index';
 export * from './widgets/index';
