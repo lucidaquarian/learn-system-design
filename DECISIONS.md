@@ -4,22 +4,26 @@ Every choice made without asking, and why. Append; do not rewrite history.
 
 ---
 
-### D-001 — All work happens on one branch in this environment
+### D-001 — All work happens on one branch, named by the prompt's convention
 
 **The prompt asks for** prefixed branches (`arch/`, `design/`, `feature/`, `fix/`, `chore/`),
-one PR per branch, squash-merged into `main` after `pnpm ci` passes locally.
+one PR per branch, squash-merged into the default branch after `pnpm run ci` passes locally.
 
-**What this environment allows:** the session is pinned to a single branch,
-`claude/new-session-9x1003`, and pushing anywhere else is not permitted. There is also no `gh`
-CLI here; GitHub is reachable only through MCP tools.
+**What this environment allows:** the session starts pinned to a generated branch name and
+cannot push elsewhere without explicit permission from the user. There is also no `gh` CLI
+here; GitHub is reachable only through MCP tools.
 
-**Decision:** keep the prompt's _commit_ vocabulary (Conventional Commits with the same scopes,
-one commit per unit of work that would have been a PR) so the history reads like the intended
-sequence of PRs, and do all work on the designated branch. `pnpm ci` still gates every commit
-and every push, via the Husky `pre-push` hook — the gate is unchanged, only its packaging is.
+**Decision:** with that permission given, the branch is named by the prompt's convention —
+`arch/pipeline-and-reference-lesson`, since the bulk of it is repo structure, build tooling,
+schemas, migrations and scripts. The prompt's _commit_ vocabulary is kept as well (Conventional
+Commits with the same scopes, one commit per unit of work that would have been its own PR), so
+the history reads like the intended sequence. `pnpm run ci` gates every push via the Husky
+`pre-push` hook — the gate is unchanged, only its packaging is.
 
-**Cost:** no per-PR review boundary. The Phase 2 review gate is preserved as an explicit stop,
-which is the one place the prompt actually depends on it.
+**Cost:** one PR instead of the intended six or seven, so there is no per-PR review boundary
+within Phases 1 and 2. The Phase 2 review gate is preserved as an explicit stop, which is the
+one place the prompt actually depends on that boundary. Phase 3 fan-out uses one branch and one
+PR per module as specified, since each module worker gets its own worktree.
 
 ---
 
