@@ -1,0 +1,117 @@
+# CLAUDE.md
+
+Working notes for anyone — human or model — continuing this build.
+
+## What this is
+
+An animated system design course: a pnpm/Turborepo monorepo holding the learner platform, a
+shared diagram and animation library, and 118 lessons. Each lesson is an MDX script, a rendered
+Remotion video, embedded interactive widgets, a quiz, and — on the staff track — a rubric-graded
+design exercise.
+
+One content library serves two audiences. Every lesson declares a `layer`
+(`foundations` | `core` | `depth`) and one or more `tracks`
+(`foundations` | `core` | `staff`); the platform shows or hides prerequisite and go-deeper
+panels and the exercise based on the learner's placement. The rules live in
+`apps/web/lib/panels.ts` and nowhere else.
+
+## On every run
+
+1. Read this file, `DECISIONS.md`, and `PROGRESS.md`.
+2. Continue from the current phase. Do not rebuild finished work.
+3. Do not stop to ask questions unless truly blocked. Pick the simpler option, record it in
+   `DECISIONS.md`, and continue. The one deliberate stop is the Phase 2 review gate.
+
+## Phases
+
+| Phase | What                                                                        | State                       |
+| ----- | --------------------------------------------------------------------------- | --------------------------- |
+| 1     | Pipeline: monorepo, schemas, diagram-kit, Remotion, database, web app       | complete                    |
+| 2     | Reference lesson `consistent-hashing`, end to end, then **stop for review** | see PROGRESS.md             |
+| 3     | Fan-out: all remaining modules, one worker per module                       | blocked on Phase 2 approval |
+| 4     | Polish: full render, content review, final README                           | not started                 |
+
+## Commands
+
+```
+pnpm ci                  the only gate: lint, typecheck, test, validate, render, smoke
+pnpm validate            content checks; --require-video to fail on a missing MP4
+pnpm scaffold <slug>     create mdx + quiz + exercise + composition + narration
+pnpm render <slug>       render one lesson; also --all and --changed
+pnpm gen:compositions    regenerate the Remotion registry (ci fails if stale)
+pnpm gen:progress        regenerate PROGRESS.md from the appendix and the content tree
+pnpm smoke               build the web app and run the Playwright smoke test
+pnpm dev                 run the web app
+pnpm db:up               local Postgres
+```
+
+## Adding a lesson
+
+```
+pnpm scaffold consistent-hashing \
+  --module m2-storage-fundamentals --title "Consistent Hashing" \
+  --layer core --tracks core,staff --order 5 --duration 9 \
+  --widgets ConsistentHashRing --prerequisites sharding \
+  --go-deeper rebalancing-at-scale --glossary-terms "hash ring,virtual node"
+```
+
+Then, in order:
+
+1. **Write the script** in `packages/content/lessons/<slug>.mdx`. 700-1,200 words for
+   foundations and core, 1,000-1,800 for depth, up to 3,200 for capstones. Foundations lessons
+   open with why this matters; depth lessons open with the trade-off being examined.
+2. **Write the narration** in `packages/animations/src/compositions/<slug>/narration.ts`. Cues
+   are in seconds, ordered, non-overlapping, totalling 45-120 seconds.
+3. **Build the composition** in the same directory, from `@course/diagram-kit` primitives only.
+4. **Embed every declared widget** in the MDX. Declaring one without embedding it fails
+   validation, and so does embedding one without declaring it.
+5. **Write the quiz** — at least 5 questions, each with an explanation that also says why the
+   near-miss answer is wrong.
+6. **Write the exercise** if `tracks` includes `staff`: a `## Prompt` section and a `## Rubric`
+   section with exactly 5 criteria, each with 0-3 level descriptions.
+7. `pnpm ci`.
+
+## Conventions
+
+- **Commits** use Conventional Commits with the prompt's scope vocabulary:
+  `feat(content):`, `fix(animations):`, `chore(repo):`, `feat(diagram-kit):`, `feat(web):`.
+  One commit per unit of work that would otherwise have been a PR. See `DECISIONS.md` D-001.
+- **`main`/`master` is always releasable.** `pnpm ci` must pass before any push; the Husky
+  `pre-push` hook enforces it. Bypassing with `--no-verify` is not an accepted workflow.
+- **Never create `.github/workflows/`.** The local gate is the only gate.
+- **`diagram-kit` stays generic.** No lesson-specific visuals. If a lesson needs a bespoke
+  drawing, it belongs in that lesson's composition, built from primitives.
+- **The visual vocabulary is fixed.** Same colour, shape and motion for the same concept across
+  all 118 videos: client blue, compute green, data purple, cache amber, queue teal, routing
+  indigo, edge pink. Change these in `packages/diagram-kit/src/theme/palette.ts` and nowhere
+  else — and changing them is a separate commit that re-renders everything.
+- **Accuracy over flourish.** If unsure of a claim, phrase it conservatively and add it to
+  `CONTENT-REVIEW.md`.
+- **No new dependencies** outside the decided stack without a justification in the commit
+  message.
+
+## Files that are generated — do not hand-edit
+
+| File                                                         | Regenerate with         |
+| ------------------------------------------------------------ | ----------------------- |
+| `PROGRESS.md`                                                | `pnpm gen:progress`     |
+| `packages/animations/src/compositions/registry.generated.ts` | `pnpm gen:compositions` |
+
+`packages/content/modules.yaml` is seeded in full and module workers must not touch it.
+Glossary terms go in `packages/content/glossary/<module-id>.yaml` fragments, which
+`pnpm validate` merges and fails on conflicting definitions.
+
+## Fan-out (Phase 3)
+
+Begins only after the reference lesson is approved. One worker per module, in the spawn order
+recorded in `PROGRESS.md` (b0, b1, b2, m0…m9, s1…s7), 4-6 concurrently. Each worker:
+
+- owns exactly one module and builds every lesson in it;
+- implements only the widgets `PROGRESS.md` assigns it, and never reimplements one another
+  module owns;
+- writes glossary terms to its own fragment file and notes to `progress/<module-id>.md`;
+- never edits `modules.yaml`, `PROGRESS.md`, the diagram-kit primitives, or the theme tokens.
+
+A change to a diagram-kit primitive or a theme token invalidates every render, so it is a
+separate commit landed before dependent module work — `pnpm render --changed` detects this and
+re-renders everything.

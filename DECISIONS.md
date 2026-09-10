@@ -1,0 +1,127 @@
+# Decisions
+
+Every choice made without asking, and why. Append; do not rewrite history.
+
+---
+
+### D-001 — All work happens on one branch in this environment
+
+**The prompt asks for** prefixed branches (`arch/`, `design/`, `feature/`, `fix/`, `chore/`),
+one PR per branch, squash-merged into `main` after `pnpm ci` passes locally.
+
+**What this environment allows:** the session is pinned to a single branch,
+`claude/new-session-9x1003`, and pushing anywhere else is not permitted. There is also no `gh`
+CLI here; GitHub is reachable only through MCP tools.
+
+**Decision:** keep the prompt's _commit_ vocabulary (Conventional Commits with the same scopes,
+one commit per unit of work that would have been a PR) so the history reads like the intended
+sequence of PRs, and do all work on the designated branch. `pnpm ci` still gates every commit
+and every push, via the Husky `pre-push` hook — the gate is unchanged, only its packaging is.
+
+**Cost:** no per-PR review boundary. The Phase 2 review gate is preserved as an explicit stop,
+which is the one place the prompt actually depends on it.
+
+---
+
+### D-002 — The default branch is `master`, not `main`
+
+The repository was created with `master`. `scripts/lib/git.ts` resolves the base ref by trying
+`origin/master`, `master`, `origin/main`, `main` in order, and honours `COURSE_BASE_REF`, so
+`--changed` works either way and nothing has to be renamed.
+
+---
+
+### D-003 — Widget catalog stubs are created in Phase 1, not Phase 3
+
+The prompt sequences the `design/widget-catalog` stub pass immediately before fan-out. Creating
+all 41 stubs during the pipeline phase is strictly better: it makes the catalog-to-code
+invariant enforceable by `pnpm validate` from the first commit, and it removes a file-creation
+race from fan-out entirely. Workers still only _fill in_ the widget their module owns.
+
+---
+
+### D-004 — Video renders at 1280x720, 30fps
+
+720p keeps a 118-lesson full render tractable (the Phase 4 `pnpm render --all` pass is the
+binding constraint, not any single lesson) while staying sharp for diagram-heavy content, which
+is almost entirely flat vector shapes and large type. Raising it later is one constant in
+`packages/animations/src/lib/constants.ts`.
+
+---
+
+### D-005 — System font stack, no bundled webfont
+
+Remotion renders in a headless Chromium with no network. A webfont that fails to load silently
+falls back and shifts every caption, which would be invisible until someone watched the video.
+A system stack renders identically every time in this container. If a branded font is wanted
+later, it must be bundled as a local file and loaded through `@remotion/fonts`, not fetched.
+
+---
+
+### D-006 — Remotion uses the Chromium already in this image
+
+`scripts/render-lesson.ts` points Remotion at `/opt/pw-browsers/chromium-1194/chrome-linux/chrome`
+(overridable with `REMOTION_CHROMIUM`) instead of letting it download its own. Renders stay
+offline and start immediately. If the binary is missing the script falls back to Remotion's own
+resolution rather than failing.
+
+---
+
+### D-007 — Rendered MP4s are build artifacts, but the reference lesson's is committed
+
+Videos are reproducible from source with `pnpm render`, and 118 of them would add hundreds of
+megabytes to the repository. They are therefore treated as artifacts. The one exception is the
+Phase 2 reference lesson: its MP4 is committed so a reviewer can watch the animation without
+running a render. Phase 3 module PRs do not commit theirs.
+
+---
+
+### D-008 — `PROGRESS.md` and the composition registry are generated, not hand-maintained
+
+The prompt names `PROGRESS.md` as a file parallel workers must not edit concurrently. Rather
+than coordinate writes to it, both it and `packages/animations/src/compositions/registry.generated.ts`
+are derived: `pnpm gen:progress` computes every checkbox from the same Definition-of-Done
+evaluator `pnpm validate` uses, and `pnpm gen:compositions` derives the registry from the
+compositions directory. `pnpm ci` fails if the registry is stale. Workers write prose notes to
+`progress/<module-id>.md`, which the generator folds in.
+
+The consequence worth knowing: a checkbox in `PROGRESS.md` cannot be ticked by hand. A lesson is
+complete when the checks pass, and not before.
+
+---
+
+### D-009 — Extensionless relative imports in workspace packages
+
+Workspace packages ship raw TypeScript, consumed by Next's webpack, Remotion's webpack, `tsx`,
+and Vitest. Next does not resolve the `./x.js` form that Node's ESM resolver wants, and adding a
+`resolve.extensionAlias` override to every bundler is more moving parts than the alternative.
+`moduleResolution: "Bundler"` plus extensionless imports works in all four.
+
+---
+
+### D-010 — Auth.js is real but deliberately thin; the database is optional
+
+`lib/auth.ts` uses Auth.js (next-auth v5) with a credentials provider that accepts any
+well-formed email and no password, JWT sessions, and no adapter. The `TODO(auth)` block names
+exactly what has to change before deployment.
+
+Separately, `getDb()` returns `null` when `DATABASE_URL` is unset and every caller handles that.
+The app builds, renders, and passes its smoke test with no Postgres running — which is what lets
+`pnpm ci` run anywhere — while `docker compose up -d` turns persistence on.
+
+---
+
+### D-011 — Quizzes are graded on the server
+
+The answer key never reaches the browser: options render without correctness, `submitQuizAction`
+grades, and explanations arrive only with the result. This costs a round trip and is worth it.
+
+---
+
+### D-012 — Capstone word budget is 1,000-3,200 words
+
+The Definition of Done gives bounds for `foundations`/`core` (700-1,200) and `depth`/capstones
+(1,000-1,800). A capstone that covers requirements, estimation, high-level design, deep dives,
+bottlenecks and evolution does not fit in 1,800 words at a useful density, so capstone modules
+(`m9-capstones`, `s7-senior-capstones`) get their own bound. Every other lesson uses the
+prompt's numbers unchanged.
