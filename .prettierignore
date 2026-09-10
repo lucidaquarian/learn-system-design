@@ -1,0 +1,12 @@
+pnpm-lock.yaml
+node_modules
+.next
+dist
+out
+.turbo
+*.mp4
+*.png
+packages/content/lessons/*.mdx
+packages/animations/src/compositions/registry.generated.ts
+PROGRESS.md
+apps/web/drizzle

@@ -1,0 +1,101 @@
+[
+  {
+    "id": "consistent-hashing-q1",
+    "prompt": "A cache cluster uses `server = hash(key) % 4`. A fifth server is added. Roughly what share of keys now map to a different server, and why?",
+    "options": [
+      { "id": "a", "text": "About 20%, because only the new server's share is affected" },
+      {
+        "id": "b",
+        "text": "About 80%, because a key's remainder modulo 4 tells you almost nothing about its remainder modulo 5"
+      },
+      { "id": "c", "text": "About 25%, because one server in four is displaced" },
+      { "id": "d", "text": "None, because the hash of each key is unchanged" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "For a key to stay put, hash(key) % 4 and hash(key) % 5 must agree, which for a well-spread hash happens about one time in five. So roughly four keys in five move — measured at 80.1% over 200,000 keys. Option (a) is the answer for a hash ring, not for modulo: the tempting mistake is assuming only the new server's share is disturbed, but the modulus itself changed, so every key is re-decided. The hash of each key really is unchanged, as (d) says, but the placement rule divides by a different number."
+  },
+  {
+    "id": "consistent-hashing-q2",
+    "prompt": "On a hash ring with four servers at one position each, a fifth server joins. Which keys change owner?",
+    "options": [
+      { "id": "a", "text": "Keys spread across all five servers, rebalancing the whole ring" },
+      {
+        "id": "b",
+        "text": "Only keys in the arc between the new server's position and the server before it, and they all move onto the new server"
+      },
+      { "id": "c", "text": "Only keys previously owned by the least loaded server" },
+      { "id": "d", "text": "Keys are reassigned round-robin until every server holds one fifth" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The new server claims the arc ending at its own position. Every key outside that arc still walks clockwise to the same server as before, so no key ever migrates between two servers that both stayed. That property is what makes the migration safe to run incrementally: exactly one server is receiving data. Option (d) describes what you might want — a perfectly even split — but the ring does not redistribute to achieve it; evenness comes from virtual nodes instead."
+  },
+  {
+    "id": "consistent-hashing-q3",
+    "prompt": "What do virtual nodes change about a hash ring?",
+    "options": [
+      {
+        "id": "a",
+        "text": "They reduce the fraction of keys that move when the cluster changes size"
+      },
+      { "id": "b", "text": "They make the hash function distribute keys more uniformly" },
+      {
+        "id": "c",
+        "text": "They even out how much of the keyspace each physical server owns, and spread a departing server's load across many successors"
+      },
+      { "id": "d", "text": "They allow a key to be owned by more than one server at a time" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Giving each server many positions replaces one arbitrarily sized arc with many small ones, which average out: in the lesson's measurement the busiest server goes from 1.94x its fair share to about 1.08x. Option (a) is the most common misconception — the expected fraction that moves stays at roughly 1/N either way; virtual nodes tighten the distribution of load, not the volume of movement. The hash function is untouched, and a key still has exactly one primary owner."
+  },
+  {
+    "id": "consistent-hashing-q4",
+    "prompt": "A ring with virtual nodes needs a replication factor of 3. What is wrong with simply taking the next three ring positions clockwise from a key?",
+    "options": [
+      { "id": "a", "text": "Nothing — that is exactly how replication on a ring works" },
+      {
+        "id": "b",
+        "text": "Those three positions may belong to the same physical server, so you would store three copies on one machine"
+      },
+      {
+        "id": "c",
+        "text": "Walking clockwise is too slow once the ring holds thousands of positions"
+      },
+      { "id": "d", "text": "The three positions would always be adjacent, creating a hotspot" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With many virtual nodes per server, consecutive ring positions frequently belong to the same machine, and three copies on one machine is one copy with extra steps. Implementations walk clockwise taking the next R *distinct physical* servers, and production ones also skip successors sharing a rack or availability zone so a single failure domain cannot hold every replica. Lookup speed is not the issue: the ring is sorted, so finding a position is a binary search."
+  },
+  {
+    "id": "consistent-hashing-q5",
+    "prompt": "One key in a consistently hashed cache receives 100,000 requests per second while every other key receives a handful. What does adding more virtual nodes do?",
+    "options": [
+      { "id": "a", "text": "It spreads that key's traffic across more servers" },
+      { "id": "b", "text": "It moves the key to a less loaded server" },
+      {
+        "id": "c",
+        "text": "Nothing useful — the key still hashes to one point, so one server still takes every request"
+      },
+      { "id": "d", "text": "It causes the key to be cached on every server automatically" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A ring balances keys, not traffic. The hot key occupies a single point on the ring, so it has exactly one owner no matter how the arcs are shaped, and virtual nodes only change arc shape. Fixing a hotspot needs a different tool: replicate that one key across several servers and pick among them, or put a small cache in front of the client. Virtual nodes may well move the key to a different server, as (b) suggests, but a different single server is not an improvement."
+  },
+  {
+    "id": "consistent-hashing-q6",
+    "prompt": "What does raising virtual nodes per server from 8 to 256 cost?",
+    "options": [
+      { "id": "a", "text": "More keys move whenever the cluster changes size" },
+      {
+        "id": "b",
+        "text": "A larger ring — servers x positions entries — that every client caches and every membership change must update"
+      },
+      {
+        "id": "c",
+        "text": "Slower hashing, because each key must now be hashed once per virtual node"
+      },
+      { "id": "d", "text": "Nothing; more virtual nodes are strictly better" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The ring is metadata. At 256 positions each, a 100-server cluster carries 25,600 entries that every client holds and that must be republished on every membership change, which is why real systems tune this number rather than maximising it. A key is still hashed exactly once — the virtual nodes are positions in the ring, not extra hashes of the key — and the expected fraction of keys that move is unchanged by the setting."
+  }
+]

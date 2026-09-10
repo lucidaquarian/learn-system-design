@@ -1,0 +1,156 @@
+#!/usr/bin/env tsx
+/**
+ * The content gate. Every clause of the Definition of Done that a machine can
+ * check is checked here, so "done" stops being a judgement call.
+ *
+ * Per-lesson clauses come from scripts/lib/lesson-status.ts, which
+ * `pnpm gen:progress` also uses — the checkbox in PROGRESS.md and the error in
+ * this report are the same check, evaluated once.
+ *
+ * Repo-wide clauses (modules, glossary merge, theme tokens, widget catalog,
+ * orphan files, generated registry) are checked here.
+ *
+ * Usage: pnpm validate [--require-video] [--slug <slug>]
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { darkPalette } from '@course/diagram-kit';
+import { lessonFiles, loadAllLessons, loadGlossary, loadModules } from '@course/content';
+import { EXERCISES_DIR, QUIZZES_DIR, DIAGRAM_KIT_DIR } from './lib/paths';
+import { APPENDIX } from './lib/appendix';
+import { readCatalog } from './lib/catalog';
+import { evaluateLesson } from './lib/lesson-status';
+import { registryIsCurrent } from './gen-compositions';
+import { Report, heading, info } from './lib/report';
+
+const args = process.argv.slice(2);
+const requireVideo = args.includes('--require-video');
+const slugFilter = args.includes('--slug') ? args[args.indexOf('--slug') + 1] : undefined;
+
+const report = new Report();
+
+function main(): number {
+  // ---- modules -----------------------------------------------------------
+  report.section('modules.yaml');
+  let moduleIds = new Set<string>();
+  try {
+    const modules = loadModules();
+    moduleIds = new Set(modules.map((m) => m.id));
+    info(`${modules.length} modules`);
+  } catch (error) {
+    report.error((error as Error).message);
+    return report.finish('validate-content');
+  }
+
+  // ---- glossary ----------------------------------------------------------
+  report.section('glossary');
+  const glossary = loadGlossary();
+  for (const conflict of glossary.conflicts) report.error(conflict);
+  info(`${glossary.terms.size} glossary terms`);
+
+  // ---- theme tokens ------------------------------------------------------
+  report.section('theme');
+  const themeCss = readFileSync(join(DIAGRAM_KIT_DIR, 'src', 'theme', 'theme.css'), 'utf8');
+  for (const key of Object.keys(darkPalette)) {
+    const cssVar = `--dk-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+    if (!themeCss.includes(cssVar)) {
+      report.error(`palette key "${key}" has no ${cssVar} in theme.css`);
+    }
+  }
+
+  // ---- widget catalog ----------------------------------------------------
+  report.section('widget catalog');
+  const catalog = readCatalog();
+  for (const problem of catalog.problems) report.error(problem);
+  info(`${catalog.ids.size} widgets, ${catalog.ids.size - catalog.stubs.size} implemented`);
+
+  // ---- lessons -----------------------------------------------------------
+  report.section('lessons');
+  let lessons;
+  try {
+    lessons = loadAllLessons();
+  } catch (error) {
+    report.error((error as Error).message);
+    return report.finish('validate-content');
+  }
+
+  const knownSlugs = new Set(lessons.map((l) => l.frontmatter.slug));
+  for (const file of lessonFiles()) {
+    const expected = file.replace(/\.mdx$/, '');
+    if (!knownSlugs.has(expected)) report.error(`${file} does not declare slug "${expected}"`);
+  }
+
+  const orderKeys = new Set<string>();
+  for (const lesson of lessons) {
+    const { module, order, slug } = lesson.frontmatter;
+    if (!moduleIds.has(module)) {
+      report.section(`lessons/${slug}.mdx`);
+      report.error(`unknown module "${module}"`);
+    }
+    const key = `${module}#${order}`;
+    if (orderKeys.has(key)) {
+      report.section(`lessons/${slug}.mdx`);
+      report.error(`duplicate order ${order} within ${module}`);
+    }
+    orderKeys.add(key);
+  }
+
+  const targets = slugFilter ? lessons.filter((l) => l.frontmatter.slug === slugFilter) : lessons;
+  if (slugFilter && targets.length === 0) report.error(`no lesson with slug "${slugFilter}"`);
+
+  const context = {
+    glossary,
+    knownSlugs,
+    plannedSlugs: new Set(APPENDIX.flatMap((m) => m.lessons.map((l) => l.slug))),
+    catalog: catalog.ids,
+    stubWidgets: catalog.stubs,
+    requireVideo,
+  };
+
+  for (const lesson of targets) {
+    report.section(`lessons/${lesson.frontmatter.slug}.mdx`);
+    const status = evaluateLesson(lesson, context);
+    for (const check of status.checks) {
+      if (check.ok) continue;
+      if (check.advisory) report.warn(check.detail);
+      else report.error(check.detail);
+    }
+    // Stub widgets are a warning, not a failure: a lesson can ship before the
+    // catalog entry it uses is filled in, but the gap must stay visible.
+    for (const widget of lesson.frontmatter.widgets) {
+      if (catalog.stubs.has(widget)) report.warn(`widget "${widget}" is still a catalog stub`);
+    }
+  }
+
+  // ---- orphans -----------------------------------------------------------
+  report.section('orphans');
+  const expectedQuizzes = new Set(lessons.map((l) => l.frontmatter.quiz));
+  if (existsSync(QUIZZES_DIR)) {
+    for (const file of readdirSync(QUIZZES_DIR).filter((f) => f.endsWith('.json'))) {
+      if (!expectedQuizzes.has(file)) report.warn(`quizzes/${file} belongs to no lesson`);
+    }
+  }
+  const expectedExercises = new Set(
+    lessons.map((l) => l.frontmatter.exercise).filter((f): f is string => Boolean(f)),
+  );
+  if (existsSync(EXERCISES_DIR)) {
+    for (const file of readdirSync(EXERCISES_DIR).filter((f) => f.endsWith('.md'))) {
+      if (!expectedExercises.has(file)) report.warn(`exercises/${file} belongs to no lesson`);
+    }
+  }
+
+  // ---- generated registry ------------------------------------------------
+  report.section('compositions');
+  if (!registryIsCurrent()) {
+    report.error('registry.generated.ts is stale - run `pnpm gen:compositions`');
+  }
+
+  heading('Content summary');
+  const done = targets.filter((l) => evaluateLesson(l, context).done).length;
+  info(
+    `${lessons.length} lesson(s) across ${moduleIds.size} module(s); ${done} meet the full Definition of Done`,
+  );
+  return report.finish('validate-content');
+}
+
+process.exit(main());

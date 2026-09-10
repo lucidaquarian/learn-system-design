@@ -1,0 +1,15 @@
+node_modules/
+.next/
+dist/
+out/
+.turbo/
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store
+playwright-report/
+test-results/
+# videos: see DECISIONS.md (D-007) — reference-lesson MP4 is committed, bulk renders are not
+packages/animations/out/
+coverage/
+.stills/
