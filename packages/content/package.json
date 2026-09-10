@@ -1,0 +1,28 @@
+{
+  "name": "@course/content",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./lessons/*": "./lessons/*",
+    "./quizzes/*": "./quizzes/*",
+    "./exercises/*": "./exercises/*"
+  },
+  "scripts": {
+    "lint": "eslint index.ts src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@course/content-schema": "workspace:*",
+    "gray-matter": "^4.0.3",
+    "yaml": "^2.6.1"
+  },
+  "devDependencies": {
+    "@course/config": "workspace:*",
+    "eslint": "^9.17.0",
+    "typescript": "^5.7.2"
+  }
+}

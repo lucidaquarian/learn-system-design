@@ -1,0 +1,8 @@
+# Shared, module-agnostic terms. Module workers add fragments as
+# glossary/<module-id>.yaml; validate-content merges them and fails on
+# conflicting definitions for the same term.
+availability: The share of time a system is able to serve requests successfully.
+latency: The time between issuing a request and receiving its response.
+throughput: The number of operations a system completes per unit of time.
+replica: A copy of data or a service kept on separate hardware for durability or capacity.
+node: One machine or process participating in a distributed system.
