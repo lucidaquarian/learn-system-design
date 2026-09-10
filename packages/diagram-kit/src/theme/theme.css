@@ -1,0 +1,49 @@
+/*
+ * Mirrors palette.ts as CSS custom properties so the web app's non-SVG chrome
+ * (cards, borders, prose) matches the diagrams exactly. Keep the two in sync:
+ * `pnpm validate` checks that every Palette key has a --dk- variable here.
+ */
+:root,
+[data-theme='light'] {
+  --dk-bg: #ffffff;
+  --dk-surface: #f6f8fc;
+  --dk-surface-alt: #eaeff8;
+  --dk-border: #cbd5e6;
+  --dk-text: #111827;
+  --dk-text-muted: #586179;
+  --dk-client: #1d6fd6;
+  --dk-compute: #15803d;
+  --dk-data: #7c3aed;
+  --dk-cache: #b45309;
+  --dk-queue: #0d9488;
+  --dk-route: #4f46e5;
+  --dk-edge: #be185d;
+  --dk-accent: #0369a1;
+  --dk-ok: #15803d;
+  --dk-warn: #b45309;
+  --dk-danger: #dc2626;
+  --dk-packet: #0369a1;
+  --dk-grid: #e5eaf3;
+}
+
+[data-theme='dark'] {
+  --dk-bg: #0b1020;
+  --dk-surface: #151c30;
+  --dk-surface-alt: #1f2942;
+  --dk-border: #313d5c;
+  --dk-text: #e8ecf7;
+  --dk-text-muted: #96a1bd;
+  --dk-client: #5aa9ff;
+  --dk-compute: #4ade80;
+  --dk-data: #c084fc;
+  --dk-cache: #fbbf24;
+  --dk-queue: #2dd4bf;
+  --dk-route: #818cf8;
+  --dk-edge: #f472b6;
+  --dk-accent: #38bdf8;
+  --dk-ok: #4ade80;
+  --dk-warn: #fbbf24;
+  --dk-danger: #f87171;
+  --dk-packet: #38bdf8;
+  --dk-grid: #1c2740;
+}
