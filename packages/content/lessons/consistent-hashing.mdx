@@ -1,0 +1,150 @@
+---
+slug: consistent-hashing
+title: Consistent Hashing
+module: m2-storage-fundamentals
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [sharding]
+go_deeper: [rebalancing-at-scale]
+video: consistent-hashing
+widgets: [ConsistentHashRing]
+quiz: consistent-hashing.quiz.json
+exercise: consistent-hashing.exercise.md
+glossary_terms: [hash ring, virtual node, replication factor, rebalancing, hotspot]
+summary: Adding one server to a hash-based cluster moves nearly every key. The hash ring changes that to one share in N, and virtual nodes stop that share from landing unevenly.
+---
+
+import { ConsistentHashRing } from '@course/diagram-kit';
+
+You run a cache cluster. Four servers, and a client that picks one with the
+obvious rule: hash the key, take the remainder modulo four.
+
+```
+server = hash(key) % 4
+```
+
+It works. Every client agrees on where a key lives, there is no coordinator to
+ask, and the lookup costs a hash and a division. Then traffic grows and you add
+a fifth server.
+
+## The remainder is the problem
+
+The rule is now `hash(key) % 5`. For a key to stay put, `hash(key) % 4` and
+`hash(key) % 5` have to point at the same server, and for a well-spread hash
+those two remainders are effectively unrelated. About one key in five stays.
+**Four in five move.**
+
+Measured on 200,000 keys, going from four servers to five relocates 80.1% of
+them. Every relocated key is a cache miss the first time it is requested, and
+all of those misses arrive at once, aimed at the database you were shielding.
+Adding capacity is the moment you can least afford to lose your cache.
+
+The problem is not the hash. The problem is that the *number of servers* is an
+input to the placement decision, so changing that number re-decides every key.
+
+## Hash the servers too
+
+Take the output range of the hash function and bend it into a circle, so the
+value after the maximum is zero again. That circle is a <Term>hash ring</Term>.
+
+Now hash the servers into the same space. `hash("node-a")` lands somewhere on
+the circle; so do the others. Each server owns the arc that ends at its own
+position — everything clockwise-behind it, up to the previous server.
+
+To place a key: hash it, find its point on the circle, walk clockwise, and stop
+at the first server you meet.
+
+Nothing in that rule mentions how many servers there are.
+
+<ConsistentHashRing />
+
+## What a new server actually costs
+
+When a fifth server joins, it hashes to one point on the circle. It takes over
+the arc between itself and the server before it — and nothing else. Every key
+outside that arc still walks clockwise to the same server it did yesterday.
+
+The arc it takes is, on average, one fifth of the circle. So about a fifth of
+the keys move, and every one of them moves *onto the new server*. No key ever
+migrates between two servers that both stayed. The same 200,000-key measurement
+gives 19.4%, against modulo's 80.1%.
+
+The general shape: adding the Nth server moves roughly 1/N of the keyspace, and
+removing one moves the share that server held. With ten servers, losing one
+relocates about a tenth of your keys. Under modulo it would have been ninety
+percent.
+
+<Callout kind="insight" title="The number to hold onto">
+Under `hash % n`, a cluster change re-decides every key. On a ring, it re-decides
+one server's worth. That is the entire idea; everything below is making it work
+in practice.
+</Callout>
+
+## One position per server is not enough
+
+Four arbitrary points do not cut a circle into four equal arcs. Drop four random
+points and you routinely get one arc twice the size of another — and arc size is
+load.
+
+Four servers at one position each leave the busiest owning 1.94 times its fair
+share of the ring. It is holding double what its
+neighbour holds, on identical hardware. Worse, when a server leaves, its *whole*
+arc lands on a single successor, so the node that inherits it is the one most
+likely to fall over next.
+
+The fix is to stop giving each server one position. Give it many.
+
+A <Term>virtual node</Term> is one of those positions. With 128 positions per
+server, each server owns 128 small arcs scattered around the circle instead of
+one large one. Small arcs average out: at 128 positions each, the busiest server
+owns about 1.08 times its fair share instead of 1.94. When a
+server leaves, its 128 arcs are inherited by many different successors rather
+than one.
+
+It is worth being precise about what virtual nodes do and do not change. They
+tighten the *distribution* of load. They do not change the *expected* fraction
+that moves — that stays at roughly 1/N either way. And they are not free: the
+ring now holds `servers x positions` entries that every client caches and every
+membership change updates.
+
+## Replication comes for free
+
+Real stores keep more than one copy. The <Term>replication factor</Term> is how
+many, and the ring extends to it naturally: instead of stopping at the first
+server clockwise, keep walking and take the next R *distinct physical* servers.
+
+The word "distinct" is load-bearing. With virtual nodes, the next few positions
+clockwise may all belong to the same machine, and three copies on one machine is
+one copy with extra steps. Production implementations also skip successors in
+the same rack or availability zone, so a single failure domain cannot hold every
+replica.
+
+## What the ring does not fix
+
+A ring balances *keys*. It does not balance *traffic*.
+
+If one key is requested a hundred thousand times a second, consistent hashing
+faithfully sends all hundred thousand requests to one server. That is a
+<Term>hotspot</Term>, and no amount of virtual nodes helps, because the problem
+is one point on the ring, not the shape of the arcs. The answers are different:
+replicate that key to several servers and pick among them, or put a small local
+cache in front of the client.
+
+Nor does the ring make <Term>rebalancing</Term> instant. Moving a fifth of your
+keyspace is far better than moving four fifths, but it is still real bytes
+crossing a real network while the system serves traffic. Sizing that transfer,
+and throttling it so it does not become the outage, is its own subject.
+
+## Where you will meet it
+
+The technique comes from a 1997 paper on distributed web caching, and reached
+most engineers through Amazon's 2007 Dynamo paper. You will find it in
+Dynamo-lineage stores such as Cassandra and Riak, in memcached clients using the
+ketama algorithm, and in load balancers — Envoy's ring hash policy is consistent
+hashing with the backends as ring positions, used to keep a given user pinned to
+a given backend across deploys.
+
+When you meet a sharded system, the question to ask is not "how does it hash?"
+It is: **when this cluster changes size, what fraction of the keyspace moves?**

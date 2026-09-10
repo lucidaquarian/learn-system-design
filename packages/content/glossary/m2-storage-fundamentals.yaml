@@ -1,0 +1,10 @@
+# Owned by the m2-storage-fundamentals module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+hash ring: The output range of a hash function treated as a circle, so that keys and servers can be placed in the same space and each key belongs to the first server clockwise from it.
+virtual node: One of several ring positions assigned to a single physical server, used to even out how much of the keyspace each server owns.
+replication factor: The number of distinct servers that hold a copy of each piece of data.
+rebalancing: Moving data between servers so that each holds a fair share after the cluster changes size.
+hotspot: A single key or narrow key range receiving far more traffic than the rest, which sharding alone cannot spread out.
+partition key: The field whose value decides which shard a row is stored on.
+shard: One horizontal slice of a dataset, held by one server or replica set.
