@@ -1,0 +1,55 @@
+{
+  "name": "learn-system-design",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint && eslint scripts",
+    "typecheck": "turbo run typecheck && tsc --noEmit -p tsconfig.scripts.json",
+    "test": "vitest run",
+    "validate": "tsx scripts/validate-content.ts",
+    "render": "tsx scripts/render-lesson.ts",
+    "scaffold": "tsx scripts/scaffold-lesson.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "ci": "tsx scripts/ci.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "gen:compositions": "tsx scripts/gen-compositions.ts",
+    "db:up": "docker compose up -d",
+    "prepare": "husky",
+    "gen:progress": "tsx scripts/gen-progress.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "husky": "^9.1.7",
+    "yaml": "^2.6.1",
+    "gray-matter": "^4.0.3",
+    "@playwright/test": "^1.49.1",
+    "@remotion/bundler": "^4.0.0",
+    "@remotion/renderer": "^4.0.0",
+    "@course/content": "workspace:*",
+    "@course/content-schema": "workspace:*",
+    "@course/diagram-kit": "workspace:*",
+    "@course/animations": "workspace:*"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "@tailwindcss/oxide",
+      "sharp",
+      "@remotion/compositor-linux-x64-gnu",
+      "@remotion/compositor-linux-x64-musl",
+      "core-js"
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+# The local CI gate is the only gate: this repository has no GitHub Actions.
+# Bypassing this hook with --no-verify is not an accepted workflow.
+pnpm ci
