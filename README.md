@@ -46,7 +46,7 @@ scripts/                 validate, render, scaffold, smoke, ci, and the generato
 
 ## The gate
 
-`pnpm ci` is the only gate — this repository has no GitHub Actions and none should be added. It
+`pnpm run ci` is the only gate — this repository has no GitHub Actions and none should be added. It
 runs lint, typecheck, unit tests, content validation, a render of every lesson touched on the
 branch, a re-validation that requires the rendered MP4, and the Playwright smoke test. A Husky
 `pre-push` hook runs it before every push.
@@ -58,7 +58,7 @@ See `CLAUDE.md`. The short version:
 ```bash
 pnpm scaffold <slug> --module <module-id> --title "..." --layer core --tracks core,staff
 # write the script, the narration, the composition, the quiz, the exercise
-pnpm ci
+pnpm run ci
 ```
 
 `pnpm validate` enforces the Definition of Done mechanically: word budgets by layer, narration

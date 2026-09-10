@@ -125,3 +125,44 @@ The Definition of Done gives bounds for `foundations`/`core` (700-1,200) and `de
 bottlenecks and evolution does not fit in 1,800 words at a useful density, so capstone modules
 (`m9-capstones`, `s7-senior-capstones`) get their own bound. Every other lesson uses the
 prompt's numbers unchanged.
+
+---
+
+### D-013 — The gate is `pnpm run ci`, not `pnpm ci`
+
+`pnpm ci` is one of pnpm's own built-in commands. With a script also named `ci`,
+pnpm runs its built-in, which prints `ERR_PNPM_CI_NOT_IMPLEMENTED` — **and exits
+0**. A gate that silently never runs and reports success is worse than no gate,
+and this was caught only because the first full run was checked by hand.
+
+The script keeps the name the prompt gives it. Every invocation — the Husky
+pre-push hook, `CLAUDE.md`, `README.md` — uses `pnpm run ci`, which is
+unambiguous and runs the script.
+
+---
+
+### D-014 — Playwright uses the browser this image already has
+
+`@playwright/test` 1.63 expects Chromium build 1243; this image ships 1194 at
+`/opt/pw-browsers/chromium`. Rather than download a second browser on every
+environment, `apps/web/playwright.config.ts` sets `executablePath` to that
+binary when it exists and otherwise lets Playwright resolve its own, so the
+smoke test runs unchanged on a normal development machine.
+`PLAYWRIGHT_CHROMIUM_PATH` overrides it.
+
+---
+
+### D-015 — Render throughput, and what it means for Phase 4
+
+A 92.7-second 720p composition renders in about 205 seconds at concurrency 2 on
+this 4-core container: roughly 2.2x real time. Extrapolated across 118 lessons
+averaging 75 seconds, `pnpm render --all` is on the order of 5-6 hours on
+hardware like this.
+
+Two consequences already built into the pipeline. First, `pnpm render --changed`
+re-renders everything when `packages/diagram-kit/src/` or
+`packages/animations/src/lib/` changes, because shared visual code invalidates
+every frame — which is why those files are frozen after Phase 2 and a change to
+them is a separate commit landed on its own. Second, the Phase 4 full render
+should be run with `REMOTION_CONCURRENCY` raised on a larger machine rather than
+treated as an interactive step.

@@ -34,7 +34,7 @@ panels and the exercise based on the learner's placement. The rules live in
 ## Commands
 
 ```
-pnpm ci                  the only gate: lint, typecheck, test, validate, render, smoke
+pnpm run ci                  the only gate: lint, typecheck, test, validate, render, smoke
 pnpm validate            content checks; --require-video to fail on a missing MP4
 pnpm scaffold <slug>     create mdx + quiz + exercise + composition + narration
 pnpm render <slug>       render one lesson; also --all and --changed
@@ -69,14 +69,14 @@ Then, in order:
    near-miss answer is wrong.
 6. **Write the exercise** if `tracks` includes `staff`: a `## Prompt` section and a `## Rubric`
    section with exactly 5 criteria, each with 0-3 level descriptions.
-7. `pnpm ci`.
+7. `pnpm run ci`.
 
 ## Conventions
 
 - **Commits** use Conventional Commits with the prompt's scope vocabulary:
   `feat(content):`, `fix(animations):`, `chore(repo):`, `feat(diagram-kit):`, `feat(web):`.
   One commit per unit of work that would otherwise have been a PR. See `DECISIONS.md` D-001.
-- **`main`/`master` is always releasable.** `pnpm ci` must pass before any push; the Husky
+- **`main`/`master` is always releasable.** `pnpm run ci` must pass before any push; the Husky
   `pre-push` hook enforces it. Bypassing with `--no-verify` is not an accepted workflow.
 - **Never create `.github/workflows/`.** The local gate is the only gate.
 - **`diagram-kit` stays generic.** No lesson-specific visuals. If a lesson needs a bespoke

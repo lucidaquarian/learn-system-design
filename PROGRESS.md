@@ -4,7 +4,7 @@
 > actual state of the content tree. **Do not edit by hand** — module workers write notes to
 > `progress/<module-id>.md` and this file folds them in.
 
-**0 of 118 lessons complete** · 0 started · 0 of 41 widgets implemented
+**1 of 118 lessons complete** · 1 started · 1 of 41 widgets implemented
 
 A lesson is checked only when every Definition-of-Done clause passes:
 script within word bounds, composition with valid narration timing, declared widgets embedded,
@@ -16,49 +16,49 @@ resolving, and a rendered MP4 in `apps/web/public/videos/`.
 Each widget is implemented once, by the first module (in spawn order) that needs it. A later
 module reusing a widget must not reimplement it.
 
-| Widget                   | Owning module                 | State |
-| ------------------------ | ----------------------------- | ----- |
-| `AutoscalerSim`          | m7-scaling-compute            | stub  |
-| `BTreeVsLsm`             | m2-storage-fundamentals       | stub  |
-| `BackpressureSim`        | m4-async-systems              | stub  |
-| `CacheStampede`          | m3-caching                    | stub  |
-| `CacheStrategyCompare`   | m3-caching                    | stub  |
-| `CapTriangle`            | m5-distributed-theory         | stub  |
-| `CdnMap`                 | m1-networking-and-delivery    | stub  |
-| `CircuitBreaker`         | m6-reliability-and-ops        | stub  |
-| `ConsistentHashRing`     | m2-storage-fundamentals       | stub  |
-| `CostModeler`            | s2-tradeoff-reasoning         | stub  |
-| `DeliveryGuarantees`     | m4-async-systems              | stub  |
-| `DesignDocAnnotator`     | s5-strategy-and-communication | stub  |
-| `DnsResolver`            | m1-networking-and-delivery    | stub  |
-| `EstimationCalculator`   | m0-foundations-of-scale       | stub  |
-| `EvictionSimulator`      | m3-caching                    | stub  |
-| `HttpVersionCompare`     | m1-networking-and-delivery    | stub  |
-| `IncidentReplay`         | s3-failure-analysis           | stub  |
-| `IsolationLevelExplorer` | m2-storage-fundamentals       | stub  |
-| `KafkaPartitions`        | m4-async-systems              | stub  |
-| `LatencyLadder`          | m0-foundations-of-scale       | stub  |
-| `LoadBalancerRouter`     | m1-networking-and-delivery    | stub  |
-| `MigrationTimeline`      | m2-storage-fundamentals       | stub  |
-| `MonolithVsServices`     | m7-scaling-compute            | stub  |
-| `MultiRegionFailover`    | m7-scaling-compute            | stub  |
-| `OAuthFlow`              | m8-security-and-tenancy       | stub  |
-| `OutboxPattern`          | m5-distributed-theory         | stub  |
-| `QueueVsStream`          | m4-async-systems              | stub  |
-| `QuorumCalculator`       | m5-distributed-theory         | stub  |
-| `RaftElection`           | m5-distributed-theory         | stub  |
-| `RateLimiterCompare`     | m6-reliability-and-ops        | stub  |
-| `ReplicationLag`         | m2-storage-fundamentals       | stub  |
-| `RequestLifecycle`       | b0-how-software-runs          | stub  |
-| `RetryStorm`             | m6-reliability-and-ops        | stub  |
-| `SagaOrchestrator`       | m5-distributed-theory         | stub  |
-| `ShardRouter`            | m2-storage-fundamentals       | stub  |
-| `SloBudget`              | m6-reliability-and-ops        | stub  |
-| `TcpHandshake`           | m1-networking-and-delivery    | stub  |
-| `TeamTopology`           | s4-org-design                 | stub  |
-| `TenancyModels`          | m8-security-and-tenancy       | stub  |
-| `TraceViewer`            | m6-reliability-and-ops        | stub  |
-| `VectorClocks`           | m5-distributed-theory         | stub  |
+| Widget | Owning module | State |
+| --- | --- | --- |
+| `AutoscalerSim` | m7-scaling-compute | stub |
+| `BTreeVsLsm` | m2-storage-fundamentals | stub |
+| `BackpressureSim` | m4-async-systems | stub |
+| `CacheStampede` | m3-caching | stub |
+| `CacheStrategyCompare` | m3-caching | stub |
+| `CapTriangle` | m5-distributed-theory | stub |
+| `CdnMap` | m1-networking-and-delivery | stub |
+| `CircuitBreaker` | m6-reliability-and-ops | stub |
+| `ConsistentHashRing` | m2-storage-fundamentals | implemented |
+| `CostModeler` | s2-tradeoff-reasoning | stub |
+| `DeliveryGuarantees` | m4-async-systems | stub |
+| `DesignDocAnnotator` | s5-strategy-and-communication | stub |
+| `DnsResolver` | m1-networking-and-delivery | stub |
+| `EstimationCalculator` | m0-foundations-of-scale | stub |
+| `EvictionSimulator` | m3-caching | stub |
+| `HttpVersionCompare` | m1-networking-and-delivery | stub |
+| `IncidentReplay` | s3-failure-analysis | stub |
+| `IsolationLevelExplorer` | m2-storage-fundamentals | stub |
+| `KafkaPartitions` | m4-async-systems | stub |
+| `LatencyLadder` | m0-foundations-of-scale | stub |
+| `LoadBalancerRouter` | m1-networking-and-delivery | stub |
+| `MigrationTimeline` | m2-storage-fundamentals | stub |
+| `MonolithVsServices` | m7-scaling-compute | stub |
+| `MultiRegionFailover` | m7-scaling-compute | stub |
+| `OAuthFlow` | m8-security-and-tenancy | stub |
+| `OutboxPattern` | m5-distributed-theory | stub |
+| `QueueVsStream` | m4-async-systems | stub |
+| `QuorumCalculator` | m5-distributed-theory | stub |
+| `RaftElection` | m5-distributed-theory | stub |
+| `RateLimiterCompare` | m6-reliability-and-ops | stub |
+| `ReplicationLag` | m2-storage-fundamentals | stub |
+| `RequestLifecycle` | b0-how-software-runs | stub |
+| `RetryStorm` | m6-reliability-and-ops | stub |
+| `SagaOrchestrator` | m5-distributed-theory | stub |
+| `ShardRouter` | m2-storage-fundamentals | stub |
+| `SloBudget` | m6-reliability-and-ops | stub |
+| `TcpHandshake` | m1-networking-and-delivery | stub |
+| `TeamTopology` | s4-org-design | stub |
+| `TenancyModels` | m8-security-and-tenancy | stub |
+| `TraceViewer` | m6-reliability-and-ops | stub |
+| `VectorClocks` | m5-distributed-theory | stub |
 
 ## Lessons
 
@@ -110,7 +110,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `api-gateways` — Reverse Proxies and API Gateways — not started
 - [ ] `websockets-and-streaming` — WebSockets, SSE, and Long Polling _(depth)_ — not started
 
-### m2-storage-fundamentals (0/7) · spawn order 5
+### m2-storage-fundamentals (1/7) · spawn order 5
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -118,7 +118,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `indexes` — Indexes: B-Trees and LSM Trees [BTreeVsLsm] — not started
 - [ ] `replication` — Replication: Leader/Follower, Sync/Async [ReplicationLag] — not started
 - [ ] `sharding` — Sharding and Partition Keys [ShardRouter] — not started
-- [ ] `consistent-hashing` — Consistent Hashing [ConsistentHashRing] — not started
+- [x] `consistent-hashing` — Consistent Hashing [ConsistentHashRing]
 - [ ] `transactions-and-isolation` — Transactions and Isolation Levels [IsolationLevelExplorer] — not started
 - [ ] `rebalancing-at-scale` — Rebalancing Shards Without Downtime _(depth)_ [ConsistentHashRing, MigrationTimeline] — not started
 
@@ -279,3 +279,4 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `incident-to-redesign` — From Incident to Redesign [IncidentReplay] — not started
 - [ ] `platform-for-50-teams` — Design a Platform for 50 Teams [TeamTopology] — not started
 - [ ] `sunset-a-legacy-system` — Sunset a Legacy System [MigrationTimeline] — not started
+
