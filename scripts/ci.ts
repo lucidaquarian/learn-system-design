@@ -80,7 +80,7 @@ for (const stage of stages) {
 
   if (result.status !== 0) {
     console.log(
-      `\n${color.red(color.bold('FAIL pnpm ci'))} ${color.red(`stage "${stage.name}" exited ${result.status}`)}`,
+      `\n${color.red(color.bold('FAIL pnpm run ci'))} ${color.red(`stage "${stage.name}" exited ${result.status}`)}`,
     );
     for (const done of results) console.log(`  ${done.status}  ${done.name}`);
     console.log(`  fail  ${stage.name}`);
@@ -96,5 +96,5 @@ for (const result of results) {
 }
 if (slugs.length > 0) step(`lessons touched: ${slugs.join(', ')}`);
 console.log(
-  `\n${color.green(color.bold('PASS pnpm ci'))} in ${((Date.now() - startedAll) / 1000).toFixed(1)}s`,
+  `\n${color.green(color.bold('PASS pnpm run ci'))} in ${((Date.now() - startedAll) / 1000).toFixed(1)}s`,
 );

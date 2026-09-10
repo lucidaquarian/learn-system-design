@@ -17,13 +17,7 @@ import { REMOTION_ENTRY, VIDEO_OUT_DIR, repoPath } from './lib/paths';
 import { changedSlugs, sharedVisualsChanged } from './lib/git';
 import { discoverCompositions } from './gen-compositions';
 import { Report, info, step } from './lib/report';
-
-/**
- * Remotion would otherwise download its own Chromium. This image already ships
- * one for Playwright, so point at it and keep renders offline and fast.
- */
-const CHROMIUM =
-  process.env.REMOTION_CHROMIUM ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+import { CHROMIUM } from './lib/chromium';
 
 function resolveTargets(args: string[]): string[] {
   const available = discoverCompositions();

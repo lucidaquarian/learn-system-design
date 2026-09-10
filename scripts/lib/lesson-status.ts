@@ -21,7 +21,15 @@ import { COMPOSITIONS_DIR, VIDEO_OUT_DIR, repoPath } from './paths';
 
 /** One Definition-of-Done clause, evaluated for one lesson. */
 export interface Check {
-  id: 'script' | 'composition' | 'widgets' | 'quiz' | 'exercise' | 'links' | 'video';
+  id:
+    | 'script'
+    | 'composition'
+    | 'widgets'
+    | 'quiz'
+    | 'exercise'
+    | 'links'
+    | 'pending-links'
+    | 'video';
   label: string;
   ok: boolean;
   /** Why it failed, or a note when it passed. */
@@ -39,7 +47,10 @@ export interface LessonStatus {
 
 export interface StatusContext {
   glossary: MergedGlossary;
+  /** Lessons that actually exist on disk. */
   knownSlugs: Set<string>;
+  /** Every slug in the Appendix, written or not. */
+  plannedSlugs: Set<string>;
   /** Every id in the widget catalog. */
   catalog: Set<string>;
   /** Catalog widgets that are still placeholders. */
@@ -191,12 +202,21 @@ export function evaluateLesson(lesson: LoadedLesson, context: StatusContext): Le
 
   // --- link graph and glossary ---------------------------------------------
   const linkProblems: string[] = [];
-  for (const slug of fm.prerequisites) {
-    if (!context.knownSlugs.has(slug)) linkProblems.push(`prerequisite "${slug}" does not resolve`);
-  }
-  for (const slug of fm.go_deeper) {
-    if (!context.knownSlugs.has(slug)) linkProblems.push(`go_deeper "${slug}" does not resolve`);
-  }
+  const pending: string[] = [];
+
+  // A link to a lesson the Appendix plans but nobody has written yet is a
+  // normal state during a module-by-module build: the course is one graph
+  // assembled in pieces. It is reported, but it does not fail the lesson. A
+  // link to a slug that is in neither place is a typo and does fail.
+  const checkLink = (kind: string, slug: string) => {
+    if (context.knownSlugs.has(slug)) return;
+    if (context.plannedSlugs.has(slug))
+      pending.push(`${kind} "${slug}" is planned but not written yet`);
+    else linkProblems.push(`${kind} "${slug}" is in neither the content tree nor the Appendix`);
+  };
+
+  for (const slug of fm.prerequisites) checkLink('prerequisite', slug);
+  for (const slug of fm.go_deeper) checkLink('go_deeper', slug);
   for (const term of fm.glossary_terms) {
     if (!context.glossary.terms.has(normalizeTerm(term))) {
       linkProblems.push(`glossary term "${term}" is not defined`);
@@ -206,8 +226,22 @@ export function evaluateLesson(lesson: LoadedLesson, context: StatusContext): Le
     id: 'links',
     label: 'Prerequisites, go-deeper, and glossary terms resolve',
     ok: linkProblems.length === 0,
-    detail: linkProblems.length === 0 ? 'all resolve' : linkProblems.join('; '),
+    detail:
+      linkProblems.length > 0
+        ? linkProblems.join('; ')
+        : pending.length > 0
+          ? `all defined; ${pending.join('; ')}`
+          : 'all resolve',
   });
+  if (linkProblems.length === 0 && pending.length > 0) {
+    checks.push({
+      id: 'pending-links',
+      label: 'Links to lessons not yet written',
+      ok: false,
+      advisory: true,
+      detail: pending.join('; '),
+    });
+  }
 
   // --- rendered video -------------------------------------------------------
   const videoFile = join(VIDEO_OUT_DIR, `${fm.video}.mp4`);
@@ -229,7 +263,7 @@ export function evaluateLesson(lesson: LoadedLesson, context: StatusContext): Le
     slug: fm.slug,
     module: fm.module,
     checks,
-    done: checks.every((check) => check.ok),
+    done: checks.every((check) => check.ok || check.advisory),
   };
 }
 

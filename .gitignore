@@ -12,3 +12,4 @@ test-results/
 # videos: see DECISIONS.md (D-007) — reference-lesson MP4 is committed, bulk renders are not
 packages/animations/out/
 coverage/
+.stills/

@@ -22,7 +22,8 @@
     "gen:compositions": "tsx scripts/gen-compositions.ts",
     "db:up": "docker compose up -d",
     "prepare": "husky",
-    "gen:progress": "tsx scripts/gen-progress.ts"
+    "gen:progress": "tsx scripts/gen-progress.ts",
+    "stills": "tsx scripts/stills.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

@@ -14,7 +14,8 @@ test('the module index lists published lessons', async ({ page }) => {
 
 test('placement asks six questions and can set a track', async ({ page }) => {
   await page.goto('/placement');
-  await expect(page.locator('ol > li')).toHaveCount(6);
+  // Scoped: the sidebar also renders an ordered list of modules.
+  await expect(page.getByTestId('placement-questions').locator('> li')).toHaveCount(6);
   await page.getByRole('button', { name: 'Staff' }).click();
   await expect(page.getByRole('button', { name: 'Staff' })).toBeVisible();
 });

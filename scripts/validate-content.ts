@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { darkPalette } from '@course/diagram-kit';
 import { lessonFiles, loadAllLessons, loadGlossary, loadModules } from '@course/content';
 import { EXERCISES_DIR, QUIZZES_DIR, DIAGRAM_KIT_DIR } from './lib/paths';
+import { APPENDIX } from './lib/appendix';
 import { readCatalog } from './lib/catalog';
 import { evaluateLesson } from './lib/lesson-status';
 import { registryIsCurrent } from './gen-compositions';
@@ -100,6 +101,7 @@ function main(): number {
   const context = {
     glossary,
     knownSlugs,
+    plannedSlugs: new Set(APPENDIX.flatMap((m) => m.lessons.map((l) => l.slug))),
     catalog: catalog.ids,
     stubWidgets: catalog.stubs,
     requireVideo,

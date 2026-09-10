@@ -31,7 +31,7 @@ export function PlacementForm({ currentTrack }: { currentTrack: Track }) {
 
   return (
     <div className="mt-8">
-      <ol className="space-y-6">
+      <ol data-testid="placement-questions" className="space-y-6">
         {PLACEMENT_QUESTIONS.map((question, index) => (
           <li
             key={question.id}

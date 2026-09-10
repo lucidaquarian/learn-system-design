@@ -19,6 +19,7 @@ import { info, step } from './lib/report';
 const CHECK_LABELS: Record<string, string> = {
   script: 'script',
   composition: 'video',
+  'pending-links': 'pending links',
   widgets: 'widgets',
   quiz: 'quiz',
   exercise: 'exercise',
@@ -49,6 +50,7 @@ function main(): void {
   const context = {
     glossary,
     knownSlugs,
+    plannedSlugs: new Set(APPENDIX.flatMap((m) => m.lessons.map((l) => l.slug))),
     catalog: catalog.ids,
     stubWidgets: catalog.stubs,
     requireVideo: true,
@@ -152,7 +154,9 @@ function main(): void {
   step(`wrote ${repoPath(PROGRESS_FILE)}`);
   info(`${doneCount}/${TOTAL_LESSONS} lessons complete`);
   if (existsSync(PROGRESS_DIR)) {
-    const noteFiles = readdirSync(PROGRESS_DIR).filter((f) => f.endsWith('.md'));
+    const noteFiles = readdirSync(PROGRESS_DIR).filter(
+      (f) => f.endsWith('.md') && f !== 'README.md',
+    );
     if (noteFiles.length) info(`folded in ${noteFiles.length} worker note file(s)`);
   }
 }
