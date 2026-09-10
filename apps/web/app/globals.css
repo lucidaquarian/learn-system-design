@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+@import '@course/diagram-kit/theme.css';
+
+/*
+ * The app's surface colours are the diagram palette, so a diagram never looks
+ * pasted onto the page. Tailwind utilities read these through @theme inline.
+ */
+@theme inline {
+  --color-bg: var(--dk-bg);
+  --color-surface: var(--dk-surface);
+  --color-surface-alt: var(--dk-surface-alt);
+  --color-border-subtle: var(--dk-border);
+  --color-fg: var(--dk-text);
+  --color-fg-muted: var(--dk-text-muted);
+  --color-accent: var(--dk-accent);
+  --color-ok: var(--dk-ok);
+  --color-warn: var(--dk-warn);
+  --color-danger: var(--dk-danger);
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'DejaVu Sans', Helvetica, Arial, sans-serif;
+}
+
+html,
+body {
+  background: var(--dk-bg);
+  color: var(--dk-text);
+}
+
+/* Lesson prose. Deliberately hand-rolled rather than @tailwindcss/typography:
+   the scripts are long-form and need tighter control than the plugin's scale. */
+.lesson-prose {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+.lesson-prose > * + * {
+  margin-top: 1.15em;
+}
+.lesson-prose h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 2.4rem;
+  letter-spacing: -0.01em;
+}
+.lesson-prose h3 {
+  font-size: 1.175rem;
+  font-weight: 650;
+  margin-top: 1.9rem;
+}
+.lesson-prose ul,
+.lesson-prose ol {
+  padding-left: 1.35rem;
+}
+.lesson-prose ul {
+  list-style: disc;
+}
+.lesson-prose ol {
+  list-style: decimal;
+}
+.lesson-prose li + li {
+  margin-top: 0.4rem;
+}
+.lesson-prose code {
+  font-family: ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--dk-surface-alt);
+  border: 1px solid var(--dk-border);
+  border-radius: 5px;
+  padding: 0.1em 0.35em;
+}
+.lesson-prose pre {
+  background: var(--dk-surface);
+  border: 1px solid var(--dk-border);
+  border-radius: 10px;
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+}
+.lesson-prose pre code {
+  background: none;
+  border: none;
+  padding: 0;
+}
+.lesson-prose blockquote {
+  border-left: 3px solid var(--dk-accent);
+  padding-left: 1rem;
+  color: var(--dk-text-muted);
+}
+.lesson-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.lesson-prose th,
+.lesson-prose td {
+  border: 1px solid var(--dk-border);
+  padding: 0.5rem 0.7rem;
+  text-align: left;
+}
+.lesson-prose th {
+  background: var(--dk-surface-alt);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
