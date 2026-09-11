@@ -27,8 +27,19 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /mobile\.smoke\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
+        ...(executablePath ? { launchOptions: { executablePath } } : {}),
+      },
+    },
+    {
+      // A separate project rather than a viewport tweak, so the phone-width
+      // checks run without doubling the desktop suite across every lesson.
+      name: 'mobile',
+      testMatch: /mobile\.smoke\.spec\.ts/,
+      use: {
+        ...devices['Pixel 7'],
         ...(executablePath ? { launchOptions: { executablePath } } : {}),
       },
     },

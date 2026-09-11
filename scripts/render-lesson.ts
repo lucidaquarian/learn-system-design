@@ -12,7 +12,7 @@
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { bundle } from '@remotion/bundler';
-import { renderMedia, selectComposition } from '@remotion/renderer';
+import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import { REMOTION_ENTRY, VIDEO_OUT_DIR, repoPath } from './lib/paths';
 import { changedSlugs, sharedVisualsChanged } from './lib/git';
 import { discoverCompositions } from './gen-compositions';
@@ -97,6 +97,21 @@ async function main(): Promise<number> {
             info(`  ${slug} ${percent}%`);
           }
         },
+      });
+
+      // A poster, so the lesson page shows the diagram rather than a black box
+      // before the learner presses play. 40% in lands past the title card, in a
+      // content scene, for every composition built on the standard shell.
+      await renderStill({
+        composition,
+        serveUrl,
+        output: join(VIDEO_OUT_DIR, `${slug}.jpg`),
+        frame: Math.floor(composition.durationInFrames * 0.4),
+        imageFormat: 'jpeg',
+        jpegQuality: 80,
+        inputProps: {},
+        chromiumOptions: { gl: 'swangle' },
+        ...(existsSync(CHROMIUM) ? { browserExecutable: CHROMIUM } : {}),
       });
 
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
