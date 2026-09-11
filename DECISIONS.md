@@ -170,3 +170,33 @@ every frame — which is why those files are frozen after Phase 2 and a change t
 them is a separate commit landed on its own. Second, the Phase 4 full render
 should be run with `REMOTION_CONCURRENCY` raised on a larger machine rather than
 treated as an interactive step.
+
+---
+
+### D-016 — The Appendix is expanded to 141 lessons after a curriculum audit
+
+Audited against
+[ashishps1/awesome-system-design-resources](https://github.com/ashishps1/awesome-system-design-resources).
+The audit found genuine holes: no API design anywhere, no availability
+arithmetic, no vertical-versus-horizontal scaling, no Bloom filters, no change
+data capture, no failure detection or distributed locking, no disaster recovery,
+no framework lesson before the capstones, and seven commonly asked designs with
+no home. 23 lessons added across two new modules (`m1a-api-design`,
+`m10-more-capstone-designs`).
+
+Done now rather than later on purpose: the Appendix drives scaffolding,
+`PROGRESS.md` and widget ownership, so a gap found before fan-out costs one
+commit and a gap found after costs a second pass over 141 lessons.
+
+The full reasoning, including what was deliberately left out and why, is in
+`CURRICULUM-REVIEW.md`. Phase 3 grows by roughly 20%; no new widgets are needed.
+
+Two supporting changes came with it. `AppendixLesson.covers` records what a
+lesson must cover, and `pnpm scaffold` writes it into the MDX as a checklist, so
+a fan-out worker inherits the scope rather than inferring it from a title.
+And `pnpm validate` now checks the Appendix and `modules.yaml` agree on module
+ids and ordering — they are separate files and had no reason to stay in sync.
+
+**Not verified:** the second supplied resource (a Medium article) and the article
+bodies behind the reference index (`algomaster.io`) are both blocked by this
+environment's egress policy. The audit is against the topic index only.

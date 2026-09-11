@@ -4,7 +4,7 @@
 > actual state of the content tree. **Do not edit by hand** — module workers write notes to
 > `progress/<module-id>.md` and this file folds them in.
 
-**1 of 118 lessons complete** · 1 started · 1 of 41 widgets implemented
+**1 of 141 lessons complete** · 1 started · 1 of 41 widgets implemented
 
 A lesson is checked only when every Definition-of-Done clause passes:
 script within word bounds, composition with valid narration timing, declared widgets embedded,
@@ -18,7 +18,7 @@ module reusing a widget must not reimplement it.
 
 | Widget | Owning module | State |
 | --- | --- | --- |
-| `AutoscalerSim` | m7-scaling-compute | stub |
+| `AutoscalerSim` | m0-foundations-of-scale | stub |
 | `BTreeVsLsm` | m2-storage-fundamentals | stub |
 | `BackpressureSim` | m4-async-systems | stub |
 | `CacheStampede` | m3-caching | stub |
@@ -28,7 +28,7 @@ module reusing a widget must not reimplement it.
 | `CircuitBreaker` | m6-reliability-and-ops | stub |
 | `ConsistentHashRing` | m2-storage-fundamentals | implemented |
 | `CostModeler` | s2-tradeoff-reasoning | stub |
-| `DeliveryGuarantees` | m4-async-systems | stub |
+| `DeliveryGuarantees` | m1a-api-design | stub |
 | `DesignDocAnnotator` | s5-strategy-and-communication | stub |
 | `DnsResolver` | m1-networking-and-delivery | stub |
 | `EstimationCalculator` | m0-foundations-of-scale | stub |
@@ -41,9 +41,9 @@ module reusing a widget must not reimplement it.
 | `LoadBalancerRouter` | m1-networking-and-delivery | stub |
 | `MigrationTimeline` | m2-storage-fundamentals | stub |
 | `MonolithVsServices` | m7-scaling-compute | stub |
-| `MultiRegionFailover` | m7-scaling-compute | stub |
+| `MultiRegionFailover` | m6-reliability-and-ops | stub |
 | `OAuthFlow` | m8-security-and-tenancy | stub |
-| `OutboxPattern` | m5-distributed-theory | stub |
+| `OutboxPattern` | m4-async-systems | stub |
 | `QueueVsStream` | m4-async-systems | stub |
 | `QuorumCalculator` | m5-distributed-theory | stub |
 | `RaftElection` | m5-distributed-theory | stub |
@@ -53,7 +53,7 @@ module reusing a widget must not reimplement it.
 | `RetryStorm` | m6-reliability-and-ops | stub |
 | `SagaOrchestrator` | m5-distributed-theory | stub |
 | `ShardRouter` | m2-storage-fundamentals | stub |
-| `SloBudget` | m6-reliability-and-ops | stub |
+| `SloBudget` | m0-foundations-of-scale | stub |
 | `TcpHandshake` | m1-networking-and-delivery | stub |
 | `TeamTopology` | s4-org-design | stub |
 | `TenancyModels` | m8-security-and-tenancy | stub |
@@ -62,7 +62,7 @@ module reusing a widget must not reimplement it.
 
 ## Lessons
 
-### b0-how-software-runs (0/5) · spawn order 0
+### b0-how-software-runs (0/6) · spawn order 0
 
 Tracks: `foundations` · default layer: `foundations`
 
@@ -71,6 +71,7 @@ Tracks: `foundations` · default layer: `foundations`
 - [ ] `processes-and-threads` — Processes, Threads, and Why Concurrency Is Hard — not started
 - [ ] `what-a-database-does` — What a Database Does — not started
 - [ ] `what-the-cloud-is` — What "the Cloud" Actually Means — not started
+- [ ] `networks-and-addresses` — How Machines Find Each Other — not started
 
 ### b1-reading-a-diagram (0/3) · spawn order 1
 
@@ -89,7 +90,7 @@ Tracks: `foundations` · default layer: `foundations`
 - [ ] `add-a-cache` — Adding a Cache and Watching It Help — not started
 - [ ] `watch-it-fall-over` — Load-Testing Until It Breaks — not started
 
-### m0-foundations-of-scale (0/4) · spawn order 3
+### m0-foundations-of-scale (0/7) · spawn order 3
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -97,20 +98,32 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `latency-numbers` — Latency Numbers Every Engineer Should Know [LatencyLadder] — not started
 - [ ] `back-of-envelope` — Back-of-Envelope Estimation [EstimationCalculator] — not started
 - [ ] `request-lifecycle` — The Life of a Request [RequestLifecycle] — not started
+- [ ] `availability-and-nines` — Availability, Nines, and What They Cost [SloBudget] — not started
+- [ ] `single-points-of-failure` — Finding the Single Point of Failure [RequestLifecycle] — not started
+- [ ] `vertical-vs-horizontal` — Scaling Up vs Scaling Out [AutoscalerSim] — not started
 
 ### m1-networking-and-delivery (0/7) · spawn order 4
 
 Tracks: `core`, `staff` · default layer: `core`
 
 - [ ] `dns` — DNS: How Names Become Addresses [DnsResolver] — not started
-- [ ] `tcp-and-tls` — TCP and TLS Handshakes [TcpHandshake] — not started
+- [ ] `tcp-and-tls` — TCP, UDP, and TLS Handshakes [TcpHandshake] — not started
 - [ ] `http-versions` — HTTP/1.1 vs 2 vs 3 [HttpVersionCompare] — not started
 - [ ] `load-balancers` — Load Balancers: L4 vs L7 [LoadBalancerRouter] — not started
 - [ ] `cdns` — CDNs and Edge Delivery [CdnMap] — not started
 - [ ] `api-gateways` — Reverse Proxies and API Gateways — not started
 - [ ] `websockets-and-streaming` — WebSockets, SSE, and Long Polling _(depth)_ — not started
 
-### m2-storage-fundamentals (1/7) · spawn order 5
+### m1a-api-design (0/4) · spawn order 5
+
+Tracks: `core`, `staff` · default layer: `core`
+
+- [ ] `api-styles` — REST, RPC, and GraphQL [HttpVersionCompare] — not started
+- [ ] `api-design-principles` — Designing an API That Survives Its Callers — not started
+- [ ] `pagination-and-filtering` — Pagination, Filtering, and Large Result Sets — not started
+- [ ] `webhooks-and-callbacks` — Webhooks and Outbound Integration [DeliveryGuarantees] — not started
+
+### m2-storage-fundamentals (1/8) · spawn order 6
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -121,8 +134,9 @@ Tracks: `core`, `staff` · default layer: `core`
 - [x] `consistent-hashing` — Consistent Hashing [ConsistentHashRing]
 - [ ] `transactions-and-isolation` — Transactions and Isolation Levels [IsolationLevelExplorer] — not started
 - [ ] `rebalancing-at-scale` — Rebalancing Shards Without Downtime _(depth)_ [ConsistentHashRing, MigrationTimeline] — not started
+- [ ] `bloom-filters` — Bloom Filters and Probabilistic Structures — not started
 
-### m3-caching (0/6) · spawn order 6
+### m3-caching (0/6) · spawn order 7
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -133,7 +147,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `cache-stampedes` — Stampedes, Thundering Herds, and Request Coalescing [CacheStampede] — not started
 - [ ] `cache-tiers` — Browser, CDN, App, and DB Cache Tiers _(depth)_ — not started
 
-### m4-async-systems (0/7) · spawn order 7
+### m4-async-systems (0/10) · spawn order 8
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -144,8 +158,11 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `dead-letter-queues` — Dead-Letter Queues and Poison Messages — not started
 - [ ] `backpressure` — Backpressure and Flow Control [BackpressureSim] — not started
 - [ ] `event-sourcing-and-cqrs` — Event Sourcing and CQRS _(depth)_ — not started
+- [ ] `change-data-capture` — Change Data Capture [OutboxPattern] — not started
+- [ ] `batch-vs-stream` — Batch and Stream Processing [QueueVsStream] — not started
+- [ ] `push-vs-pull` — Push, Pull, and Fan-out Strategies [QueueVsStream] — not started
 
-### m5-distributed-theory (0/8) · spawn order 8
+### m5-distributed-theory (0/10) · spawn order 9
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -157,8 +174,10 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `outbox-pattern` — The Transactional Outbox [OutboxPattern] — not started
 - [ ] `sagas` — Sagas and Distributed Transactions [SagaOrchestrator] — not started
 - [ ] `consistency-models` — Linearizability, Sequential, Causal, Eventual _(depth)_ — not started
+- [ ] `failure-detection` — Heartbeats, Gossip, and Knowing a Node Is Dead — not started
+- [ ] `distributed-locking` — Distributed Locks and Why They Are Hard — not started
 
-### m6-reliability-and-ops (0/7) · spawn order 9
+### m6-reliability-and-ops (0/8) · spawn order 10
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -169,8 +188,9 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `slos-and-error-budgets` — SLOs and Error Budgets [SloBudget] — not started
 - [ ] `graceful-degradation` — Graceful Degradation and Load Shedding — not started
 - [ ] `chaos-engineering` — Chaos Engineering in Practice _(depth)_ — not started
+- [ ] `disaster-recovery` — Backups, RPO, and RTO [MultiRegionFailover] — not started
 
-### m7-scaling-compute (0/7) · spawn order 10
+### m7-scaling-compute (0/7) · spawn order 11
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -182,7 +202,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `multi-region` — Multi-Region and Active-Active [MultiRegionFailover] — not started
 - [ ] `data-locality` — Data Locality and Cross-Region Consistency _(depth)_ — not started
 
-### m8-security-and-tenancy (0/5) · spawn order 11
+### m8-security-and-tenancy (0/5) · spawn order 12
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -192,10 +212,11 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `multi-tenancy` — Multi-Tenancy Isolation Models [TenancyModels] — not started
 - [ ] `data-residency` — Data Residency and Compliance Boundaries _(depth)_ — not started
 
-### m9-capstones (0/10) · spawn order 12
+### m9-capstones (0/11) · spawn order 13
 
 Tracks: `core`, `staff` · default layer: `core`
 
+- [ ] `answering-a-design-question` — A Framework for Any Design Question [EstimationCalculator] — not started
 - [ ] `design-url-shortener` — Design a URL Shortener — not started
 - [ ] `design-rate-limiter` — Design a Distributed Rate Limiter [RateLimiterCompare] — not started
 - [ ] `design-chat` — Design a Chat System — not started
@@ -207,7 +228,19 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `design-payments` — Design a Payment System [SagaOrchestrator] — not started
 - [ ] `design-file-store` — Design a Distributed File Store — not started
 
-### s1-designing-for-change (0/5) · spawn order 13
+### m10-more-capstone-designs (0/7) · spawn order 14
+
+Tracks: `core`, `staff` · default layer: `core`
+
+- [ ] `design-key-value-store` — Design a Distributed Key-Value Store [ConsistentHashRing, QuorumCalculator] — not started
+- [ ] `design-web-crawler` — Design a Web Crawler [BackpressureSim] — not started
+- [ ] `design-job-scheduler` — Design a Distributed Job Scheduler [QueueVsStream] — not started
+- [ ] `design-proximity-service` — Design a Proximity Service [ShardRouter] — not started
+- [ ] `design-collaborative-editor` — Design a Collaborative Editor [VectorClocks] — not started
+- [ ] `design-ticket-booking` — Design a Ticket Booking System [IsolationLevelExplorer] — not started
+- [ ] `design-metrics-platform` — Design a Metrics and Analytics Platform [TraceViewer] — not started
+
+### s1-designing-for-change (0/5) · spawn order 15
 
 Tracks: `staff` · default layer: `depth`
 
@@ -217,7 +250,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `deprecation` — Deprecating Systems Without Breaking Users — not started
 - [ ] `zero-downtime-migrations` — Zero-Downtime Data Migrations [MigrationTimeline] — not started
 
-### s2-tradeoff-reasoning (0/5) · spawn order 14
+### s2-tradeoff-reasoning (0/5) · spawn order 16
 
 Tracks: `staff` · default layer: `depth`
 
@@ -227,7 +260,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `when-not-to-scale` — When Not to Scale — not started
 - [ ] `technical-debt-portfolio` — Managing Technical Debt as a Portfolio — not started
 
-### s3-failure-analysis (0/5) · spawn order 15
+### s3-failure-analysis (0/5) · spawn order 17
 
 Tracks: `staff` · default layer: `depth`
 
@@ -237,7 +270,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `config-change-outages` — When Config Changes Take Down Production [IncidentReplay] — not started
 - [ ] `writing-postmortems` — Writing Blameless Postmortems — not started
 
-### s4-org-design (0/5) · spawn order 16
+### s4-org-design (0/5) · spawn order 18
 
 Tracks: `staff` · default layer: `depth`
 
@@ -247,7 +280,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `ownership-models` — Ownership, On-Call, and Escalation — not started
 - [ ] `scaling-the-org` — Scaling Engineering Orgs Alongside Systems — not started
 
-### s5-strategy-and-communication (0/5) · spawn order 17
+### s5-strategy-and-communication (0/5) · spawn order 19
 
 Tracks: `staff` · default layer: `depth`
 
@@ -257,7 +290,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `presenting-to-non-engineers` — Presenting Designs to Non-Engineers — not started
 - [ ] `roadmap-sequencing` — Sequencing a Technical Roadmap — not started
 
-### s6-staff-interview-craft (0/5) · spawn order 18
+### s6-staff-interview-craft (0/5) · spawn order 20
 
 Tracks: `staff` · default layer: `depth`
 
@@ -267,7 +300,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `system-you-led` — Telling the "System You Led" Story — not started
 - [ ] `manager-design-interview` — The Engineering Manager Design Interview — not started
 
-### s7-senior-capstones (0/8) · spawn order 19
+### s7-senior-capstones (0/8) · spawn order 21
 
 Tracks: `staff` · default layer: `depth`
 
