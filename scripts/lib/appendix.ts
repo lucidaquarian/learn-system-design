@@ -1,4 +1,5 @@
 import type { Layer, Track, WidgetId } from '@course/content-schema';
+import { SCOPE } from './scope';
 
 export interface AppendixLesson {
   slug: string;
@@ -6,14 +7,6 @@ export interface AppendixLesson {
   widgets: WidgetId[];
   /** Overrides the module default, for lessons the Appendix marks (depth). */
   layer?: Layer;
-  /**
-   * Points the lesson must cover. `pnpm scaffold` writes these into the MDX as
-   * a checklist so a fan-out worker inherits the scope rather than guessing it.
-   *
-   * Populated where scope was found to be ambiguous or where coverage was
-   * missing entirely — see CURRICULUM-REVIEW.md. Not every lesson needs one.
-   */
-  covers?: string[];
 }
 
 export interface AppendixModule {
@@ -58,12 +51,6 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'networks-and-addresses',
         title: 'How Machines Find Each Other',
         widgets: [],
-        covers: [
-          'IP addresses and ports: what a machine is addressed by',
-          'The layers, in plain language: link, network, transport, application',
-          'Why a request needs both an address and a port',
-          'Public vs private addresses, and what NAT does',
-        ],
       },
     ],
   },
@@ -108,11 +95,6 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'thinking-in-scale',
         title: 'Thinking in Orders of Magnitude',
         widgets: [],
-        covers: [
-          'Latency, throughput and bandwidth are three different things',
-          'Reasoning in powers of ten rather than exact figures',
-          'Which order of magnitude changes a design and which does not',
-        ],
       },
       {
         slug: 'latency-numbers',
@@ -129,34 +111,16 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'availability-and-nines',
         title: 'Availability, Nines, and What They Cost',
         widgets: ['SloBudget'],
-        covers: [
-          'Nines as minutes of downtime per year, with the arithmetic',
-          'Availability of components in series versus in parallel',
-          'Why each extra nine costs disproportionately more',
-          'Availability is not reliability and neither is durability',
-        ],
       },
       {
         slug: 'single-points-of-failure',
         title: 'Finding the Single Point of Failure',
         widgets: ['RequestLifecycle'],
-        covers: [
-          'Reading a diagram for the component with no redundancy',
-          'The SPOFs that are not boxes: a shared config store, a DNS record, one on-call engineer',
-          'Redundancy that is not redundancy, such as replicas in one rack',
-          'Where removing a SPOF is not worth the cost',
-        ],
       },
       {
         slug: 'vertical-vs-horizontal',
         title: 'Scaling Up vs Scaling Out',
         widgets: ['AutoscalerSim'],
-        covers: [
-          'What a bigger machine buys and where the ceiling is',
-          'What horizontal scaling demands in return: statelessness, partitioning, coordination',
-          'Cost curves of each, including the cost of the complexity',
-          'Why scaling up first is often the right answer',
-        ],
       },
     ],
   },
@@ -171,12 +135,6 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'tcp-and-tls',
         title: 'TCP, UDP, and TLS Handshakes',
         widgets: ['TcpHandshake'],
-        covers: [
-          'The TCP handshake and what it costs in round trips',
-          'TLS on top of it, and what session resumption saves',
-          'UDP: what you give up and what you get back',
-          'Which of the two each of HTTP/1.1, HTTP/2 and HTTP/3 sits on',
-        ],
       },
       { slug: 'http-versions', title: 'HTTP/1.1 vs 2 vs 3', widgets: ['HttpVersionCompare'] },
       {
@@ -204,46 +162,21 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'api-styles',
         title: 'REST, RPC, and GraphQL',
         widgets: ['HttpVersionCompare'],
-        covers: [
-          'Resources and verbs versus procedures versus a query language',
-          'What gRPC buys over JSON over HTTP, and what it costs',
-          'GraphQL: the N+1 problem it solves for clients and the one it creates for servers',
-          'Choosing by caller: public API, internal service call, mobile client',
-        ],
       },
       {
         slug: 'api-design-principles',
         title: 'Designing an API That Survives Its Callers',
         widgets: [],
-        covers: [
-          'Naming, resource modelling, and consistent error shapes',
-          'Status codes that mean something, and what to put in the body when it fails',
-          'Making writes safe to retry, and where the idempotency key lives',
-          'Designing for the caller you cannot deploy alongside',
-        ],
       },
       {
         slug: 'pagination-and-filtering',
         title: 'Pagination, Filtering, and Large Result Sets',
         widgets: [],
-        covers: [
-          'Offset pagination and why page 5,000 is slow',
-          'Cursor and keyset pagination, and what the cursor must encode',
-          'Stable ordering when the underlying set is changing beneath the reader',
-          'Bounding a query so one caller cannot ask for everything',
-        ],
       },
       {
         slug: 'webhooks-and-callbacks',
         title: 'Webhooks and Outbound Integration',
         widgets: ['DeliveryGuarantees'],
-        covers: [
-          'Pushing to a receiver you do not control, and what that changes',
-          'Retries, backoff, and why receivers must be idempotent',
-          'Signing payloads so a receiver can verify the sender',
-          'Ordering is not guaranteed; give the receiver a sequence number or a timestamp',
-          'When to hand out a polling API instead',
-        ],
       },
     ],
   },
@@ -281,13 +214,6 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'bloom-filters',
         title: 'Bloom Filters and Probabilistic Structures',
         widgets: [],
-        covers: [
-          'How a Bloom filter trades memory for a bounded false-positive rate',
-          'No false negatives, and why that asymmetry is what makes it useful',
-          'Where they sit in real systems: LSM-tree reads, cache admission, crawler dedup',
-          'Sizing one, and what happens when it fills up',
-          'A one-line mention of counting Bloom filters and HyperLogLog as neighbours',
-        ],
       },
     ],
   },
@@ -356,34 +282,16 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'change-data-capture',
         title: 'Change Data Capture',
         widgets: ['OutboxPattern'],
-        covers: [
-          'Reading the database log instead of asking the application to publish',
-          'Log-based CDC versus polling a changed-at column, and what each misses',
-          'How it relates to the transactional outbox: same problem, different place to solve it',
-          'Schema changes, backfills, and ordering guarantees across tables',
-        ],
       },
       {
         slug: 'batch-vs-stream',
         title: 'Batch and Stream Processing',
         widgets: ['QueueVsStream'],
-        covers: [
-          'The same computation expressed over a window versus over a bounded set',
-          'Event time versus processing time, and what late data does to a result',
-          'Watermarks and windowing, at a level that survives the interview',
-          'When a nightly batch job is the correct answer',
-        ],
       },
       {
         slug: 'push-vs-pull',
         title: 'Push, Pull, and Fan-out Strategies',
         widgets: ['QueueVsStream'],
-        covers: [
-          'Fan-out on write versus fan-out on read, with the cost of each',
-          'The celebrity problem, and the hybrid that real feeds use',
-          'Where polling beats a push channel',
-          'Backfilling a pushed view after an outage',
-        ],
       },
     ],
   },
@@ -418,24 +326,11 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'failure-detection',
         title: 'Heartbeats, Gossip, and Knowing a Node Is Dead',
         widgets: [],
-        covers: [
-          'Why you cannot distinguish a dead node from a slow one',
-          'Heartbeats and timeouts, and what the timeout value costs either way',
-          'Phi-accrual detectors: suspicion as a number rather than a boolean',
-          'Gossip as an alternative to a central monitor, and how membership converges',
-        ],
       },
       {
         slug: 'distributed-locking',
         title: 'Distributed Locks and Why They Are Hard',
         widgets: [],
-        covers: [
-          'What a lock means when the holder can pause mid-critical-section',
-          'Lease expiry plus a fencing token, and why the token is the part that matters',
-          'Lock services built on a consensus store (ZooKeeper, etcd) versus on a single cache node',
-          'The Redlock debate, stated fairly from both sides',
-          'Designs that avoid needing the lock at all',
-        ],
       },
     ],
   },
@@ -473,13 +368,6 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'disaster-recovery',
         title: 'Backups, RPO, and RTO',
         widgets: ['MultiRegionFailover'],
-        covers: [
-          'RPO and RTO as the two numbers that define the requirement',
-          'Backup, replica and snapshot are three different things',
-          'A backup you have never restored is not a backup',
-          'Cost ladder: cold standby, warm standby, active-active',
-          'What a region loss actually looks like, including DNS and certificate dependencies',
-        ],
       },
     ],
   },
@@ -543,13 +431,6 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'answering-a-design-question',
         title: 'A Framework for Any Design Question',
         widgets: ['EstimationCalculator'],
-        covers: [
-          'The order: requirements, estimation, high-level design, deep dives, bottlenecks, evolution',
-          'Functional versus non-functional requirements, and getting numbers out of the interviewer',
-          'How much time to spend in each phase, and the signal that you are stuck in one',
-          'Saying what you are not designing, and why that earns credit rather than losing it',
-          'How to disagree with the interviewer without derailing the round',
-        ],
       },
       { slug: 'design-url-shortener', title: 'Design a URL Shortener', widgets: [] },
       {
@@ -577,79 +458,36 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'design-key-value-store',
         title: 'Design a Distributed Key-Value Store',
         widgets: ['ConsistentHashRing', 'QuorumCalculator'],
-        covers: [
-          'Partitioning with a hash ring, replication to the next N distinct nodes',
-          'Tunable consistency: R, W and N, and which combinations are useful',
-          'Conflict resolution: last-write-wins versus vector clocks',
-          'Anti-entropy, hinted handoff, and read repair',
-        ],
       },
       {
         slug: 'design-web-crawler',
         title: 'Design a Web Crawler',
         widgets: ['BackpressureSim'],
-        covers: [
-          'The frontier: prioritisation, politeness, and per-host rate limits',
-          'Deduplicating URLs and content at a scale where a set will not fit in memory',
-          'Trap detection: infinite calendars, session ids in URLs, redirect loops',
-          'Recrawl scheduling driven by observed change rate',
-        ],
       },
       {
         slug: 'design-job-scheduler',
         title: 'Design a Distributed Job Scheduler',
         widgets: ['QueueVsStream'],
-        covers: [
-          'One-off, recurring, and delayed jobs, and why delay is the hard one',
-          'Exactly-once execution is not available; at-least-once plus idempotency is',
-          'Leader election for the scheduler, and what happens during a failover',
-          'Backlog, starvation, and fairness across tenants',
-        ],
       },
       {
         slug: 'design-proximity-service',
         title: 'Design a Proximity Service',
         widgets: ['ShardRouter'],
-        covers: [
-          'Why a two-column index on latitude and longitude does not answer "near me"',
-          'Geohash, quadtree and S2: what each does to the query',
-          'Boundary cases at cell edges, and searching neighbouring cells',
-          'Dense cities versus empty regions, and the skew that creates',
-        ],
       },
       {
         slug: 'design-collaborative-editor',
         title: 'Design a Collaborative Editor',
         widgets: ['VectorClocks'],
-        covers: [
-          'Two people editing the same character: the problem stated precisely',
-          'Operational transformation versus CRDTs, and the trade each makes',
-          'Presence, cursors, and why they need different guarantees from the document',
-          'Offline editing and what reconciliation looks like on reconnect',
-        ],
       },
       {
         slug: 'design-ticket-booking',
         title: 'Design a Ticket Booking System',
         widgets: ['IsolationLevelExplorer'],
-        covers: [
-          'The double-booking problem, and why optimistic and pessimistic locking differ here',
-          'Holding a seat during checkout: reservation with expiry',
-          'The flash sale: a hundred thousand people for a thousand seats',
-          'Payment failure after reservation, and releasing inventory safely',
-        ],
       },
       {
         slug: 'design-metrics-platform',
         title: 'Design a Metrics and Analytics Platform',
         widgets: ['TraceViewer'],
-        covers: [
-          'Ingest volume, and why you cannot store every raw point forever',
-          'Pre-aggregation, rollups, and downsampling by age',
-          'Time-series storage: why a general-purpose table struggles',
-          'Cardinality explosions from unbounded label values',
-          'Querying across a window that spans raw and rolled-up data',
-        ],
       },
     ],
   },
@@ -846,6 +684,13 @@ export function widgetOwnership(): Map<WidgetId, string> {
   }
   return owners;
 }
+
+/** The scope contract for a lesson, or an empty list if none is recorded. */
+export const coversFor = (slug: string): readonly string[] => SCOPE[slug] ?? [];
+
+/** Planned slugs that still have no scope contract. */
+export const lessonsWithoutScope = (): string[] =>
+  APPENDIX.flatMap((m) => m.lessons.map((l) => l.slug)).filter((slug) => !SCOPE[slug]);
 
 export const layerFor = (module: AppendixModule, lesson: AppendixLesson): Layer =>
   lesson.layer ?? module.layer;

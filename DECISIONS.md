@@ -256,3 +256,26 @@ not the other.
 At about 60 KB each, posters for all 141 lessons are roughly 9 MB. They stay
 build artifacts under the same rule as the MP4s (D-007); the reference lesson's
 is committed so the page can be reviewed without a render.
+
+---
+
+### D-021 — Scope contracts for all 141 lessons, in one file
+
+Every lesson now carries a list of points it must cover: 675 of them, in
+`scripts/lib/scope.ts`. `pnpm scaffold <slug>` writes a lesson's list into its
+MDX as a checklist, so a fan-out worker inherits the intended scope instead of
+inferring it from a title. With 141 lessons written by different workers, the
+title was never going to be enough — "Replication" could reasonably mean four
+different lessons.
+
+They live in their own file rather than inline in the Appendix so that file
+stays a readable plan (slug, title, widgets) instead of seven hundred lines of
+bullets. `pnpm validate` checks both directions: a planned lesson with no
+contract fails, and a contract for an unplanned slug fails, so neither a typo
+nor an omission can leave a lesson without scope.
+
+They are a floor, not a ceiling. A lesson must cover every point and may cover
+more; the checklist is deleted from the MDX once it does.
+
+`consistent-hashing` got one retroactively, derived from what the lesson already
+covers, so the reference lesson is held to the same contract as the rest.

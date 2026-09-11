@@ -17,7 +17,7 @@ import matter from 'gray-matter';
 import { lessonFrontmatterSchema, type LessonFrontmatter } from '@course/content-schema';
 import { EXERCISES_DIR, LESSONS_DIR, QUIZZES_DIR, COMPOSITIONS_DIR, repoPath } from './lib/paths';
 import { Report, info, step } from './lib/report';
-import { APPENDIX, layerFor, type AppendixLesson } from './lib/appendix';
+import { APPENDIX, coversFor, layerFor, type AppendixLesson } from './lib/appendix';
 
 interface Flags {
   [key: string]: string | undefined;
@@ -110,7 +110,7 @@ const pascal = (slug: string): string => {
   return c.charAt(0).toUpperCase() + c.slice(1);
 };
 
-function mdxTemplate(fm: LessonFrontmatter, covers: string[] = []): string {
+function mdxTemplate(fm: LessonFrontmatter, covers: readonly string[] = []): string {
   const imports = fm.widgets.length
     ? `\nimport { ${fm.widgets.join(', ')} } from '@course/diagram-kit';\n`
     : '';
@@ -294,7 +294,7 @@ function main(): number {
   };
 
   mkdirSync(LESSONS_DIR, { recursive: true });
-  write(mdxPath, mdxTemplate(fm, fromAppendix(slug)?.lesson.covers ?? []));
+  write(mdxPath, mdxTemplate(fm, coversFor(slug)));
   write(join(QUIZZES_DIR, fm.quiz), quizTemplate(slug));
   if (fm.exercise) write(join(EXERCISES_DIR, fm.exercise), exerciseTemplate(fm));
   write(join(COMPOSITIONS_DIR, fm.video, 'narration.ts'), narrationTemplate(fm));
