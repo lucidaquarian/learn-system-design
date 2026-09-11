@@ -279,3 +279,35 @@ more; the checklist is deleted from the MDX once it does.
 
 `consistent-hashing` got one retroactively, derived from what the lesson already
 covers, so the reference lesson is held to the same contract as the rest.
+
+---
+
+### D-022 — Fan-out needs the worktrees the brief specified; one checkout does not work
+
+The brief gives each Phase 3 module worker its own git worktree. I collapsed
+them into a single checkout, reasoning that the conflict-avoidance already built
+(per-slug files, per-module glossary fragments, a generated `PROGRESS.md`) made
+worktrees unnecessary. Running the first wave showed that reasoning was
+incomplete, in two ways that only appear once workers are actually concurrent.
+
+**The gate is repo-wide.** `pnpm run ci` validates the whole content tree, so one
+worker's half-written lesson blocks every push — including of finished,
+unrelated work. During this wave a completed scope backfill sat unpushable
+because another module's scaffolds were sitting at 107 words against a 700-word
+floor. The gate was right to refuse; the problem is that three workers share one
+tree for it to judge.
+
+**`registry.generated.ts` has no correct mid-wave value.** It is derived from the
+compositions directory, and during a wave that directory holds a mix of finished
+and scaffolded work. Committing all of it produces a file importing directories
+that are not committed, so the commit does not build. Committing only the
+finished subset is "stale" by `registryIsCurrent()`, because the check compares
+against the filesystem. There is no third option while the tree is shared, so
+the file is deliberately left uncommitted until a wave completes.
+
+Neither problem exists with a worktree per worker: each tree contains only that
+module's work, so its gate and its registry are both internally consistent, and
+merging is what serialises them. Later waves use
+`git worktree add ../course-<module-id> -b feature/<module-id>` as the brief
+says. The lesson is narrower than "follow the brief" — it is that the isolation
+was doing work I had attributed to the file layout.
