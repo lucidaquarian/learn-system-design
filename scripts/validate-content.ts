@@ -36,6 +36,25 @@ function main(): number {
   try {
     const modules = loadModules();
     moduleIds = new Set(modules.map((m) => m.id));
+
+    // modules.yaml is what the app renders; the Appendix is what the build
+    // plans. They are separate files and would otherwise drift silently.
+    const plannedModules = new Set(APPENDIX.map((m) => m.id));
+    for (const id of plannedModules) {
+      if (!moduleIds.has(id)) report.error(`Appendix module "${id}" is missing from modules.yaml`);
+    }
+    for (const id of moduleIds) {
+      if (!plannedModules.has(id))
+        report.error(`modules.yaml has "${id}", which the Appendix does not plan`);
+    }
+    for (const module of APPENDIX) {
+      const declared = modules.find((m) => m.id === module.id);
+      if (declared && declared.order !== module.order) {
+        report.error(
+          `module "${module.id}" is order ${declared.order} in modules.yaml but ${module.order} in the Appendix`,
+        );
+      }
+    }
     info(`${modules.length} modules`);
   } catch (error) {
     report.error((error as Error).message);

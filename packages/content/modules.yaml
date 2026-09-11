@@ -25,78 +25,88 @@
   order: 4
   track_default: core
   description: How bytes get from a user to your server and back — DNS, TCP and TLS, HTTP versions, load balancers, CDNs, and gateways.
+- id: m1a-api-design
+  title: API Design
+  order: 5
+  track_default: core
+  description: The contract other teams build against - REST, RPC and GraphQL, designing for callers you cannot deploy alongside, pagination, and webhooks.
 - id: m2-storage-fundamentals
   title: Storage Fundamentals
-  order: 5
+  order: 6
   track_default: core
   description: Database families, index structures, replication, sharding, consistent hashing, and the isolation levels behind transactions.
 - id: m3-caching
   title: Caching
-  order: 6
+  order: 7
   track_default: core
   description: Why caching works, the write strategies, eviction policies, the invalidation problem, and the stampedes that follow a cold cache.
 - id: m4-async-systems
   title: Asynchronous Systems
-  order: 7
+  order: 8
   track_default: core
   description: Queues and streams, Kafka's partition model, delivery guarantees, idempotency, dead letters, and backpressure.
 - id: m5-distributed-theory
   title: Distributed Systems Theory
-  order: 8
+  order: 9
   track_default: core
   description: CAP and PACELC, Raft consensus, logical clocks, quorums, leases, the outbox pattern, and sagas — theory with the practice attached.
 - id: m6-reliability-and-ops
   title: Reliability and Operations
-  order: 9
+  order: 10
   track_default: core
   description: Rate limiting, circuit breakers, retry policy, observability, SLOs and error budgets, and degrading gracefully under load.
 - id: m7-scaling-compute
   title: Scaling Compute
-  order: 10
+  order: 11
   track_default: core
   description: Stateless services, autoscaling, service granularity, discovery and mesh, serverless trade-offs, and multi-region topologies.
 - id: m8-security-and-tenancy
   title: Security and Tenancy
-  order: 11
+  order: 12
   track_default: core
   description: Authentication versus authorization, OAuth and OIDC flows, secret management, and how multi-tenant systems keep tenants apart.
 - id: m9-capstones
   title: Capstone Designs
-  order: 12
+  order: 13
   track_default: core
-  description: Ten full interview-scale designs worked end to end, from requirements and estimation through deep dives and evolution.
+  description: The framework for answering any design question, then ten interview-scale designs worked end to end from requirements through evolution.
+- id: m10-more-capstone-designs
+  title: More Capstone Designs
+  order: 14
+  track_default: core
+  description: Seven further interview-scale designs - a key-value store, a crawler, a job scheduler, proximity search, collaborative editing, ticket booking, and a metrics platform.
 - id: s1-designing-for-change
   title: Designing for Change
-  order: 13
+  order: 15
   track_default: staff
   description: Migrating live systems — strangler fig, dual writes and backfills, versioning, deprecation, and zero-downtime data moves.
 - id: s2-tradeoff-reasoning
   title: Trade-off Reasoning
-  order: 14
+  order: 16
   track_default: staff
   description: Cost modelling, build versus buy, treating consistency as a business decision, when not to scale, and debt as a portfolio.
 - id: s3-failure-analysis
   title: Failure Analysis
-  order: 15
+  order: 17
   track_default: staff
   description: How real outages unfold — cascading failure, retry storms, thundering herds, config-change incidents — and how to write them up.
 - id: s4-org-design
   title: Organisational Design
-  order: 16
+  order: 18
   track_default: staff
   description: Conway's law in practice, aligning service and team boundaries, platform teams, ownership models, and scaling an org.
 - id: s5-strategy-and-communication
   title: Strategy and Communication
-  order: 17
+  order: 19
   track_default: staff
   description: Design docs that get approved, running RFC reviews, driving alignment, presenting to non-engineers, and sequencing a roadmap.
 - id: s6-staff-interview-craft
   title: Staff Interview Craft
-  order: 18
+  order: 20
   track_default: staff
   description: What changes in the design round at staff level — ambiguity, pushing back on requirements, the system-you-led story, EM rounds.
 - id: s7-senior-capstones
   title: Senior Capstones
-  order: 19
+  order: 21
   track_default: staff
   description: Eight constrained designs with an explicit team ownership map, from a zero-downtime monolith split to a platform for fifty teams.

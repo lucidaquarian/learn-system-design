@@ -6,6 +6,14 @@ export interface AppendixLesson {
   widgets: WidgetId[];
   /** Overrides the module default, for lessons the Appendix marks (depth). */
   layer?: Layer;
+  /**
+   * Points the lesson must cover. `pnpm scaffold` writes these into the MDX as
+   * a checklist so a fan-out worker inherits the scope rather than guessing it.
+   *
+   * Populated where scope was found to be ambiguous or where coverage was
+   * missing entirely — see CURRICULUM-REVIEW.md. Not every lesson needs one.
+   */
+  covers?: string[];
 }
 
 export interface AppendixModule {
@@ -46,6 +54,17 @@ export const APPENDIX: AppendixModule[] = [
       },
       { slug: 'what-a-database-does', title: 'What a Database Does', widgets: [] },
       { slug: 'what-the-cloud-is', title: 'What "the Cloud" Actually Means', widgets: [] },
+      {
+        slug: 'networks-and-addresses',
+        title: 'How Machines Find Each Other',
+        widgets: [],
+        covers: [
+          'IP addresses and ports: what a machine is addressed by',
+          'The layers, in plain language: link, network, transport, application',
+          'Why a request needs both an address and a port',
+          'Public vs private addresses, and what NAT does',
+        ],
+      },
     ],
   },
   {
@@ -85,7 +104,16 @@ export const APPENDIX: AppendixModule[] = [
     tracks: ['core', 'staff'],
     order: 3,
     lessons: [
-      { slug: 'thinking-in-scale', title: 'Thinking in Orders of Magnitude', widgets: [] },
+      {
+        slug: 'thinking-in-scale',
+        title: 'Thinking in Orders of Magnitude',
+        widgets: [],
+        covers: [
+          'Latency, throughput and bandwidth are three different things',
+          'Reasoning in powers of ten rather than exact figures',
+          'Which order of magnitude changes a design and which does not',
+        ],
+      },
       {
         slug: 'latency-numbers',
         title: 'Latency Numbers Every Engineer Should Know',
@@ -97,6 +125,39 @@ export const APPENDIX: AppendixModule[] = [
         widgets: ['EstimationCalculator'],
       },
       { slug: 'request-lifecycle', title: 'The Life of a Request', widgets: ['RequestLifecycle'] },
+      {
+        slug: 'availability-and-nines',
+        title: 'Availability, Nines, and What They Cost',
+        widgets: ['SloBudget'],
+        covers: [
+          'Nines as minutes of downtime per year, with the arithmetic',
+          'Availability of components in series versus in parallel',
+          'Why each extra nine costs disproportionately more',
+          'Availability is not reliability and neither is durability',
+        ],
+      },
+      {
+        slug: 'single-points-of-failure',
+        title: 'Finding the Single Point of Failure',
+        widgets: ['RequestLifecycle'],
+        covers: [
+          'Reading a diagram for the component with no redundancy',
+          'The SPOFs that are not boxes: a shared config store, a DNS record, one on-call engineer',
+          'Redundancy that is not redundancy, such as replicas in one rack',
+          'Where removing a SPOF is not worth the cost',
+        ],
+      },
+      {
+        slug: 'vertical-vs-horizontal',
+        title: 'Scaling Up vs Scaling Out',
+        widgets: ['AutoscalerSim'],
+        covers: [
+          'What a bigger machine buys and where the ceiling is',
+          'What horizontal scaling demands in return: statelessness, partitioning, coordination',
+          'Cost curves of each, including the cost of the complexity',
+          'Why scaling up first is often the right answer',
+        ],
+      },
     ],
   },
   {
@@ -106,7 +167,17 @@ export const APPENDIX: AppendixModule[] = [
     order: 4,
     lessons: [
       { slug: 'dns', title: 'DNS: How Names Become Addresses', widgets: ['DnsResolver'] },
-      { slug: 'tcp-and-tls', title: 'TCP and TLS Handshakes', widgets: ['TcpHandshake'] },
+      {
+        slug: 'tcp-and-tls',
+        title: 'TCP, UDP, and TLS Handshakes',
+        widgets: ['TcpHandshake'],
+        covers: [
+          'The TCP handshake and what it costs in round trips',
+          'TLS on top of it, and what session resumption saves',
+          'UDP: what you give up and what you get back',
+          'Which of the two each of HTTP/1.1, HTTP/2 and HTTP/3 sits on',
+        ],
+      },
       { slug: 'http-versions', title: 'HTTP/1.1 vs 2 vs 3', widgets: ['HttpVersionCompare'] },
       {
         slug: 'load-balancers',
@@ -124,10 +195,63 @@ export const APPENDIX: AppendixModule[] = [
     ],
   },
   {
-    id: 'm2-storage-fundamentals',
+    id: 'm1a-api-design',
     layer: 'core',
     tracks: ['core', 'staff'],
     order: 5,
+    lessons: [
+      {
+        slug: 'api-styles',
+        title: 'REST, RPC, and GraphQL',
+        widgets: ['HttpVersionCompare'],
+        covers: [
+          'Resources and verbs versus procedures versus a query language',
+          'What gRPC buys over JSON over HTTP, and what it costs',
+          'GraphQL: the N+1 problem it solves for clients and the one it creates for servers',
+          'Choosing by caller: public API, internal service call, mobile client',
+        ],
+      },
+      {
+        slug: 'api-design-principles',
+        title: 'Designing an API That Survives Its Callers',
+        widgets: [],
+        covers: [
+          'Naming, resource modelling, and consistent error shapes',
+          'Status codes that mean something, and what to put in the body when it fails',
+          'Making writes safe to retry, and where the idempotency key lives',
+          'Designing for the caller you cannot deploy alongside',
+        ],
+      },
+      {
+        slug: 'pagination-and-filtering',
+        title: 'Pagination, Filtering, and Large Result Sets',
+        widgets: [],
+        covers: [
+          'Offset pagination and why page 5,000 is slow',
+          'Cursor and keyset pagination, and what the cursor must encode',
+          'Stable ordering when the underlying set is changing beneath the reader',
+          'Bounding a query so one caller cannot ask for everything',
+        ],
+      },
+      {
+        slug: 'webhooks-and-callbacks',
+        title: 'Webhooks and Outbound Integration',
+        widgets: ['DeliveryGuarantees'],
+        covers: [
+          'Pushing to a receiver you do not control, and what that changes',
+          'Retries, backoff, and why receivers must be idempotent',
+          'Signing payloads so a receiver can verify the sender',
+          'Ordering is not guaranteed; give the receiver a sequence number or a timestamp',
+          'When to hand out a polling API instead',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'm2-storage-fundamentals',
+    layer: 'core',
+    tracks: ['core', 'staff'],
+    order: 6,
     lessons: [
       {
         slug: 'database-families',
@@ -153,13 +277,25 @@ export const APPENDIX: AppendixModule[] = [
         widgets: ['ConsistentHashRing', 'MigrationTimeline'],
         layer: 'depth',
       },
+      {
+        slug: 'bloom-filters',
+        title: 'Bloom Filters and Probabilistic Structures',
+        widgets: [],
+        covers: [
+          'How a Bloom filter trades memory for a bounded false-positive rate',
+          'No false negatives, and why that asymmetry is what makes it useful',
+          'Where they sit in real systems: LSM-tree reads, cache admission, crawler dedup',
+          'Sizing one, and what happens when it fills up',
+          'A one-line mention of counting Bloom filters and HyperLogLog as neighbours',
+        ],
+      },
     ],
   },
   {
     id: 'm3-caching',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 6,
+    order: 7,
     lessons: [
       { slug: 'why-cache', title: 'Why Caching Works', widgets: [] },
       {
@@ -186,7 +322,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 'm4-async-systems',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 7,
+    order: 8,
     lessons: [
       {
         slug: 'queues-vs-streams',
@@ -216,13 +352,46 @@ export const APPENDIX: AppendixModule[] = [
         widgets: [],
         layer: 'depth',
       },
+      {
+        slug: 'change-data-capture',
+        title: 'Change Data Capture',
+        widgets: ['OutboxPattern'],
+        covers: [
+          'Reading the database log instead of asking the application to publish',
+          'Log-based CDC versus polling a changed-at column, and what each misses',
+          'How it relates to the transactional outbox: same problem, different place to solve it',
+          'Schema changes, backfills, and ordering guarantees across tables',
+        ],
+      },
+      {
+        slug: 'batch-vs-stream',
+        title: 'Batch and Stream Processing',
+        widgets: ['QueueVsStream'],
+        covers: [
+          'The same computation expressed over a window versus over a bounded set',
+          'Event time versus processing time, and what late data does to a result',
+          'Watermarks and windowing, at a level that survives the interview',
+          'When a nightly batch job is the correct answer',
+        ],
+      },
+      {
+        slug: 'push-vs-pull',
+        title: 'Push, Pull, and Fan-out Strategies',
+        widgets: ['QueueVsStream'],
+        covers: [
+          'Fan-out on write versus fan-out on read, with the cost of each',
+          'The celebrity problem, and the hybrid that real feeds use',
+          'Where polling beats a push channel',
+          'Backfilling a pushed view after an outage',
+        ],
+      },
     ],
   },
   {
     id: 'm5-distributed-theory',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 8,
+    order: 9,
     lessons: [
       { slug: 'cap-and-pacelc', title: 'CAP and PACELC', widgets: ['CapTriangle'] },
       { slug: 'consensus-raft', title: 'Consensus: Raft Step by Step', widgets: ['RaftElection'] },
@@ -245,13 +414,36 @@ export const APPENDIX: AppendixModule[] = [
         widgets: [],
         layer: 'depth',
       },
+      {
+        slug: 'failure-detection',
+        title: 'Heartbeats, Gossip, and Knowing a Node Is Dead',
+        widgets: [],
+        covers: [
+          'Why you cannot distinguish a dead node from a slow one',
+          'Heartbeats and timeouts, and what the timeout value costs either way',
+          'Phi-accrual detectors: suspicion as a number rather than a boolean',
+          'Gossip as an alternative to a central monitor, and how membership converges',
+        ],
+      },
+      {
+        slug: 'distributed-locking',
+        title: 'Distributed Locks and Why They Are Hard',
+        widgets: [],
+        covers: [
+          'What a lock means when the holder can pause mid-critical-section',
+          'Lease expiry plus a fencing token, and why the token is the part that matters',
+          'Lock services built on a consensus store (ZooKeeper, etcd) versus on a single cache node',
+          'The Redlock debate, stated fairly from both sides',
+          'Designs that avoid needing the lock at all',
+        ],
+      },
     ],
   },
   {
     id: 'm6-reliability-and-ops',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 9,
+    order: 10,
     lessons: [
       { slug: 'rate-limiting', title: 'Rate Limiting Algorithms', widgets: ['RateLimiterCompare'] },
       {
@@ -277,13 +469,25 @@ export const APPENDIX: AppendixModule[] = [
         widgets: [],
         layer: 'depth',
       },
+      {
+        slug: 'disaster-recovery',
+        title: 'Backups, RPO, and RTO',
+        widgets: ['MultiRegionFailover'],
+        covers: [
+          'RPO and RTO as the two numbers that define the requirement',
+          'Backup, replica and snapshot are three different things',
+          'A backup you have never restored is not a backup',
+          'Cost ladder: cold standby, warm standby, active-active',
+          'What a region loss actually looks like, including DNS and certificate dependencies',
+        ],
+      },
     ],
   },
   {
     id: 'm7-scaling-compute',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 10,
+    order: 11,
     lessons: [
       { slug: 'stateless-services', title: 'Stateless Services and Session Stores', widgets: [] },
       { slug: 'autoscaling', title: 'Autoscaling Policies', widgets: ['AutoscalerSim'] },
@@ -311,7 +515,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 'm8-security-and-tenancy',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 11,
+    order: 12,
     lessons: [
       { slug: 'authn-vs-authz', title: 'Authentication vs Authorization', widgets: [] },
       { slug: 'oauth-and-oidc', title: 'OAuth 2 and OIDC Flows', widgets: ['OAuthFlow'] },
@@ -333,8 +537,20 @@ export const APPENDIX: AppendixModule[] = [
     id: 'm9-capstones',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 12,
+    order: 13,
     lessons: [
+      {
+        slug: 'answering-a-design-question',
+        title: 'A Framework for Any Design Question',
+        widgets: ['EstimationCalculator'],
+        covers: [
+          'The order: requirements, estimation, high-level design, deep dives, bottlenecks, evolution',
+          'Functional versus non-functional requirements, and getting numbers out of the interviewer',
+          'How much time to spend in each phase, and the signal that you are stuck in one',
+          'Saying what you are not designing, and why that earns credit rather than losing it',
+          'How to disagree with the interviewer without derailing the round',
+        ],
+      },
       { slug: 'design-url-shortener', title: 'Design a URL Shortener', widgets: [] },
       {
         slug: 'design-rate-limiter',
@@ -352,10 +568,96 @@ export const APPENDIX: AppendixModule[] = [
     ],
   },
   {
+    id: 'm10-more-capstone-designs',
+    layer: 'core',
+    tracks: ['core', 'staff'],
+    order: 14,
+    lessons: [
+      {
+        slug: 'design-key-value-store',
+        title: 'Design a Distributed Key-Value Store',
+        widgets: ['ConsistentHashRing', 'QuorumCalculator'],
+        covers: [
+          'Partitioning with a hash ring, replication to the next N distinct nodes',
+          'Tunable consistency: R, W and N, and which combinations are useful',
+          'Conflict resolution: last-write-wins versus vector clocks',
+          'Anti-entropy, hinted handoff, and read repair',
+        ],
+      },
+      {
+        slug: 'design-web-crawler',
+        title: 'Design a Web Crawler',
+        widgets: ['BackpressureSim'],
+        covers: [
+          'The frontier: prioritisation, politeness, and per-host rate limits',
+          'Deduplicating URLs and content at a scale where a set will not fit in memory',
+          'Trap detection: infinite calendars, session ids in URLs, redirect loops',
+          'Recrawl scheduling driven by observed change rate',
+        ],
+      },
+      {
+        slug: 'design-job-scheduler',
+        title: 'Design a Distributed Job Scheduler',
+        widgets: ['QueueVsStream'],
+        covers: [
+          'One-off, recurring, and delayed jobs, and why delay is the hard one',
+          'Exactly-once execution is not available; at-least-once plus idempotency is',
+          'Leader election for the scheduler, and what happens during a failover',
+          'Backlog, starvation, and fairness across tenants',
+        ],
+      },
+      {
+        slug: 'design-proximity-service',
+        title: 'Design a Proximity Service',
+        widgets: ['ShardRouter'],
+        covers: [
+          'Why a two-column index on latitude and longitude does not answer "near me"',
+          'Geohash, quadtree and S2: what each does to the query',
+          'Boundary cases at cell edges, and searching neighbouring cells',
+          'Dense cities versus empty regions, and the skew that creates',
+        ],
+      },
+      {
+        slug: 'design-collaborative-editor',
+        title: 'Design a Collaborative Editor',
+        widgets: ['VectorClocks'],
+        covers: [
+          'Two people editing the same character: the problem stated precisely',
+          'Operational transformation versus CRDTs, and the trade each makes',
+          'Presence, cursors, and why they need different guarantees from the document',
+          'Offline editing and what reconciliation looks like on reconnect',
+        ],
+      },
+      {
+        slug: 'design-ticket-booking',
+        title: 'Design a Ticket Booking System',
+        widgets: ['IsolationLevelExplorer'],
+        covers: [
+          'The double-booking problem, and why optimistic and pessimistic locking differ here',
+          'Holding a seat during checkout: reservation with expiry',
+          'The flash sale: a hundred thousand people for a thousand seats',
+          'Payment failure after reservation, and releasing inventory safely',
+        ],
+      },
+      {
+        slug: 'design-metrics-platform',
+        title: 'Design a Metrics and Analytics Platform',
+        widgets: ['TraceViewer'],
+        covers: [
+          'Ingest volume, and why you cannot store every raw point forever',
+          'Pre-aggregation, rollups, and downsampling by age',
+          'Time-series storage: why a general-purpose table struggles',
+          'Cardinality explosions from unbounded label values',
+          'Querying across a window that spans raw and rolled-up data',
+        ],
+      },
+    ],
+  },
+  {
     id: 's1-designing-for-change',
     layer: 'depth',
     tracks: ['staff'],
-    order: 13,
+    order: 15,
     lessons: [
       {
         slug: 'strangler-fig',
@@ -376,7 +678,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's2-tradeoff-reasoning',
     layer: 'depth',
     tracks: ['staff'],
-    order: 14,
+    order: 16,
     lessons: [
       { slug: 'cost-modelling', title: 'Modelling Infrastructure Cost', widgets: ['CostModeler'] },
       { slug: 'build-vs-buy', title: 'Build vs Buy', widgets: [] },
@@ -397,7 +699,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's3-failure-analysis',
     layer: 'depth',
     tracks: ['staff'],
-    order: 15,
+    order: 17,
     lessons: [
       { slug: 'cascading-failures', title: 'Cascading Failures', widgets: ['IncidentReplay'] },
       {
@@ -422,7 +724,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's4-org-design',
     layer: 'depth',
     tracks: ['staff'],
-    order: 16,
+    order: 18,
     lessons: [
       { slug: 'conways-law', title: "Conway's Law in Practice", widgets: ['TeamTopology'] },
       {
@@ -439,7 +741,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's5-strategy-and-communication',
     layer: 'depth',
     tracks: ['staff'],
-    order: 17,
+    order: 19,
     lessons: [
       {
         slug: 'writing-design-docs',
@@ -460,7 +762,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's6-staff-interview-craft',
     layer: 'depth',
     tracks: ['staff'],
-    order: 18,
+    order: 20,
     lessons: [
       {
         slug: 'staff-design-round',
@@ -481,7 +783,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's7-senior-capstones',
     layer: 'depth',
     tracks: ['staff'],
-    order: 19,
+    order: 21,
     lessons: [
       {
         slug: 'migrate-monolith-zero-downtime',
