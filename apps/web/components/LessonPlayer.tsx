@@ -69,6 +69,7 @@ export function LessonPlayer({ slug, title, initialSeconds }: LessonPlayerProps)
         onTimeUpdate={onTimeUpdate}
         onError={() => setMissing(true)}
         className={`aspect-video w-full ${missing ? 'hidden' : 'block'}`}
+        poster={`/videos/${slug}.jpg`}
         src={`/videos/${slug}.mp4`}
       >
         <track kind="captions" label="Captions are burned into the video" />

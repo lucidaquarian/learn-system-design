@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ThemeRoot } from '@/components/ThemeRoot';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Sidebar } from '@/components/Sidebar';
+import { MobileNav } from '@/components/MobileNav';
 import { getCompletedSlugs, getThemeMode, getTrack } from '@/lib/learner';
 import './globals.css';
 
@@ -35,10 +36,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               </div>
             </aside>
             <div className="min-w-0 flex-1">
-              <header className="flex items-center justify-between border-b border-[var(--dk-border)] px-6 py-3">
-                <a href="/" className="text-sm font-bold lg:hidden">
-                  System Design
-                </a>
+              <header className="flex items-center justify-between gap-3 border-b border-[var(--dk-border)] px-4 py-3 sm:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                  <MobileNav>
+                    <Sidebar track={track} completed={completed} />
+                  </MobileNav>
+                  <a href="/" className="truncate text-sm font-bold lg:hidden">
+                    System Design
+                  </a>
+                </div>
                 <span className="hidden text-xs uppercase tracking-wider text-[var(--dk-text-muted)] lg:inline">
                   {track} track
                 </span>

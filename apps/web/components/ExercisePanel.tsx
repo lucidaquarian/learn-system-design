@@ -9,6 +9,8 @@ import { submitExerciseAction } from '@/lib/actions';
  * visible before writing on purpose: at staff level, knowing what a good answer
  * has to cover is most of the skill being practised.
  */
+const LEVELS = [0, 1, 2, 3] as const;
+
 export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exercise }) {
   const [body, setBody] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -36,34 +38,63 @@ export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exer
       </button>
 
       {showRubric ? (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--dk-border)]">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="bg-[var(--dk-surface-alt)] text-left">
-                <th className="p-3 font-semibold">Criterion</th>
-                {[0, 1, 2, 3].map((level) => (
-                  <th key={level} className="p-3 font-semibold">
-                    {level}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {exercise.rubric.map((criterion) => (
-                <tr key={criterion.name} className="border-t border-[var(--dk-border)] align-top">
-                  <th scope="row" className="p-3 text-left font-semibold">
-                    {criterion.name}
-                  </th>
-                  {([0, 1, 2, 3] as const).map((level) => (
-                    <td key={level} className="p-3 text-[var(--dk-text-muted)]">
-                      {criterion.levels[level]}
-                    </td>
+        <>
+          {/* Five criteria by four levels does not survive a phone: the columns
+              collapse to a few words each and the rows grow enormously tall.
+              Below `md` the same rubric renders as one card per criterion. */}
+          <div className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--dk-border)] md:block">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="bg-[var(--dk-surface-alt)] text-left">
+                  <th className="p-3 font-semibold">Criterion</th>
+                  {LEVELS.map((level) => (
+                    <th key={level} className="p-3 font-semibold">
+                      {level}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {exercise.rubric.map((criterion) => (
+                  <tr key={criterion.name} className="border-t border-[var(--dk-border)] align-top">
+                    <th scope="row" className="p-3 text-left font-semibold">
+                      {criterion.name}
+                    </th>
+                    {LEVELS.map((level) => (
+                      <td key={level} className="p-3 text-[var(--dk-text-muted)]">
+                        {criterion.levels[level]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ol className="mt-3 space-y-3 md:hidden">
+            {exercise.rubric.map((criterion) => (
+              <li
+                key={criterion.name}
+                className="rounded-xl border border-[var(--dk-border)] bg-[var(--dk-surface)] p-4"
+              >
+                <p className="font-semibold">{criterion.name}</p>
+                <dl className="mt-2 space-y-2 text-sm">
+                  {LEVELS.map((level) => (
+                    <div key={level} className="flex gap-3">
+                      <dt
+                        aria-label={`Level ${level}`}
+                        className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--dk-surface-alt)] font-bold tabular-nums"
+                      >
+                        {level}
+                      </dt>
+                      <dd className="text-[var(--dk-text-muted)]">{criterion.levels[level]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ol>
+        </>
       ) : null}
 
       <label htmlFor="exercise-body" className="mt-6 block text-sm font-semibold">
