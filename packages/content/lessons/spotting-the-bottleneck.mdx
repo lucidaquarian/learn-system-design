@@ -1,0 +1,134 @@
+---
+slug: spotting-the-bottleneck
+title: "Where Systems Break: Reading for Bottlenecks"
+module: b1-reading-a-diagram
+order: 3
+layer: foundations
+tracks: [foundations]
+duration_minutes: 9
+prerequisites: [reading-a-request-path, what-is-a-server]
+go_deeper: [single-points-of-failure, cascading-failures]
+video: spotting-the-bottleneck
+widgets: []
+quiz: spotting-the-bottleneck.quiz.json
+glossary_terms: [bottleneck, saturation, queueing delay, critical path]
+summary: A system runs at the speed of its narrowest point, and that point is rarely the box that looks busiest. This lesson names the four resources that run out, shows why queues form just upstream of the constraint and why waiting time explodes long before a resource reads as full, and gives you a way to read any diagram for the one component every request has to pass through.
+---
+
+The system is slow. Everyone has a theory. Two engineers spend a fortnight
+rewriting the service they know best, ship it, and the graph does not move. Not
+because the rewrite was bad — it did exactly what they said it would — but
+because they fixed the second-worst thing, and fixing the second-worst thing
+changes nothing at all.
+
+That is the failure this lesson is trying to prevent. Finding the real
+constraint is a skill you can practise on a diagram, before you have any
+measurements, and it starts with one definition.
+
+## The narrowest point sets the pace
+
+A <Term>bottleneck</Term> is the resource that runs out first as load rises. Not
+the slowest-looking component, not the one with the scariest graph: the first
+one to have nothing left to give. Everything upstream of it can only push work
+through as fast as it is drained, so the whole path runs at that one component's
+rate, and no faster.
+
+The trap is that the bottleneck is often not the box that looks busiest. A
+service pinned at 100% CPU may simply be doing all the work it was asked to do,
+at full rate, with capacity in reserve elsewhere. Meanwhile the real constraint
+can look *idle*: an application waiting on a connection pool of twenty when
+forty requests want the database shows almost no CPU use at all. It is not
+resting. It is blocked, and blocked looks exactly like relaxed on a dashboard.
+
+## Four things run out
+
+Every constraint bottoms out in one of four physical resources, and each fails
+with its own signature.
+
+**CPU.** Work arrives faster than the processor retires it. Latency climbs
+gently, then steeply, as requests start waiting for a core rather than using
+one.
+
+**Memory.** Memory does not degrade; it cliffs. A process at 95% is completely
+healthy until the moment it is thrashing a garbage collector, swapping to disk,
+or being killed outright. There is no gradual slope to warn you.
+
+**Disk I/O.** Storage has two separate limits — operations per second, and bytes
+per second — and hitting either makes *every* read slow, including the ones that
+should have been instant.
+
+**Network.** The link fills up, and packets queue or drop. Watch for the
+asymmetry: a service that receives small requests and sends large responses can
+exhaust its outbound capacity while its inbound side looks quiet.
+
+There is a fifth category that is not hardware at all, and in practice it is the
+one you will meet most: a limit somebody configured. Pool sizes, thread and
+worker counts, file descriptors, rate limits, a lock that only one request can
+hold. These do not show up on any resource graph, which is precisely why they
+are missed. When every machine looks half-empty and the system will still not go
+faster, you are almost certainly up against a number in a configuration file.
+
+## Find the queue, find the constraint
+
+Whenever work arrives faster than it is served, it waits. That waiting is a
+queue, and a queue always forms immediately upstream of the thing that is too
+slow. So the queue is a pointer: it does not tell you what is broken, it tells
+you what the broken thing is *in front of*.
+
+Most of these queues are not drawn as teal boxes anywhere. The socket accept
+backlog is a queue. A thread pool's task list is a queue. Requests waiting for a
+free database connection are a queue. The disk scheduler holds a queue. Even a
+client retrying is, in effect, queueing work outside your system where you
+cannot see it. If latency is climbing while every resource reads as
+comfortable, you are looking for a queue you have not drawn.
+
+<Callout kind="warning" title="Waiting time is not linear in utilisation">
+Under a simple queueing model — random arrivals, one server — the average
+<Term>queueing delay</Term> is the service time multiplied by `u / (1 - u)`,
+where `u` is utilisation. At 50% busy a request waits about as long as it takes
+to serve. At 90% it waits nine times as long. At 99%, ninety-nine times. Real
+systems are messier than the model, but the shape is right, and it is why "we
+are only at 80% CPU, we have plenty of headroom" is a sentence worth arguing
+with.
+</Callout>
+
+That shape is what <Term>saturation</Term> means in practice. Long before a
+resource reads as full, the time spent waiting for it has already taken over
+your response times.
+
+## Why the second-worst thing does not matter
+
+Suppose a request spends 40 milliseconds in your application and 300 milliseconds
+waiting on the database. Make the application twice as fast — a genuine,
+difficult, well-executed piece of work — and the request goes from 340
+milliseconds to 320. You have spent a fortnight to win six percent.
+
+Throughput behaves the same way. If the database tops out at 500 requests a
+second and the application could handle 2,000, then the system handles 500. Make
+the application capable of 4,000 and the system still handles 500. Capacity
+added anywhere except the constraint is capacity you cannot use.
+
+The corollary catches people out: when you *do* fix the bottleneck, it moves
+rather than disappears. Something is always the narrowest point. The goal is
+never to have no bottleneck — it is to know which one you have, to have put it
+somewhere you can afford it, and to know at what number it gives way.
+
+## Reading a diagram for it
+
+Two passes over any picture.
+
+First, find what everything depends on. Put your thumb over each box in turn and
+ask whether a request can still be served. Every box where the answer is no sits
+on the <Term>critical path</Term> for every request, and those are your
+candidates — typically the shared database, the one cache, the auth service that
+every call checks, a single gateway, or a lock that serialises writes.
+
+Second, ask of each candidate: which of the four resources does it run out of,
+and at what number? The diagram cannot answer that — it has no capacities on it
+— but it has narrowed the field from a dozen boxes to two or three worth
+measuring.
+
+Then measure. The diagram nominates suspects; only numbers convict. A design
+review that ends with "which resource runs out first, and at what load?" written
+next to two boxes has done more for the system than a fortnight of rewriting the
+wrong service.

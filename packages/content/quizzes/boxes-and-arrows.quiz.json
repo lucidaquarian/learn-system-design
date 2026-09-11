@@ -1,0 +1,125 @@
+[
+  {
+    "id": "boxes-and-arrows-q1",
+    "prompt": "A diagram shows an arrow from a green box labelled \"report service\" to a purple cylinder labelled \"warehouse\". The call returns ten thousand rows. Which statement is true?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The arrow is drawn backwards — it should point from the warehouse to the service, since that is the way the rows travel"
+      },
+      {
+        "id": "b",
+        "text": "The arrow points at the warehouse because the report service initiates the call; the rows travel back along the same arrow"
+      },
+      { "id": "c", "text": "The arrow means the warehouse pushes rows into the report service" },
+      { "id": "d", "text": "Direction is a layout choice and carries no meaning" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An arrow records who starts the conversation, not which way the payload moves. Option (a) is the standard misreading, and it is worth seeing why the convention is not arbitrary: data comes back along almost every arrow, so if direction tracked payload you could no longer tell a read from a write, or a caller from a callee. Because direction tracks initiation, it tells you dependency — which is the one thing you most need from the picture. Option (d) gives up the most useful information in the diagram."
+  },
+  {
+    "id": "boxes-and-arrows-q2",
+    "prompt": "A diagram shows `checkout` with an arrow pointing at `pricing`. What should you expect when pricing is unavailable, and what when checkout is unavailable?",
+    "options": [
+      { "id": "a", "text": "Both fail in either case, because they are connected" },
+      {
+        "id": "b",
+        "text": "Checkout fails when pricing is down; pricing is undisturbed when checkout is down"
+      },
+      {
+        "id": "c",
+        "text": "Pricing fails when checkout is down; checkout carries on regardless"
+      },
+      { "id": "d", "text": "Neither is affected — an arrow only shows that a network route exists" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Checkout calls pricing, so checkout depends on pricing and inherits its failures; pricing never calls checkout and does not notice it is gone. Option (c) is the same sentence read with the arrow reversed, and it is the expensive mistake: a review that inverts dependency direction concludes that the wrong component is the risky one and hardens the wrong thing. Option (a) overstates coupling — the point of direction is that failure propagates one way, toward the caller."
+  },
+  {
+    "id": "boxes-and-arrows-q3",
+    "prompt": "Two database replicas are drawn inside the same dashed boundary labelled \"availability zone a\". What has the diagram told you?",
+    "options": [
+      { "id": "a", "text": "The replicas are independent, because there are two of them" },
+      {
+        "id": "b",
+        "text": "The replicas share a failure domain, so a single zone-level event can take both copies at once"
+      },
+      { "id": "c", "text": "The boundary is dashed, so it is advisory and can be ignored" },
+      {
+        "id": "d",
+        "text": "The two replicas are in separate datacentres — that is what a boundary means"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Boundaries answer a question the boxes cannot: what fails together. Drawing both replicas inside one zone states, in a single line, that one power or network event removes both. Option (a) is the habit this lesson is trying to break — counting copies is not counting independence, and two replicas that fail together are one replica with extra cost. In this course a dashed outline is the ordinary case (a grouping you decided on) and a solid one is a boundary that physically exists; dashed never means optional."
+  },
+  {
+    "id": "boxes-and-arrows-q4",
+    "prompt": "A service has always trusted an `X-User-Id` header set by its caller. A reorganisation moves that caller outside the service's trust boundary. What has changed?",
+    "options": [
+      { "id": "a", "text": "Nothing — it is the same header carrying the same value" },
+      {
+        "id": "b",
+        "text": "The header is now an unverified claim from a stranger, so the service must authenticate the caller rather than believe the id"
+      },
+      { "id": "c", "text": "The service should refuse all requests from that caller" },
+      {
+        "id": "d",
+        "text": "The connection should be encrypted, which is enough to make the header trustworthy again"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A trust boundary marks the line where you stop being able to assume the caller is who it claims to be. The bytes did not change; what changed is who is allowed to set them, so the id has to be established by the service instead of accepted from the request. Option (d) is the tempting answer because encryption is genuinely good practice, but it protects the header from third parties in transit and says nothing about whether the sender was entitled to write it — confidentiality is not authentication."
+  },
+  {
+    "id": "boxes-and-arrows-q5",
+    "prompt": "A diagram shows a single green box labelled \"api\". In production that service runs as forty processes behind a load balancer. Is the diagram wrong?",
+    "options": [
+      { "id": "a", "text": "Yes — a correct diagram draws every instance" },
+      {
+        "id": "b",
+        "text": "No — quantity is one of the things a diagram routinely omits, which is why \"how many of these?\" is a question you ask rather than read"
+      },
+      { "id": "c", "text": "Yes — a replicated service should be drawn as a purple cylinder" },
+      { "id": "d", "text": "No, because the number of instances does not affect a design" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A model that showed everything would be the system; a diagram earns its place by being smaller, and quantity is one of the four things it almost always drops, along with time, failure and cost. Option (d) is the trap worth naming: the count matters enormously — it is the difference between a single point of failure and a fleet that can lose a machine quietly. The picture simply does not carry it, so the number comes from asking, not from looking."
+  },
+  {
+    "id": "boxes-and-arrows-q6",
+    "prompt": "Which component is drawn amber with a lightning bolt, and what does that colour license you to assume about it?",
+    "options": [
+      { "id": "a", "text": "The database — amber marks the system's source of truth" },
+      {
+        "id": "b",
+        "text": "The cache — amber marks storage that is fast and that the system is allowed to lose"
+      },
+      { "id": "c", "text": "The queue — amber marks work that is waiting to be processed" },
+      {
+        "id": "d",
+        "text": "The load balancer — amber marks anything that picks a downstream target"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Amber with a bolt is a cache: fast, and losable without losing information, because whatever it held can be fetched again from the purple cylinder. A queue is the teal slotted bar and routing is the indigo hexagon, so (c) and (d) are reading the wrong shape. Option (c) is the interesting near miss, because a cache and a queue both hold data temporarily — but the distinction the colours draw is what losing the contents costs. A dropped cache entry is refetched; a dropped queue message is work that never happened."
+  },
+  {
+    "id": "boxes-and-arrows-q7",
+    "prompt": "An arrow in a diagram has a head at both ends. What is it telling you, and why is it worth slowing down for?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That data moves in both directions, which is worth marking explicitly"
+      },
+      {
+        "id": "b",
+        "text": "That both sides initiate calls, which makes the dependency a cycle — there is no order in which you can safely restart them"
+      },
+      { "id": "c", "text": "That the call is asynchronous rather than blocking" },
+      { "id": "d", "text": "That the two components are always deployed together" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Two heads mean each side calls the other, so neither can be brought up first without the other already answering — which is how a small failure turns into a long outage. Option (a) is the trap: responses travel back along every arrow, so \"data in both directions\" describes every arrow ever drawn and the second head would carry no information at all. Whether a call blocks is a separate question that arrow style does not answer; in this course a queue is drawn as its own box to say that the sender does not wait."
+  }
+]

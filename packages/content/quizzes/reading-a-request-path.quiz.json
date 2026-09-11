@@ -1,0 +1,125 @@
+[
+  {
+    "id": "reading-a-request-path-q1",
+    "prompt": "A diagram shows load balancer → application → cache → database, and you are asked to trace a first request from a phone. Which hops should you name that the diagram does not show?",
+    "options": [
+      { "id": "a", "text": "None — a well-drawn architecture diagram shows every hop" },
+      {
+        "id": "b",
+        "text": "Name resolution and connection setup, which both happen before the load balancer sees anything and cost real time on a first request"
+      },
+      { "id": "c", "text": "The response path, which is a separate set of components" },
+      {
+        "id": "d",
+        "text": "The database's internal index lookup, which is the largest hop in the chain"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Resolving the name and completing the handshake are on nobody's architecture page and are a real part of the first request — in the lesson's representative figures they are 80 of the 121 milliseconds. Option (d) is the tempting one because everyone expects the database to dominate, and it is genuinely the second-largest bar, but at 30 ms it is well under half of what getting connected costs. The response is not a separate set of components: it unwinds back along the hops you already named."
+  },
+  {
+    "id": "reading-a-request-path-q2",
+    "prompt": "Using the lesson's representative figures — a first request, cache miss, 121 ms in total — which change removes the most time from the path?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Making the database query faster, since that is the hop your team actually controls"
+      },
+      {
+        "id": "b",
+        "text": "Reusing an already-open connection, which removes name resolution and the handshake: about 80 of the 121 ms"
+      },
+      { "id": "c", "text": "Adding more application instances behind the load balancer" },
+      { "id": "d", "text": "Moving the cache into the same rack as the application" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Name resolution and the handshake are paid per connection rather than per request, so a client that holds its connection open skips both — about 80 ms, against the 30 ms you could win by making the database query instantaneous. Option (a) is where most optimisation effort actually goes, which is exactly why adding the hops up first is worth the minute it takes. Option (c) adds capacity to a path that is not short of it, and (d) is chasing a hop that already costs 1 ms."
+  },
+  {
+    "id": "reading-a-request-path-q3",
+    "prompt": "A request passes through six hops in series. The caller waits at every one, and each hop is available 99.9% of the time. Roughly how available is the path as a whole?",
+    "options": [
+      { "id": "a", "text": "99.9% — a path is as available as the components it is made of" },
+      {
+        "id": "b",
+        "text": "About 99.4%, because the request needs all six to work and the probabilities multiply"
+      },
+      { "id": "c", "text": "About 83%, because six hops means six times the failure rate" },
+      {
+        "id": "d",
+        "text": "Better than 99.9%, because having six components gives the path redundancy"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "0.999 to the sixth power is about 0.994: roughly four hours and twenty minutes of failure a month where one hop alone would give you forty-three. Option (d) is the misconception worth killing — redundancy is copies of the same thing side by side, and these are different things in series, so each one you add makes the path strictly worse. Option (c) overcorrects by multiplying the failure rate by six instead of compounding it, which is the right instinct with the wrong arithmetic."
+  },
+  {
+    "id": "reading-a-request-path-q4",
+    "prompt": "A request handler writes an analytics event and returns without waiting for that write to complete. Where does that work sit relative to the critical path?",
+    "options": [
+      { "id": "a", "text": "On it — every call a handler makes adds to the response time" },
+      {
+        "id": "b",
+        "text": "Off it, so however slow the write is it does not add to the response time, as long as nothing waits for it"
+      },
+      { "id": "c", "text": "Off it, so it cannot affect the request in any way" },
+      { "id": "d", "text": "On it, but only because the write goes to a database" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The critical path is the chain the caller waits for, so work nobody waits for contributes nothing to response time no matter what it costs — which is why so much of system design is moving hops off it. Option (c) is the near miss: off the critical path is not the same as harmless, because that write still consumes the same CPU, memory and connection pool, and a background task that exhausts the pool will slow down the requests that do wait. The distinction is about waiting, not about safety."
+  },
+  {
+    "id": "reading-a-request-path-q5",
+    "prompt": "A client gives up after 200 ms. The server finishes the same request in 400 ms and records a success. Which statement is right?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The server is wrong: the request failed, so it should not be logged as a success"
+      },
+      { "id": "b", "text": "The client is wrong: the work completed, so the request succeeded" },
+      {
+        "id": "c",
+        "text": "Both records are accurate about different things — the work was done and the user did not get it, which is how a slow hop fails requests without ever logging an error"
+      },
+      { "id": "d", "text": "The client will retry, so the discrepancy resolves itself" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A hop does not have to be down to fail your request; it only has to be slower than whoever is waiting. Options (a) and (b) both assume one of the two dashboards must be lying, and that assumption is what makes this class of incident so hard to diagnose — server-side error rates stay flat while users see failures. Option (d) makes it worse rather than better: the client cannot tell a slow answer from a lost one, so a retry of a write that already succeeded duplicates it unless the operation is idempotent."
+  },
+  {
+    "id": "reading-a-request-path-q6",
+    "prompt": "A page fans out to ten services in parallel and cannot respond until all ten return. Each independently has a one-in-a-hundred chance of a slow response. Roughly how often is the page slow?",
+    "options": [
+      { "id": "a", "text": "One request in a hundred, the same as any single service" },
+      { "id": "b", "text": "About one request in ten" },
+      {
+        "id": "c",
+        "text": "About one in a thousand billion, since all ten would have to be slow at once"
+      },
+      { "id": "d", "text": "About half of all requests" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "You are slow if *any* call is slow, so the figure is 1 minus 0.99 to the tenth, about 9.6%. Option (c) computes the probability of the wrong event — that every call is slow — which would be the answer if you only needed one of them to return. Option (a) is the assumption that widening a fan is free. One caveat the lesson states: this arithmetic assumes the calls are independent, and real ones share networks and dependencies, so they tend to be slow together."
+  },
+  {
+    "id": "reading-a-request-path-q7",
+    "prompt": "Five arrows leave one box in a diagram and point at five different services. What does the picture tell you about how those calls are made?",
+    "options": [
+      { "id": "a", "text": "They run in parallel — that is what a fan of arrows means" },
+      {
+        "id": "b",
+        "text": "Nothing: the same picture is drawn either way, and the difference is between the slowest call and the sum of all five"
+      },
+      {
+        "id": "c",
+        "text": "They run one after another, in the order they are drawn top to bottom"
+      },
+      {
+        "id": "d",
+        "text": "They are asynchronous, because a component would not fan out synchronously"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A still picture has no clock, so concurrency is one of the things it cannot express. Option (a) is usually what the author meant and is still an assumption rather than a reading, and the gap between the two is large: five calls of 40 ms are 40 ms in parallel and 200 ms in sequence, from an identical drawing. This is the moment to ask rather than nod — the answer changes both the latency you should expect and what happens when one of the five is unavailable."
+  }
+]

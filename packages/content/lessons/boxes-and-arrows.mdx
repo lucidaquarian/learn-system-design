@@ -1,0 +1,142 @@
+---
+slug: boxes-and-arrows
+title: The Visual Vocabulary of This Course
+module: b1-reading-a-diagram
+order: 1
+layer: foundations
+tracks: [foundations]
+duration_minutes: 8
+prerequisites: [what-is-a-server, clients-and-requests]
+go_deeper: [writing-design-docs]
+video: boxes-and-arrows
+widgets: []
+quiz: boxes-and-arrows.quiz.json
+glossary_terms: [trust boundary, synchronous call]
+summary: Every lesson after this one is mostly pictures, and so is most real design work. This lesson fixes the vocabulary those pictures use — seven shapes and seven colours, what an arrow's direction actually claims, what a dashed boundary means — and then names the four things a diagram always leaves out, so you know which questions the picture cannot answer for you.
+---
+
+The rest of this course is mostly pictures. So is most of the design work you
+will ever do: the whiteboard in an interview, the diagram at the top of a design
+document, the architecture page in a wiki nobody has updated since 2022. If you
+cannot read those pictures quickly, you do something worse than misunderstanding
+them — you nod along. You agree to a design you never actually checked, and the
+detail you failed to notice is the one that wakes you at three in the morning.
+
+A diagram is a language with a small vocabulary. It is worth learning
+deliberately, once. This lesson is that vocabulary: what each shape means, what
+each colour means, what an arrow claims, and — the part almost everyone skips —
+what the picture is deliberately not telling you.
+
+## Seven colours, seven shapes
+
+Every diagram, video and widget in this course takes its colours from a single
+file, so a purple cylinder means durable storage in lesson three and still means
+durable storage in lesson ninety-seven. You stop decoding and start reading.
+
+| Colour | Shape | What it is |
+| --- | --- | --- |
+| Blue | Window with a title bar | A client: anything that starts a request |
+| Green | Rack unit with vent stripes | Compute: a process running your code |
+| Purple | Cylinder | Durable storage: a database, the source of truth |
+| Amber | Box with a lightning bolt | A cache: fast storage you are allowed to lose |
+| Teal | Slotted bar | A queue: a buffer between a producer and a consumer |
+| Indigo | Hexagon with an arrow inside | Routing: anything that picks a downstream target |
+| Pink | Applied to whichever shape fits | The edge: infrastructure close to the user |
+
+Two things are worth noticing about that table. First, the colour is about the
+*role*, not the product. A load balancer, a reverse proxy, an API gateway and a
+service mesh sidecar are all indigo hexagons, because reading a diagram is about
+seeing that all four are the same move: something in the path choosing where the
+request goes next. Second, shape and colour say the same thing twice, on
+purpose. Redundancy means the diagram still works printed in black and white, or
+read by someone who does not see red and green as different.
+
+Three more marks turn up everywhere. A **ring** drawn around a box is emphasis —
+this is the thing the sentence is about. A **dimmed** box is context you are
+being asked to ignore for a moment. And a small coloured **dot** in a box's
+corner is health: green fine, amber strained, red failing.
+
+## An arrow is a call, not a pipe
+
+This is the most common misreading, and it is worth being blunt about.
+
+**An arrow's direction shows who starts the conversation.** It does not show
+which way the data moves.
+
+An application server that reads a row draws its arrow pointing *at* the
+database, even though every byte you care about travels back the other way. The
+application is the one that opens the connection and asks; the database only
+answers. Same picture for a cache read, a call to a payment provider, a
+<Term>synchronous call</Term> to another team's service.
+
+That convention is useful because direction tells you dependency, and dependency
+tells you what breaks when. If A points at B, then B failing takes A down with
+it, while A failing leaves B undisturbed. Read the arrow backwards and you get
+the blast radius exactly inverted — which is how a design review ends with
+everyone agreeing that the wrong component is the risky one.
+
+An arrow with a head at both ends means both sides initiate. Notice those: a
+mutual dependency is a cycle, and cycles are how a small failure becomes a large
+one, because there is no direction you can restart in.
+
+<Callout kind="insight" title="What an arrow does not tell you">
+An arrow says nothing about whether the caller waits. That is why a queue is
+drawn as its own box rather than as a style of line: when you see a teal slotted
+bar between two components, the sender has handed the work off and moved on.
+A bare arrow, by default, means somebody is waiting.
+</Callout>
+
+## Boundaries, and the one that matters most
+
+A rounded rectangle drawn around a group of boxes is a boundary, labelled in
+small capitals along its top edge. A dashed outline is the ordinary case: a
+grouping that exists because you decided it does — an availability zone, a
+tenant, a team's area of ownership. A solid outline is reserved for a boundary
+that physically exists, like a single datacentre.
+
+Boundaries answer a question the boxes cannot: **what fails together?** Two
+replicas of a database are only as independent as the boundary they sit in. Draw
+both inside the same dashed zone and you have written down, in one line, that a
+single power event takes both copies at once.
+
+The boundary worth learning first is the <Term>trust boundary</Term>. It marks
+the line where you can no longer assume the caller is who it claims to be.
+Inside your own network, a service might reasonably accept a user id passed in a
+header. Across a trust boundary, that same header is an unverified claim from a
+stranger. Every arrow crossing that line needs to say how it is authenticated,
+what it is allowed to do, and what happens when it arrives ten thousand times a
+second. A diagram that draws the boundary and then says nothing about the
+crossing has shown you the gap rather than hidden it — which is exactly what you
+want a diagram to do.
+
+## What it leaves out, on purpose
+
+A model that showed everything would be the system. Four things are almost
+always missing, and knowing which four is most of the skill:
+
+**Quantity.** One green box may be one process or four hundred. Unless the
+diagram says, it is not telling you.
+
+**Time.** A still picture has no clock, so timeouts, retries, ordering and
+"how long does this hop take" are all invisible.
+
+**Failure.** Nearly every architecture diagram draws the happy path. The
+interesting design lives in what happens when one of those arrows does not come
+back.
+
+**Cost.** Nothing on the page is priced, and the cheap-looking box is often the
+expensive one.
+
+Those omissions are a feature. A diagram earns its place by being smaller than
+the system, and every detail added is legibility spent. The skill is not
+resenting the gaps — it is knowing they are there, and asking out loud: how many
+of these, how long does that take, what happens when it fails, and what does it
+cost?
+
+## How to read one
+
+In order, every time: name the boxes, then follow the arrows and check which way
+they point, then look for the boundaries, then ask what has been left out. Four
+passes, thirty seconds. The next two lessons do exactly this — one traces a
+single request all the way through, and one reads the same picture looking for
+the place it will break first.

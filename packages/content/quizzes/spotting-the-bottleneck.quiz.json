@@ -1,0 +1,119 @@
+[
+  {
+    "id": "spotting-the-bottleneck-q1",
+    "prompt": "Response times have doubled. Your application servers are sitting at 12% CPU, plenty of free memory, and the graphs look calm. What is the most useful reading?",
+    "options": [
+      { "id": "a", "text": "The application is healthy, so the problem must be in the network" },
+      {
+        "id": "b",
+        "text": "The application is probably blocked waiting on something — low CPU on a slow service usually means waiting, not idling"
+      },
+      {
+        "id": "c",
+        "text": "The application is over-provisioned and the fleet should be scaled down"
+      },
+      { "id": "d", "text": "Utilisation is a meaningless metric and should be ignored" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Blocked looks exactly like relaxed on a dashboard: a thread waiting for a connection, a lock or a downstream response consumes no CPU while consuming all of the wall-clock time. Option (c) is the tempting operational reflex, because 12% genuinely looks like waste — and acting on it removes the headroom that is currently absorbing the problem. The next question is which queue those requests are sitting in: the connection pool, the thread pool, or the socket backlog."
+  },
+  {
+    "id": "spotting-the-bottleneck-q2",
+    "prompt": "Requests are piling up waiting for a free database connection, and the database is already running at its disk operations-per-second limit. What does enlarging the connection pool achieve?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It fixes the backlog — more connections means more concurrency and more throughput"
+      },
+      {
+        "id": "b",
+        "text": "It moves the queue from the pool into the database without adding throughput, and usually makes latency worse"
+      },
+      { "id": "c", "text": "Nothing at all — pool size has no effect on a system's behaviour" },
+      { "id": "d", "text": "It reduces disk operations, because connections batch their work" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The disk is the constraint; the pool was only the place where the queue happened to be visible. Widening it lets more requests wait inside the database instead of outside it, which raises latency for everyone and can push the database into a worse operating regime. Option (a) is tempting because more concurrency usually does buy throughput — but only while the resource downstream still has capacity to give, which is exactly what is not true here."
+  },
+  {
+    "id": "spotting-the-bottleneck-q3",
+    "prompt": "A resource is 90% utilised. Under the simple queueing model in the lesson, roughly how long does a request spend waiting compared with how long it takes to serve?",
+    "options": [
+      { "id": "a", "text": "About 10% longer, matching the 10% of capacity still in use" },
+      { "id": "b", "text": "About nine times as long" },
+      { "id": "c", "text": "About twice as long" },
+      { "id": "d", "text": "No longer at all — waiting only begins once utilisation reaches 100%" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Waiting goes as u/(1-u), so 0.9/0.1 gives nine service times of queueing before a request is even looked at. Option (a) is the linear intuition and it is the reason capacity plans go wrong: people read 90% as \"10% left\" rather than as \"nine times the wait\". Option (d) is the same belief in a stronger form. Real systems do not match the model exactly — arrivals are bursty and servers are many — but the explosive shape near full is right."
+  },
+  {
+    "id": "spotting-the-bottleneck-q4",
+    "prompt": "A request spends 40 ms in your application and 300 ms waiting on the database. You rewrite the application and make it four times faster. What is the new response time?",
+    "options": [
+      { "id": "a", "text": "About 85 ms" },
+      { "id": "b", "text": "About 310 ms" },
+      { "id": "c", "text": "About 240 ms" },
+      { "id": "d", "text": "340 ms — a faster application cannot change the response time at all" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Only the part you changed shrinks: 40 ms becomes 10, the 300 ms of waiting is untouched, and 340 becomes 310 — a 9% win for a fourfold speedup of the wrong component. Option (a) is the mistake worth naming, because it divides the whole request by four rather than the piece that was actually improved, and it is how optimisation work gets funded. Option (d) overshoots in the other direction: the improvement is real, just almost worthless."
+  },
+  {
+    "id": "spotting-the-bottleneck-q5",
+    "prompt": "You identify the database as the bottleneck, and after months of work it is no longer the limiting resource. What should you expect?",
+    "options": [
+      { "id": "a", "text": "The system no longer has a bottleneck" },
+      {
+        "id": "b",
+        "text": "Something else becomes the narrowest point — there is always one, and the work is knowing which and at what load"
+      },
+      { "id": "c", "text": "Throughput is now limited only by how much traffic arrives" },
+      {
+        "id": "d",
+        "text": "The database will become the bottleneck again as soon as traffic grows"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Some resource is always first to run out; removing one constraint promotes the next one, which is why capacity work is a sequence rather than a project with an end. Option (c) is the seductive version of (a) — it is briefly true while the new constraint has headroom, and it stops being true without any announcement. Option (d) might happen eventually, but assuming the old constraint returns stops you looking for the new one, which is now somewhere you have never measured."
+  },
+  {
+    "id": "spotting-the-bottleneck-q6",
+    "prompt": "A diagram shows clients → gateway → six application servers → a shared cache and one database, with every request also checking an auth service. Which components are the bottleneck candidates?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The six application servers, since they do the most work and there are the most of them"
+      },
+      {
+        "id": "b",
+        "text": "The gateway, the shared cache, the database and the auth service — the components every request must pass through with no alternative"
+      },
+      { "id": "c", "text": "The clients, since they generate the load" },
+      {
+        "id": "d",
+        "text": "Whichever box is drawn largest, since diagrams size boxes by importance"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Cover each box and ask whether a request can still be served: the four shared, single components all fail that test, and each is a candidate. Option (a) inverts the test — six interchangeable replicas are the part of this picture that is least likely to constrain you, because losing one is survivable and adding a seventh is easy. Note what the diagram still cannot tell you: which of the four candidates runs out first. That takes measurement."
+  },
+  {
+    "id": "spotting-the-bottleneck-q7",
+    "prompt": "How does memory typically behave as it becomes a bottleneck, compared with CPU?",
+    "options": [
+      { "id": "a", "text": "Much like CPU: latency rises gradually as memory use climbs" },
+      {
+        "id": "b",
+        "text": "It tends to be fine right up to a cliff — collector thrashing, swapping, or the process being killed — so a steady 95% is not reassuring"
+      },
+      { "id": "c", "text": "It cannot be a bottleneck as long as swap space is configured" },
+      {
+        "id": "d",
+        "text": "It only matters for caches, since ordinary services do not hold much in memory"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Memory has almost no warning slope: the process is healthy, then it is spending its time collecting garbage, paging, or being killed outright. That is why a memory graph sitting flat at 95% deserves more alarm than a CPU graph at the same number. Option (c) is the interesting near miss — swap does prevent an immediate out-of-memory kill, but it does so by turning a memory problem into a disk-I/O problem several orders of magnitude slower, which usually leaves the system unusable rather than merely slower."
+  }
+]

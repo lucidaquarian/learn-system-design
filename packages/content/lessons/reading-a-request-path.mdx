@@ -1,0 +1,127 @@
+---
+slug: reading-a-request-path
+title: Tracing a Request Through a Diagram
+module: b1-reading-a-diagram
+order: 2
+layer: foundations
+tracks: [foundations]
+duration_minutes: 9
+prerequisites: [boxes-and-arrows, clients-and-requests]
+go_deeper: [request-lifecycle, observability]
+video: reading-a-request-path
+widgets: [RequestLifecycle]
+quiz: reading-a-request-path.quiz.json
+glossary_terms: [critical path, synchronous call, fan-out, tail latency]
+summary: A diagram becomes useful the moment you can walk one request through it. This lesson does that walk hop by hop, adds the hops up to find where the time actually goes, shows why a chain of synchronous calls is less available than any link in it, and works through what fan-out does to the slow end of your latency distribution.
+---
+
+import { RequestLifecycle } from '@course/diagram-kit';
+
+Somebody puts six boxes on a screen and says "this is our system". Then the
+awkward question arrives: why is the page slow? Or: what happens when the cache
+is down? Or, in an interview, simply *walk me through a request*. If you cannot
+move a single request through the picture, the picture is decoration.
+
+Tracing a path is the one skill that turns a diagram into an argument. It is
+also mechanical — it is the same four moves every time, and this lesson is those
+four moves.
+
+## Move one: name every hop, including the ones nobody drew
+
+Start at the client and say each step out loud, in order, until you reach
+whatever answers. A browser fetching a page from a typical web service goes:
+resolve the name to an address, open a connection and negotiate encryption, hit
+the load balancer, reach an application process, check the cache, and — only if
+the cache does not have it — query the database. Then all of that unwinds in
+reverse.
+
+Notice that the first two hops were almost certainly not on the diagram. Name
+resolution and connection setup are on nobody's architecture page, and they are
+a real part of the first request. The hops you skip are usually the ones that
+hurt, because nothing on the page reminds you to think about them.
+
+<RequestLifecycle />
+
+## Move two: add the numbers up
+
+Reading a path is arithmetic. Give every hop a rough cost and add them; the
+widget above does it for you. The figures are representative of a warm service
+in one region rather than measurements of your system — what matters is the
+relative size of the bars, not the absolute milliseconds.
+
+Two things fall out of that addition immediately. The first is that the largest
+bar is not the database. Getting connected at all — resolving the name, then the
+handshake — is about two thirds of the request before a line of your code runs,
+which is not where most people guess the time goes. The second is what happens
+when you flip the widget to a cache hit: one hop disappears and roughly a
+quarter of the total goes with it. That single gesture is the entire argument
+for caching.
+
+There is a third thing the arithmetic hands you, and it is the reason this hop
+list is not a law of nature. Name resolution and the handshake are paid *per
+connection*, not per request. A client that keeps its connection open pays them
+once and then every later request travels a much shorter path. So the honest
+reading is not "requests to this system cost 121 milliseconds" — it is "the
+first one does, and the rest do not". Whether a path is walked cold or warm
+changes the answer more than most design decisions do.
+
+Everything in that sum is on the <Term>critical path</Term>: the chain the
+request has to finish, in order, before anyone can be given an answer. Work that
+is not on it — writing an analytics event, warming another cache — does not add
+to the response time, however expensive it is, as long as nobody waits for it.
+
+## Move three: mark which hops are synchronous
+
+Now walk the chain again asking one question at each arrow: *does the caller
+wait?* When it does, you have a <Term>synchronous call</Term>, and the hop's
+problems become the request's problems.
+
+This is where latency and availability behave differently, and the difference is
+worth memorising. **Latency adds. Availability multiplies.** Six hops at ten
+milliseconds each give you sixty milliseconds. Six hops that are each up 99.9% of
+the time give you a path that is up about 99.4% of the time — call it four hours
+a month of failure rather than forty minutes, without anything having gone wrong
+that was not already in the diagram.
+
+<Callout kind="insight" title="A chain is less available than its weakest link">
+Every synchronous hop you add makes the path slower *and* less reliable. That is
+why the interesting designs later in this course are mostly about taking hops
+off the critical path: caching them away, doing them in the background, or
+answering with something imperfect when a hop does not come back.
+</Callout>
+
+Note also that a hop does not have to fail to fail your request. If the caller
+times out after 200 milliseconds and the callee answers in 400, that is a failed
+request from the client's point of view and a successful one from the server's.
+Both dashboards are telling the truth and they disagree.
+
+## Move four: look for fan-out
+
+Not every path is a line. A feed page typically asks one service, which asks
+several others at once — profiles, ranking, counts, ads — and cannot answer
+until all of them have. That is <Term>fan-out</Term>, and its arithmetic is the
+least intuitive thing in this lesson.
+
+When you wait for all of N parallel calls, you do not get the average; you get
+the worst. If each call independently has a one-in-a-hundred chance of landing
+in its slow tail, then with ten calls the chance that at least one is slow is
+about 10%, and with a hundred calls it is about 63%. Every single service is
+meeting its target, and the page is slow more often than not. This is why
+<Term>tail latency</Term> — the slow end of the distribution, not the middle —
+is the number that fans out to users.
+
+That calculation assumes the calls fail slowly and independently, which real
+ones do not quite do: they share networks, dependencies and bad afternoons, so
+they tend to be slow together. The direction of the effect is what matters.
+Widening a fan is never free, and the cost lands on the requests you are least
+likely to be looking at.
+
+One more thing the picture will not tell you: whether a fan of arrows leaving a
+box happens in parallel or one after another. Same drawing, and the difference
+between the slowest call and the sum of all of them. Ask.
+
+## The four moves, once more
+
+Name every hop including the invisible ones. Add up what they cost. Mark which
+ones the caller waits for. Find the fans. Do that to any diagram anyone shows
+you and you will have questions nobody in the room has thought about yet.
