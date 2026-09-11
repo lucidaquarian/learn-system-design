@@ -9,15 +9,61 @@
  * The Remotion bundle is built once and reused across slugs, which is what
  * makes a full 118-lesson render tractable.
  */
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { bundle } from '@remotion/bundler';
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
-import { REMOTION_ENTRY, VIDEO_OUT_DIR, repoPath } from './lib/paths';
+import {
+  ANIMATIONS_DIR,
+  COMPOSITIONS_DIR,
+  DIAGRAM_KIT_DIR,
+  REMOTION_ENTRY,
+  VIDEO_OUT_DIR,
+  repoPath,
+} from './lib/paths';
 import { changedSlugs, sharedVisualsChanged } from './lib/git';
 import { discoverCompositions } from './gen-compositions';
 import { Report, info, step } from './lib/report';
 import { CHROMIUM } from './lib/chromium';
+
+/** Newest modification time anywhere under a directory. */
+function newestMtime(dir: string, depth = 8): number {
+  if (!existsSync(dir) || depth === 0) return 0;
+  let newest = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+    const path = join(dir, entry.name);
+    newest = Math.max(
+      newest,
+      entry.isDirectory() ? newestMtime(path, depth - 1) : statSync(path).mtimeMs,
+    );
+  }
+  return newest;
+}
+
+/**
+ * True when the rendered MP4 and poster are newer than everything they are
+ * derived from: the composition itself, the shared animation shell, and
+ * diagram-kit.
+ *
+ * Without this, a change to any shared visual file re-renders every lesson on
+ * every gate run — correct, but it means a rebase or a docs commit pays a full
+ * re-render for output that is already current. At 141 lessons that is hours
+ * per run rather than seconds.
+ */
+function renderIsFresh(slug: string): boolean {
+  const video = join(VIDEO_OUT_DIR, `${slug}.mp4`);
+  const poster = join(VIDEO_OUT_DIR, `${slug}.jpg`);
+  if (!existsSync(video) || !existsSync(poster)) return false;
+
+  const rendered = Math.min(statSync(video).mtimeMs, statSync(poster).mtimeMs);
+  const newestSource = Math.max(
+    newestMtime(join(COMPOSITIONS_DIR, slug)),
+    newestMtime(join(ANIMATIONS_DIR, 'src', 'lib')),
+    newestMtime(join(DIAGRAM_KIT_DIR, 'src')),
+  );
+  return rendered > newestSource;
+}
 
 function resolveTargets(args: string[]): string[] {
   const available = discoverCompositions();
@@ -60,6 +106,16 @@ async function main(): Promise<number> {
     info(`chromium not found at ${CHROMIUM}; letting Remotion resolve its own browser`);
   }
   mkdirSync(VIDEO_OUT_DIR, { recursive: true });
+
+  const force = args.includes('--force');
+  const stale = force ? targets : targets.filter((slug) => !renderIsFresh(slug));
+  const skipped = targets.length - stale.length;
+  if (skipped > 0) info(`${skipped} composition(s) already current; pass --force to re-render`);
+  if (stale.length === 0) {
+    step('every requested render is up to date');
+    return 0;
+  }
+  targets = stale;
 
   step(`bundling Remotion project (${targets.length} composition(s) to render)`);
   const bundleStart = Date.now();
