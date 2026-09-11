@@ -9,7 +9,12 @@ out/
 .DS_Store
 playwright-report/
 test-results/
-# videos: see DECISIONS.md (D-007) — reference-lesson MP4 is committed, bulk renders are not
+# Videos are build artifacts (DECISIONS.md D-007). The reference lesson's are
+# committed so the animation can be reviewed without a render; module renders
+# are not. This rule enforces that policy, which was previously only written down.
+apps/web/public/videos/*
+!apps/web/public/videos/consistent-hashing.mp4
+!apps/web/public/videos/consistent-hashing.jpg
 packages/animations/out/
 coverage/
 .stills/
