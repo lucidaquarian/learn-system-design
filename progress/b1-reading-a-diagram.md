@@ -39,15 +39,46 @@ again in m0, m3 and m6. They are defined neutrally on purpose so a later module 
 definition rather than write a second one — `pnpm validate` fails on two fragments defining the
 same term differently.
 
-**Compositions** were smoke-rendered with `react-dom/server` at every seventh frame across their
-full duration, with `remotion` mocked, to confirm no scene throws and no `NaN` reaches the SVG.
-That test file was temporary and is not committed.
+**Every scene is laid out against `CONTENT` in `packages/animations/src/lib/constants.ts`.** The
+first pass of these compositions put content in the top third of the frame and left roughly 300px
+empty above the caption band, because absolute SVG coordinates do not reflow. All seventeen scenes
+were reworked: headings sit at `CONTENT.top + 30`, closing captions at a fixed offset from
+`CONTENT.bottom`, multi-row blocks are positioned with `stackTop()` rather than a hardcoded y, and
+the diagrams themselves were enlarged rather than simply moved down — the two-node scene in
+`boxes-and-arrows`, for instance, went from 124x74 and 108x88 nodes to 270x160 and 230x180.
+
+**Compositions are verified against rendered frames, not against the source.** An earlier pass
+used a harness that rendered each composition through `react-dom/server` and measured the vertical
+extent of every element. It reported 91-97% fill on every scene and was wrong, because it measured
+the geometry a scene _declares_ rather than the image a viewer gets: element opacity is a function
+of the frame, so an element that is invisible at time t still counted toward the extent at time t.
+Three scenes were in fact near-empty for several seconds each, and one — `synchronous-chain` in
+`reading-a-request-path` — was a heading on an otherwise black frame for its first five seconds.
+The harness has been deleted. `pnpm stills <slug> --at ...` renders real frames through Remotion in
+one bundle and is the check that matters; where the two disagreed, the image was right every time.
+
+The failure mode is worth naming for other module workers, because it is easy to write by
+accident: **gating an element's entrance on its own narration cue leaves its region of the frame
+empty until that cue arrives.** A scene has to be composed at every frame, not only at the frames
+where everything happens to be visible. Three ways out are used here — put the whole set on screen
+within the first second and let the cue move a focus ring around it (`vocabulary`, `hops`,
+`resources`); hold a later element in place at reduced emphasis until its cue (`synchronous-chain`);
+or draw it as an empty outline that fills in on cue (`second-worst`). Where a scene's two halves
+were genuinely separate subjects, the scene was split in two instead (`resources` /
+`configured-limit`).
+
+Rendered frames also caught a text collision the harness had passed: in the `gaps` scene two bold
+questions set side by side met in the middle of the frame. The width estimator was using one
+advance-width factor for all text and under-measures bold. They are stacked now.
 
 ## For whoever renders this
 
-`packages/animations/src/compositions/registry.generated.ts` has not been regenerated — three
-workers were writing compositions at once, so it was left to the `gen:compositions` stage of
-`pnpm run ci`. No MP4s or posters were rendered.
+The MP4s and posters in `apps/web/public/videos/` predate the layout rework described above and
+are stale — all three need re-rendering. `registry.generated.ts` is current, but
+`spotting-the-bottleneck` now has seven scenes rather than six (`resources` was split), which does
+not change its duration or its narration.
+
+Stills used to check the rework are under `.stills/` (gitignored, per D-019).
 
 `go_deeper` links point at lessons later modules will write (`writing-design-docs`,
 `request-lifecycle`, `observability`, `single-points-of-failure`, `cascading-failures`). They are

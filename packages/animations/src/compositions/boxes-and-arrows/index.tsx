@@ -5,7 +5,6 @@ import {
   Caption,
   Client,
   Database,
-  FONT,
   Label,
   LoadBalancer,
   Packet,
@@ -25,7 +24,7 @@ import {
 import type { ComponentType } from 'react';
 import { LessonVideo } from '../../lib/LessonVideo';
 import { Scene } from '../../lib/Scene';
-import { FPS, HEIGHT, WIDTH } from '../../lib/constants';
+import { CONTENT, FPS, HEIGHT, WIDTH, stackTop } from '../../lib/constants';
 import { narrationDuration } from '../../lib/narration';
 import { cues } from './narration';
 
@@ -35,6 +34,9 @@ export { cues };
 
 /** Cue times are written in absolute seconds; scenes are frame-local. */
 const at = (seconds: number) => Math.round(seconds * FPS);
+
+/** Every scene puts its heading here, just inside the content area. */
+const HEADING_Y = CONTENT.top + 30;
 
 /**
  * The seven roles, in the order the narration names them. `cue` is the absolute
@@ -48,6 +50,8 @@ const VOCABULARY: {
   name: string;
   note: string;
   cue: number;
+  width: number;
+  height: number;
 }[] = [
   {
     id: 'client',
@@ -56,6 +60,8 @@ const VOCABULARY: {
     name: 'CLIENT',
     note: 'starts a request',
     cue: 7.0,
+    width: 164,
+    height: 118,
   },
   {
     id: 'compute',
@@ -64,6 +70,8 @@ const VOCABULARY: {
     name: 'COMPUTE',
     note: 'runs your code',
     cue: 10.5,
+    width: 188,
+    height: 112,
   },
   {
     id: 'data',
@@ -72,9 +80,29 @@ const VOCABULARY: {
     name: 'DATA',
     note: 'the source of truth',
     cue: 13.5,
+    width: 164,
+    height: 132,
   },
-  { id: 'cache', Shape: Cache, kind: 'cache', name: 'CACHE', note: 'fast, losable', cue: 16.5 },
-  { id: 'queue', Shape: Queue, kind: 'queue', name: 'QUEUE', note: 'hand off, move on', cue: 19.5 },
+  {
+    id: 'cache',
+    Shape: Cache,
+    kind: 'cache',
+    name: 'CACHE',
+    note: 'fast, losable',
+    cue: 16.5,
+    width: 168,
+    height: 112,
+  },
+  {
+    id: 'queue',
+    Shape: Queue,
+    kind: 'queue',
+    name: 'QUEUE',
+    note: 'hand off, move on',
+    cue: 19.5,
+    width: 220,
+    height: 94,
+  },
   {
     id: 'route',
     Shape: LoadBalancer,
@@ -82,6 +110,8 @@ const VOCABULARY: {
     name: 'ROUTING',
     note: 'picks the next hop',
     cue: 22.5,
+    width: 182,
+    height: 124,
   },
   {
     id: 'edge',
@@ -90,12 +120,17 @@ const VOCABULARY: {
     name: 'EDGE',
     note: 'a colour, not a shape',
     cue: 26.0,
+    width: 168,
+    height: 112,
   },
 ];
 
-/** Four across, then three centred beneath them. */
+/** Four across, then three centred beneath them, both rows sharing a centre. */
+const ROW_Y = [CONTENT.centreY - 106, CONTENT.centreY + 132];
 const cellFor = (index: number): Point =>
-  index < 4 ? { x: 230 + index * 273, y: 236 } : { x: 367 + (index - 4) * 273, y: 456 };
+  index < 4
+    ? { x: 208 + index * 288, y: ROW_Y[0] as number }
+    : { x: 352 + (index - 4) * 288, y: ROW_Y[1] as number };
 
 const SCENE_START = { vocab: 2.4, arrows: 29, zone: 45, trust: 56, gaps: 62, close: 72 } as const;
 
@@ -107,9 +142,9 @@ function VocabularyScene() {
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label
-        x={WIDTH / 2}
-        y={92}
-        size={FONT.heading}
+        x={CONTENT.centreX}
+        y={HEADING_Y}
+        size={24}
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
@@ -118,17 +153,23 @@ function VocabularyScene() {
 
       {VOCABULARY.map((entry, i) => {
         const { x, y } = cellFor(i);
-        const start = at(entry.cue - SCENE_START.vocab) - 8;
-        const opacity = fadeIn(frame, start, 14);
+        // Every role is on screen within the first second and stays: gating a
+        // shape's entrance on its narration cue left five sixths of the frame
+        // empty for the first twenty seconds. The cue drives the focus ring
+        // instead, so the grid is complete and the eye is still led through it.
+        const opacity = fadeIn(frame, 4 + stagger(i, 7), 14);
+        const spoken = at(entry.cue - SCENE_START.vocab) - 8;
         const next = VOCABULARY[i + 1];
         const speaking =
-          frame >= start && (next ? frame < at(next.cue - SCENE_START.vocab) - 8 : true);
+          frame >= spoken && (next ? frame < at(next.cue - SCENE_START.vocab) - 8 : true);
         const { Shape } = entry;
         return (
           <Shape
             key={entry.id}
             x={x}
             y={y}
+            width={entry.width}
+            height={entry.height}
             label={entry.name}
             sublabel={entry.note}
             color={palette[entry.kind]}
@@ -150,11 +191,12 @@ function ArrowScene() {
   const BREAK = at(39.5 - SCENE_START.arrows);
   const broken = frame >= BREAK;
 
-  const app: Point = { x: 340, y: 262 };
-  const db: Point = { x: 900, y: 262 };
+  const y = CONTENT.centreY + 6;
+  const app: Point = { x: 336, y };
+  const db: Point = { x: 950, y };
   const lane: Point[] = [
-    { x: app.x + 72, y: app.y },
-    { x: db.x - 66, y: db.y },
+    { x: app.x + 148, y },
+    { x: db.x - 128, y },
   ];
 
   const request = packetTravel(frame, ASK, 34, lane);
@@ -163,18 +205,27 @@ function ArrowScene() {
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label
-        x={WIDTH / 2}
-        y={92}
-        size={FONT.heading}
+        x={CONTENT.centreX}
+        y={HEADING_Y}
+        size={24}
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
         {'AN ARROW IS A CALL'}
       </Label>
+      <Caption
+        x={CONTENT.centreX}
+        y={HEADING_Y + 46}
+        lines={['Direction shows who starts the conversation.']}
+        size={25}
+        opacity={fadeIn(frame, 6, 12)}
+      />
 
       <Server
         x={app.x}
-        y={app.y}
+        y={y}
+        width={270}
+        height={160}
         label="application"
         opacity={fadeIn(frame, 2, 12)}
         status={broken ? 'danger' : undefined}
@@ -183,7 +234,9 @@ function ArrowScene() {
       />
       <Database
         x={db.x}
-        y={db.y}
+        y={y}
+        width={230}
+        height={180}
         label="database"
         opacity={fadeIn(frame, 8, 12)}
         status={broken ? 'danger' : undefined}
@@ -195,46 +248,46 @@ function ArrowScene() {
         to={lane[1] as Point}
         progress={fadeIn(frame, 16, 20)}
         color={broken ? palette.danger : palette.textMuted}
-        width={broken ? 3 : 2}
+        width={broken ? 3.5 : 2.5}
       />
 
       {request.visible ? (
-        <Packet at={request.point} size={16} color={palette.packet} label="ask" trail={18} />
+        <Packet at={request.point} size={20} color={palette.packet} label="ask" trail={22} />
       ) : null}
       {response.visible ? (
         <Packet
           at={response.point}
-          size={16}
+          size={20}
           color={palette.data}
           label="rows"
-          trail={18}
+          trail={22}
           heading={180}
         />
       ) : null}
 
       {broken ? (
         <Caption
-          x={WIDTH / 2}
-          y={440}
+          x={CONTENT.centreX}
+          y={CONTENT.bottom - 62}
           lines={[
             'The database is down, so the application is down.',
             'Reverse the arrow and you get the blast radius backwards.',
           ]}
-          size={26}
+          size={28}
           color={palette.danger}
           opacity={fadeIn(frame, BREAK, 14)}
         />
       ) : (
         <Caption
-          x={WIDTH / 2}
-          y={440}
+          x={CONTENT.centreX}
+          y={CONTENT.bottom - 62}
           lines={[
             'The application asks. The rows come back the other way.',
             'The arrow points at the database either way.',
           ]}
-          size={26}
+          size={28}
           color={palette.textMuted}
-          opacity={fadeIn(frame, ASK - 10, 14)}
+          opacity={fadeIn(frame, 22, 14)}
         />
       )}
     </Stage>
@@ -250,12 +303,16 @@ function FailureDomainScene() {
   const failing = frame >= FAILS;
   const boundary = failing ? palette.danger : palette.textMuted;
 
+  const zoneTop = 148;
+  const zoneHeight = 344;
+  const dbY = zoneTop + 194;
+
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label
-        x={WIDTH / 2}
-        y={92}
-        size={FONT.heading}
+        x={CONTENT.centreX}
+        y={HEADING_Y}
+        size={24}
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
@@ -263,10 +320,10 @@ function FailureDomainScene() {
       </Label>
 
       <Region
-        x={340}
-        y={164}
-        width={600}
-        height={300}
+        x={240}
+        y={zoneTop}
+        width={800}
+        height={zoneHeight}
         label="availability zone a"
         color={boundary}
         opacity={fadeIn(frame, 2, 14)}
@@ -275,8 +332,10 @@ function FailureDomainScene() {
       {[0, 1].map((i) => (
         <Database
           key={i}
-          x={490 + i * 300}
-          y={320}
+          x={440 + i * 400}
+          y={dbY}
+          width={180}
+          height={156}
           label={`replica ${i + 1}`}
           opacity={fadeIn(frame, 10 + stagger(i, 6), 12)}
           status={failing ? 'danger' : 'ok'}
@@ -286,8 +345,8 @@ function FailureDomainScene() {
       ))}
 
       <Caption
-        x={WIDTH / 2}
-        y={516}
+        x={CONTENT.centreX}
+        y={CONTENT.bottom - 56}
         lines={
           failing
             ? [
@@ -296,7 +355,7 @@ function FailureDomainScene() {
               ]
             : ['Dashed means a grouping you decided on:', 'a zone, a tenant, a team.']
         }
-        size={26}
+        size={27}
         color={failing ? palette.danger : palette.textMuted}
         opacity={fadeIn(frame, failing ? FAILS : 18, 14)}
       />
@@ -308,14 +367,15 @@ function FailureDomainScene() {
 function TrustBoundaryScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
-  const LINE_X = 492;
+  const LINE_X = 500;
+  const y = CONTENT.centreY + 12;
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label
         x={LINE_X}
-        y={126}
-        size={FONT.heading}
+        y={HEADING_Y + 4}
+        size={26}
         color={palette.warn}
         opacity={fadeIn(frame, 4, 12)}
       >
@@ -323,55 +383,71 @@ function TrustBoundaryScene() {
       </Label>
       <line
         x1={LINE_X}
-        y1={150}
+        y1={CONTENT.top + 60}
         x2={LINE_X}
-        y2={498}
+        y2={CONTENT.bottom - 86}
         stroke={palette.warn}
-        strokeWidth={2.5}
-        strokeDasharray="10 9"
+        strokeWidth={3}
+        strokeDasharray="12 10"
         opacity={fadeIn(frame, 4, 14)}
       />
 
       <Client
-        x={226}
-        y={336}
+        x={210}
+        y={y}
+        width={190}
+        height={140}
         label="a caller"
         sublabel="claims to be a user"
         opacity={fadeIn(frame, 0, 12)}
       />
 
       <Region
-        x={566}
-        y={196}
-        width={574}
-        height={280}
+        x={580}
+        y={y - 146}
+        width={600}
+        height={310}
         label="your network"
         color={palette.route}
         solid
         opacity={fadeIn(frame, 10, 14)}
       />
-      <LoadBalancer x={712} y={336} label="gateway" opacity={fadeIn(frame, 14, 12)} />
-      <Server x={990} y={336} label="service" opacity={fadeIn(frame, 20, 12)} />
+      <LoadBalancer
+        x={740}
+        y={y}
+        width={170}
+        height={120}
+        label="gateway"
+        opacity={fadeIn(frame, 14, 12)}
+      />
+      <Server
+        x={1010}
+        y={y}
+        width={180}
+        height={110}
+        label="service"
+        opacity={fadeIn(frame, 20, 12)}
+      />
 
       <Arrow
-        from={{ x: 286, y: 336 }}
-        to={{ x: 648, y: 336 }}
+        from={{ x: 313, y }}
+        to={{ x: 647, y }}
         progress={fadeIn(frame, 22, 22)}
         color={palette.warn}
-        width={2.4}
+        width={3}
       />
       <Arrow
-        from={{ x: 774, y: 336 }}
-        to={{ x: 922, y: 336 }}
+        from={{ x: 833, y }}
+        to={{ x: 912, y }}
         progress={fadeIn(frame, 34, 14)}
         color={palette.textMuted}
       />
 
       <Caption
-        x={WIDTH / 2}
-        y={556}
+        x={CONTENT.centreX}
+        y={CONTENT.bottom - 26}
         lines={['Every crossing: authenticate, authorise, validate, rate-limit.']}
-        size={26}
+        size={28}
         color={palette.warn}
         opacity={fadeIn(frame, 40, 14)}
       />
@@ -384,39 +460,65 @@ function GapsScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
 
+  const chainY = CONTENT.centreY - 24;
+  // The three questions below the diagram are stacked rather than set side by
+  // side: at this size two of them met in the middle of the frame.
   const questions: { text: string; x: number; y: number }[] = [
-    { text: 'how many of these?', x: 570, y: 212 },
-    { text: 'how long does this take?', x: 412, y: 404 },
-    { text: 'what if it never answers?', x: 726, y: 404 },
-    { text: 'what does all of it cost?', x: WIDTH / 2, y: 474 },
+    { text: 'how many of these?', x: 620, y: chainY - 128 },
+    { text: 'how long does this take?', x: CONTENT.centreX, y: chainY + 124 },
+    { text: 'what if it never answers?', x: CONTENT.centreX, y: chainY + 174 },
+    { text: 'what does all of it cost?', x: CONTENT.centreX, y: chainY + 224 },
   ];
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label
-        x={WIDTH / 2}
-        y={120}
-        size={FONT.heading}
+        x={CONTENT.centreX}
+        y={HEADING_Y}
+        size={24}
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
         {'WHAT THE PICTURE DOES NOT SAY'}
       </Label>
 
-      <Client x={290} y={302} label="client" opacity={fadeIn(frame, 0, 10)} />
-      <Server x={570} y={302} label="service" opacity={fadeIn(frame, 3, 10)} />
-      <Database x={860} y={302} label="database" opacity={fadeIn(frame, 6, 10)} />
-      <Arrow
-        from={{ x: 348, y: 302 }}
-        to={{ x: 502, y: 302 }}
-        progress={fadeIn(frame, 6, 12)}
-        color={palette.textMuted}
+      <Client
+        x={250}
+        y={chainY}
+        width={152}
+        height={110}
+        label="client"
+        opacity={fadeIn(frame, 0, 10)}
+      />
+      <Server
+        x={620}
+        y={chainY}
+        width={168}
+        height={102}
+        label="service"
+        opacity={fadeIn(frame, 3, 10)}
+      />
+      <Database
+        x={980}
+        y={chainY}
+        width={148}
+        height={122}
+        label="database"
+        opacity={fadeIn(frame, 6, 10)}
       />
       <Arrow
-        from={{ x: 638, y: 302 }}
-        to={{ x: 800, y: 302 }}
+        from={{ x: 334, y: chainY }}
+        to={{ x: 528, y: chainY }}
+        progress={fadeIn(frame, 6, 12)}
+        color={palette.textMuted}
+        width={2.5}
+      />
+      <Arrow
+        from={{ x: 712, y: chainY }}
+        to={{ x: 898, y: chainY }}
         progress={fadeIn(frame, 12, 12)}
         color={palette.textMuted}
+        width={2.5}
       />
 
       {questions.map((q, i) => (
@@ -424,7 +526,7 @@ function GapsScene() {
           key={q.text}
           x={q.x}
           y={q.y}
-          size={25}
+          size={27}
           weight={600}
           color={palette.warn}
           opacity={fadeIn(frame, 24 + stagger(i, 14), 12)}
@@ -434,10 +536,10 @@ function GapsScene() {
       ))}
 
       <Caption
-        x={WIDTH / 2}
-        y={556}
+        x={CONTENT.centreX}
+        y={CONTENT.bottom - 18}
         lines={['The omissions are what make the picture readable.']}
-        size={22}
+        size={23}
         opacity={fadeIn(frame, 84, 14)}
       />
     </Stage>
@@ -449,26 +551,27 @@ function ClosingScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
   const { opacity, dy } = riseIn(frame, 2, 20, 18);
+  const top = stackTop(1, 200);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <g opacity={opacity} transform={`translate(0 ${dy})`}>
-        <Label x={WIDTH / 2} y={238} size={FONT.heading} color={palette.accent}>
+        <Label x={CONTENT.centreX} y={top} size={26} color={palette.accent}>
           {'READ IT IN FOUR PASSES'}
         </Label>
         <Caption
-          x={WIDTH / 2}
-          y={308}
+          x={CONTENT.centreX}
+          y={top + 90}
           lines={['Boxes. Arrows. Boundaries.', 'Then what is missing.']}
-          size={44}
+          size={50}
           color={palette.text}
           lineHeight={1.4}
         />
         <rect
-          x={WIDTH / 2 - 38}
-          y={410}
-          width={76}
-          height={3}
+          x={CONTENT.centreX - 44}
+          y={top + 218}
+          width={88}
+          height={4}
           rx={2}
           fill={palette.accent}
           opacity={fadeIn(frame, 16, 14)}
