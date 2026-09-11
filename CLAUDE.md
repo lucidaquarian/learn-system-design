@@ -67,6 +67,8 @@ lesson's **scope contract** into the MDX as a checklist. Cover every point, then
 2. **Write the narration** in `packages/animations/src/compositions/<slug>/narration.ts`. Cues
    are in seconds, ordered, non-overlapping, totalling 45-120 seconds.
 3. **Build the composition** in the same directory, from `@course/diagram-kit` primitives only.
+   See **Composing a scene** below — the three defects there accounted for every
+   composition rejected in the first fan-out wave.
 4. **Embed every declared widget** in the MDX. Declaring one without embedding it fails
    validation, and so does embedding one without declaring it.
 5. **Write the quiz** — at least 5 questions, each with an explanation that also says why the
@@ -74,6 +76,39 @@ lesson's **scope contract** into the MDX as a checklist. Cover every point, then
 6. **Write the exercise** if `tracks` includes `staff`: a `## Prompt` section and a `## Rubric`
    section with exactly 5 criteria, each with 0-3 level descriptions.
 7. `pnpm run ci`.
+
+## Composing a scene
+
+`pnpm validate` checks narration timing, word counts and link resolution. **None of those can
+tell you a frame is two-thirds empty, or that a label has overflowed its box.** Every
+composition rejected in the first wave passed validation. Three rules, each from a real defect:
+
+**Fill the content area.** Compositions draw in absolute SVG coordinates, so nothing reflows.
+`packages/animations/src/lib/constants.ts` exports `CONTENT` (top, bottom, left, right,
+`centreY`, `centreX`, `height`) with the caption band and margins already excluded, plus
+`stackTop(count, rowHeight, gap)` for a vertically centred stack. Centre a single diagram on
+`CONTENT.centreY`; position rows with `stackTop()`, never a hardcoded `y`.
+
+**A scene must be composed at every frame, not just at its last one.** The most common mistake
+is gating each element on its own narration cue: the scene looks right at the end and is nearly
+empty for the seconds before. One rejected scene was a heading on a black frame for five
+seconds. Three patterns that fix it:
+
+- _Focus ring over a complete set_ — draw the whole grid immediately and let the cue move the
+  emphasis, rather than adding items one cue at a time.
+- _Hold at reduced emphasis_ — draw an element from scene start at ~45% opacity and take it to
+  full on its cue, so its region of the frame is never blank.
+- _Outline placeholder that fills in_ — draw the shape a later reveal will occupy as a dashed
+  outline, so the reveal fills a slot the viewer is already looking at.
+
+**Check text fits its box.** SVG does not wrap or clip. Shorten the label or widen the shape,
+and record the character ceiling in a comment if it is tight.
+
+**Verify by rendering, not by reading coordinates.** `pnpm stills <slug> --at 20,40,55,72` runs
+one bundle and gives you real frames; sample a few per scene, including early in each scene.
+Measuring the geometry a scene _declares_ is not the same as measuring the image — opacity is
+driven by the frame number, so a static measurement counts elements the viewer cannot see. A
+harness built exactly that way scored a scene at 95% when the rendered frame was nearly blank.
 
 ## Conventions
 
