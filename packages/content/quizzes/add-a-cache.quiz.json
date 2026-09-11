@@ -1,0 +1,113 @@
+[
+  {
+    "id": "add-a-cache-q1",
+    "prompt": "After adding the cache, p50 falls from 9 ms to 4 ms but p99 only moves from 34 ms to 20 ms. The hit rate is 96%. What does that pattern tell you?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The cache is misconfigured; a correct cache should improve every percentile equally"
+      },
+      {
+        "id": "b",
+        "text": "The slowest request in a hundred is one of the four in a hundred that miss, so p99 is still measuring a miss — which now costs a cache lookup as well as the database query"
+      },
+      { "id": "c", "text": "The cache is too small, so the tail requests are being evicted" },
+      { "id": "d", "text": "p99 is unreliable at this sample size and should be ignored" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With a 96% hit rate the slowest 1% of requests sits entirely inside the 4% that missed, so the tail keeps measuring the un-cached path plus one extra hop. This is the general shape: a cache moves the typical request a long way and the tail request hardly at all, which is why a slow tail is usually not a caching problem. Option (c) is the tempting diagnosis because eviction really does hurt hit rates — but eviction would show up as a *lower* hit rate, and 96% says the working set is fitting fine."
+  },
+  {
+    "id": "add-a-cache-q2",
+    "prompt": "A cache you added last week is running at a 12% hit rate. What is the most useful conclusion?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is still helping 12% of requests, so it is worth keeping either way"
+      },
+      {
+        "id": "b",
+        "text": "At that hit rate the cache is a net cost — nearly every request pays for the cache lookup and the database query — so find out whether the cause is over-specific keys, too short an expiry, or eviction"
+      },
+      {
+        "id": "c",
+        "text": "Increase the cache's memory; low hit rates are always an eviction problem"
+      },
+      { "id": "d", "text": "Lower the expiry so entries are refreshed more often" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A cache is not free: the 88% that miss pay for a round trip that returns nothing before doing the work they were always going to do. That makes a low hit rate a diagnosis to chase, not a partial win — the usual causes are keys so specific that nothing is asked for twice, an expiry shorter than the gap between repeat requests, or a working set too big for the cache. Option (a) is the tempting framing and it quietly ignores the cost paid by the other 88%. Option (d) makes things strictly worse: a shorter expiry produces more misses, not fewer."
+  },
+  {
+    "id": "add-a-cache-q3",
+    "prompt": "In cache-aside, what happens on a miss?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The cache queries the database itself, stores the result, and returns it"
+      },
+      {
+        "id": "b",
+        "text": "The application queries the database, stores the result in the cache, and returns it"
+      },
+      {
+        "id": "c",
+        "text": "The request fails and the client retries against the database directly"
+      },
+      { "id": "d", "text": "The database pushes the value into the cache when it notices the miss" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "In cache-aside the application owns both hops: it asks the cache, and when the cache has nothing it reads the source of truth and populates the cache itself. The cache does not know the database exists. Option (a) is the genuinely close answer — it describes read-through caching, a real pattern with the same effect and a different failure profile — but it is not this one, and the distinction matters because cache-aside keeps working when the cache is unavailable, while a read-through cache is on the path to the data."
+  },
+  {
+    "id": "add-a-cache-q4",
+    "prompt": "Your code deletes the cached entry every time a link is edited. A colleague points out that the 60-second expiry is now redundant and proposes removing it. Are they right?",
+    "options": [
+      { "id": "a", "text": "Yes — once you invalidate on write, the entry can never be stale" },
+      { "id": "b", "text": "Yes, and removing it raises the hit rate, which is strictly better" },
+      {
+        "id": "c",
+        "text": "No — the delete can be lost (the cache was briefly unreachable, the process died between the two statements), and the expiry is the backstop that bounds how long any missed invalidation can last"
+      },
+      { "id": "d", "text": "No, because entries without an expiry are never evicted" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Invalidation is a second action that can fail independently of the write that triggered it, and when it fails there is nothing left to correct the stale copy. Keeping the expiry turns 'wrong forever' into 'wrong for at most a minute', which is a completely different kind of bug. Option (b) is right that removing the expiry raises the hit rate — that part is true, and it is exactly the trade being made — but the hit rate is not the only thing you are optimising, and an unbounded stale read is a poor price for a percentage point."
+  },
+  {
+    "id": "add-a-cache-q5",
+    "prompt": "The cache becomes unreachable for two minutes. What happens to a cache-aside system, and what is the catch?",
+    "options": [
+      { "id": "a", "text": "Every request fails, because the cache is on the read path" },
+      {
+        "id": "b",
+        "text": "Every read falls through to the database, so behaviour degrades to the pre-cache system — but only if the database can still carry the full load"
+      },
+      {
+        "id": "c",
+        "text": "Requests are served from stale copies held by the application until the cache returns"
+      },
+      {
+        "id": "d",
+        "text": "The database is protected, because the application stops issuing queries when the cache is down"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Because the application, not the cache, owns the fallback, a failed lookup just means taking the path the system used before the cache existed. That is the main reason to learn cache-aside first. The catch is the one people discover the hard way: at a 96% hit rate the database is sized for 20 queries a second and would suddenly be asked for 500, so once you are leaning on the cache to survive, losing it is an outage. Option (a) describes a design where the cache is the source of truth rather than a copy of it."
+  },
+  {
+    "id": "add-a-cache-q6",
+    "prompt": "Your slowest endpoint by far is a report that each customer runs about once a month, with a different date range each time. Should you cache it?",
+    "options": [
+      { "id": "a", "text": "Yes — it is the slowest endpoint, so it has the most to gain" },
+      {
+        "id": "b",
+        "text": "Probably not: almost nothing would ever be asked for twice, so the hit rate would be near zero and every request would pay for a lookup that finds nothing"
+      },
+      { "id": "c", "text": "Yes, as long as you give it a very long expiry" },
+      { "id": "d", "text": "Yes, because slow queries are exactly what caches are for" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A cache pays off when the same answer is requested repeatedly; the cost of the underlying work matters only once that is true. A report keyed by customer and an arbitrary date range is a stream of unique keys, so the cache would store a great deal, serve almost none of it, and add a hop to every request. Option (c) is the tempting adjustment because a long expiry does raise hit rates in general — but it cannot help when the second request for a given key never arrives. Caching the report's expensive *inputs*, which many customers do share, is a better instinct."
+  }
+]

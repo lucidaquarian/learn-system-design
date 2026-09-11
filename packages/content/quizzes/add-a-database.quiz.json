@@ -1,0 +1,119 @@
+[
+  {
+    "id": "add-a-database-q1",
+    "prompt": "The link shortener keeps its links in process memory. You start a second instance behind the router, and now about half of all lookups return 'not found'. A colleague proposes turning on sticky sessions so each visitor always reaches the same instance. Why is that the wrong fix?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sticky sessions are slower, because the router has to track every visitor"
+      },
+      {
+        "id": "b",
+        "text": "It only hides the problem: a short link is meant to work for everyone, and the instance that holds it can still restart, crash or be scaled away"
+      },
+      {
+        "id": "c",
+        "text": "Sticky sessions would send all the traffic to one instance, so the second one would sit idle"
+      },
+      {
+        "id": "d",
+        "text": "It is the right fix; state in memory is fine as long as requests are routed consistently"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Stickiness makes one visitor's own requests land on one instance, but a short link is followed by people who never created it, and even the creator loses everything the moment that instance restarts or is replaced during a deploy. It converts a loud, obvious bug into an intermittent one. Option (a) names a real cost of stickiness, but cost is not why it fails here — even a free version would still lose the data. The durable fix is to move the state to something that outlives any one process and that every instance can read."
+  },
+  {
+    "id": "add-a-database-q2",
+    "prompt": "An instance's connection pool has a maximum of ten connections, and all ten are currently executing queries. An eleventh request arrives and needs the database. What happens?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The pool opens an eleventh connection, since the database can handle it"
+      },
+      { "id": "b", "text": "The request fails immediately with a database error" },
+      {
+        "id": "c",
+        "text": "The request waits for a connection to be handed back, and fails only if it waits longer than the pool's timeout"
+      },
+      { "id": "d", "text": "The query is queued inside the database and runs when a slot frees up" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A pool at its maximum makes waiting the normal case: the request joins a queue for the next connection returned, and only errors if it exceeds the acquisition timeout. That waiting time is real latency your users feel and is easy to miss, because from the database's point of view nothing is wrong at all. Option (d) is the tempting one, because there is queueing here — but the queue is inside your application process, not the database, which never sees the eleventh query until a connection carries it there."
+  },
+  {
+    "id": "add-a-database-q3",
+    "prompt": "Your service runs well on 3 instances with a pool of 25 each. Traffic grows, so you scale out to 12 instances with the same configuration. The database starts refusing connections. What happened?",
+    "options": [
+      { "id": "a", "text": "The database ran out of disk space because of the extra traffic" },
+      {
+        "id": "b",
+        "text": "Pool size is per instance, so the cluster now asks for 300 connections against a server limit that is commonly around 100"
+      },
+      { "id": "c", "text": "The instances are competing for the same rows and deadlocking" },
+      {
+        "id": "d",
+        "text": "Each new instance has to re-run the migrations, which holds connections open"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every instance opens its own pool, so the number the database sees is instances multiplied by pool size — 75 before, 300 after — and database servers cap concurrent connections, often around a hundred by default. This is why scaling out can take the database down at exactly the moment you were adding capacity, and why pool size and instance count are one decision rather than two. Deadlocks, option (c), are a real multi-writer problem and are covered later, but they show up as failed transactions, not as refused connections."
+  },
+  {
+    "id": "add-a-database-q4",
+    "prompt": "A migration renames the column `target_url` to `destination`. It is applied at the start of a rolling deploy, while some instances are still running the previous version of the code. What goes wrong?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing, because the migration is applied before the new code starts serving"
+      },
+      {
+        "id": "b",
+        "text": "Every instance still on the old version breaks immediately, because the column it reads no longer exists"
+      },
+      { "id": "c", "text": "The migration will fail, because the table is in use" },
+      {
+        "id": "d",
+        "text": "Reads keep working, but writes are silently lost until the deploy finishes"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A rolling deploy deliberately runs both versions at once, so a schema change has to be compatible with both. Adding a nullable column is: old code ignores it. Renaming one is not: the old code's queries reference a column that has gone. The standard shape is expand then contract — add the new column, write to both, backfill, move reads across, then drop the old one, over several deploys. Option (a) is the tempting reasoning and it is exactly backwards: applying the migration first is what breaks the instances that have not been replaced yet."
+  },
+  {
+    "id": "add-a-database-q5",
+    "prompt": "Creating a link means picking a random code, checking whether it exists, and inserting it. Two instances occasionally pick the same code at the same instant, both find it free, and both insert — silently overwriting one user's link. Which fix actually closes the hole?",
+    "options": [
+      { "id": "a", "text": "Use longer random codes, so collisions become vanishingly unlikely" },
+      { "id": "b", "text": "Have the application take a lock around the check-and-insert" },
+      {
+        "id": "c",
+        "text": "Declare the code column a primary key, so the database refuses the second insert, and retry on that error"
+      },
+      {
+        "id": "d",
+        "text": "Re-read the row immediately after inserting and roll back if it does not match"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The bug lives in the gap between the check and the insert, so the fix has to remove the gap, and only the database can do that — it is the one thing both instances share. A uniqueness constraint makes the second insert fail loudly instead of overwriting, and the caller retries with a new code. Option (b) is the near-miss worth understanding: a lock held in application memory is per process, so two instances take two different locks and neither one excludes the other. Longer codes only lower the probability, which is not the same as making it safe."
+  },
+  {
+    "id": "add-a-database-q6",
+    "prompt": "Every redirect increments a click counter: the app reads `clicks`, adds one, and writes the new value back. Under load the total is always lower than the real number of clicks. Why, and what fixes it?",
+    "options": [
+      { "id": "a", "text": "The database is dropping writes under load; adding retries fixes it" },
+      {
+        "id": "b",
+        "text": "Two instances read the same value and both write back the same result, so one increment is lost; doing the arithmetic in a single UPDATE statement fixes it"
+      },
+      { "id": "c", "text": "The counter column overflows; a wider integer type fixes it" },
+      {
+        "id": "d",
+        "text": "Reads are being served from a stale replica; reading from the primary fixes it"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Read, modify, write is three steps with two gaps, and any other writer that lands in a gap gets overwritten: both instances read 41, both write 42, and one click disappears. Writing `UPDATE links SET clicks = clicks + 1` moves the arithmetic to the one place that can order the two updates against each other. Option (d) describes a real cause of surprising reads, but a stale replica would make the counter jump around rather than drift steadily downwards, and this system has no replicas yet."
+  }
+]

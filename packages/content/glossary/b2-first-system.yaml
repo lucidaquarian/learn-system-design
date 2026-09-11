@@ -1,0 +1,25 @@
+# Terms introduced while building the module's running example: a link
+# shortener that is deployed, given a database, given a cache, then load-tested
+# until it breaks. Shared terms live in _core.yaml and are not repeated here.
+
+# deploy-a-tiny-app
+deploy: 'The process that takes one specific build of your code and makes it the version answering live requests, on a machine other people can reach.'
+build artifact: 'The single immutable package a build produces - a container image, a jar, a zip - which is the thing that actually gets shipped, versioned and rolled back.'
+environment variable: 'A named value handed to a process by whatever starts it, used to configure one artifact differently in each environment without rebuilding it.'
+health check: 'An endpoint an instance exposes so that a supervisor or a router can decide whether to restart it or whether to send it traffic.'
+
+# add-a-database
+connection string: 'The configuration value that tells an application where its database is, which database to open, and how to authenticate to it.'
+connection pool: 'A fixed-size set of database connections an application opens once and lends out to requests, so that a connection is reused rather than reopened.'
+schema migration: 'A versioned script that makes one change to a database schema, applied in order and exactly once in every environment.'
+stateless: 'Describes a service that keeps nothing in its own memory that a later request depends on, so any instance can serve any request.'
+
+# add-a-cache
+cache-aside: 'A caching pattern in which the application looks in the cache first and, on a miss, reads the source of truth and stores the result itself.'
+hit rate: 'The share of cache lookups that find the value they were looking for.'
+stale read: 'A read that returns a value which was correct when it was cached but has since changed at the source of truth.'
+
+# watch-it-fall-over
+load test: 'A controlled experiment that sends traffic at a system at a chosen rate or concurrency and records the outcome and duration of every request.'
+error rate: 'The share of requests that fail or time out instead of returning a successful response.'
+# tail latency, bottleneck, queueing delay and saturation are defined by b1-reading-a-diagram.

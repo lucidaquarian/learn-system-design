@@ -1,0 +1,113 @@
+[
+  {
+    "id": "deploy-a-tiny-app-q1",
+    "prompt": "You deploy. The platform says the instance is running, the logs say `listening on port 8080`, and the health check passes from inside the machine. Every request from the internet times out. What is the most likely cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The DNS record has not finished propagating, so the name resolves to nothing"
+      },
+      {
+        "id": "b",
+        "text": "The process bound to 127.0.0.1, so it only accepts connections that originate on its own machine"
+      },
+      {
+        "id": "c",
+        "text": "The build produced a corrupt artifact, so the process is running the wrong code"
+      },
+      { "id": "d", "text": "The instance has run out of memory and is refusing new connections" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Binding to 127.0.0.1 gives you a process that is genuinely healthy and genuinely unreachable: the loopback address only accepts connections from the same machine, which is exactly why a probe run on the box succeeds. DNS is the tempting answer because it also produces 'nothing happens', but an unresolved name fails fast with a name error rather than timing out, and it would not explain the check passing locally. A corrupt artifact or an out-of-memory instance would show up in the logs or crash the process rather than leaving it happily listening."
+  },
+  {
+    "id": "deploy-a-tiny-app-q2",
+    "prompt": "Your deploy script pulls the source onto the server and runs the build there, on every deploy. What does building an artifact once, before the deploy, actually buy you?",
+    "options": [
+      { "id": "a", "text": "Faster deploys, because the server does less work" },
+      {
+        "id": "b",
+        "text": "A single immutable package with a version, so you can promote the exact bytes you tested and roll back by running the previous one"
+      },
+      { "id": "c", "text": "Smaller downloads, because artifacts are compressed" },
+      { "id": "d", "text": "It guarantees the app cannot crash after a deploy" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The value is identity, not speed: one named, immutable thing that you can test, promote and — when it goes wrong — step back from. Build on the server and the same commit can produce different bytes on different days, so there is nothing specific to roll back to. Faster deploys, option (a), are a real side effect and the reason people usually give, but a slow deploy that is reproducible beats a fast one that is not. Nothing about packaging prevents a crash; it only makes the crash attributable to a specific version."
+  },
+  {
+    "id": "deploy-a-tiny-app-q3",
+    "prompt": "A teammate commits an API key by accident, notices within a minute, and pushes a second commit deleting the line. Is that enough?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yes, because the current state of the repository no longer contains the key"
+      },
+      { "id": "b", "text": "Yes, as long as nobody pulled in that minute" },
+      {
+        "id": "c",
+        "text": "No — the key is still in the repository's history, and every existing clone already has it, so it has to be rotated"
+      },
+      {
+        "id": "d",
+        "text": "No — the deletion has to be done as a force-push, after which the key is safe"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Git stores history, not just the current state, so the commit that added the key remains readable in the repository and in every clone, fork and CI log that has already copied it. The only thing that actually revokes the exposure is rotating the key at the place that issued it. Option (b) is the tempting one because it feels like a race you can win, but you cannot know who pulled, and forks, mirrors and build caches copy without telling you. Rewriting history with a force-push helps tidy up, but it cannot reach copies that already exist."
+  },
+  {
+    "id": "deploy-a-tiny-app-q4",
+    "prompt": "An instance loses its connection to the database. Its liveness check and its readiness check both have the option of failing. Which should fail, and why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Liveness, so the supervisor restarts the instance and it reconnects cleanly"
+      },
+      {
+        "id": "b",
+        "text": "Readiness, so the router stops sending it requests while it keeps running and retries"
+      },
+      {
+        "id": "c",
+        "text": "Both, so the instance is taken out of rotation and restarted at the same time"
+      },
+      { "id": "d", "text": "Neither — a database problem is not the app instance's problem" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Readiness answers 'can this instance serve a request right now?', and the honest answer is no, so it should stop receiving traffic while it retries. Liveness answers 'is this process wedged?', and it is not — restarting it does nothing about the database and turns a recoverable stall into a restart loop, which is exactly why option (a) is the common and costly mistake. Option (d) has the right instinct that the fault lies elsewhere, but an instance that cannot serve must still say so, or the router will keep handing it requests to fail."
+  },
+  {
+    "id": "deploy-a-tiny-app-q5",
+    "prompt": "A team makes `/healthz` check every downstream dependency the service talks to, so that the check is 'thorough'. What goes wrong?",
+    "options": [
+      { "id": "a", "text": "The check becomes slow, so probes occasionally time out" },
+      {
+        "id": "b",
+        "text": "A brief blip in one dependency fails the check on every instance at once, so the router has nowhere to send traffic and a degradation becomes an outage"
+      },
+      { "id": "c", "text": "The dependencies see extra load from the probes and get slower" },
+      { "id": "d", "text": "Nothing — this is the recommended way to write a health check" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every instance shares the same dependencies, so a dependency-wide check is correlated: when the dependency wobbles, all instances fail simultaneously and the router removes all of them, which is strictly worse than letting some requests fail. The usual compromise is to check only what the instance cannot work without, cheaply, and reuse the answer for a second or two. Options (a) and (c) are both real costs of a heavy check, but they are nuisances; the correlated removal of every instance is the one that causes the outage."
+  },
+  {
+    "id": "deploy-a-tiny-app-q6",
+    "prompt": "The link shortener keeps its code-to-URL mapping in the app process's memory. You deploy a small bug fix. What happens to links people created this morning?",
+    "options": [
+      {
+        "id": "a",
+        "text": "They survive, because the platform starts the new instance before stopping the old one"
+      },
+      {
+        "id": "b",
+        "text": "They are gone, because they only ever existed in the memory of a process that has now exited"
+      },
+      { "id": "c", "text": "Only links created since the last deploy are lost" },
+      { "id": "d", "text": "They survive if the deploy is a rollback rather than a new version" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A deploy replaces the process, and everything the old process held in memory goes with it. This is not a deploy problem — a crash, a reboot or a scale-down does the same thing — it is a symptom of state living somewhere that does not outlive a single process. Option (a) is the tempting one because rolling deploys really do overlap old and new instances, but overlapping them keeps the service reachable; it does not copy one process's memory into another, and the new instance starts empty either way."
+  }
+]

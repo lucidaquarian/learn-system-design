@@ -1,0 +1,147 @@
+---
+slug: deploy-a-tiny-app
+title: Deploying Your First App
+module: b2-first-system
+order: 1
+layer: foundations
+tracks: [foundations]
+duration_minutes: 9
+prerequisites: [what-is-a-server, what-the-cloud-is, reading-a-request-path]
+go_deeper: [request-lifecycle, vertical-vs-horizontal]
+video: deploy-a-tiny-app
+widgets: []
+quiz: deploy-a-tiny-app.quiz.json
+glossary_terms: [deploy, build artifact, environment variable, health check]
+summary: "Running on your laptop proves less than it feels like it proves: one person can reach your app, nothing restarts it, and nobody else has a name for it. This lesson takes one tiny link shortener from a process on your machine to something a stranger can use, naming the five parts of a deploy — build, artifact, process, port, name — then showing why configuration arrives from outside the artifact, why secrets never live in the repository, and how a health check is the only way anything else can tell whether your instance is able to serve."
+---
+
+Your app runs. You typed one command, a line appeared saying it was listening on
+port 3000, you opened a browser tab, and there it was.
+
+That proves less than it feels like it proves. Right now exactly one person on
+Earth can reach your app, and it is you. Nothing restarts it when it crashes, and
+nothing tells anyone else where to find it. "It works" and "it is a system" are
+different claims, separated by five things nobody wrote down.
+
+Those five things are what every architecture diagram in this course draws boxes
+around. If they are vague to you, the diagrams stay vague too — you will nod
+along at a box labelled "API service" without a clear picture of what runs inside
+it. So over this module we build one small system for real: deploy it, give it a
+database, put a cache in front of it, then load-test it until it falls over. This
+lesson is the deploy.
+
+## The app we are going to build
+
+Keep it deliberately small. A link shortener, with two operations:
+
+```
+POST /links   {"url": "https://example.com/a/very/long/path"}   ->  {"code": "k3f9x2"}
+GET  /k3f9x2                                                   ->  redirect to that URL
+```
+
+Two endpoints is enough to exercise everything in this module. It takes writes.
+It serves far more reads than writes. And it has one piece of state — the
+mapping from code to URL — that has to outlive any single request. Almost every
+problem in the next three lessons falls out of that last sentence.
+
+## What "it runs on my laptop" actually is
+
+Strip away the terminal and what you have is a process: your code loaded into
+memory, running on a CPU, holding a TCP port. When you visit `localhost:3000`,
+your browser opens a connection to that port on the machine it is already
+running on. The word `localhost` means *this machine, the one asking*. Nobody
+else's laptop can reach your process, because their `localhost` is their own.
+
+Three things are missing, then. A machine that is always on and reachable from
+the internet. A way for your code to get onto that machine. And a name, so that
+people can find it without being told an address.
+
+A <Term>deploy</Term> supplies all three.
+
+## The five parts of a deploy
+
+**A build.** Your source is turned into something runnable: compiled or bundled,
+dependencies resolved and pinned to exact versions. This happens once, on a
+machine you control — your laptop, or more usually a build server such as GitHub
+Actions or GitLab CI.
+
+**An artifact.** The build produces a single package: a container image, a `.jar`,
+a zip of compiled files. That package is the <Term>build artifact</Term>, and two
+words about it matter. It is *one* thing, so you can copy it and know what you
+copied. And it is *immutable*, so it can carry a version, and "roll back" has an
+obvious meaning: run the previous one. Building on the server at deploy time
+gives up both — the same commit can produce different bytes on Tuesday than on
+Monday, and there is nothing to roll back to.
+
+**A process.** Something on the target machine starts the artifact and keeps it
+running: restarts it if it exits, starts it again after a reboot. On a plain
+Linux box that is an init system such as systemd. On a platform — Render, Fly.io,
+AWS App Runner, a Kubernetes cluster — it is the platform's own supervisor. The
+platform you pick matters much less than being able to say which thing is doing
+this job.
+
+**A port.** The process binds a port and listens. The classic first-deploy
+failure lives here: a process that binds to `127.0.0.1` instead of `0.0.0.0` is
+perfectly healthy and completely unreachable, because it is only accepting
+connections that originate on its own machine.
+
+**A name.** A DNS record points your domain at an address, that address belongs
+to the platform's router or load balancer, and the router forwards to your
+process. Without this, using your app means knowing an IP address that changes
+whenever the machine does.
+
+Five parts. Every deploy you will ever debug is one of them not happening.
+
+## Configuration: one artifact, several environments
+
+The same artifact has to run in staging and in production. That is the whole
+point of building it once — you want to promote the exact bytes you tested, not
+rebuild and hope. So everything that differs between environments has to come
+from outside the artifact, supplied when the process starts, usually as an
+<Term>environment variable</Term>: the address of the database, the log level, a
+feature flag, an API key.
+
+Secrets are the part people get wrong, and the reason is worth spelling out. A
+repository is a thing that gets copied — every clone, every fork, every CI log,
+every laptop of every person who joins. And git remembers: deleting the line in a
+later commit does not remove it from history, so a key that was ever committed
+has to be rotated, not deleted. Secrets belong in the platform's secret store or
+a dedicated manager, injected into the process at start-up, where they can be
+changed and revoked without a code change.
+
+## Health checks: how anything else knows you are alive
+
+A running process is not the same as a working one. It can be deadlocked, out of
+memory, or stuck waiting on something that will never answer, and from the
+outside it looks identical to a healthy one — until you ask it a question.
+
+That question is a <Term>health check</Term>: an endpoint, conventionally
+something like `/healthz`, that returns a success status when the instance is
+able to serve. Two different things use it, and they want different answers.
+
+A *liveness* check asks "is this process wedged?" If it fails, the supervisor
+restarts the instance. A *readiness* check asks "can this instance serve a
+request right now?" If it fails, the router stops sending it traffic but leaves
+it running. The distinction earns its keep the first time an instance loses its
+database connection: it is not ready, but restarting it will not help, and doing
+so just turns a recoverable stall into a restart loop.
+
+Both can be written badly in the same two ways. A check that returns success
+from a static handler tells you the process is up and nothing more. A check that
+tests every downstream dependency turns a two-second blip into a total outage,
+because every instance fails at the same moment and the router has nowhere left
+to send anything. The usual compromise: check only what this instance cannot work
+without, cheaply, and reuse the answer for a second or two.
+
+## What you have now
+
+A client somewhere on the internet, a name that resolves to a router, and one
+process holding one port. That is a real system — and it already has the two
+properties the next lesson attacks.
+
+There is one instance, so one failure takes everything down. And every short link
+lives in that process's memory, so it lives exactly as long as the process does.
+Restart to deploy a fix and the links are gone. Start a second instance to carry
+more traffic and it will not know about any link the first one created.
+
+Both have the same cause: the data is in the wrong place. Next, we move it out.

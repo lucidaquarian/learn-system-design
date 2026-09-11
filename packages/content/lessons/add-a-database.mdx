@@ -1,0 +1,162 @@
+---
+slug: add-a-database
+title: Adding a Database
+module: b2-first-system
+order: 2
+layer: foundations
+tracks: [foundations]
+duration_minutes: 9
+prerequisites: [deploy-a-tiny-app, what-a-database-does]
+go_deeper: [single-points-of-failure, latency-numbers]
+video: add-a-database
+widgets: []
+quiz: add-a-database.quiz.json
+glossary_terms: [stateless, connection string, connection pool, schema migration, deploy]
+summary: "The link shortener from the last lesson has two bugs that are not bugs: a deploy loses every link, and a second instance cannot see the first one's links. Both have the same cause — the data lives inside a process — and the same fix. This lesson moves the state out to a database, which is the step that makes everything later possible, then works through what comes with it: the connection string, why the connection pool has a size, why schema changes have to be ordered, and what breaks the first time two instances write at the same instant."
+---
+
+Your link shortener works, and it has two bugs that are not bugs.
+
+Deploy a one-line fix and every link anyone made this morning stops resolving.
+Start a second instance to carry more traffic and roughly half of all requests
+start returning "not found" — the half that happen to land on the instance that
+did not create the link.
+
+Neither is a coding mistake. They are the same structural fact said twice: the
+data lives inside a process, so it lives exactly as long as that process, and it
+is invisible to every other process. No amount of careful code fixes that. You
+fix it by moving the data somewhere that outlives any single process and that
+every instance can see.
+
+That move is the enabling step for nearly everything later in this course. You
+cannot run two instances, deploy without losing data, restart a wedged machine,
+survive a crash, or put a cache in front of anything until the state is out of
+the app. Every diagram you will read for the rest of the course quietly assumes
+this has already happened.
+
+## Stateless is a property of the app, not of the system
+
+The state has not disappeared; it has moved somewhere designed to hold it. What
+changes is the app, which becomes <Term>stateless</Term>: it keeps nothing in its
+own memory that a later request depends on.
+
+Interchangeable is the word worth holding onto. Once any instance can serve any
+request, you can add one, kill one, or restart one without anybody noticing. The
+whole practice of scaling out — and most of what a platform does for you
+automatically — depends on that being true, and stops working the moment
+something important is only in one process's memory.
+
+## Finding the database: the connection string
+
+The app needs to know where the database is and how to prove it is allowed in.
+That is the <Term>connection string</Term>, a single value carrying the host, the
+port, which database to open, a user, a password, and how to encrypt the
+connection:
+
+```
+postgres://app_user:PASSWORD@db.internal:5432/links?sslmode=require
+```
+
+It contains a password, so it is a secret, and it arrives the way the previous
+lesson said secrets arrive: from the platform's secret store, injected as an
+environment variable at start-up, never from the repository.
+
+Where the database itself runs is a separate choice. A *managed* database means
+somebody else runs the process: they patch it, take backups, monitor it, and can
+fail over to a standby when the machine underneath it dies. You get an endpoint
+and credentials, and you pay for it. Amazon RDS, Google Cloud SQL, Neon and
+Supabase are all this; so is a Postgres you install on a virtual machine and run
+yourself, minus the parts somebody else was doing. Start managed. Backups and
+failover are unglamorous, easy to postpone, and the reason to have them arrives
+without warning.
+
+## Why the pool has a size
+
+Opening a database connection is not free. There is a TCP handshake, usually a
+TLS handshake, then authentication — and on a server like Postgres, a whole new
+backend process with its own memory. Doing that for every request would cost more
+than the query it was opened for.
+
+So the app opens a handful of connections when it starts and keeps them. That is
+a <Term>connection pool</Term>. A request borrows a connection, runs its query,
+and hands it back. If every connection is busy, the request waits in line for
+one.
+
+The size is a real decision with a failure mode on each side. Too small, and
+requests queue for a connection while the database sits half idle. Too large, and
+you flood the database: each connection costs memory there, and past a point,
+more queries running at once makes every one of them slower rather than getting
+more work done.
+
+The number is also per instance, which is the part people miss. Ten instances
+with a pool of twenty is two hundred connections arriving at one database, and a
+database server's connection limit is often around a hundred by default. Pool
+size and instance count have to be chosen together, or scaling out takes the
+database down.
+
+Remember this number. In the last lesson of this module we load-test the system
+until it falls over, and the pool is the first thing everyone blames.
+
+## A schema, and changes to it
+
+The database needs to be told what a link is:
+
+```sql
+CREATE TABLE links (
+  code       TEXT PRIMARY KEY,
+  target_url TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  clicks     BIGINT NOT NULL DEFAULT 0
+);
+```
+
+That statement is your first <Term>schema migration</Term>: a numbered file,
+committed alongside the code, applied in order and exactly once per environment.
+The database keeps a record of which ones it has run, so every environment
+converges on the same schema by following the same list.
+
+Order is the point. Migration 5 backfills a column that migration 4 adds; run
+them the other way round and you get an error, or worse, a silent no-op. Because
+the schema is defined as "every migration, applied in order", staging and
+production cannot drift apart by accident.
+
+The subtler constraint is that a migration runs against a database that is
+serving traffic, during a deploy in which old and new code are both running.
+Adding a nullable column is safe: old code ignores it, new code uses it. Renaming
+a column is not, because every instance still on the old version breaks the
+instant it lands. The standard answer is to expand, then contract — add the new
+column, write to both, backfill, move reads across, and only then drop the old
+one — spread over several deploys.
+
+## What breaks when two instances write at once
+
+Two instances now share one database, and sooner or later they do something at
+the same instant.
+
+Creating a link means picking a random code, checking whether it is taken, and
+inserting it. Two instances can pick the same code, both check, both find it
+free, and both insert. One link silently overwrites the other, and somebody's
+short link now points at a stranger's URL. The app cannot fix this by checking
+more carefully, because the gap between the check and the insert is precisely
+where the problem lives. Declaring `code` a primary key does fix it: the database
+refuses the second insert, and the app catches that error and retries with a new
+code.
+
+Counting clicks has the same shape. Read `clicks`, add one, write it back: two
+instances read 41, both write 42, and one click is gone. The fix is to stop doing
+the arithmetic in the app and write `UPDATE links SET clicks = clicks + 1 WHERE
+code = $1`, one statement, no gap.
+
+Both fixes are the same idea. The database is the only thing the two instances
+share, so it is the only thing that can settle an argument between them. Anything
+you decide in application memory gets decided twice.
+
+## What you have now
+
+A client, one or more interchangeable instances, and a database behind them.
+Links survive deploys and crashes. You can run a second instance. You can restart
+anything.
+
+You have also made every request slower. A lookup that used to read a value out
+of memory now crosses a network and waits for another machine. Next we measure
+exactly how much slower — and then put a cache in front of it.
