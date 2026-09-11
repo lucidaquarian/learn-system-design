@@ -40,11 +40,25 @@ const HOPS: Hop[] = [
   { id: 'lb', label: 'Load balancer', detail: 'pick an instance', ms: 2, kind: 'route' },
   { id: 'app', label: 'Application', detail: 'run the handler', ms: 8, kind: 'compute' },
   { id: 'cache', label: 'Cache', detail: 'look for the answer', ms: 1, kind: 'cache' },
-  { id: 'db', label: 'Database', detail: 'query and return', ms: 30, kind: 'data', onMissOnly: true },
+  {
+    id: 'db',
+    label: 'Database',
+    detail: 'query and return',
+    ms: 30,
+    kind: 'data',
+    onMissOnly: true,
+  },
 ];
 
 const WIDE = { width: 800, height: 450, scale: 1, panelX: 470, panelY: 62, chainY: 150 } as const;
-const COMPACT = { width: 560, height: 900, scale: 1.2, panelX: 40, panelY: 430, chainY: 150 } as const;
+const COMPACT = {
+  width: 560,
+  height: 900,
+  scale: 1.2,
+  panelX: 40,
+  panelY: 430,
+  chainY: 150,
+} as const;
 
 const NODE_FOR = {
   client: Client,
@@ -84,7 +98,12 @@ export function RequestLifecycle({ staticFrame, presentation = false }: StaticFr
     const travel = packetTravel(frame, 12, 110, path);
 
     return (
-      <Stage width={L.width} height={L.height} background={!presentation} title="The life of a request">
+      <Stage
+        width={L.width}
+        height={L.height}
+        background={!presentation}
+        title="The life of a request"
+      >
         <Label
           x={compact ? 130 : 60}
           y={compact ? 34 : 74}
@@ -198,7 +217,9 @@ export function RequestLifecycle({ staticFrame, presentation = false }: StaticFr
             color={palette.textMuted}
             anchor="start"
           >
-            {cacheHit ? 'the database hop is skipped entirely' : 'the database is the largest single hop'}
+            {cacheHit
+              ? 'the database hop is skipped entirely'
+              : 'the database is the largest single hop'}
           </Label>
         </g>
 

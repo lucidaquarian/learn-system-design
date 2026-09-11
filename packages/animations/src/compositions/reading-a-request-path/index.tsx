@@ -393,7 +393,7 @@ function ChainScene() {
         height={PANEL_H}
         title="AVAILABILITY MULTIPLIES"
         formula="0.999 ^ 6 = 0.994"
-        note="43 minutes a month becomes 4 hours 19"
+        note="43 min a month becomes 4 h 19 min"
         accent={palette.danger}
         opacity={emphasis(frame, 16, at(51.0 - SCENE.chain))}
       />
