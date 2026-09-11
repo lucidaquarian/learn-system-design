@@ -109,6 +109,13 @@ that moves — that stays at roughly 1/N either way. And they are not free: the
 ring now holds `servers x positions` entries that every client caches and every
 membership change updates.
 
+They also give you a lever you did not have before. If one server has twice the
+memory of its neighbours, give it twice as many positions and it will own
+roughly twice the keyspace. Clusters are rarely uniform — you replace hardware
+in waves, and for a year you run two generations side by side — so being able to
+weight a server by capacity, rather than pretending every machine is identical,
+is what makes the ring usable on real fleets.
+
 ## Replication comes for free
 
 Real stores keep more than one copy. The <Term>replication factor</Term> is how
