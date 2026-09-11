@@ -1,0 +1,146 @@
+[
+  {
+    "id": "processes-and-threads-q1",
+    "prompt": "A service is timing out under load. The processor sits at 4%, memory is fine, and the network is not saturated. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The machine is too small and needs more cores"
+      },
+      {
+        "id": "b",
+        "text": "Its workers are all blocked waiting on something slow, so there is nowhere to put the next request"
+      },
+      {
+        "id": "c",
+        "text": "The code has an infinite loop that the profiler is missing"
+      },
+      {
+        "id": "d",
+        "text": "Requests are arriving faster than the network card can accept them"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A blocked thread uses almost no processor time, so a service can exhaust every worker while the machine looks idle. The scarce resource is slots for in-flight work, not computing power. Option (a) is the reflex that makes this puzzle famous — and buying more cores changes nothing, because the existing cores were never the bottleneck. An infinite loop would do the opposite: it would pin a core at 100%, which is exactly what the measurement rules out."
+  },
+  {
+    "id": "processes-and-threads-q2",
+    "prompt": "Why is `count = count + 1` unsafe when two threads run it at once, even though it is a single line of code?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because integers are not thread-safe in most languages"
+      },
+      {
+        "id": "b",
+        "text": "Because the operating system may move one of the threads to a different core mid-line"
+      },
+      {
+        "id": "c",
+        "text": "Because it is really three machine steps — read, add, write — and another thread can read the old value between the read and the write"
+      },
+      {
+        "id": "d",
+        "text": "Because the compiler reorders the addition to happen after the assignment"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "One source line is not one indivisible action. Between reading the value and storing the new one, another thread can read the same old value, and one of the two increments is then silently overwritten. Option (b) points at something that really happens — threads do migrate between cores — but a single core running two threads by switching between them produces the identical bug, so the cores are not what makes it unsafe. The problem is the gap inside the read-modify-write, not the hardware it runs on."
+  },
+  {
+    "id": "processes-and-threads-q3",
+    "prompt": "Two teams disagree. One says their single-core container \"cannot be concurrent.\" The other says it handles thousands of simultaneous connections. Who is right?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The first team — with one core, only one thing can happen at a time"
+      },
+      {
+        "id": "b",
+        "text": "The second team — concurrency is about having many tasks in progress, which one core can do by switching between them; it is parallelism that needs more cores"
+      },
+      {
+        "id": "c",
+        "text": "The first team, unless the container is given more memory"
+      },
+      {
+        "id": "d",
+        "text": "Neither — concurrency and parallelism are two names for the same thing"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Concurrency describes structure: many tasks in progress, the system switching between them. Parallelism describes execution: many tasks running in the same instant, which does require more than one core. Option (a) is true of parallelism and gets applied to the wrong word, which is why the distinction is worth keeping — it is the difference between \"I need more cores\" and \"I need to stop blocking.\" Memory is irrelevant to either definition."
+  },
+  {
+    "id": "processes-and-threads-q4",
+    "prompt": "A service on an event-loop runtime handles thousands of connections happily. Someone adds one library call that blocks while it reads a file. Throughput collapses. Why so badly?",
+    "options": [
+      {
+        "id": "a",
+        "text": "File reads are always slower than network calls"
+      },
+      {
+        "id": "b",
+        "text": "The runtime allocates a new thread per connection and has now run out"
+      },
+      {
+        "id": "c",
+        "text": "The design's whole premise is that the one shared thread never sits still; parking it stops every connection, not just the one that called it"
+      },
+      {
+        "id": "d",
+        "text": "Blocking calls throw an error inside an event loop, which is caught and retried"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "An event loop earns its throughput by keeping one thread constantly moving between many in-progress conversations. Block that thread and all of them stop together, so a call that is merely slow becomes a service-wide outage. Option (b) describes the thread-per-connection model, which is the *other* design — and one where a single blocking call would cost only the one worker that made it. Nothing errors or retries; the loop simply waits, quietly, along with everyone on it."
+  },
+  {
+    "id": "processes-and-threads-q5",
+    "prompt": "A service has 60 workers and a database connection pool of 10. Traffic rises until every request needs a query. What happens?",
+    "options": [
+      {
+        "id": "a",
+        "text": "All 60 workers query in parallel; the pool simply opens more connections as needed"
+      },
+      {
+        "id": "b",
+        "text": "At most 10 queries run at a time and the other workers wait for a connection, so the pool becomes the real limit and a queue forms behind it"
+      },
+      {
+        "id": "c",
+        "text": "Requests fail immediately with a pool-exhausted error once 10 are in flight"
+      },
+      {
+        "id": "d",
+        "text": "The pool size is advisory and the database enforces the real limit"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A pool is a fixed set of connections, so it caps concurrent queries regardless of how many workers exist; the eleventh worker waits for one to be returned. The configured number is really the size of a queue nobody drew on the diagram. Option (c) is the tempting one because pools *can* be configured to fail fast after a wait limit — but the default behaviour is to wait, which is why this shows up as rising latency long before it shows up as errors. Pools do not silently grow past their maximum."
+  },
+  {
+    "id": "processes-and-threads-q6",
+    "prompt": "A race condition is reported in production. It has never reproduced in the test suite, which passes on every run. What should you conclude?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The report is probably wrong; a passing test suite is evidence the code is correct"
+      },
+      {
+        "id": "b",
+        "text": "Almost nothing — a race needs one specific interleaving, so passing tests are weak evidence, and production has more cores and more traffic to find it"
+      },
+      {
+        "id": "c",
+        "text": "The bug must be in a dependency, since your own code is covered"
+      },
+      {
+        "id": "d",
+        "text": "Running the test suite more times would give the same confidence as a fix"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Races are timing bugs: they need two threads to interleave in one particular way, which may happen once in many thousands of runs on a quiet laptop and many times a minute under production load. A green suite therefore says very little. Option (a) treats test coverage as proof of correctness, which is the assumption that lets these bugs survive for years. Repetition raises confidence slightly but never removes the shared mutable state that caused it, which is what an actual fix has to do."
+  }
+]

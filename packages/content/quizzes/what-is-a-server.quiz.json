@@ -1,0 +1,146 @@
+[
+  {
+    "id": "what-is-a-server-q1",
+    "prompt": "A developer runs `node app.js` on their laptop and sees `listening on http://localhost:3000`. Is that a server?",
+    "options": [
+      {
+        "id": "a",
+        "text": "No — a laptop is not server hardware, and nothing outside the machine can reach it"
+      },
+      {
+        "id": "b",
+        "text": "Yes — it is a program that has claimed a port and is waiting for connections, which is the whole definition"
+      },
+      {
+        "id": "c",
+        "text": "Only once it is deployed to a cloud provider and given a public address"
+      },
+      {
+        "id": "d",
+        "text": "Only if it is handling requests from more than one client at a time"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A server is a program that binds a port, listens, and answers what arrives — nothing in that requires particular hardware, a data centre, or a public address. Option (a) is the confusion the lesson exists to remove: \"server\" names software here, and the word's hardware sense is a different meaning of the same word. Reachability is a separate question: a program listening only on localhost really is unreachable from outside, but that makes it a server with a narrow audience, not a non-server."
+  },
+  {
+    "id": "what-is-a-server-q2",
+    "prompt": "You start a second program on port 3000 while your web app is already running there. It exits with \"address already in use.\" What does that tell you?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The machine has run out of available ports"
+      },
+      {
+        "id": "b",
+        "text": "The port number is reserved by the operating system for system use"
+      },
+      {
+        "id": "c",
+        "text": "Another program has already claimed that address-and-port pair, and by default only one listener can hold it"
+      },
+      {
+        "id": "d",
+        "text": "Two programs cannot run on one machine at the same time"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The claim on an address-and-port pair is exclusive by default, so the second bind fails. The message is literal: that address and port are taken. Option (a) sounds plausible because ports are a finite 16-bit space, but 3000 specifically being taken says nothing about the other 65,000 — and exhausting them all looks like a different failure. Option (d) inverts the lesson: one machine running many servers on many ports is exactly the normal case."
+  },
+  {
+    "id": "what-is-a-server-q3",
+    "prompt": "A server is listening, but every one of its workers is stuck waiting on a slow database. New connections keep arriving. What happens to them first?",
+    "options": [
+      {
+        "id": "a",
+        "text": "They are refused immediately, because the program cannot handle them"
+      },
+      {
+        "id": "b",
+        "text": "The operating system holds them in the accept queue, so they wait rather than fail"
+      },
+      {
+        "id": "c",
+        "text": "They are silently discarded and the client is told nothing"
+      },
+      {
+        "id": "d",
+        "text": "The operating system starts extra copies of the program to handle them"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The operating system completes the connection on the program's behalf and parks it in the accept queue until the program calls accept. Waiting is not failing, which is why an overloaded server can look healthy for a while and then appear to die all at once — the visible failure begins only when the queue itself fills. Option (a) describes what happens to a port with *nothing* listening: refusal is fast precisely because it needs no program. Nothing starts extra copies unless you configured something to do that."
+  },
+  {
+    "id": "what-is-a-server-q4",
+    "prompt": "Two teammates try to reach the same service. One gets \"connection refused\" in a few milliseconds; the other's request hangs for thirty seconds and then times out. What is the most useful thing to conclude?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Both are seeing the same outage; the different messages are just different client libraries"
+      },
+      {
+        "id": "b",
+        "text": "The fast refusal means the service is healthy and the slow one means it crashed"
+      },
+      {
+        "id": "c",
+        "text": "A fast refusal usually means something was reachable with nothing listening on that port; a timeout means no answer came back at all"
+      },
+      {
+        "id": "d",
+        "text": "The timeout proves the network is fine and the process is the problem"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Speed of failure splits the possibilities. An immediate refusal means a reply came back saying nothing is listening there — so something was reachable. A timeout means nothing replied, which fits a dead machine, a dropping firewall, a broken route, or a process too busy to answer. Option (a) is the tempting shrug, and it throws away free evidence: the two teammates are almost certainly hitting different addresses or taking different routes. Option (b) has the refusal backwards — refusal means nothing is listening."
+  },
+  {
+    "id": "what-is-a-server-q5",
+    "prompt": "A load balancer sits behind `api.example.com` and forwards to forty identical copies of one program running across a dozen machines. How many servers is that?",
+    "options": [
+      {
+        "id": "a",
+        "text": "One, because clients see one name and one endpoint"
+      },
+      {
+        "id": "b",
+        "text": "Twelve, because a server is a machine"
+      },
+      {
+        "id": "c",
+        "text": "Forty listening programs, presented to clients as one endpoint — and the difference is the point"
+      },
+      {
+        "id": "d",
+        "text": "Forty-one, counting the load balancer as the only real server"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "By the definition, each listening program is a server, so there are forty — and the system's whole job is to make clients experience them as one. Option (a) is not wrong about what the client sees, which is exactly why it is tempting, but treating the endpoint as a single server is how you end up debugging \"the server\" when only three of forty copies are failing. Option (b) reaches for the hardware sense of the word again; the machine count is a separate fact from the server count."
+  },
+  {
+    "id": "what-is-a-server-q6",
+    "prompt": "An alert fires. You SSH into the machine, confirm it is powered on and responsive, and report that the server is fine. What have you actually established?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That the server is up, since the machine is up and reachable"
+      },
+      {
+        "id": "b",
+        "text": "That the machine and your route to it are working — which says nothing about whether the program is listening on its port"
+      },
+      {
+        "id": "c",
+        "text": "That the problem must be in the client"
+      },
+      {
+        "id": "d",
+        "text": "That the process is running, because SSH would fail otherwise"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "SSH is a different server, listening on a different port, and its health says nothing about your application process. Option (a) is the substitution the lesson opens with, and it is how an incident gets spent checking hardware while a crashed process sits there holding no port at all. Option (d) inverts the dependency: your SSH session proves the SSH daemon is listening, not your app. The check worth making is whether something is listening on the application's port and what it returns when you connect to it."
+  }
+]

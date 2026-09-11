@@ -1,0 +1,146 @@
+[
+  {
+    "id": "what-the-cloud-is-q1",
+    "prompt": "A team runs three replicas of its database, all in one availability zone, and describes the setup as highly available. What is wrong with that description?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing — three replicas is three replicas, wherever they live"
+      },
+      {
+        "id": "b",
+        "text": "All three share one failure domain, so a single power, cooling or network failure in that zone takes every copy at once"
+      },
+      {
+        "id": "c",
+        "text": "Three is an even number of voters, so the cluster cannot reach a decision"
+      },
+      {
+        "id": "d",
+        "text": "Replicas in one zone cannot stay in sync, because zone-local networking is too slow"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Redundancy only buys availability when the copies fail independently, and a zone is precisely the boundary within which they do not. Option (a) is the reasoning on the invoice — it counts copies without asking what a single event could remove, which is the only question redundancy is trying to answer. Three is odd, not even, and zone-local networking is the fast case, not the slow one; putting replicas in one zone is a latency choice that costs you the very failure independence you were paying for."
+  },
+  {
+    "id": "what-the-cloud-is-q2",
+    "prompt": "Which fact about cloud pricing most often produces a surprise bill?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Storage is priced per gigabyte, so large datasets get expensive"
+      },
+      {
+        "id": "b",
+        "text": "Network pricing is asymmetric — data coming in is generally free, data going out is generally charged, including some traffic between zones"
+      },
+      {
+        "id": "c",
+        "text": "Compute is billed even when an instance is busy"
+      },
+      {
+        "id": "d",
+        "text": "Managed services charge a licence fee for the underlying software"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The asymmetry is what catches people: loading data in feels free, so nobody budgets for it, and then a chatty cross-zone design or a large export arrives as a line item bigger than the compute that produced it. Option (a) is a real cost but a predictable one — you know how much data you have, so it rarely surprises anyone. Compute is billed for the time an instance exists, busy or idle, which is the opposite of the trap described; and a managed database is usually the same open-source software you could run yourself."
+  },
+  {
+    "id": "what-the-cloud-is-q3",
+    "prompt": "What is the most practical way to tell the three service models apart?",
+    "options": [
+      {
+        "id": "a",
+        "text": "By how much they cost per month"
+      },
+      {
+        "id": "b",
+        "text": "By whether they run in a region or an availability zone"
+      },
+      {
+        "id": "c",
+        "text": "By who has to apply the patch when a serious vulnerability is announced"
+      },
+      {
+        "id": "d",
+        "text": "By whether you can reach the underlying machine over SSH"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The models differ by where the boundary of responsibility sits in the stack, and patching is the sharpest test of where that line actually is — it is the moment somebody's pager goes off. Option (d) correlates with the answer and is genuinely a useful hint, but it is a symptom rather than the definition: the question that matters operationally is not what you can log into, it is what you are accountable for when it breaks. Price varies within every model, and all three run in regions and zones."
+  },
+  {
+    "id": "what-the-cloud-is-q4",
+    "prompt": "A service needs to survive the loss of an entire data centre building, with as little added latency as possible. What is the right first move?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Deploy a second copy in a different region on the other side of the world"
+      },
+      {
+        "id": "b",
+        "text": "Spread instances and replicas across availability zones within the same region"
+      },
+      {
+        "id": "c",
+        "text": "Buy a larger instance type with redundant power supplies"
+      },
+      {
+        "id": "d",
+        "text": "Enable automatic backups to object storage"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Zones are separately powered, cooled and networked but close enough that talking between them costs a millisecond or two, which is exactly the trade the question asks for. Option (a) does defend against losing a whole region, and that is the tempting over-reach: it buys a larger guarantee at a cost of tens to hundreds of milliseconds per round trip plus a great deal of design complexity you have not been asked for yet. Bigger hardware does not survive a building failure, and backups are recovery, not availability."
+  },
+  {
+    "id": "what-the-cloud-is-q5",
+    "prompt": "Your instance's latency becomes erratic for an hour. Your code, traffic and configuration did not change, and your own metrics show no resource exhaustion. What is a plausible explanation unique to renting?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The provider throttles instances that have been running too long"
+      },
+      {
+        "id": "b",
+        "text": "Another tenant on the same physical hardware saturated something you share, which you cannot observe from inside your instance"
+      },
+      {
+        "id": "c",
+        "text": "Elasticity automatically shrank your instance to save money"
+      },
+      {
+        "id": "d",
+        "text": "Availability zones rotate which physical machines serve you every hour"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Virtual machines share physical hosts, so a neighbour's spike can move your latency through a resource your metrics never see. It is the cost of renting a slice rather than a machine, and the honest response is to design for variable latency rather than to hunt for a cause inside your own instance. Option (c) sounds plausible because elasticity is real, but it only ever does what you configured it to do — nothing resizes your instance on its own. Neither long uptime nor zone membership causes rotation of this kind."
+  },
+  {
+    "id": "what-the-cloud-is-q6",
+    "prompt": "A team wants to avoid lock-in and so refuses every managed service, running everything themselves on rented virtual machines. What have they actually chosen?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The clearly correct trade, since portability always outweighs convenience"
+      },
+      {
+        "id": "b",
+        "text": "To take on the backups, failover, patching and on-call themselves in exchange for a cheaper exit — a real trade, not a free win"
+      },
+      {
+        "id": "c",
+        "text": "Complete portability, since virtual machines are identical across providers"
+      },
+      {
+        "id": "d",
+        "text": "A lower bill, because managed services are the expensive part of every cloud"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Moving down the stack really does lower the cost of leaving, and it moves the operational work onto the team — the pager rota is now theirs. That is a legitimate choice with a price attached, and naming the price is the whole point. Option (c) is the overclaim that makes this strategy fail quietly: networking, storage, identity and instance behaviour still differ between providers, so \"just virtual machines\" is portable in principle and fiddly in practice. And people are usually more expensive than the service they replaced."
+  }
+]

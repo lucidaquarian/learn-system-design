@@ -1,0 +1,146 @@
+[
+  {
+    "id": "clients-and-requests-q1",
+    "prompt": "A team implements `GET /orders/8817/cancel`, which cancels the order. It works in testing. What is the real risk they have taken on?",
+    "options": [
+      {
+        "id": "a",
+        "text": "None — the method is only a naming convention, and the handler does what it says"
+      },
+      {
+        "id": "b",
+        "text": "Browsers, proxies, caches and link prefetchers all assume a GET changes nothing, and any of them may repeat or pre-issue it"
+      },
+      {
+        "id": "c",
+        "text": "GET requests cannot carry a path parameter, so the order id will be dropped"
+      },
+      {
+        "id": "d",
+        "text": "The response cannot include a body, so the client will not learn whether it worked"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The method is a promise that the infrastructure between client and server acts on: a GET may be retried automatically, prefetched by a browser, or served from a cache. Wire a side effect to it and something you do not control can fire it. Option (a) is the tempting one because the handler really does behave correctly in isolation — the damage comes from everything else in the path trusting the promise. Paths and response bodies are fine on a GET; the problem is purely the side effect."
+  },
+  {
+    "id": "clients-and-requests-q2",
+    "prompt": "A client receives `403 Forbidden`. What is the single most useful thing that status class tells it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That the server is unhealthy and the request should be retried shortly"
+      },
+      {
+        "id": "b",
+        "text": "That the problem is on the client's side, so repeating the identical request will get the identical answer"
+      },
+      {
+        "id": "c",
+        "text": "That the resource does not exist"
+      },
+      {
+        "id": "d",
+        "text": "That the connection was rejected before the request was read"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The 4xx class means the server understood the request and is rejecting it for something about the request itself, so the next move belongs to the client — new credentials, a different resource, a corrected body. Option (a) is the 5xx reading, and it is exactly the confusion that produces retry loops hammering a server that is working perfectly and will keep saying no. A 403 is also not a claim about existence; that is 404, and even 404 is sometimes used to avoid confirming that something exists."
+  },
+  {
+    "id": "clients-and-requests-q3",
+    "prompt": "In a diagram, the same service box is drawn blue in one place and green in another. What does that mean?",
+    "options": [
+      {
+        "id": "a",
+        "text": "There are two different deployments of it with different configurations"
+      },
+      {
+        "id": "b",
+        "text": "It is being shown in two roles: originating a request on one arrow, answering one on another"
+      },
+      {
+        "id": "c",
+        "text": "One is the production instance and one is a test instance"
+      },
+      {
+        "id": "d",
+        "text": "It has been rewritten to act as a proxy"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Client and server name roles in one exchange, not kinds of software. A service is a server to whoever calls it and a client of whatever it calls, often within the same request, so the colour follows the arrow you are reading rather than the box. Option (a) assumes the colour describes the deployment, which would make it useless for reading request paths — the whole point of colouring by role is that you can trace who initiated what."
+  },
+  {
+    "id": "clients-and-requests-q4",
+    "prompt": "A payment call times out after 30 seconds. Which of these can the calling service rule out?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That the payment succeeded — a success would have returned a 2xx"
+      },
+      {
+        "id": "b",
+        "text": "That the request arrived at all — nothing came back, so nothing got there"
+      },
+      {
+        "id": "c",
+        "text": "Nothing. The request may have been lost, may still be running, or may have completed with the response lost on the way back"
+      },
+      {
+        "id": "d",
+        "text": "That the provider is healthy — a healthy provider always answers within its stated latency"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Silence is the least informative outcome there is: a lost request, a slow request, and a completed request whose response was lost are indistinguishable from the client. Option (a) is the dangerous mistake, because in three of the four possible worlds the work already happened — the missing 2xx says only that no response was received, not that none was sent. This is why the fix is never a cleverer timeout; it is making the operation safe to repeat, or tagging attempts so a repeat is recognised."
+  },
+  {
+    "id": "clients-and-requests-q5",
+    "prompt": "Why is calling an external API with no timeout at all worse than timing out and facing the ambiguity?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is not worse — waiting indefinitely at least guarantees a correct answer eventually"
+      },
+      {
+        "id": "b",
+        "text": "Each waiting call ties up a worker that could be serving someone else, so one slow dependency can stall the whole service"
+      },
+      {
+        "id": "c",
+        "text": "The operating system closes idle connections after 60 seconds anyway, so the wait is pointless"
+      },
+      {
+        "id": "d",
+        "text": "Without a timeout the request is sent again automatically until it succeeds"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Waiting is not free: the thread or connection blocked on a dead dependency is one that cannot serve any other request, and enough of them exhausts the pool. Your service then fails for reasons that have nothing to do with your code. Option (a) is the tempting instinct — that patience is safer than guessing — but a server that will never answer never becomes correct, and the cost of waiting keeps growing. Nothing retries automatically on your behalf either; that would have to be code you wrote."
+  },
+  {
+    "id": "clients-and-requests-q6",
+    "prompt": "A client gets `429 Too Many Requests`. It is a 4xx, so by the grouping rule the client must change something. What should it change?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Its credentials, since 4xx means the request was not authorised"
+      },
+      {
+        "id": "b",
+        "text": "Nothing about the request itself — it should send the same request later, which is why 429 is one of the rough edges in the grouping"
+      },
+      {
+        "id": "c",
+        "text": "The request body, since the server could not parse it"
+      },
+      {
+        "id": "d",
+        "text": "Nothing at all — 429 is purely informational and can be ignored"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The grouping is the first question you ask, not the last word. 429 lives in the client-error class because the client is doing something wrong, but what it is doing wrong is *the rate*, so the fix is to wait and resend the identical request — advice that is normally 5xx-shaped. Option (a) applies the rule mechanically, which is exactly the failure mode the lesson warns about: reaching for new credentials when the credentials were never the problem. Ignoring a 429 usually earns a longer block."
+  }
+]

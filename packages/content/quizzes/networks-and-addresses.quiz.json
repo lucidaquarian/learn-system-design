@@ -1,0 +1,146 @@
+[
+  {
+    "id": "networks-and-addresses-q1",
+    "prompt": "A service runs fine on its machine but is unreachable from anywhere else. The connection is refused immediately. Which cause fits that symptom best?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A firewall is dropping the packets"
+      },
+      {
+        "id": "b",
+        "text": "The program bound to 127.0.0.1, so it is listening only on loopback and nothing answers on the machine's real address"
+      },
+      {
+        "id": "c",
+        "text": "The machine has no route to the client's network"
+      },
+      {
+        "id": "d",
+        "text": "The port number is above 1024 and therefore unroutable"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An immediate refusal means the packet reached the machine and nothing was listening on that interface, which is exactly what binding loopback produces. Option (a) is the tempting one because a firewall is the other usual suspect — but a firewall that drops packets produces silence and then a timeout, not a fast refusal, and that difference in speed is the whole diagnostic. A missing route also times out, and port numbers above 1024 route perfectly well."
+  },
+  {
+    "id": "networks-and-addresses-q2",
+    "prompt": "A browser holds twenty simultaneous connections to `203.0.113.15:443`. How does the server keep them apart?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Each connection is given a different destination port by the server"
+      },
+      {
+        "id": "b",
+        "text": "A connection is identified by four values — source address, source port, destination address, destination port — and the client picks a different source port for each"
+      },
+      {
+        "id": "c",
+        "text": "The server assigns each connection a session identifier in the first packet"
+      },
+      {
+        "id": "d",
+        "text": "It cannot; the browser has to open them one at a time"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The destination pair stays the same on every connection; the source port varies, and the four values together name the connection uniquely. Option (a) is the natural guess and it is backwards: the destination port has to stay 443, because that is the number the client was aiming at, and changing it would mean the connection was going somewhere else. Session identifiers exist at the application layer and are a different mechanism entirely, layered on top of connections that are already distinct."
+  },
+  {
+    "id": "networks-and-addresses-q3",
+    "prompt": "What does the network layer (IP) guarantee about a packet you send?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That it arrives, in order, exactly once"
+      },
+      {
+        "id": "b",
+        "text": "That it arrives eventually, though possibly late"
+      },
+      {
+        "id": "c",
+        "text": "Essentially nothing — it may be lost, duplicated, or arrive out of order; delivery is best effort"
+      },
+      {
+        "id": "d",
+        "text": "That it arrives intact or an error is returned to the sender"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "IP promises to try. Loss, duplication and reordering are all normal, and nothing at that layer reports them. Option (a) describes what TCP provides — and the interesting part is that TCP builds those guarantees on top of a layer that offers none of them, by numbering bytes, acknowledging what arrived and resending what did not. Expecting the guarantee from the wrong layer is how people end up surprised that UDP, which skips that work, loses messages silently."
+  },
+  {
+    "id": "networks-and-addresses-q4",
+    "prompt": "Your laptop and several million other laptops all have the address `192.168.1.20`. Why is that not a catastrophe?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Each one is actually slightly different once you account for the subnet mask"
+      },
+      {
+        "id": "b",
+        "text": "That range is reserved for private networks and is not routable on the public internet, so those addresses never leave their own network"
+      },
+      {
+        "id": "c",
+        "text": "Routers detect the collision and renumber the newer device"
+      },
+      {
+        "id": "d",
+        "text": "It is a catastrophe, which is why IPv6 was created"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Private ranges are meant to be reused: packets carrying them are not carried across the public internet, so two networks using the same numbers never meet. Option (d) contains a true fact pointed at the wrong problem — IPv4 really did run out of public addresses and IPv6 really is the answer to that, but address reuse behind a router is a deliberate design, not the shortage it helps hide. Nothing detects or renumbers a collision; there is no collision to detect."
+  },
+  {
+    "id": "networks-and-addresses-q5",
+    "prompt": "You can browse the web from your home laptop, but a friend cannot connect to a server you started on it. Why does traffic flow one way and not the other?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Home internet connections are slower upstream than downstream"
+      },
+      {
+        "id": "b",
+        "text": "Your laptop's software firewall blocks all inbound traffic by default"
+      },
+      {
+        "id": "c",
+        "text": "The router's translation table only gets an entry when something inside starts a conversation, so an unprompted inbound connection matches nothing and is dropped"
+      },
+      {
+        "id": "d",
+        "text": "Private addresses can send packets but cannot receive them"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "NAT works by remembering outbound conversations: the router rewrites your source address, notes the swap, and uses the note to send replies back. An inbound connection nobody asked for matches no note, and the router has no way to know which device it was for. Option (b) is plausible and often also true, but it is not the asymmetry being described — even with every host firewall off, the router still has nothing to match. Upstream bandwidth is unrelated, and private addresses receive replies constantly."
+  },
+  {
+    "id": "networks-and-addresses-q6",
+    "prompt": "A service returns `500 Internal Server Error`. What does that tell you about the layers beneath the application?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing — a 500 can be produced by a network failure anywhere in the path"
+      },
+      {
+        "id": "b",
+        "text": "That they all worked: a response came back, so the address resolved, a connection was established and bytes were carried both ways"
+      },
+      {
+        "id": "c",
+        "text": "That the transport layer dropped part of the request"
+      },
+      {
+        "id": "d",
+        "text": "That the route to the server is unstable"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every layer announces its own failures, and a 500 is an application-layer answer — which means the request reached an application that ran and replied. That rules out the entire stack beneath it, which is a lot of debugging saved. Option (a) is the instinct to treat any error as possibly-networking, and it throws away the most useful thing the error tells you: a network failure could not have produced a well-formed HTTP status, because there would have been nothing to produce it."
+  }
+]

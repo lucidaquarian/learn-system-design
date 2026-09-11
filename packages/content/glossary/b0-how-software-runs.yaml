@@ -1,0 +1,31 @@
+# Owned by the b0-how-software-runs module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+server: A program that waits for connections on a port and answers the requests that arrive on them.
+port: A number from 0 to 65535 that says which listening program on a machine an arriving connection is meant for.
+socket: The two-way connection a program reads from and writes to while talking to one client.
+process: One running copy of a program, with its own memory and its own handles on files and connections.
+accept queue: The short list of connections the operating system holds on a listening program's behalf until that program is ready to take the next one.
+client: Whichever program sent the request in a given exchange - a role in one conversation, not a kind of software.
+request: A message asking another program to do something or return something.
+response: The message sent back in answer to a request.
+http header: A name-and-value line carrying information about a request or response rather than its payload.
+status code: The three-digit number on an HTTP response saying, in broad terms, whether the request worked and whose fault it is if it did not.
+thread: A strand of execution inside a process; every thread in a process shares that process's memory.
+race condition: A bug whose outcome depends on the order in which concurrent threads happen to be scheduled.
+concurrency: Having several tasks in progress at once, whether or not any two of them are executing at the same instant.
+parallelism: Having several tasks actually executing at the same instant, on different cores or machines.
+blocking call: A call that stops the calling thread at that line until the result comes back, holding the thread even though it uses no processor time.
+# 'connection pool' is defined by b2-first-system.yaml (add-a-database); this
+# module uses it rather than redefining it.
+durability: The guarantee that once a write has been reported as successful, it will still be there after a crash or a power loss.
+fsync: The system call that forces already-written bytes out of memory and onto the physical storage device before it returns.
+full table scan: Reading every row of a table to find the ones you want, because no index lets you go straight to them.
+availability zone: A failure domain inside a cloud region, with its own power, cooling and networking, so that losing one does not take the others with it.
+managed service: A service where the provider runs the software for you - the backups, failover, patching and on-call - and you pay for that rather than for the software itself.
+egress: Data leaving a provider's network, which is generally charged for, unlike the data arriving.
+elasticity: The ability to add and remove rented capacity in minutes and pay only for the time it existed.
+ip address: The number identifying a network interface on a machine, which gets a packet to the right machine but not yet to the right program.
+nat: Network address translation - a router rewriting the source address and port of outgoing packets so that many private addresses can share one public one.
+private address: An address from a range reserved for internal networks, deliberately not routable on the public internet and reused by every network independently.
+loopback address: The address 127.0.0.1, which always means this machine talking to itself and never leaves it.
