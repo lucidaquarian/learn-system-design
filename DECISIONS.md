@@ -200,3 +200,59 @@ ids and ordering — they are separate files and had no reason to stay in sync.
 **Not verified:** the second supplied resource (a Medium article) and the article
 bodies behind the reference index (`algomaster.io`) are both blocked by this
 environment's egress policy. The audit is against the topic index only.
+
+---
+
+### D-017 — Widgets measure their container and stack when it is narrow
+
+A 16:9 SVG scaled into a phone viewport renders a side panel at roughly five
+pixels of type. Every widget in the catalog uses the same frame, so this was one
+bug in 41 places, and the smoke test reported it as passing — asserting that an
+element exists says nothing about whether a human can read it.
+
+`WidgetFrame` now measures itself and hands the widget a `{ width, compact }`
+layout; below 560px a widget stacks its panel beneath its drawing and scales its
+type up. The measurement is of the widget's own container, not the viewport, so
+a widget in a narrow column on a wide screen behaves correctly too.
+
+The layout is passed as a **function argument**, not read from context. A widget
+builds its drawing in its own render, which is outside the frame's provider, so
+a hook there would always have seen the default — which is exactly what happened
+on the first attempt, and the screenshots caught it.
+
+Presentation mode is never compact: a video frame is 1280 wide.
+
+---
+
+### D-018 — Phone-width checks are their own Playwright project
+
+`apps/web/e2e/mobile.smoke.spec.ts` runs at Pixel 7 size against a separate
+`mobile` project, so the checks run once rather than doubling the desktop suite
+across 141 lessons. It covers the four things that were actually broken:
+navigation exists without the sidebar, widgets switch to compact, the rubric
+renders as cards rather than a five-column table, and nothing scrolls sideways.
+
+---
+
+### D-019 — `pnpm shots` screenshots the app, and is part of reviewing a lesson
+
+Looking at the built pages for the first time found four layout bugs in a suite
+that was green. That is not a coincidence: assertions check presence, and every
+one of these bugs was about legibility. `pnpm shots [<slug>]` captures each page
+at desktop and phone width in both themes.
+
+Renders are gitignored under `.shots/`, the same treatment as `.stills/`.
+
+---
+
+### D-020 — Every lesson gets a poster frame
+
+`pnpm render` now also writes `<slug>.jpg`, a still from 40% through the video —
+past the title card, inside a content scene. Without it a lesson page is a black
+rectangle until the learner presses play. `pnpm validate --require-video` checks
+for the poster as well as the MP4, so a lesson cannot pass the gate with one and
+not the other.
+
+At about 60 KB each, posters for all 141 lessons are roughly 9 MB. They stay
+build artifacts under the same rule as the MP4s (D-007); the reference lesson's
+is committed so the page can be reviewed without a render.
