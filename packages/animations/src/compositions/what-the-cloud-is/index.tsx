@@ -12,6 +12,7 @@ import {
   Stage,
   countUp,
   fadeIn,
+  heldEmphasis,
   interpolate,
   pulse,
   riseIn,
@@ -41,21 +42,13 @@ function OneZoneScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={64} size={FONT.heading} color={palette.textMuted}>
           {'Three replicas, responsibly'}
         </Label>
       </g>
 
-      <Region
-        x={170}
-        y={150}
-        width={940}
-        height={382}
-        label="region"
-        color={palette.border}
-        opacity={fadeIn(frame, 4, 14)}
-      />
+      <Region x={170} y={150} width={940} height={382} label="region" color={palette.border} />
       <Region
         x={220}
         y={212}
@@ -130,10 +123,15 @@ function DefinitionScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
 
-  const panel = (x: number, at: number, title: string, sub: string) => {
-    const { opacity, dy } = riseIn(frame, sec(at), 18, 16);
-    return { opacity, dy, x, title, sub };
-  };
+  // All three panels are up from the first frame; the cue moves the emphasis.
+  // "Not a place. A rental agreement." is a three-part definition, and risen in
+  // one at a time it was a heading over one panel for the first six seconds.
+  const panel = (x: number, at: number, title: string, sub: string) => ({
+    opacity: heldEmphasis(frame, sec(at), 0.4, 18),
+    x,
+    title,
+    sub,
+  });
   const panels = [
     panel(250, 0.6, "somebody else's computers", 'the machines did not go away'),
     panel(640, 6.0, 'rented by the hour', 'capacity is an expense, not a purchase'),
@@ -144,14 +142,14 @@ function DefinitionScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={58} size={FONT.heading} color={palette.textMuted}>
           {'Not a place. A rental agreement.'}
         </Label>
       </g>
 
       {panels.map((p, i) => (
-        <g key={p.title} opacity={p.opacity} transform={`translate(0 ${p.dy})`}>
+        <g key={p.title} opacity={p.opacity}>
           <rect
             x={p.x - 185}
             y={PANEL_TOP}
@@ -284,16 +282,18 @@ function BuyingScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={64} size={FONT.heading} color={palette.textMuted}>
           {'What you are actually buying'}
         </Label>
       </g>
 
       {cards.map((card) => {
-        const { opacity, dy } = riseIn(frame, sec(card.at), 18, 16);
+        // The set is on screen from the first frame; the cue moves the
+        // emphasis along it. See CLAUDE.md, "Composing a scene".
+        const opacity = heldEmphasis(frame, sec(card.at), 0.4, 18);
         return (
-          <g key={card.title} opacity={opacity} transform={`translate(0 ${dy})`}>
+          <g key={card.title} opacity={opacity}>
             <rect
               x={card.x - 135}
               y={CARD_TOP}
@@ -371,14 +371,20 @@ function ModelsScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={56} size={30} weight={700} color={palette.text}>
           {'Whose pager goes off at two in the morning?'}
         </Label>
       </g>
 
       {MODELS.map((model) => (
-        <g key={model.name} opacity={fadeIn(frame, sec(model.at), 16)}>
+        /*
+          The three stacks are up from the first frame. Revealed on their own
+          cues this scene ran a heading across the top and a legend along the
+          bottom with the entire middle of the frame empty — the legend named
+          colours for stacks that were not there yet.
+        */
+        <g key={model.name} opacity={heldEmphasis(frame, sec(model.at), 0.4, 16)}>
           <Label x={model.x} y={124} size={26} weight={700} color={palette.text}>
             {model.name}
           </Label>
@@ -406,7 +412,7 @@ function ModelsScene() {
         </g>
       ))}
 
-      <g opacity={fadeIn(frame, sec(2.0), 14)}>
+      <g opacity={heldEmphasis(frame, sec(2.0), 0.45, 14)}>
         <rect
           x={452}
           y={548}
@@ -444,12 +450,12 @@ function ZonesScene() {
   const palette = usePalette();
 
   const zoneDown = frame >= sec(6.0);
-  const secondRegion = fadeIn(frame, sec(12.0), 16);
+  const secondRegion = heldEmphasis(frame, sec(12.0), 0.35, 16);
   const zoneX = [110, 300, 490];
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={56} size={FONT.heading} color={palette.textMuted}>
           {'One replica per zone'}
         </Label>
@@ -462,7 +468,6 @@ function ZonesScene() {
         height={400}
         label="region: one place"
         color={palette.border}
-        opacity={fadeIn(frame, 4, 14)}
       />
 
       {zoneX.map((x, i) => {
@@ -477,14 +482,12 @@ function ZonesScene() {
               label={down ? `zone ${i + 1} - down` : `zone ${i + 1}`}
               color={down ? palette.danger : palette.route}
               solid
-              opacity={fadeIn(frame, 8 + stagger(i, 6), 14)}
             />
             <Database
               x={x + 90}
               y={300}
               width={92}
               height={80}
-              opacity={fadeIn(frame, 14 + stagger(i, 6), 12)}
               dimmed={down}
               {...(down ? { status: 'danger' as const } : { status: 'ok' as const })}
             />
@@ -556,16 +559,18 @@ function BillsScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={62} size={FONT.heading} color={palette.textMuted}>
           {'Three bills nobody reads until they arrive'}
         </Label>
       </g>
 
       {cards.map((card) => {
-        const { opacity, dy } = riseIn(frame, sec(card.at), 18, 16);
+        // The set is on screen from the first frame; the cue moves the
+        // emphasis along it. See CLAUDE.md, "Composing a scene".
+        const opacity = heldEmphasis(frame, sec(card.at), 0.4, 18);
         return (
-          <g key={card.title} opacity={opacity} transform={`translate(0 ${dy})`}>
+          <g key={card.title} opacity={opacity}>
             <rect
               x={card.x - 180}
               y={120}

@@ -79,7 +79,7 @@ function ModuloScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={64} size={FONT.heading} color={palette.textMuted}>
           {'Pick a server by remainder'}
         </Label>

@@ -125,7 +125,7 @@ function TwoBugsScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Client x={CLIENT_X} y={ROW_Y} label="client" />
         <Server x={APP_X} y={topRow} width={148} label="instance 1" />
         <Arrow
@@ -218,17 +218,11 @@ function MoveOutScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={140}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={140} size={FONT.heading} color={palette.textMuted}>
         {'Move it somewhere that outlives any one process'}
       </Label>
 
-      <Client x={CLIENT_X} y={ROW_Y} label="client" opacity={fadeIn(frame, 0, 10)} />
+      <Client x={CLIENT_X} y={ROW_Y} label="client" />
       {rows.map((y, i) => (
         <g key={y} opacity={fadeIn(frame, stagger(i, 5), 10)}>
           <Server
@@ -322,7 +316,7 @@ function PoolScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <rect
           x={210}
           y={64}
@@ -530,13 +524,7 @@ function MigrationScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={92}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={92} size={FONT.heading} color={palette.textMuted}>
         {'In order, exactly once, in every environment'}
       </Label>
 
@@ -586,14 +574,7 @@ function MigrationScene() {
         );
       })}
 
-      <Database
-        x={940}
-        y={ROW_Y}
-        width={132}
-        height={112}
-        label="links"
-        opacity={fadeIn(frame, 0, 12)}
-      />
+      <Database x={940} y={ROW_Y} width={132} height={112} label="links" />
 
       <g opacity={fadeIn(frame, APPLY + 4 * step + 14, 14)}>
         <rect
@@ -662,7 +643,6 @@ function RaceScene() {
         }
         size={20}
         color={palette.text}
-        opacity={fadeIn(frame, 0, 12)}
       />
 
       <Database
@@ -673,7 +653,6 @@ function RaceScene() {
         label="links"
         {...(frame >= VERDICT ? { sublabel: 'code TEXT PRIMARY KEY' } : {})}
         highlight={frame >= VERDICT ? fadeIn(frame, VERDICT, 12) : 0}
-        opacity={fadeIn(frame, 0, 10)}
       />
 
       {rows.map((row, i) => {
@@ -755,13 +734,7 @@ function NowScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={140}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={140} size={FONT.heading} color={palette.textMuted}>
         {'What you have now'}
       </Label>
 

@@ -11,6 +11,7 @@ import {
   Server,
   Stage,
   fadeIn,
+  heldEmphasis,
   interpolate,
   pulse,
   riseIn,
@@ -134,7 +135,7 @@ function PuzzleScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={CONTENT.top + 20} size={FONT.heading} color={palette.textMuted}>
           {'Busy, and doing nothing'}
         </Label>
@@ -261,7 +262,7 @@ function MemoryScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={62} size={FONT.heading} color={palette.textMuted}>
           {'A process owns memory. Threads share it.'}
         </Label>
@@ -401,7 +402,7 @@ function RaceScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <text
           x={WIDTH / 2}
           y={124}
@@ -416,7 +417,7 @@ function RaceScene() {
       </g>
 
       {STEPS.map((step, i) => (
-        <g key={step} opacity={fadeIn(frame, sec(6.0) + stagger(i, 10), 12)}>
+        <g key={step} opacity={heldEmphasis(frame, sec(6.0) + stagger(i, 10), 0.4, 12)}>
           <rect
             x={330 + i * 210}
             y={176}
@@ -465,8 +466,16 @@ function RaceScene() {
         );
       })}
 
-      {/* The one cell in memory both threads are writing. */}
-      <g opacity={fadeIn(frame, sec(11.0), 14)}>
+      {/*
+        The one cell in memory both threads are writing — on screen from the
+        first frame holding 41, because it is the thing the scene is about and a
+        container gives nothing away. Gated on its own cue it arrived eleven
+        seconds into a nineteen-second scene, and until then the lower half of
+        the frame was empty. The trace beside it still reveals a row at a time:
+        there the order is the point, and showing it early would be the spoiler
+        this is not.
+      */}
+      <g opacity={heldEmphasis(frame, sec(11.0), 0.4, 14)}>
         <rect
           x={740}
           y={290}
@@ -522,7 +531,7 @@ function ConcurrencyScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={62} size={FONT.heading} color={palette.textMuted}>
           {'Two different words'}
         </Label>
@@ -643,7 +652,7 @@ function BlockedScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={60} size={FONT.heading} color={palette.textMuted}>
           {'Sixteen workers, all parked'}
         </Label>

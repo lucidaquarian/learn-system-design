@@ -98,13 +98,7 @@ function HopsScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'Name every hop'}
       </Label>
 
@@ -118,14 +112,7 @@ function HopsScene() {
         opacity={fadeIn(frame, revealHidden, 16)}
       />
 
-      <Client
-        x={stops[0]!.x}
-        y={y}
-        width={120}
-        height={96}
-        label="client"
-        opacity={fadeIn(frame, 0, 12)}
-      />
+      <Client x={stops[0]!.x} y={y} width={120} height={96} label="client" />
 
       {HOPS.map((hop, i) => {
         // The whole chain is drawn within the first two seconds. Gating each
@@ -206,13 +193,7 @@ function BudgetScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'Where the time goes'}
       </Label>
 
@@ -365,13 +346,7 @@ function ChainScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'The caller waits at every hop'}
       </Label>
 
@@ -436,24 +411,11 @@ function FanOutScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'One request in, five out'}
       </Label>
 
-      <Server
-        x={280}
-        y={CONTENT.centreY}
-        width={224}
-        height={140}
-        label="feed service"
-        opacity={fadeIn(frame, 0, 12)}
-      />
+      <Server x={280} y={CONTENT.centreY} width={224} height={140} label="feed service" />
 
       {FANOUT.map((name, i) => {
         const y = fanY(i);

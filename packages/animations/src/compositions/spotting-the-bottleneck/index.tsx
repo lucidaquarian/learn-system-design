@@ -70,24 +70,11 @@ function PipelineScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'The narrowest point sets the pace'}
       </Label>
 
-      <Client
-        x={150}
-        y={y}
-        width={152}
-        height={112}
-        label="clients"
-        opacity={fadeIn(frame, 0, 12)}
-      />
+      <Client x={150} y={y} width={152} height={112} label="clients" />
       <Server
         x={470}
         y={y}
@@ -246,13 +233,7 @@ function ResourcesScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'Four things run out'}
       </Label>
 
@@ -313,17 +294,11 @@ function ConfiguredLimitScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'And a fifth, usually the real one'}
       </Label>
 
-      <g opacity={fadeIn(frame, 0, 14)}>
+      <g>
         <rect
           x={230}
           y={panelY}
@@ -394,17 +369,11 @@ function QueueingScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'Waiting is not linear'}
       </Label>
 
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <line x1={X0} y1={Y0} x2={X1} y2={Y0} stroke={palette.border} strokeWidth={2} />
         <line x1={X0} y1={Y0} x2={X0} y2={TOP} stroke={palette.border} strokeWidth={2} />
         <Label x={X0} y={Y0 + 48} size={24} anchor="start" color={palette.textMuted}>
@@ -537,13 +506,7 @@ function SecondWorstScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'Fixing the second-worst thing'}
       </Label>
 
@@ -597,24 +560,11 @@ function ThumbScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'Cover each box in turn'}
       </Label>
 
-      <Client
-        x={170}
-        y={y}
-        width={160}
-        height={116}
-        label="clients"
-        opacity={fadeIn(frame, 0, 10)}
-      />
+      <Client x={170} y={y} width={160} height={116} label="clients" />
       <LoadBalancer
         x={440}
         y={y}

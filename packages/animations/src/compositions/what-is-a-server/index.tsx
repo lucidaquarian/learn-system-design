@@ -74,7 +74,7 @@ function LoopScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={CONTENT.top + 28} size={FONT.heading} color={palette.textMuted}>
           {'A program waiting to be asked something'}
         </Label>
@@ -271,7 +271,7 @@ function PortsScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={62} size={FONT.heading} color={palette.textMuted}>
           {'One machine, three servers'}
         </Label>
@@ -384,7 +384,7 @@ function FleetScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={60} size={FONT.heading} color={palette.textMuted}>
           {'From outside: one server'}
         </Label>
@@ -534,7 +534,7 @@ function DownScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={104} size={30} color={palette.text} weight={700}>
           {'"The server is down"'}
         </Label>

@@ -40,7 +40,7 @@ function PuzzleScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={78} size={FONT.heading} color={palette.textMuted}>
           {'Works here. Not from there.'}
         </Label>
@@ -166,7 +166,7 @@ function AddressScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={74} size={FONT.heading} color={palette.textMuted}>
           {'Two numbers to arrive'}
         </Label>
@@ -289,7 +289,7 @@ function LayersScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={78} size={FONT.heading} color={palette.textMuted}>
           {'Each layer solves one problem, and trusts nothing beneath it'}
         </Label>
@@ -297,10 +297,17 @@ function LayersScene() {
 
       {STACK.map((layer, i) => {
         const y = 154 + i * 96;
-        const { opacity, dy } = riseIn(frame, sec(layer.at), 18, 14);
+        /*
+         * The whole stack is on screen from the first frame. Risen in one
+         * layer at a time, this scene opened on a heading over an otherwise
+         * empty frame — the exact defect CLAUDE.md names — and a stack is the
+         * clearest case for drawing the complete set: the point is that the
+         * layers sit on each other, which you cannot see one at a time.
+         */
+        const opacity = heldEmphasis(frame, sec(layer.at), 0.4, 18);
         const tone = palette[layer.tone];
         return (
-          <g key={layer.name} opacity={opacity} transform={`translate(0 ${dy})`}>
+          <g key={layer.name} opacity={opacity}>
             <rect
               x={170}
               y={y}
@@ -356,7 +363,7 @@ function NatScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={70} size={FONT.heading} color={palette.textMuted}>
           {'Most addresses cannot be reached from outside'}
         </Label>
@@ -561,7 +568,7 @@ function CausesScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={110} size={32} weight={700} color={palette.text}>
           {'Same symptom. Three causes.'}
         </Label>
@@ -569,10 +576,12 @@ function CausesScene() {
 
       {CAUSES.map((row, i) => {
         const y = 196 + i * 118;
-        const { opacity, dy } = riseIn(frame, sec(row.at), 18, 16);
+        // The set is on screen from the first frame; the cue moves the
+        // emphasis along it. See CLAUDE.md, "Composing a scene".
+        const opacity = heldEmphasis(frame, sec(row.at), 0.4, 18);
         const tone = palette[row.tone];
         return (
-          <g key={row.cause} opacity={opacity} transform={`translate(0 ${dy})`}>
+          <g key={row.cause} opacity={opacity}>
             <rect
               x={120}
               y={y}
