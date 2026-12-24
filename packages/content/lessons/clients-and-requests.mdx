@@ -1,0 +1,168 @@
+---
+slug: clients-and-requests
+title: Clients, Requests, and Responses
+module: b0-how-software-runs
+order: 2
+layer: foundations
+tracks: [foundations]
+duration_minutes: 8
+prerequisites: [what-is-a-server]
+go_deeper: [request-lifecycle, retries-and-timeouts]
+video: clients-and-requests
+widgets: [RequestLifecycle]
+quiz: clients-and-requests.quiz.json
+glossary_terms: [client, request, response, http header, status code]
+summary: "Every interaction between two programs is a pair of messages: one asks, one answers. This lesson takes that pair apart - method, path, headers, body, and the status code that comes back - and then arrives at the uncomfortable part. A client that gets no answer cannot tell a lost request from a slow one, and almost every hard problem later in the course grows out of that single gap."
+---
+
+import { RequestLifecycle } from '@course/diagram-kit';
+
+Your checkout service calls a payment provider. Thirty seconds pass. The call
+times out.
+
+Do you retry?
+
+Answer too quickly and you will charge someone twice. The awkward fact is that
+your service has no idea whether the payment happened. It sent a message and
+received nothing back, and "nothing" is what a lost request, a slow request and
+a lost reply all look like from the outside.
+
+That gap is the reason this is a foundations lesson rather than an advanced one.
+Queues, retries, idempotency keys, exactly-once delivery — a great deal of what
+comes later in this course exists because of it. But to see the gap clearly, you
+first need to see the pair of messages it sits between.
+
+## A request and a response are a pair
+
+Two programs talk by taking turns. One sends a <Term>request</Term>; the other
+sends back a <Term>response</Term>. That is the whole protocol shape, and HTTP
+is just a popular, very well specified version of it.
+
+A request has four parts:
+
+- a **method** — what kind of operation this is (`GET`, `POST`, `PUT`, `PATCH`,
+  `DELETE`)
+- a **path** — which thing it concerns (`/orders/8817`)
+- **headers** — everything about the message that is not the message: who is
+  asking, what format they can read, how long the body is
+- an optional **body** — the payload itself
+
+```
+POST /orders HTTP/1.1
+Host: api.example.com
+Authorization: Bearer eyJhbGci...
+Content-Type: application/json
+
+{"sku": "SKU-91", "quantity": 2}
+```
+
+The response mirrors it: a status code instead of a method and a path, then its
+own headers, then its own optional body.
+
+```
+HTTP/1.1 201 Created
+Content-Type: application/json
+Location: /orders/8817
+
+{"id": 8817, "status": "confirmed"}
+```
+
+The method is worth pausing on, because it is a *promise*, not just a label.
+`GET` is supposed to mean "read this and change nothing." Browsers, proxies and
+caches all take that promise at face value: they will happily repeat a `GET`,
+prefetch one, or serve an old answer to one. A `GET` that quietly deletes
+something is not a clever shortcut — it is a trap for every piece of
+infrastructure between you and the user.
+
+An <Term>HTTP header</Term> is metadata, and it is where a surprising amount of
+system design lives: authentication, content negotiation, caching instructions,
+compression, and the trace identifiers that let you follow one request across
+twelve services.
+
+## Status codes come in three groups
+
+You do not need to memorise the list. You need the groups, because the group
+answers the only question that matters in the moment: **whose move is it?**
+
+- **2xx — it worked.** `200 OK`, `201 Created`, `204 No Content`.
+- **4xx — you got it wrong.** The request was malformed, unauthorised, or asked
+  for something that is not there. Sending the exact same request again will
+  produce the exact same answer, so *the client has to change something*.
+- **5xx — we got it wrong.** The server failed to handle a request it should
+  have handled. The same request might well succeed in ten seconds, so
+  retrying is reasonable — carefully.
+
+There is also **3xx**, which means "what you want is somewhere else, go there."
+
+Like most useful groupings this one has rough edges, and it is worth knowing
+them rather than being surprised by them later. `429 Too Many Requests` is a 4xx
+that really means "try again in a moment," which is 5xx-shaped advice. `404` can
+mean "this never existed" or "this exists and you may not know that." Treat the
+class as the first question you ask, not the last word.
+
+## Anything can be a client
+
+A <Term>client</Term> is not a kind of software. It is a role in one
+conversation: whoever sent this particular request.
+
+A browser is a client. A phone app is a client. A cron job running `curl` is a
+client. And — this is the part that unlocks diagrams — *your server is a client
+too*. In the same second, your API service is a server to the browser that
+called it and a client of the database it queries. The box does not change. The
+arrow does.
+
+That is why the colours in this course mark roles rather than products. A box is
+blue where it originates a request and green where it answers one, and plenty of
+real components are drawn both ways in different diagrams.
+
+## Between the two, more than you would think
+
+"Send a request, get a response" hides a lot of machinery. Before your handler
+runs, a name has to be turned into an address, a connection opened, encryption
+negotiated, and an instance chosen. Then the handler runs, and it may ask a
+cache, and it may ask a database.
+
+<RequestLifecycle />
+
+Toggle the cache hit and watch what happens to the total. Removing a single hop
+removes the largest bar on the chart — which is the entire argument for caching,
+made in one gesture. The millisecond figures are representative of a warm
+service in one region rather than measurements of any real system; what to take
+from them is the *relative* size of each step, not the absolute numbers.
+
+Every one of those hops gets its own lesson later. For now, notice only this:
+most of the time in a fresh request is not spent running your code.
+
+## Why a timeout tells you nothing
+
+Back to the payment. Your service sent a request and waited. Nothing arrived.
+Here is everything that could have happened:
+
+1. The request never reached the payment provider.
+2. It arrived, and is still being processed right now.
+3. It arrived, succeeded, and the response was lost on the way back.
+4. It arrived, failed, and *that* response was lost on the way back.
+
+From where the client sits, these four look identical. There is no header to
+inspect and no clever timeout value that separates them. In three of the four,
+the work already happened.
+
+This is the practical consequence, and it is the reason the lesson opened where
+it did: **a retry is a second attempt at something that may already have
+succeeded.** Systems handle this in one of two ways. Either the operation is
+built so that doing it twice has the same effect as doing it once, or each
+attempt carries an identifier the server can recognise so the repeat is
+detected and ignored.
+
+<Callout kind="warning" title="Always set a timeout anyway">
+The alternative is worse. A client with no timeout waits forever on a server
+that will never answer, and the thread doing that waiting is a thread serving
+nobody. Enough of them and your service stops responding for reasons that have
+nothing to do with your code. The next lesson is about exactly that.
+</Callout>
+
+A <Term>status code</Term>, then, is not the truth about what happened on the
+other side. It is a report you were fortunate enough to receive. Holding those
+two things apart — what occurred, and what you learned about it — is most of
+what separates a design that survives a bad network from one that only works
+when nothing goes wrong.

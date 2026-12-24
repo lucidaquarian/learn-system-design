@@ -170,3 +170,284 @@ every frame — which is why those files are frozen after Phase 2 and a change t
 them is a separate commit landed on its own. Second, the Phase 4 full render
 should be run with `REMOTION_CONCURRENCY` raised on a larger machine rather than
 treated as an interactive step.
+
+---
+
+### D-016 — The Appendix is expanded to 141 lessons after a curriculum audit
+
+Audited against
+[ashishps1/awesome-system-design-resources](https://github.com/ashishps1/awesome-system-design-resources).
+The audit found genuine holes: no API design anywhere, no availability
+arithmetic, no vertical-versus-horizontal scaling, no Bloom filters, no change
+data capture, no failure detection or distributed locking, no disaster recovery,
+no framework lesson before the capstones, and seven commonly asked designs with
+no home. 23 lessons added across two new modules (`m1a-api-design`,
+`m10-more-capstone-designs`).
+
+Done now rather than later on purpose: the Appendix drives scaffolding,
+`PROGRESS.md` and widget ownership, so a gap found before fan-out costs one
+commit and a gap found after costs a second pass over 141 lessons.
+
+The full reasoning, including what was deliberately left out and why, is in
+`CURRICULUM-REVIEW.md`. Phase 3 grows by roughly 20%; no new widgets are needed.
+
+Two supporting changes came with it. `AppendixLesson.covers` records what a
+lesson must cover, and `pnpm scaffold` writes it into the MDX as a checklist, so
+a fan-out worker inherits the scope rather than inferring it from a title.
+And `pnpm validate` now checks the Appendix and `modules.yaml` agree on module
+ids and ordering — they are separate files and had no reason to stay in sync.
+
+**Not verified:** the second supplied resource (a Medium article) and the article
+bodies behind the reference index (`algomaster.io`) are both blocked by this
+environment's egress policy. The audit is against the topic index only.
+
+---
+
+### D-017 — Widgets measure their container and stack when it is narrow
+
+A 16:9 SVG scaled into a phone viewport renders a side panel at roughly five
+pixels of type. Every widget in the catalog uses the same frame, so this was one
+bug in 41 places, and the smoke test reported it as passing — asserting that an
+element exists says nothing about whether a human can read it.
+
+`WidgetFrame` now measures itself and hands the widget a `{ width, compact }`
+layout; below 560px a widget stacks its panel beneath its drawing and scales its
+type up. The measurement is of the widget's own container, not the viewport, so
+a widget in a narrow column on a wide screen behaves correctly too.
+
+The layout is passed as a **function argument**, not read from context. A widget
+builds its drawing in its own render, which is outside the frame's provider, so
+a hook there would always have seen the default — which is exactly what happened
+on the first attempt, and the screenshots caught it.
+
+Presentation mode is never compact: a video frame is 1280 wide.
+
+---
+
+### D-018 — Phone-width checks are their own Playwright project
+
+`apps/web/e2e/mobile.smoke.spec.ts` runs at Pixel 7 size against a separate
+`mobile` project, so the checks run once rather than doubling the desktop suite
+across 141 lessons. It covers the four things that were actually broken:
+navigation exists without the sidebar, widgets switch to compact, the rubric
+renders as cards rather than a five-column table, and nothing scrolls sideways.
+
+---
+
+### D-019 — `pnpm shots` screenshots the app, and is part of reviewing a lesson
+
+Looking at the built pages for the first time found four layout bugs in a suite
+that was green. That is not a coincidence: assertions check presence, and every
+one of these bugs was about legibility. `pnpm shots [<slug>]` captures each page
+at desktop and phone width in both themes.
+
+Renders are gitignored under `.shots/`, the same treatment as `.stills/`.
+
+---
+
+### D-020 — Every lesson gets a poster frame
+
+`pnpm render` now also writes `<slug>.jpg`, a still from 40% through the video —
+past the title card, inside a content scene. Without it a lesson page is a black
+rectangle until the learner presses play. `pnpm validate --require-video` checks
+for the poster as well as the MP4, so a lesson cannot pass the gate with one and
+not the other.
+
+At about 60 KB each, posters for all 141 lessons are roughly 9 MB. They stay
+build artifacts under the same rule as the MP4s (D-007); the reference lesson's
+is committed so the page can be reviewed without a render.
+
+---
+
+### D-021 — Scope contracts for all 141 lessons, in one file
+
+Every lesson now carries a list of points it must cover: 675 of them, in
+`scripts/lib/scope.ts`. `pnpm scaffold <slug>` writes a lesson's list into its
+MDX as a checklist, so a fan-out worker inherits the intended scope instead of
+inferring it from a title. With 141 lessons written by different workers, the
+title was never going to be enough — "Replication" could reasonably mean four
+different lessons.
+
+They live in their own file rather than inline in the Appendix so that file
+stays a readable plan (slug, title, widgets) instead of seven hundred lines of
+bullets. `pnpm validate` checks both directions: a planned lesson with no
+contract fails, and a contract for an unplanned slug fails, so neither a typo
+nor an omission can leave a lesson without scope.
+
+They are a floor, not a ceiling. A lesson must cover every point and may cover
+more; the checklist is deleted from the MDX once it does.
+
+`consistent-hashing` got one retroactively, derived from what the lesson already
+covers, so the reference lesson is held to the same contract as the rest.
+
+---
+
+### D-022 — Fan-out needs the worktrees the brief specified; one checkout does not work
+
+The brief gives each Phase 3 module worker its own git worktree. I collapsed
+them into a single checkout, reasoning that the conflict-avoidance already built
+(per-slug files, per-module glossary fragments, a generated `PROGRESS.md`) made
+worktrees unnecessary. Running the first wave showed that reasoning was
+incomplete, in two ways that only appear once workers are actually concurrent.
+
+**The gate is repo-wide.** `pnpm run ci` validates the whole content tree, so one
+worker's half-written lesson blocks every push — including of finished,
+unrelated work. During this wave a completed scope backfill sat unpushable
+because another module's scaffolds were sitting at 107 words against a 700-word
+floor. The gate was right to refuse; the problem is that three workers share one
+tree for it to judge.
+
+**`registry.generated.ts` has no correct mid-wave value.** It is derived from the
+compositions directory, and during a wave that directory holds a mix of finished
+and scaffolded work. Committing all of it produces a file importing directories
+that are not committed, so the commit does not build. Committing only the
+finished subset is "stale" by `registryIsCurrent()`, because the check compares
+against the filesystem. There is no third option while the tree is shared, so
+the file is deliberately left uncommitted until a wave completes.
+
+Neither problem exists with a worktree per worker: each tree contains only that
+module's work, so its gate and its registry are both internally consistent, and
+merging is what serialises them. Later waves use
+`git worktree add ../course-<module-id> -b feature/<module-id>` as the brief
+says. The lesson is narrower than "follow the brief" — it is that the isolation
+was doing work I had attributed to the file layout.
+
+---
+
+### D-023 — Browser paths are discovered, not pinned
+
+D-006 and D-014 pinned `/opt/pw-browsers/chromium_headless_shell-1194/...` and
+`/opt/pw-browsers/chromium`. When this session's container was rebuilt, the image
+shipped build **1243** and renamed both the directory and the binary
+(`chrome-linux/headless_shell` → `chrome-headless-shell-linux64/chrome-headless-shell`).
+Every render in a fresh container would have failed.
+
+`scripts/lib/chromium.ts` now finds the newest `chromium_headless_shell-*` and
+tries each known layout, falling back to letting Remotion resolve its own
+browser; `playwright.config.ts` honours `PLAYWRIGHT_BROWSERS_PATH` instead of
+assuming `/opt/pw-browsers`. `REMOTION_CHROMIUM` and `PLAYWRIGHT_CHROMIUM_PATH`
+still override.
+
+The general lesson, which applies beyond browsers: a path containing a version
+number is a time bomb in an environment someone else rebuilds.
+
+---
+
+### D-024 — A fresh container cannot pass the gate without a full re-render
+
+Rendered MP4s are build artifacts (D-007), so only the reference lesson's video
+is in git. A rebuilt container therefore has 13 lessons whose video is missing,
+and `validate --require-video` fails until every one is re-rendered — about
+thirty minutes before any commit, however small, can be pushed.
+
+This is the cost of D-007 and it is still the right trade: 141 committed videos
+would be hundreds of megabytes. But it means the gate is not portable, and the
+freshness check added for speed cannot help, because the files genuinely are not
+there.
+
+If this becomes painful, the fix is to publish rendered videos to object storage
+keyed by a hash of the composition and its inputs, and have the gate fetch
+rather than re-render. Not built; recorded so the next person does not rediscover
+the thirty minutes by surprise.
+
+---
+
+### D-025 — AI infrastructure becomes a module; the drifts become edits
+
+The currency audit found one category-level hole and five smaller drifts. All
+three proposed tiers are adopted: 141 → 155 lessons, 22 → 23 modules.
+
+**`m11-ai-infrastructure` (10 lessons)** sits after the capstone modules, because
+it assumes storage, caching, queueing and rate limiting are already understood —
+every one of its lessons is a variation on something earlier in the course
+(an index that is approximate, a cache that hits on similar, a limiter that
+counts tokens), and that framing only works if the original is in place.
+
+**No new widgets.** The audit said none were strictly required and that holds:
+`llm-serving` reuses `BackpressureSim`, `inference-latency-and-cost` reuses
+`LatencyLadder` (an LLM rung on the existing ladder is exactly the point),
+`semantic-caching-and-quotas` reuses `CacheStrategyCompare`, `agentic-systems`
+reuses `SagaOrchestrator`, `design-llm-gateway` reuses `RateLimiterCompare`.
+Each of those is a deliberate echo: the lesson lands better when the same widget
+the learner already met behaves differently. Bespoke visuals go in compositions,
+which may draw anything from primitives.
+
+Every widget m11 reuses is owned by an earlier module in spawn order, so all of
+them exist by the time m11 is built.
+
+**The drifts** became three lessons (`workload-identity`, `supply-chain-security`
+in m8; `analytical-storage` in m4) plus `cell-based-architecture` in m6, and two
+scope edits: `observability` now names OpenTelemetry, and `rate-limiting` now
+covers limiting by cost rather than request count.
+
+**Confidence.** The AI material is the part of this course furthest from settled
+practice and closest to its own expiry date. `CURRICULUM-REVIEW.md` records that
+the sources were prep sites and vendor blogs rather than primary engineering
+writing. The scope contracts were written to favour mechanisms that are unlikely
+to move — why approximate search exists, what a KV cache is, why a retry costs
+money — over product names and figures, which would be stale within a year.
+
+## D-026 — The chrome stops being the diagram palette
+
+The app drew its surfaces, ink and accent from `--dk-*`, the same tokens the
+diagrams use. That is why the interface and the SVGs were the same navy and
+cyan, and why the course's strongest asset was invisible: seven colours that
+each mean one kind of component had nothing to be distinct _from_.
+
+The app now has its own `--app-*` layer — ink, three surfaces, two hairlines,
+and an accent that is also ink. It carries no hue, so the only saturated colour
+on a screen is inside a diagram, where it already says something. `--dk-*` is
+untouched and still owns the diagram vocabulary, which is what lets this land
+without re-rendering 155 videos.
+
+Taken from a design system the owner supplied: Instrument Sans and JetBrains
+Mono, six type steps and no others, three surfaces with raised-ness rationed to
+one plate per screen, no shadows at all, two radii, and the house rules (no
+tracked-out capitals, no eyebrow labels, no middle-dot meta, nothing said twice).
+
+**Two deviations, both deliberate.**
+
+_The ground is white, not the system's `#e7eae5`._ On a white page there is
+nothing lighter to lift a plate to, so `#fbfcf9` would read as sunk and the
+`#ffffff` recessed tier would vanish into the background. Depth therefore runs
+downward here: bare page, framed plate, grey well. The rationing rule is
+unchanged — one framed plate per screen. The hairlines were neutralised with it,
+since a green-grey rule against white reads as a mistake rather than a choice.
+
+_The seven diagram colours stay._ They mean component types, not the system's
+algorithm states, and they are baked into fourteen rendered videos and the
+widget catalogue. They are confined to diagrams and to a three-pixel mark
+against a module's name in a list — a label on the thing it names, never a wash
+across a page. An earlier proposal tinted each lesson's chrome by the concept it
+taught; the accent-is-ink rule kills it, correctly, because purple chrome beside
+a purple database cylinder double-books the colour.
+
+The system's own dichromacy principle applies to the kept palette: compute green
+and cache amber collapse under red-green dichromacy exactly as its swap and
+sorted pair does. The second channel already exists and is not a swatch —
+compute is a rack unit with vent lines, cache is a box with a bolt.
+
+## D-027 — A widget is composed on arrival, and moves only when asked
+
+`useFrame` started the browser clock at zero, so every widget assembled itself
+while the reader was already looking at it. One screenshot caught the hash ring
+with its entire stats panel at a third opacity — the frame was correct and the
+image was not, which is the same defect the first fan-out wave produced in the
+videos.
+
+The clock gained `settledFrame` (where the browser starts) and `restartKey`
+(what replays it). A widget now paints finished and animates only in answer to a
+click. Remotion is unaffected: a composition passes `staticFrame` and drives the
+frame itself, where the entrance is the point.
+
+With that in place the hash ring hands over rather than jumps. For twenty frames
+after a change the ring holds its previous colours and the new arcs sweep across
+them on a normalised `pathLength`, so you watch the key space change owner
+instead of finding that it already has. Arcs that did not change owner sweep
+their own colour over itself and stay invisible, which is why no arc is
+special-cased. `RequestLifecycle` stopped looping forever and gained a
+"Send a request" control.
+
+**Still to do.** The same treatment for the lesson videos — scenes that cut and
+elements gated on their own narration cue — is a separate piece of work, and it
+invalidates every render.

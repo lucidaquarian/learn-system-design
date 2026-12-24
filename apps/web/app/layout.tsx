@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import { ThemeRoot } from '@/components/ThemeRoot';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Sidebar } from '@/components/Sidebar';
+import { MobileNav } from '@/components/MobileNav';
 import { getCompletedSlugs, getThemeMode, getTrack } from '@/lib/learner';
+import { TRACK_LABELS } from '@/lib/placement';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -26,21 +28,27 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
   return (
     <html lang="en" data-theme={mode} suppressHydrationWarning>
-      <body className="min-h-screen bg-[var(--dk-bg)] font-sans text-[var(--dk-text)] antialiased">
+      <body className="min-h-screen bg-app-surface font-sans text-app-ink antialiased">
         <ThemeRoot mode={mode}>
           <div className="flex min-h-screen">
-            <aside className="hidden w-72 shrink-0 lg:block">
+            <aside className="hidden w-64 shrink-0 lg:block">
               <div className="sticky top-0 h-screen">
                 <Sidebar track={track} completed={completed} />
               </div>
             </aside>
             <div className="min-w-0 flex-1">
-              <header className="flex items-center justify-between border-b border-[var(--dk-border)] px-6 py-3">
-                <a href="/" className="text-sm font-bold lg:hidden">
-                  System Design
-                </a>
-                <span className="hidden text-xs uppercase tracking-wider text-[var(--dk-text-muted)] lg:inline">
-                  {track} track
+              <header className="flex items-center justify-between gap-3 border-b border-app-border px-4 py-2.5 sm:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                  <MobileNav>
+                    <Sidebar track={track} completed={completed} />
+                  </MobileNav>
+                  <a href="/" className="t-label truncate font-semibold lg:hidden">
+                    System Design
+                  </a>
+                </div>
+                {/* Sentence case, and a sentence rather than a tracked-out tag. */}
+                <span className="t-label hidden text-app-ink-muted lg:inline">
+                  You are on the {TRACK_LABELS[track].title.toLowerCase()} track
                 </span>
                 <ThemeToggle mode={mode} />
               </header>

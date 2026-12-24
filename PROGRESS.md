@@ -4,7 +4,7 @@
 > actual state of the content tree. **Do not edit by hand** — module workers write notes to
 > `progress/<module-id>.md` and this file folds them in.
 
-**1 of 118 lessons complete** · 1 started · 1 of 41 widgets implemented
+**14 of 155 lessons complete** · 14 started · 2 of 41 widgets implemented
 
 A lesson is checked only when every Definition-of-Done clause passes:
 script within word bounds, composition with valid narration timing, declared widgets embedded,
@@ -18,7 +18,7 @@ module reusing a widget must not reimplement it.
 
 | Widget | Owning module | State |
 | --- | --- | --- |
-| `AutoscalerSim` | m7-scaling-compute | stub |
+| `AutoscalerSim` | m0-foundations-of-scale | stub |
 | `BTreeVsLsm` | m2-storage-fundamentals | stub |
 | `BackpressureSim` | m4-async-systems | stub |
 | `CacheStampede` | m3-caching | stub |
@@ -28,7 +28,7 @@ module reusing a widget must not reimplement it.
 | `CircuitBreaker` | m6-reliability-and-ops | stub |
 | `ConsistentHashRing` | m2-storage-fundamentals | implemented |
 | `CostModeler` | s2-tradeoff-reasoning | stub |
-| `DeliveryGuarantees` | m4-async-systems | stub |
+| `DeliveryGuarantees` | m1a-api-design | stub |
 | `DesignDocAnnotator` | s5-strategy-and-communication | stub |
 | `DnsResolver` | m1-networking-and-delivery | stub |
 | `EstimationCalculator` | m0-foundations-of-scale | stub |
@@ -41,19 +41,19 @@ module reusing a widget must not reimplement it.
 | `LoadBalancerRouter` | m1-networking-and-delivery | stub |
 | `MigrationTimeline` | m2-storage-fundamentals | stub |
 | `MonolithVsServices` | m7-scaling-compute | stub |
-| `MultiRegionFailover` | m7-scaling-compute | stub |
+| `MultiRegionFailover` | m6-reliability-and-ops | stub |
 | `OAuthFlow` | m8-security-and-tenancy | stub |
-| `OutboxPattern` | m5-distributed-theory | stub |
+| `OutboxPattern` | m4-async-systems | stub |
 | `QueueVsStream` | m4-async-systems | stub |
 | `QuorumCalculator` | m5-distributed-theory | stub |
 | `RaftElection` | m5-distributed-theory | stub |
 | `RateLimiterCompare` | m6-reliability-and-ops | stub |
 | `ReplicationLag` | m2-storage-fundamentals | stub |
-| `RequestLifecycle` | b0-how-software-runs | stub |
+| `RequestLifecycle` | b0-how-software-runs | implemented |
 | `RetryStorm` | m6-reliability-and-ops | stub |
 | `SagaOrchestrator` | m5-distributed-theory | stub |
 | `ShardRouter` | m2-storage-fundamentals | stub |
-| `SloBudget` | m6-reliability-and-ops | stub |
+| `SloBudget` | m0-foundations-of-scale | stub |
 | `TcpHandshake` | m1-networking-and-delivery | stub |
 | `TeamTopology` | s4-org-design | stub |
 | `TenancyModels` | m8-security-and-tenancy | stub |
@@ -62,34 +62,444 @@ module reusing a widget must not reimplement it.
 
 ## Lessons
 
-### b0-how-software-runs (0/5) · spawn order 0
+### b0-how-software-runs (6/6) · spawn order 0
 
 Tracks: `foundations` · default layer: `foundations`
 
-- [ ] `what-is-a-server` — What a Server Actually Is — not started
-- [ ] `clients-and-requests` — Clients, Requests, and Responses [RequestLifecycle] — not started
-- [ ] `processes-and-threads` — Processes, Threads, and Why Concurrency Is Hard — not started
-- [ ] `what-a-database-does` — What a Database Does — not started
-- [ ] `what-the-cloud-is` — What "the Cloud" Actually Means — not started
+- [x] `what-is-a-server` — What a Server Actually Is
+- [x] `clients-and-requests` — Clients, Requests, and Responses [RequestLifecycle]
+- [x] `processes-and-threads` — Processes, Threads, and Why Concurrency Is Hard
+- [x] `what-a-database-does` — What a Database Does
+- [x] `what-the-cloud-is` — What "the Cloud" Actually Means
+- [x] `networks-and-addresses` — How Machines Find Each Other
 
-### b1-reading-a-diagram (0/3) · spawn order 1
+<details><summary>Worker notes (progress/b0-how-software-runs.md)</summary>
+
+# b0-how-software-runs
+
+Six foundations lessons, written to be the first thing anyone reads in the course. All six
+carry no prior knowledge and each opens with a concrete failure the reader would otherwise
+walk into.
+
+## Shape of the module
+
+Every lesson opens on a symptom rather than a definition, and the definition arrives as the
+explanation of the symptom:
+
+| Lesson                   | Opens on                                                             |
+| ------------------------ | -------------------------------------------------------------------- |
+| `what-is-a-server`       | "the server is down" — four different problems, four different fixes |
+| `clients-and-requests`   | a payment call that timed out: do you retry?                         |
+| `processes-and-threads`  | a service refusing connections at three per cent processor           |
+| `what-a-database-does`   | `orders.json`, and the three things that break it                    |
+| `what-the-cloud-is`      | three replicas in one availability zone, and an egress bill          |
+| `networks-and-addresses` | works on `localhost`, refused from anywhere else                     |
+
+The three "puzzle" lessons (`what-is-a-server`, `processes-and-threads`,
+`networks-and-addresses`) all resolve their opening puzzle with the same diagnostic habit —
+_how fast did it fail, and which layer said so_ — so the module teaches one transferable move
+three times rather than three unrelated facts.
+
+## Decisions local to this module
+
+**Video length.** All six narrations run 89.5–101 s, near the top of the 45–120 s band. These
+are the first videos a learner sees and each covers four or five scope points; a 60 s cut would
+have meant dropping a scene rather than tightening one.
+
+**`connection pool` is defined by b2, not here.** `processes-and-threads` uses the term and
+`pnpm validate` caught a conflicting definition against `b2-first-system.yaml`
+(`add-a-database`). b2 owns the concept as a lesson topic, so this module's fragment defers to
+it and the lesson links through the merged glossary. Noted because the same shape of collision
+will recur as later modules land.
+
+**Glossary terms deliberately _not_ claimed.** `idempotent`, `timeout`, `transaction`, `index`,
+`write-ahead log`, `region` and `noisy neighbour` are all used in the prose here but left
+undefined, because each is the subject of a later lesson (m4 `idempotency`, m5
+`retries-and-timeouts`, m2 `transactions-and-isolation` and `indexes`, m6 `multi-region`, m8
+`multi-tenancy`). Each is explained inline instead. **Risk to watch:** `availability zone`,
+`managed service`, `egress` and `elasticity` _are_ claimed here, and m6/m8 may want them. If a
+later worker hits a conflict, this fragment should give way — b0 uses them, those modules teach
+them.
+
+**Forward links.** Each lesson's `go_deeper` points at the lesson that genuinely deepens it,
+which for a foundations module mostly means forward into m0/m1/m2/m4/m5/m6. `pnpm validate`
+reports those as advisory "planned but not written yet" until the owning module lands; that is
+expected and resolves itself. Note that `apps/web/lib/panels.ts` hides go-deeper panels from
+foundations-track learners on foundations-layer lessons, so these links are for core and staff
+readers browsing back, which is exactly who wants them.
+
+**Composition layout.** Scenes are laid out against `CONTENT` / `stackTop` from
+`packages/animations/src/lib/constants.ts` and every scene was reviewed as a rendered still
+(`pnpm stills <slug> --at ...`) rather than by reading coordinates. That pass found seven
+defects no check would have caught: a status band whose examples column collided with its
+verdict column, a dashed "acting as a client" outline drawn through a node caption, a loopback
+curve crossing the label it looped under, an fsync path running through two node captions, an
+index card overlapping the last table row, an annotation that read as a line of file content,
+and three cards whose text touched both borders. Worth budgeting stills time into any module.
+
+`RequestLifecycle` is embedded in `clients-and-requests` and was not modified.
+
+## Flagged for review
+
+Everything below is believed correct and is phrased conservatively in the lesson. It is listed
+so that "believed correct" is auditable. Nothing here is measured by code in this repository.
+
+### 1. `SO_REUSEPORT` described without naming it — `what-is-a-server`
+
+The lesson says one listener owns an address-and-port pair by default, then adds that "servers
+that run several worker processes can opt into sharing one port deliberately, using an
+operating system option built for that purpose". That is `SO_REUSEPORT`, deliberately unnamed
+at foundations level. Worth a check that the hedge ("by default", "has to be asked for") is
+strong enough for a reader who later meets a platform where the behaviour differs.
+
+### 2. Refusal-versus-timeout as a diagnostic — `what-is-a-server`, `networks-and-addresses`
+
+Both lessons teach that a fast refusal usually means something was reachable with nothing
+listening on that port, while a timeout means nothing answered at all. This is true of the
+common case (TCP RST versus silent drop) and is hedged with "usually", but a firewall
+configured to _reject_ rather than drop also fails fast, and some middleboxes synthesise
+responses. The lesson states the heuristic as "not a proof, but it splits four possibilities
+into two". A reviewer should confirm that framing is fair.
+
+### 3. Thread cost stated without numbers — `processes-and-threads`
+
+"Each reserves memory for its own stack, and every switch between them costs the operating
+system a little time and throws away some of the processor's cached state." Deliberately
+unquantified: default stack reservation and context-switch cost vary by platform, and the
+common "8 MB per thread" figure is virtual address space rather than committed memory, which
+would mislead at this level. If a reviewer wants a number, it needs a platform attached.
+
+### 4. fsync cost stated as a comparison, not a figure — `what-a-database-does`
+
+"Dramatically slower than a normal write, because it waits for physical hardware rather than
+for memory." No milliseconds are quoted: the real figure spans orders of magnitude across
+spinning disks, consumer SSDs and enterprise SSDs with power-loss-protected caches. The lesson
+also says some devices' volatile write caches can undermine the guarantee only implicitly
+("Durability is a dial, not a switch"). A reviewer may want that stated outright.
+
+### 5. Group commit described generically — `what-a-database-does`
+
+"Many also gather the commits that arrive in the same brief window and sync them together, so a
+busy system pays for one sync across many writes." True of the major relational engines under
+the name group commit; stated as "many" rather than "all" because the details and the
+configuration knobs differ. Worth confirming it is fair as a general statement.
+
+### 6. Cloud pricing and zone latency — `what-the-cloud-is`
+
+Three claims are about commercial behaviour that changes, and all are hedged:
+
+- "On the major providers, data arriving is generally free and data leaving is generally
+  charged — and some traffic between zones in the same region is charged too." Broadly true of
+  AWS, GCP and Azure at time of writing; free tiers, private-link paths and recent egress-waiver
+  policies all complicate it. No provider is named and no price is quoted.
+- "Zones in a region are close enough that talking between them is fast, typically a low
+  single-digit number of milliseconds." A rule of thumb, not a measurement.
+- "Regions are far apart, and talking between them costs tens to hundreds of milliseconds
+  depending on the distance." Same.
+
+### 7. The four-layer model — `networks-and-addresses`
+
+The lesson teaches link / network / transport / application and mentions in a parenthetical
+that a seven-layer OSI model also exists. That is the practical choice for system design, but
+it is a choice; a reviewer who prefers OSI should know it was deliberate.
+
+### 8. `172.16.` to `172.31.` written out rather than as a prefix — `networks-and-addresses`
+
+Private ranges are given in prose as "anything starting `10.`, the block from `172.16.` to
+`172.31.`, and anything starting `192.168.`" because CIDR notation has not been introduced at
+this point in the course. The composition shows `10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16` on screen without explaining the suffix. Deliberate — the numbers are
+recognisable in that form and the lesson does not depend on parsing them — but worth a second
+opinion.
+
+</details>
+
+### b1-reading-a-diagram (3/3) · spawn order 1
 
 Tracks: `foundations` · default layer: `foundations`
 
-- [ ] `boxes-and-arrows` — The Visual Vocabulary of This Course — not started
-- [ ] `reading-a-request-path` — Tracing a Request Through a Diagram [RequestLifecycle] — not started
-- [ ] `spotting-the-bottleneck` — Where Systems Break: Reading for Bottlenecks — not started
+- [x] `boxes-and-arrows` — The Visual Vocabulary of This Course
+- [x] `reading-a-request-path` — Tracing a Request Through a Diagram [RequestLifecycle]
+- [x] `spotting-the-bottleneck` — Where Systems Break: Reading for Bottlenecks
 
-### b2-first-system (0/4) · spawn order 2
+<details><summary>Worker notes (progress/b1-reading-a-diagram.md)</summary>
+
+# b1-reading-a-diagram — worker notes
+
+Three lessons, all `foundations` layer and `foundations` track, so none of them has an exercise.
+This module's job is to teach the reader to _read_ the pictures the other 138 lessons use, so
+`boxes-and-arrows` is deliberately a description of what `packages/diagram-kit` actually
+implements rather than a general essay about diagramming.
+
+| Lesson                    | Words | Narration | Widgets            |
+| ------------------------- | ----- | --------- | ------------------ |
+| `boxes-and-arrows`        | 1,060 | 78.0 s    | —                  |
+| `reading-a-request-path`  | 1,036 | 80.0 s    | `RequestLifecycle` |
+| `spotting-the-bottleneck` | 1,054 | 85.0 s    | —                  |
+
+## Decisions local to this module
+
+**The vocabulary lesson documents the code, not an ideal.** Every shape, colour and mark named in
+`boxes-and-arrows` was read off `packages/diagram-kit/src/theme/palette.ts` and
+`src/primitives/`: the window-with-a-title-bar client, the rack unit with vent stripes, the
+cylinder, the bolt, the slotted bar, the hexagon, the focus ring (`highlight`), the dimming
+(`dimmed`, 0.32 opacity) and the corner status dot (`status`, ok/warn/danger). Nothing is
+claimed that a primitive does not draw.
+
+**Numbers in `reading-a-request-path` come from the widget.** The hop list and every millisecond
+figure — DNS 20, TCP+TLS 60, load balancer 2, application 8, cache 1, database 30, so 121 ms on a
+miss and 91 ms on a hit — are the ones in `RequestLifecycle`'s own `HOPS` array. The video's
+`HOPS` constant mirrors it deliberately, with a comment saying why, so the page and the video can
+never quote different figures at the learner. If that widget's figures are ever re-tuned, this
+lesson and its composition both need re-reading.
+
+**Derived from those figures, and stated in the lesson:** connection setup (DNS + handshake) is
+80 of the 121 ms, about two thirds; a cache hit removes 30 ms, about a quarter. An earlier draft
+said the handshake alone cost "more than every other hop put together" — it does not (60 against
+61), and that sentence was replaced.
+
+**Glossary fragment.** Eight terms in `packages/content/glossary/b1-reading-a-diagram.yaml`:
+trust boundary, synchronous call, critical path, fan-out, tail latency, bottleneck, saturation,
+queueing delay. Several of these (`tail latency`, `bottleneck`, `critical path`) will come up
+again in m0, m3 and m6. They are defined neutrally on purpose so a later module can reuse the
+definition rather than write a second one — `pnpm validate` fails on two fragments defining the
+same term differently.
+
+**Every scene is laid out against `CONTENT` in `packages/animations/src/lib/constants.ts`.** The
+first pass of these compositions put content in the top third of the frame and left roughly 300px
+empty above the caption band, because absolute SVG coordinates do not reflow. All seventeen scenes
+were reworked: headings sit at `CONTENT.top + 30`, closing captions at a fixed offset from
+`CONTENT.bottom`, multi-row blocks are positioned with `stackTop()` rather than a hardcoded y, and
+the diagrams themselves were enlarged rather than simply moved down — the two-node scene in
+`boxes-and-arrows`, for instance, went from 124x74 and 108x88 nodes to 270x160 and 230x180.
+
+**Compositions are verified against rendered frames, not against the source.** An earlier pass
+used a harness that rendered each composition through `react-dom/server` and measured the vertical
+extent of every element. It reported 91-97% fill on every scene and was wrong, because it measured
+the geometry a scene _declares_ rather than the image a viewer gets: element opacity is a function
+of the frame, so an element that is invisible at time t still counted toward the extent at time t.
+Three scenes were in fact near-empty for several seconds each, and one — `synchronous-chain` in
+`reading-a-request-path` — was a heading on an otherwise black frame for its first five seconds.
+The harness has been deleted. `pnpm stills <slug> --at ...` renders real frames through Remotion in
+one bundle and is the check that matters; where the two disagreed, the image was right every time.
+
+The failure mode is worth naming for other module workers, because it is easy to write by
+accident: **gating an element's entrance on its own narration cue leaves its region of the frame
+empty until that cue arrives.** A scene has to be composed at every frame, not only at the frames
+where everything happens to be visible. Three ways out are used here — put the whole set on screen
+within the first second and let the cue move a focus ring around it (`vocabulary`, `hops`,
+`resources`); hold a later element in place at reduced emphasis until its cue (`synchronous-chain`);
+or draw it as an empty outline that fills in on cue (`second-worst`). Where a scene's two halves
+were genuinely separate subjects, the scene was split in two instead (`resources` /
+`configured-limit`).
+
+Rendered frames also caught a text collision the harness had passed: in the `gaps` scene two bold
+questions set side by side met in the middle of the frame. The width estimator was using one
+advance-width factor for all text and under-measures bold. They are stacked now.
+
+## For whoever renders this
+
+The MP4s and posters in `apps/web/public/videos/` predate the layout rework described above and
+are stale — all three need re-rendering. `registry.generated.ts` is current, but
+`spotting-the-bottleneck` now has seven scenes rather than six (`resources` was split), which does
+not change its duration or its narration.
+
+Stills used to check the rework are under `.stills/` (gitignored, per D-019).
+
+`go_deeper` links point at lessons later modules will write (`writing-design-docs`,
+`request-lifecycle`, `observability`, `single-points-of-failure`, `cascading-failures`). They are
+advisory warnings in `pnpm validate` until those exist.
+
+## Flagged for review
+
+Claims below are believed correct and are phrased conservatively in the lessons, but a human with
+domain expertise should confirm them. (These belong in `CONTENT-REVIEW.md` under a
+`### b1-reading-a-diagram` heading once the fan-out wave is consolidated.)
+
+### 1. "A bare arrow means somebody is waiting" — a convention asserted, not enforced
+
+`boxes-and-arrows` tells the reader that a queue is drawn as its own teal box precisely because
+it means the sender does not wait, and that a bare arrow should therefore be read as
+synchronous by default. The `Queue` primitive's own doc comment ("a buffer between producers and
+consumers") supports the first half. The second half is a reading convention this lesson
+introduces; `Arrow` has a `dashed` prop with no documented meaning and, at the time of writing,
+no caller anywhere in the repository uses it. If the course later adopts "dashed arrow =
+asynchronous", this paragraph should be updated to say so, and `Arrow`'s doc comment should say
+it too.
+
+### 2. Edge pink has no shape of its own
+
+The lesson's table says pink is "applied to whichever shape fits" rather than naming a silhouette,
+because `edge` is a palette token and a member of `NODE_KINDS` but has no primitive; its only use
+in the repository today is as one colour in `ConsistentHashRing`'s node cycle. The video uses a
+pink-tinted `Cache` for it (an edge cache / CDN node) and captions it "a colour, not a shape". If
+an `Edge` primitive is ever added, both the lesson table and that scene should be revisited.
+
+### 3. Dashed vs solid `Region`, and the word "physically"
+
+`Region` defaults to a dashed outline and its `solid` prop is documented as reading "as a hard
+boundary (a datacentre, a tenant)". The lesson glosses that as dashed = a grouping you decided
+on, solid = a boundary that physically exists. That is an interpretation of a one-line comment,
+and "tenant" appears on both sides of it in the source. Worth a second opinion on the intended
+distinction.
+
+### 4. The queueing-delay rule of thumb
+
+`spotting-the-bottleneck` states that average queueing delay is service time multiplied by
+`u / (1 - u)`, giving 1x at 50% utilisation, 9x at 90% and 99x at 99%. This is the M/M/1 result
+(Wq = ρ/(1-ρ) × service time) and the lesson names its assumptions inline — "random arrivals, one
+server" — and immediately says real systems are messier. A reviewer should confirm the framing is
+honest enough for a foundations lesson, since multi-server queues (M/M/c) degrade noticeably later
+than the single-server curve and the lesson does not mention that.
+
+### 5. Fan-out tail arithmetic
+
+`reading-a-request-path` states that ten parallel calls, each independently slow one time in a
+hundred, make the page slow about one time in ten (1 − 0.99^10 ≈ 0.096), and the quiz repeats it.
+The arithmetic is exact; the independence assumption is not, and the lesson says so in the
+following sentence. This is the familiar "tail at scale" argument (Dean and Barroso, 2013) and
+the lesson does not cite it — no sources were reachable from this environment to check the
+citation, so it was left out rather than attributed from memory.
+
+### 6. Availability arithmetic
+
+Six synchronous hops at 99.9% each give 0.999^6 ≈ 0.994, quoted in the lesson and video as "about
+four hours a month rather than forty minutes" (258.6 vs 43.2 minutes over a 30-day month). The
+arithmetic is straightforward; the modelling assumption — that hop failures are independent — is
+the same simplification as above and is not stated explicitly in that section.
+
+</details>
+
+### b2-first-system (4/4) · spawn order 2
 
 Tracks: `foundations` · default layer: `foundations`
 
-- [ ] `deploy-a-tiny-app` — Deploying Your First App — not started
-- [ ] `add-a-database` — Adding a Database — not started
-- [ ] `add-a-cache` — Adding a Cache and Watching It Help — not started
-- [ ] `watch-it-fall-over` — Load-Testing Until It Breaks — not started
+- [x] `deploy-a-tiny-app` — Deploying Your First App
+- [x] `add-a-database` — Adding a Database
+- [x] `add-a-cache` — Adding a Cache and Watching It Help
+- [x] `watch-it-fall-over` — Load-Testing Until It Breaks
 
-### m0-foundations-of-scale (0/4) · spawn order 3
+<details><summary>Worker notes (progress/b2-first-system.md)</summary>
+
+# b2-first-system — worker notes
+
+Four lessons, all `foundations` layer and `foundations` track, so none of them has an exercise
+and none declares a widget — the compositions carry the visuals.
+
+The module is one narrative arc rather than four topics. The reader builds a single system — a
+link shortener with two endpoints, `POST /links` and `GET /<code>` — deploys it, moves its state
+into a database, puts a cache in front of it, and then load-tests that exact system until it
+falls over. Each lesson opens on the thing the previous one left broken or unmeasured, and each
+one ends by naming what the next lesson attacks.
+
+| Lesson               | Words | Narration | Widgets |
+| -------------------- | ----- | --------- | ------- |
+| `deploy-a-tiny-app`  | 1,193 | 80.0 s    | —       |
+| `add-a-database`     | 1,192 | 96.0 s    | —       |
+| `add-a-cache`        | 1,195 | 94.5 s    | —       |
+| `watch-it-fall-over` | 1,194 | 108.0 s   | —       |
+
+## Decisions local to this module
+
+**One running example, chosen for what it exercises.** A link shortener has writes, far more
+reads than writes, a naturally uneven key distribution, and exactly one piece of state that has
+to outlive a request. That is the minimum needed to make every lesson in the module concrete:
+the state that dies with the process (lesson 1), the check-then-insert race and the lost update
+(lesson 2), a hit rate high enough to be worth quoting (lesson 3), and a capacity ceiling that
+turns out not to be where anyone guessed (lesson 4).
+
+**The four compositions share one layout.** `CLIENT_X = 175`, `APP_X = 500`, `CACHE_X = 800`,
+`DB_X = 1090`, all on `CONTENT.centreY`. Lesson 1 ends with the right half empty and an
+annotation explaining what belongs there; lesson 2 fills the far right with the database; lesson
+3 fills the gap at `CACHE_X` with the cache; lesson 4 opens on all four boxes and breaks them.
+Anyone re-cutting one of these videos should keep those four constants aligned across all four
+files, since the continuity is the point.
+
+**Tooling is named once and never taught.** The lessons name GitHub Actions, systemd, Render,
+Fly.io, AWS App Runner, Kubernetes, RDS, Cloud SQL, Neon, Supabase, Redis, Memcached, k6, Vegeta,
+Locust and JMeter as single examples of a category, and then go back to describing the category.
+There is no command in any of the four lessons that could go stale.
+
+**Glossary fragment.** Twelve terms in `packages/content/glossary/b2-first-system.yaml`. Four of
+the terms these lessons use are owned elsewhere and deliberately not redefined here: `latency`
+and `throughput` come from `_core.yaml`, and `tail latency`, `bottleneck`, `queueing delay` and
+`saturation` come from `b1-reading-a-diagram.yaml`. `add-a-cache` and `watch-it-fall-over` link
+to those existing definitions rather than writing second ones, which is what keeps the merge in
+`pnpm validate` conflict-free.
+
+**Forward links.** `go_deeper` points at m0 and m3 throughout — `request-lifecycle`,
+`vertical-vs-horizontal`, `single-points-of-failure`, `latency-numbers`, `why-cache`,
+`cache-strategies`, `cache-invalidation`, `thinking-in-scale`, `availability-and-nines`,
+`cache-stampedes`. All of those are planned but unwritten as of this module, so
+`pnpm validate` reports them as advisory warnings rather than errors. They resolve once those
+modules land.
+
+## Flagged for review
+
+These are the claims in this module I am not fully confident of. Nothing here is believed to be
+wrong; each is either a figure that depends on an environment, or a number invented to make a
+lesson concrete.
+
+**Every performance figure in `add-a-cache` and `watch-it-fall-over` is an illustrative run, not
+a measurement.** No load test was actually executed against anything. The numbers were chosen to
+be internally consistent and to have the right shape, but a reviewer should read them as "an
+example run" rather than as data:
+
+- `add-a-cache`: baseline p50 9 ms / p99 34 ms at 500 redirects a second, 500 database queries a
+  second; after the cache, p50 4 ms / p99 20 ms and 20 queries a second at a 96% hit rate.
+- `watch-it-fall-over`: the six-row ramp table, capacity of about 1,975 completed requests a
+  second on one instance, and about 3,900 on two.
+
+Both lessons say in the prose that the shape is the transferable part and the absolute numbers
+are not. `watch-it-fall-over` says it explicitly ("this code, on this instance size, at this
+cache hit rate"); `add-a-cache` says it implicitly by attributing everything to one measured run.
+If the reviewer wants these softened further, the sentences to change are the table introduction
+in `watch-it-fall-over` and the "the baseline came back like this" paragraph in `add-a-cache`.
+
+The two arithmetic claims inside those runs are checkable and were checked:
+Little's Law at 1,975 requests a second and 22 ms gives about 43 requests in flight, and at five
+seconds gives 9,875; and a distribution of 98% at 22 ms and 2% at 5,000 ms has a mean of about
+122 ms, quoted as "about 120".
+
+**"A database server's connection limit is often around a hundred by default."** In
+`add-a-database`, and repeated in the composition as `server limit ~ 100` and in quiz question 3.
+This is PostgreSQL's long-standing default `max_connections`, which is what the lesson has in
+mind, but it is a default that an operator or a managed provider routinely changes, and other
+engines differ. The wording is deliberately hedged ("often", "around"); a reviewer who wants it
+tighter should either name PostgreSQL explicitly or drop the figure and keep the arithmetic.
+
+**"About 2,000 requests a second per instance" as a plausible capacity.** The figure is the spine
+of `watch-it-fall-over` — capacity, the Little's Law arithmetic, and the doubling experiment all
+refer back to it. It is plausible for a small single instance serving a cached redirect, but it
+is invented. Nothing in the lesson depends on it being right, only on it being fixed.
+
+**The claim that completed throughput falls past capacity.** Stated in `watch-it-fall-over` and
+tested in quiz question 2, attributed to wasted work on abandoned requests plus client retries.
+This is the standard behaviour and I am confident in the mechanism, but "throughput falls" rather
+than "throughput plateaus" depends on the system: a system that sheds load cleanly will plateau
+instead. The lesson does not mention load shedding at all, which is a reasonable omission at
+foundations level but means the claim is stated more universally than it strictly holds.
+
+**The p99 argument in `add-a-cache`.** "At a 96% hit rate the 99th percentile request is one of
+the 4% that missed" is exact. The follow-on — that p99 still improves, from 34 ms to 20 ms,
+because the database is doing a twenty-fifth of the work and so answers its remaining queries
+faster — is a reasonable second-order effect but is asserted rather than derived. The pedagogical
+point (a cache moves the median far more than the tail) survives either way.
+
+## Things a later module should know
+
+- `watch-it-fall-over` forward-references cache stampedes twice without naming the mechanism, in
+  `add-a-cache` ("a failure mode with its own name and its own lesson") and implicitly in the
+  retry-storm paragraph. m3's `cache-stampedes` can assume the reader has seen the setup.
+- `add-a-database` introduces expand-then-contract migrations in two sentences and no more. Any
+  module that covers zero-downtime schema change can assume the shape is familiar and the
+  details are not.
+- `watch-it-fall-over` ends on "capacity that scales with instances is capacity limited by
+  something inside one instance", which is the hand-off to m0's `vertical-vs-horizontal`.
+
+</details>
+
+### m0-foundations-of-scale (0/7) · spawn order 3
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -97,20 +507,32 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `latency-numbers` — Latency Numbers Every Engineer Should Know [LatencyLadder] — not started
 - [ ] `back-of-envelope` — Back-of-Envelope Estimation [EstimationCalculator] — not started
 - [ ] `request-lifecycle` — The Life of a Request [RequestLifecycle] — not started
+- [ ] `availability-and-nines` — Availability, Nines, and What They Cost [SloBudget] — not started
+- [ ] `single-points-of-failure` — Finding the Single Point of Failure [RequestLifecycle] — not started
+- [ ] `vertical-vs-horizontal` — Scaling Up vs Scaling Out [AutoscalerSim] — not started
 
 ### m1-networking-and-delivery (0/7) · spawn order 4
 
 Tracks: `core`, `staff` · default layer: `core`
 
 - [ ] `dns` — DNS: How Names Become Addresses [DnsResolver] — not started
-- [ ] `tcp-and-tls` — TCP and TLS Handshakes [TcpHandshake] — not started
+- [ ] `tcp-and-tls` — TCP, UDP, and TLS Handshakes [TcpHandshake] — not started
 - [ ] `http-versions` — HTTP/1.1 vs 2 vs 3 [HttpVersionCompare] — not started
 - [ ] `load-balancers` — Load Balancers: L4 vs L7 [LoadBalancerRouter] — not started
 - [ ] `cdns` — CDNs and Edge Delivery [CdnMap] — not started
 - [ ] `api-gateways` — Reverse Proxies and API Gateways — not started
 - [ ] `websockets-and-streaming` — WebSockets, SSE, and Long Polling _(depth)_ — not started
 
-### m2-storage-fundamentals (1/7) · spawn order 5
+### m1a-api-design (0/4) · spawn order 5
+
+Tracks: `core`, `staff` · default layer: `core`
+
+- [ ] `api-styles` — REST, RPC, and GraphQL [HttpVersionCompare] — not started
+- [ ] `api-design-principles` — Designing an API That Survives Its Callers — not started
+- [ ] `pagination-and-filtering` — Pagination, Filtering, and Large Result Sets — not started
+- [ ] `webhooks-and-callbacks` — Webhooks and Outbound Integration [DeliveryGuarantees] — not started
+
+### m2-storage-fundamentals (1/8) · spawn order 6
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -121,8 +543,9 @@ Tracks: `core`, `staff` · default layer: `core`
 - [x] `consistent-hashing` — Consistent Hashing [ConsistentHashRing]
 - [ ] `transactions-and-isolation` — Transactions and Isolation Levels [IsolationLevelExplorer] — not started
 - [ ] `rebalancing-at-scale` — Rebalancing Shards Without Downtime _(depth)_ [ConsistentHashRing, MigrationTimeline] — not started
+- [ ] `bloom-filters` — Bloom Filters and Probabilistic Structures — not started
 
-### m3-caching (0/6) · spawn order 6
+### m3-caching (0/6) · spawn order 7
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -133,7 +556,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `cache-stampedes` — Stampedes, Thundering Herds, and Request Coalescing [CacheStampede] — not started
 - [ ] `cache-tiers` — Browser, CDN, App, and DB Cache Tiers _(depth)_ — not started
 
-### m4-async-systems (0/7) · spawn order 7
+### m4-async-systems (0/11) · spawn order 8
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -144,8 +567,12 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `dead-letter-queues` — Dead-Letter Queues and Poison Messages — not started
 - [ ] `backpressure` — Backpressure and Flow Control [BackpressureSim] — not started
 - [ ] `event-sourcing-and-cqrs` — Event Sourcing and CQRS _(depth)_ — not started
+- [ ] `change-data-capture` — Change Data Capture [OutboxPattern] — not started
+- [ ] `batch-vs-stream` — Batch and Stream Processing [QueueVsStream] — not started
+- [ ] `push-vs-pull` — Push, Pull, and Fan-out Strategies [QueueVsStream] — not started
+- [ ] `analytical-storage` — Lakehouses and Open Table Formats — not started
 
-### m5-distributed-theory (0/8) · spawn order 8
+### m5-distributed-theory (0/10) · spawn order 9
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -157,8 +584,10 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `outbox-pattern` — The Transactional Outbox [OutboxPattern] — not started
 - [ ] `sagas` — Sagas and Distributed Transactions [SagaOrchestrator] — not started
 - [ ] `consistency-models` — Linearizability, Sequential, Causal, Eventual _(depth)_ — not started
+- [ ] `failure-detection` — Heartbeats, Gossip, and Knowing a Node Is Dead — not started
+- [ ] `distributed-locking` — Distributed Locks and Why They Are Hard — not started
 
-### m6-reliability-and-ops (0/7) · spawn order 9
+### m6-reliability-and-ops (0/9) · spawn order 10
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -168,9 +597,11 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `observability` — Metrics, Logs, and Traces [TraceViewer] — not started
 - [ ] `slos-and-error-budgets` — SLOs and Error Budgets [SloBudget] — not started
 - [ ] `graceful-degradation` — Graceful Degradation and Load Shedding — not started
+- [ ] `cell-based-architecture` — Cells, Blast Radius, and Shuffle Sharding [MultiRegionFailover] — not started
 - [ ] `chaos-engineering` — Chaos Engineering in Practice _(depth)_ — not started
+- [ ] `disaster-recovery` — Backups, RPO, and RTO [MultiRegionFailover] — not started
 
-### m7-scaling-compute (0/7) · spawn order 10
+### m7-scaling-compute (0/7) · spawn order 11
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -182,7 +613,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `multi-region` — Multi-Region and Active-Active [MultiRegionFailover] — not started
 - [ ] `data-locality` — Data Locality and Cross-Region Consistency _(depth)_ — not started
 
-### m8-security-and-tenancy (0/5) · spawn order 11
+### m8-security-and-tenancy (0/7) · spawn order 12
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -190,12 +621,15 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `oauth-and-oidc` — OAuth 2 and OIDC Flows [OAuthFlow] — not started
 - [ ] `secrets-and-keys` — Secrets Management and Key Rotation — not started
 - [ ] `multi-tenancy` — Multi-Tenancy Isolation Models [TenancyModels] — not started
+- [ ] `workload-identity` — Service Identity, mTLS, and Short-Lived Credentials — not started
+- [ ] `supply-chain-security` — Dependencies, Signing, and Provenance — not started
 - [ ] `data-residency` — Data Residency and Compliance Boundaries _(depth)_ — not started
 
-### m9-capstones (0/10) · spawn order 12
+### m9-capstones (0/11) · spawn order 13
 
 Tracks: `core`, `staff` · default layer: `core`
 
+- [ ] `answering-a-design-question` — A Framework for Any Design Question [EstimationCalculator] — not started
 - [ ] `design-url-shortener` — Design a URL Shortener — not started
 - [ ] `design-rate-limiter` — Design a Distributed Rate Limiter [RateLimiterCompare] — not started
 - [ ] `design-chat` — Design a Chat System — not started
@@ -207,7 +641,34 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `design-payments` — Design a Payment System [SagaOrchestrator] — not started
 - [ ] `design-file-store` — Design a Distributed File Store — not started
 
-### s1-designing-for-change (0/5) · spawn order 13
+### m10-more-capstone-designs (0/7) · spawn order 14
+
+Tracks: `core`, `staff` · default layer: `core`
+
+- [ ] `design-key-value-store` — Design a Distributed Key-Value Store [ConsistentHashRing, QuorumCalculator] — not started
+- [ ] `design-web-crawler` — Design a Web Crawler [BackpressureSim] — not started
+- [ ] `design-job-scheduler` — Design a Distributed Job Scheduler [QueueVsStream] — not started
+- [ ] `design-proximity-service` — Design a Proximity Service [ShardRouter] — not started
+- [ ] `design-collaborative-editor` — Design a Collaborative Editor [VectorClocks] — not started
+- [ ] `design-ticket-booking` — Design a Ticket Booking System [IsolationLevelExplorer] — not started
+- [ ] `design-metrics-platform` — Design a Metrics and Analytics Platform [TraceViewer] — not started
+
+### m11-ai-infrastructure (0/10) · spawn order 15
+
+Tracks: `core`, `staff` · default layer: `core`
+
+- [ ] `vector-search` — Vector Search and Approximate Nearest Neighbours — not started
+- [ ] `embeddings-and-reindexing` — Embeddings, Drift, and the Re-index Problem — not started
+- [ ] `rag-pipelines` — Retrieval-Augmented Generation End to End — not started
+- [ ] `llm-serving` — Serving a Model: Batching, KV Cache, and GPU Scheduling [BackpressureSim] — not started
+- [ ] `inference-latency-and-cost` — When a Call Takes Seconds and Costs Money [LatencyLadder] — not started
+- [ ] `semantic-caching-and-quotas` — Caching and Limiting What You Cannot Count [CacheStrategyCompare] — not started
+- [ ] `evals-and-guardrails` — Evaluation and Guardrails as System Design — not started
+- [ ] `agentic-systems` — Tool Use, Long-Running State, and Human in the Loop [SagaOrchestrator] — not started
+- [ ] `design-rag-service` — Design a Document Q&A Service — not started
+- [ ] `design-llm-gateway` — Design an LLM Gateway [RateLimiterCompare] — not started
+
+### s1-designing-for-change (0/5) · spawn order 16
 
 Tracks: `staff` · default layer: `depth`
 
@@ -217,7 +678,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `deprecation` — Deprecating Systems Without Breaking Users — not started
 - [ ] `zero-downtime-migrations` — Zero-Downtime Data Migrations [MigrationTimeline] — not started
 
-### s2-tradeoff-reasoning (0/5) · spawn order 14
+### s2-tradeoff-reasoning (0/5) · spawn order 17
 
 Tracks: `staff` · default layer: `depth`
 
@@ -227,7 +688,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `when-not-to-scale` — When Not to Scale — not started
 - [ ] `technical-debt-portfolio` — Managing Technical Debt as a Portfolio — not started
 
-### s3-failure-analysis (0/5) · spawn order 15
+### s3-failure-analysis (0/5) · spawn order 18
 
 Tracks: `staff` · default layer: `depth`
 
@@ -237,7 +698,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `config-change-outages` — When Config Changes Take Down Production [IncidentReplay] — not started
 - [ ] `writing-postmortems` — Writing Blameless Postmortems — not started
 
-### s4-org-design (0/5) · spawn order 16
+### s4-org-design (0/5) · spawn order 19
 
 Tracks: `staff` · default layer: `depth`
 
@@ -247,7 +708,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `ownership-models` — Ownership, On-Call, and Escalation — not started
 - [ ] `scaling-the-org` — Scaling Engineering Orgs Alongside Systems — not started
 
-### s5-strategy-and-communication (0/5) · spawn order 17
+### s5-strategy-and-communication (0/5) · spawn order 20
 
 Tracks: `staff` · default layer: `depth`
 
@@ -257,7 +718,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `presenting-to-non-engineers` — Presenting Designs to Non-Engineers — not started
 - [ ] `roadmap-sequencing` — Sequencing a Technical Roadmap — not started
 
-### s6-staff-interview-craft (0/5) · spawn order 18
+### s6-staff-interview-craft (0/5) · spawn order 21
 
 Tracks: `staff` · default layer: `depth`
 
@@ -267,7 +728,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `system-you-led` — Telling the "System You Led" Story — not started
 - [ ] `manager-design-interview` — The Engineering Manager Design Interview — not started
 
-### s7-senior-capstones (0/8) · spawn order 19
+### s7-senior-capstones (0/8) · spawn order 22
 
 Tracks: `staff` · default layer: `depth`
 

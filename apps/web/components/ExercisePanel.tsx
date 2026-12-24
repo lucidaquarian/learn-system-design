@@ -9,6 +9,8 @@ import { submitExerciseAction } from '@/lib/actions';
  * visible before writing on purpose: at staff level, knowing what a good answer
  * has to cover is most of the skill being practised.
  */
+const LEVELS = [0, 1, 2, 3] as const;
+
 export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exercise }) {
   const [body, setBody] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -17,10 +19,10 @@ export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exer
 
   return (
     <section id="exercise" className="mt-14 scroll-mt-20">
-      <h2 className="text-2xl font-bold">Design exercise</h2>
+      <h2 className="t-title font-semibold">Design exercise</h2>
 
-      <div className="mt-4 rounded-xl border border-[var(--dk-border)] bg-[var(--dk-surface)] p-5">
-        <div className="lesson-prose text-[0.98rem]">
+      <div className="mt-4 rounded-plate border border-app-border bg-app-well p-5">
+        <div className="lesson-prose">
           {exercise.prompt.split('\n\n').map((paragraph, i) => (
             <p key={i}>{paragraph}</p>
           ))}
@@ -30,43 +32,72 @@ export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exer
       <button
         type="button"
         onClick={() => setShowRubric((v) => !v)}
-        className="mt-5 text-sm font-semibold text-[var(--dk-accent)]"
+        className="mt-5 t-body font-semibold text-app-ink"
       >
         {showRubric ? 'Hide' : 'Show'} rubric ({exercise.rubric.length} criteria)
       </button>
 
       {showRubric ? (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--dk-border)]">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="bg-[var(--dk-surface-alt)] text-left">
-                <th className="p-3 font-semibold">Criterion</th>
-                {[0, 1, 2, 3].map((level) => (
-                  <th key={level} className="p-3 font-semibold">
-                    {level}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {exercise.rubric.map((criterion) => (
-                <tr key={criterion.name} className="border-t border-[var(--dk-border)] align-top">
-                  <th scope="row" className="p-3 text-left font-semibold">
-                    {criterion.name}
-                  </th>
-                  {([0, 1, 2, 3] as const).map((level) => (
-                    <td key={level} className="p-3 text-[var(--dk-text-muted)]">
-                      {criterion.levels[level]}
-                    </td>
+        <>
+          {/* Five criteria by four levels does not survive a phone: the columns
+ collapse to a few words each and the rows grow enormously tall.
+ Below `md` the same rubric renders as one card per criterion. */}
+          <div className="mt-3 hidden overflow-x-auto rounded-plate border border-app-border md:block">
+            <table className="w-full border-collapse t-body">
+              <thead>
+                <tr className="bg-app-well text-left">
+                  <th className="p-3 font-semibold">Criterion</th>
+                  {LEVELS.map((level) => (
+                    <th key={level} className="p-3 font-semibold">
+                      {level}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {exercise.rubric.map((criterion) => (
+                  <tr key={criterion.name} className="border-t border-app-border align-top">
+                    <th scope="row" className="p-3 text-left font-semibold">
+                      {criterion.name}
+                    </th>
+                    {LEVELS.map((level) => (
+                      <td key={level} className="p-3 text-app-ink-muted">
+                        {criterion.levels[level]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ol className="mt-3 space-y-3 md:hidden">
+            {exercise.rubric.map((criterion) => (
+              <li
+                key={criterion.name}
+                className="rounded-plate border border-app-border bg-app-well p-4"
+              >
+                <p className="font-semibold">{criterion.name}</p>
+                <dl className="mt-2 space-y-2 t-body">
+                  {LEVELS.map((level) => (
+                    <div key={level} className="flex gap-3">
+                      <dt
+                        aria-label={`Level ${level}`}
+                        className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-control bg-app-well font-semibold tabular-nums"
+                      >
+                        {level}
+                      </dt>
+                      <dd className="text-app-ink-muted">{criterion.levels[level]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ol>
+        </>
       ) : null}
 
-      <label htmlFor="exercise-body" className="mt-6 block text-sm font-semibold">
+      <label htmlFor="exercise-body" className="mt-6 block t-body font-semibold">
         Your answer
       </label>
       <textarea
@@ -75,7 +106,7 @@ export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exer
         onChange={(event) => setBody(event.target.value)}
         rows={12}
         placeholder="Write your design. Aim to hit every rubric criterion explicitly."
-        className="mt-2 w-full rounded-xl border border-[var(--dk-border)] bg-[var(--dk-surface)] p-4 font-[inherit] text-sm leading-relaxed outline-none focus:border-[var(--dk-accent)]"
+        className="mt-2 w-full rounded-plate border border-app-border bg-app-well p-4 font-[inherit] t-body outline-none focus:border-app-ink"
       />
 
       <div className="mt-3 flex items-center gap-4">
@@ -88,16 +119,16 @@ export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exer
               setMessage(result.message);
             })
           }
-          className="rounded-lg bg-[var(--dk-accent)] px-4 py-2 text-sm font-semibold text-[var(--dk-bg)] disabled:opacity-40"
+          className="rounded-control bg-app-accent px-4 py-2 t-body font-semibold text-app-on-accent disabled:opacity-40"
         >
           {pending ? 'Submitting…' : 'Submit'}
         </button>
-        <span className="text-xs text-[var(--dk-text-muted)]">
+        <span className="t-label text-app-ink-muted">
           {body.trim().split(/\s+/).filter(Boolean).length} words
         </span>
       </div>
 
-      {message ? <p className="mt-3 text-sm text-[var(--dk-text-muted)]">{message}</p> : null}
+      {message ? <p className="mt-3 t-body text-app-ink-muted">{message}</p> : null}
     </section>
   );
 }

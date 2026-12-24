@@ -1,0 +1,136 @@
+---
+slug: what-the-cloud-is
+title: What "the Cloud" Actually Means
+module: b0-how-software-runs
+order: 5
+layer: foundations
+tracks: [foundations]
+duration_minutes: 8
+prerequisites: [what-is-a-server]
+go_deeper: [deploy-a-tiny-app, multi-region]
+video: what-the-cloud-is
+widgets: []
+quiz: what-the-cloud-is.quiz.json
+glossary_terms: [availability zone, managed service, egress, elasticity]
+summary: "The cloud is not a place and not a technology. It is other people's computers, rented by the hour, with an API in front - and almost every expensive surprise comes from forgetting one of those three words. This lesson covers what you are actually buying, who patches what across the three service models, the difference between a region and an availability zone, and the three bills nobody reads until they arrive: egress, noisy neighbours, and lock-in."
+---
+
+Two teams, two expensive lessons.
+
+The first runs three copies of its database, which everyone agrees is the
+responsible thing to do. All three are in the same <Term>availability
+zone</Term>. That zone loses power, and all three copies go away together. The
+team had redundancy on the invoice and a single point of failure in reality.
+
+The second gets a bill where moving data out costs more than the computers that
+produced it. Nobody had done anything wrong, exactly. Nobody had read the price
+of leaving, either.
+
+Both mistakes come from treating "the cloud" as a place. It is not a place. It
+is a rental agreement, and its terms are worth reading.
+
+## Somebody else's computers, rented by the hour, with an API in front
+
+That sentence is the whole definition, and each part of it changes something.
+
+**Somebody else's computers.** There is no cloud. There are buildings full of
+machines that you do not own, do not see, and do not maintain. Everything you
+know about servers, processes, files and ports is still exactly true — you are
+just not the one holding the screwdriver.
+
+**Rented by the hour.** Or by the second, or by the request. Capacity stops
+being a purchase that takes six weeks and becomes an expense that starts and
+stops. That is <Term>elasticity</Term>: you can hold ten machines at breakfast
+and two hundred at lunchtime. The flip side is that the meter runs whether or
+not anything is using what you rented.
+
+**With an API in front.** This is the part that actually changed the industry.
+Capacity became a function call. A machine, a database, a network, an entire
+second copy of your production environment — all of it can be created,
+configured and destroyed by code. That is what makes infrastructure testable,
+repeatable and reviewable, and it is why "click around in the console until it
+works" is now considered a bad habit rather than the only option.
+
+## What you are actually buying
+
+Four things, in roughly this order of obviousness.
+
+- **Compute** — a machine or a slice of one, priced by the time it exists,
+  regardless of whether it is busy.
+- **Storage** — space priced per gigabyte per month, usually plus a small charge
+  for each read and write. Cheap to keep, not always cheap to use.
+- **Network** — the data moving in and out. Note that the price is not
+  symmetrical, which we will come back to.
+- **<Term>Managed services</Term>** — someone else runs the software. A managed
+  database is still PostgreSQL; you are paying for the backups, the failover,
+  the patching and the pager rota around it.
+
+That last category is where most of the money and most of the argument lives.
+
+## The three service models, by who patches what
+
+You will meet the labels IaaS, PaaS and SaaS. They are easier to keep straight
+if you ignore the names and ask one question instead: **a serious security
+patch drops at two in the morning — whose pager goes off?**
+
+- **Infrastructure as a service.** They look after the building, the hardware
+  and the virtualisation. You look after the operating system and everything
+  above it. Your pager.
+- **Platform as a service.** They look after the operating system and the
+  language runtime too. You bring code and configuration. Their pager, mostly —
+  as long as you have kept up with the versions they support.
+- **Software as a service.** They look after all of it. You bring data and
+  settings, and the software is simply available. Their pager.
+
+Reading down that list, you give up control and gain leverage, in the same
+movement. Neither end is correct. What is wrong is not knowing which one you
+picked, which is how a team ends up believing a vendor is handling something
+that was theirs all along.
+
+## Regions and availability zones
+
+A **region** is a geographic area — somewhere physical, with a location, a
+latency from your users, and a legal jurisdiction. Choosing one is a decision
+about speed of light and about law.
+
+An **availability zone** is a failure domain *inside* a region: independently
+powered, cooled and networked, so that a fire, a flood or a failed generator in
+one does not take the others with it. Zones in a region are close enough that
+talking between them is fast, typically a low single-digit number of
+milliseconds. Regions are far apart, and talking between them costs tens to
+hundreds of milliseconds depending on the distance.
+
+That difference is the entire reason the distinction exists, and it is the first
+team's mistake stated precisely:
+
+- **Spread across zones** and you survive losing a building, for almost no
+  latency cost. This is close to free redundancy and is the normal default.
+- **Spread across regions** and you survive losing a city, but you now pay in
+  latency, in money, and in a large amount of design complexity that later
+  modules are entirely about.
+
+"Three replicas" is not a statement about availability until you have said where
+they are.
+
+## What renting costs you
+
+**<Term>Egress</Term>.** On the major providers, data arriving is generally free
+and data leaving is generally charged — and some traffic between zones in the
+same region is charged too. The asymmetry is easy to miss and quietly shapes
+architecture: it makes chatty cross-zone designs expensive, and it makes leaving
+expensive, which is not a coincidence.
+
+**Noisy neighbours.** Your virtual machine shares physical hardware with other
+tenants. Most of the time you will not notice. Occasionally a neighbour saturates
+something you share, your latency moves, and you will not be able to see why
+from inside your own instance.
+
+**Lock-in.** The more managed a service is, the more it does for you and the
+more of your design assumes it. That is a real trade, not a trap, and the honest
+version is: the further up the stack you buy, the more you get and the more it
+costs to leave. Deciding that consciously is fine. Discovering it during a
+migration is not.
+
+The cloud did not abolish the machines. It made them somebody else's problem,
+rentable by the minute, and turned every one of these trade-offs into a line on
+a bill.

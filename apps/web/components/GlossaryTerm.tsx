@@ -29,7 +29,7 @@ export function GlossaryTerm({ term, definition, children }: GlossaryTermProps) 
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onClick={() => setOpen((v) => !v)}
-        className="cursor-help border-b border-dotted border-[var(--dk-accent)] font-medium text-[var(--dk-text)]"
+        className="cursor-help border-b border-dotted border-app-border-strong font-medium text-app-ink"
       >
         {children ?? term}
       </button>
@@ -37,9 +37,9 @@ export function GlossaryTerm({ term, definition, children }: GlossaryTermProps) 
         <span
           role="tooltip"
           id={id}
-          className="absolute bottom-full left-1/2 z-20 mb-2 w-64 -translate-x-1/2 rounded-lg border border-[var(--dk-border)] bg-[var(--dk-surface)] p-3 text-sm font-normal leading-snug text-[var(--dk-text-muted)] shadow-lg"
+          className="t-label absolute bottom-full left-1/2 z-20 mb-2 w-64 -translate-x-1/2 rounded-plate border border-app-border-strong bg-app-plate p-3 font-normal text-app-ink-muted"
         >
-          <span className="mb-1 block font-semibold text-[var(--dk-text)]">{term}</span>
+          <span className="mb-1 block font-semibold text-app-ink">{term}</span>
           {definition}
         </span>
       ) : null}

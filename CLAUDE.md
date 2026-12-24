@@ -5,7 +5,7 @@ Working notes for anyone — human or model — continuing this build.
 ## What this is
 
 An animated system design course: a pnpm/Turborepo monorepo holding the learner platform, a
-shared diagram and animation library, and 118 lessons. Each lesson is an MDX script, a rendered
+shared diagram and animation library, and 155 lessons. Each lesson is an MDX script, a rendered
 Remotion video, embedded interactive widgets, a quiz, and — on the staff track — a rubric-graded
 design exercise.
 
@@ -57,12 +57,18 @@ pnpm scaffold consistent-hashing \
 
 Then, in order:
 
+`pnpm scaffold <slug>` needs no other flags for a lesson already in the Appendix: it reads the
+module, title, layer, tracks, order and widgets from `scripts/lib/appendix.ts`, and writes that
+lesson's **scope contract** into the MDX as a checklist. Cover every point, then delete the block.
+
 1. **Write the script** in `packages/content/lessons/<slug>.mdx`. 700-1,200 words for
    foundations and core, 1,000-1,800 for depth, up to 3,200 for capstones. Foundations lessons
    open with why this matters; depth lessons open with the trade-off being examined.
 2. **Write the narration** in `packages/animations/src/compositions/<slug>/narration.ts`. Cues
    are in seconds, ordered, non-overlapping, totalling 45-120 seconds.
 3. **Build the composition** in the same directory, from `@course/diagram-kit` primitives only.
+   See **Composing a scene** below — the three defects there accounted for every
+   composition rejected in the first fan-out wave.
 4. **Embed every declared widget** in the MDX. Declaring one without embedding it fails
    validation, and so does embedding one without declaring it.
 5. **Write the quiz** — at least 5 questions, each with an explanation that also says why the
@@ -70,6 +76,39 @@ Then, in order:
 6. **Write the exercise** if `tracks` includes `staff`: a `## Prompt` section and a `## Rubric`
    section with exactly 5 criteria, each with 0-3 level descriptions.
 7. `pnpm run ci`.
+
+## Composing a scene
+
+`pnpm validate` checks narration timing, word counts and link resolution. **None of those can
+tell you a frame is two-thirds empty, or that a label has overflowed its box.** Every
+composition rejected in the first wave passed validation. Three rules, each from a real defect:
+
+**Fill the content area.** Compositions draw in absolute SVG coordinates, so nothing reflows.
+`packages/animations/src/lib/constants.ts` exports `CONTENT` (top, bottom, left, right,
+`centreY`, `centreX`, `height`) with the caption band and margins already excluded, plus
+`stackTop(count, rowHeight, gap)` for a vertically centred stack. Centre a single diagram on
+`CONTENT.centreY`; position rows with `stackTop()`, never a hardcoded `y`.
+
+**A scene must be composed at every frame, not just at its last one.** The most common mistake
+is gating each element on its own narration cue: the scene looks right at the end and is nearly
+empty for the seconds before. One rejected scene was a heading on a black frame for five
+seconds. Three patterns that fix it:
+
+- _Focus ring over a complete set_ — draw the whole grid immediately and let the cue move the
+  emphasis, rather than adding items one cue at a time.
+- _Hold at reduced emphasis_ — draw an element from scene start at ~45% opacity and take it to
+  full on its cue, so its region of the frame is never blank.
+- _Outline placeholder that fills in_ — draw the shape a later reveal will occupy as a dashed
+  outline, so the reveal fills a slot the viewer is already looking at.
+
+**Check text fits its box.** SVG does not wrap or clip. Shorten the label or widen the shape,
+and record the character ceiling in a comment if it is tight.
+
+**Verify by rendering, not by reading coordinates.** `pnpm stills <slug> --at 20,40,55,72` runs
+one bundle and gives you real frames; sample a few per scene, including early in each scene.
+Measuring the geometry a scene _declares_ is not the same as measuring the image — opacity is
+driven by the frame number, so a static measurement counts elements the viewer cannot see. A
+harness built exactly that way scored a scene at 95% when the rendered frame was nearly blank.
 
 ## Conventions
 
@@ -82,7 +121,7 @@ Then, in order:
 - **`diagram-kit` stays generic.** No lesson-specific visuals. If a lesson needs a bespoke
   drawing, it belongs in that lesson's composition, built from primitives.
 - **The visual vocabulary is fixed.** Same colour, shape and motion for the same concept across
-  all 118 videos: client blue, compute green, data purple, cache amber, queue teal, routing
+  all 155 videos: client blue, compute green, data purple, cache amber, queue teal, routing
   indigo, edge pink. Change these in `packages/diagram-kit/src/theme/palette.ts` and nowhere
   else — and changing them is a separate commit that re-renders everything.
 - **Accuracy over flourish.** If unsure of a claim, phrase it conservatively and add it to
@@ -97,14 +136,15 @@ Then, in order:
 | `PROGRESS.md`                                                | `pnpm gen:progress`     |
 | `packages/animations/src/compositions/registry.generated.ts` | `pnpm gen:compositions` |
 
-`packages/content/modules.yaml` is seeded in full and module workers must not touch it.
+`packages/content/modules.yaml` is seeded in full and module workers must not touch it —
+`pnpm validate` fails if it and the Appendix disagree on module ids or ordering.
 Glossary terms go in `packages/content/glossary/<module-id>.yaml` fragments, which
 `pnpm validate` merges and fails on conflicting definitions.
 
 ## Fan-out (Phase 3)
 
 Begins only after the reference lesson is approved. One worker per module, in the spawn order
-recorded in `PROGRESS.md` (b0, b1, b2, m0…m9, s1…s7), 4-6 concurrently. Each worker:
+recorded in `PROGRESS.md` (b0, b1, b2, m0, m1, m1a, m2…m9, m10, m11, s1…s7), 4-6 concurrently. Each worker:
 
 - owns exactly one module and builds every lesson in it;
 - implements only the widgets `PROGRESS.md` assigns it, and never reimplements one another

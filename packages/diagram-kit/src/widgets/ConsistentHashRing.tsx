@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import type { StaticFrameProps } from '../anim/clock';
 import { useFrame } from '../anim/clock';
 import { fadeIn, interpolate, stagger } from '../anim/helpers';
+import { progress } from '../anim/interpolate';
 import { easeOutCubic } from '../anim/easing';
 import { arcPath, pointOnCircle } from '../anim/geometry';
 import { withAlpha } from '../theme/palette';
@@ -21,13 +22,39 @@ import {
   sampleKeys,
   type RingEntry,
 } from '../lib/hash-ring';
-import { WidgetButton, WidgetFrame } from './WidgetFrame';
+import { WidgetButton, WidgetFrame, type WidgetLayout } from './WidgetFrame';
 
-const WIDTH = 800;
-const HEIGHT = 450;
-const CENTRE = { x: 268, y: 225 };
-const RADIUS = 148;
-const BAR_WIDTH = 196;
+/**
+ * Two layouts for one drawing. Wide puts the stats panel beside the ring;
+ * compact stacks it underneath with room for readable type. Everything the
+ * drawing code needs is read from here, so neither layout is special-cased
+ * further down.
+ */
+const WIDE = {
+  width: 800,
+  height: 450,
+  centre: { x: 268, y: 225 },
+  radius: 148,
+  panelX: 520,
+  panelY: 62,
+  panelWidth: 256,
+  barWidth: 196,
+  scale: 1,
+} as const;
+
+const COMPACT = {
+  width: 560,
+  // Tall enough for the whole stats block beneath the ring: the servers legend
+  // and the two comparison bars both end around y = 885.
+  height: 920,
+  centre: { x: 280, y: 240 },
+  radius: 176,
+  panelX: 40,
+  panelY: 468,
+  panelWidth: 480,
+  barWidth: 300,
+  scale: 1.25,
+} as const;
 
 const NODE_NAMES = ['node-a', 'node-b', 'node-c', 'node-d', 'node-e', 'node-f', 'node-g'];
 const REPLICA_CHOICES = [1, 8, 64] as const;
@@ -73,6 +100,10 @@ function arcs(ring: readonly RingEntry[]): { entry: RingEntry; from: number; to:
  * the keyspace moves when the cluster changes size — next to what modulo
  * hashing would have moved for the same change.
  */
+/** Frames an arc takes to change hands. Long enough to follow, short enough
+ *  to feel like an answer to the click that caused it. */
+const HANDOVER_FRAMES = 20;
+
 export function ConsistentHashRing({
   staticFrame,
   presentation = false,
@@ -85,8 +116,20 @@ export function ConsistentHashRing({
   const [nodeCount, setNodeCount] = useState(initialNodes);
   const [replicas, setReplicas] = useState(initialReplicas);
   const [previousNodes, setPreviousNodes] = useState<string[] | null>(null);
+  // Bumped by every control. The clock replays from zero on each change, so the
+  // drawing is still until the reader does something, and then it moves.
+  const [change, setChange] = useState(0);
+  // The ring as it was before that change, kept only to draw the handover.
+  // Deliberately separate from `previousNodes`, which drives the *statistics*:
+  // a virtual-node change should re-draw but must not claim keys moved.
+  const [sweepFrom, setSweepFrom] = useState<RingEntry[] | null>(null);
 
-  const frame = useFrame(staticFrame, { durationInFrames: 90, loop: false });
+  const frame = useFrame(staticFrame, {
+    durationInFrames: 90,
+    loop: false,
+    settledFrame: 90,
+    restartKey: change,
+  });
 
   const nodes = useMemo(() => NODE_NAMES.slice(0, nodeCount), [nodeCount]);
   const keys = useMemo(() => sampleKeys(keyCount), [keyCount]);
@@ -109,8 +152,25 @@ export function ConsistentHashRing({
     [compareNodes, nodes, keys],
   );
 
-  const nodeIndex = new Map(nodes.map((node, i) => [node, i]));
-  const colorFor = (node: string) => nodeColorFor(palette, nodeIndex.get(node) ?? 0);
+  /*
+   * A node's colour is its position in NODE_NAMES, and every node list here is
+   * a prefix of that array — so this is stable across an add or a remove, and
+   * a node that has just been removed still draws in the colour it had.
+   */
+  const colorFor = (node: string) => nodeColorFor(palette, Math.max(NODE_NAMES.indexOf(node), 0));
+
+  /*
+   * Handover, not a jump. For twenty frames after a change the ring holds its
+   * previous colours and the new arcs sweep over them, so you watch the key
+   * space change owner instead of finding that it already has. Arcs that did
+   * not change owner sweep their own colour over itself and stay invisible,
+   * which is why no arc needs special-casing.
+   *
+   * Compositions opt out: there the narration, not a click, decides when a
+   * change is seen, and the composition drives the frame itself.
+   */
+  const handing = !presentation && sweepFrom !== null;
+  const handover = handing ? progress(frame, 0, HANDOVER_FRAMES, easeOutCubic) : 1;
 
   const ringOpacity = fadeIn(frame, 0, 14);
   const keysOpacity = fadeIn(frame, 10, 16);
@@ -118,238 +178,319 @@ export function ConsistentHashRing({
   // With many replicas the individual markers become noise; show the arcs only.
   const showMarkers = replicas <= 8;
 
-  const drawing = (
-    <Stage
-      width={WIDTH}
-      height={HEIGHT}
-      background={!presentation}
-      title={`Consistent hash ring with ${nodes.length} nodes and ${replicas} position${replicas === 1 ? '' : 's'} per node`}
-    >
-      <circle
-        cx={CENTRE.x}
-        cy={CENTRE.y}
-        r={RADIUS}
-        fill="none"
-        stroke={palette.border}
-        strokeWidth={22}
-        opacity={ringOpacity * 0.5}
-      />
+  const drawing = ({ compact }: WidgetLayout) => {
+    const L = compact ? COMPACT : WIDE;
+    // Type scales with the layout, so compact stays legible on a phone.
+    const fs = (size: number) => Math.round(size * L.scale);
 
-      {arcs(ring).map(({ entry, from, to }, i) => (
-        <path
-          key={`${entry.node}-${entry.replica}-${i}`}
-          d={arcPath(CENTRE.x, CENTRE.y, RADIUS, from, to)}
-          fill="none"
-          stroke={colorFor(entry.node)}
-          strokeWidth={22}
-          opacity={ringOpacity * 0.85}
-          strokeLinecap="butt"
-        />
-      ))}
-
-      {/* 0 at twelve o'clock, so the wrap-around point is where a reader expects it. */}
-      <Label
-        x={CENTRE.x}
-        y={CENTRE.y - RADIUS - 26}
-        size={FONT.small}
-        color={palette.textMuted}
-        mono
+    return (
+      <Stage
+        width={L.width}
+        height={L.height}
+        background={!presentation}
+        title={`Consistent hash ring with ${nodes.length} nodes and ${replicas} position${replicas === 1 ? '' : 's'} per node`}
       >
-        0
-      </Label>
-      <Label x={CENTRE.x} y={CENTRE.y - RADIUS - 40} size={FONT.small} color={palette.textMuted}>
-        hash space wraps here
-      </Label>
+        <circle
+          cx={L.centre.x}
+          cy={L.centre.y}
+          r={L.radius}
+          fill="none"
+          stroke={palette.border}
+          strokeWidth={fs(22)}
+          opacity={ringOpacity * 0.5}
+        />
 
-      {keys.map((key, i) => {
-        const owner = ownerOf(ring, key);
-        const wasOwner = compareRing ? ownerOf(compareRing, key) : owner;
-        const didMove = owner !== wasOwner;
-        const at = pointOnCircle(CENTRE.x, CENTRE.y, RADIUS - 30, ringFraction(key) * 360);
-        const appear = fadeIn(frame, 10 + stagger(i % 24, 0.4), 12);
-        return (
-          <circle
-            key={key}
-            cx={at.x}
-            cy={at.y}
-            r={didMove ? 3.6 : 2.4}
-            fill={didMove ? palette.danger : owner ? colorFor(owner) : palette.textMuted}
-            opacity={keysOpacity * appear * (didMove ? 1 : 0.75)}
+        {handing && handover < 1 && sweepFrom
+          ? arcs(sweepFrom).map(({ entry, from, to }, i) => (
+              <path
+                key={`was-${entry.node}-${entry.replica}-${i}`}
+                d={arcPath(L.centre.x, L.centre.y, L.radius, from, to)}
+                fill="none"
+                stroke={colorFor(entry.node)}
+                strokeWidth={fs(22)}
+                opacity={ringOpacity * 0.85}
+                strokeLinecap="butt"
+              />
+            ))
+          : null}
+
+        {arcs(ring).map(({ entry, from, to }, i) => (
+          <path
+            key={`${entry.node}-${entry.replica}-${i}`}
+            d={arcPath(L.centre.x, L.centre.y, L.radius, from, to)}
+            fill="none"
+            stroke={colorFor(entry.node)}
+            strokeWidth={fs(22)}
+            opacity={ringOpacity * 0.85}
+            strokeLinecap="butt"
+            /* pathLength normalises every arc to 1, so one dash offset sweeps
+               a short arc and a long one at the same rate. */
+            pathLength={1}
+            strokeDasharray={1}
+            strokeDashoffset={1 - handover}
           />
-        );
-      })}
+        ))}
 
-      {showMarkers
-        ? ring.map((entry, i) => {
-            const at = pointOnCircle(CENTRE.x, CENTRE.y, RADIUS, entry.position * 360);
-            const isNew = compareNodes ? !compareNodes.includes(entry.node) : false;
-            const pop = interpolate(frame, [6 + stagger(i, 1.5), 22 + stagger(i, 1.5)], [0, 1], {
-              easing: easeOutCubic,
-            });
-            return (
-              <g key={`${entry.node}-${entry.replica}`} opacity={pop}>
-                <circle
-                  cx={at.x}
-                  cy={at.y}
-                  r={isNew ? 9 : 7}
-                  fill={palette.bg}
-                  stroke={colorFor(entry.node)}
-                  strokeWidth={isNew ? 3.5 : 2.5}
-                />
-                {replicas === 1 ? (
-                  <text
-                    x={pointOnCircle(CENTRE.x, CENTRE.y, RADIUS + 26, entry.position * 360).x}
-                    y={pointOnCircle(CENTRE.x, CENTRE.y, RADIUS + 26, entry.position * 360).y}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fontSize={FONT.small}
-                    fontWeight={700}
-                    fill={colorFor(entry.node)}
-                  >
-                    {entry.node.replace('node-', '').toUpperCase()}
-                  </text>
-                ) : null}
-              </g>
-            );
-          })
-        : null}
-
-      {/* ---- side panel ---- */}
-      <g opacity={fadeIn(frame, 18, 14)}>
-        <Label x={520} y={62} size={FONT.small} color={palette.textMuted} anchor="start">
-          RING
-        </Label>
-        <Label x={520} y={86} size={20} anchor="start">
-          {`${nodes.length} nodes, ${replicas} position${replicas === 1 ? '' : 's'} each`}
-        </Label>
-        <Label x={520} y={110} size={FONT.sublabel} color={palette.textMuted} anchor="start">
-          {`${ring.length} positions on the ring, ${keys.length} keys`}
-        </Label>
-
-        <Label x={520} y={152} size={FONT.small} color={palette.textMuted} anchor="start">
-          BUSIEST NODE vs FAIR SHARE
-        </Label>
-        <text
-          x={520}
-          y={182}
-          fontSize={30}
-          fontWeight={700}
-          fill={palette.text}
-          style={{ fontFamily: MONO_STACK }}
+        {/* 0 at twelve o'clock, so the wrap-around point is where a reader expects it. */}
+        <Label
+          x={L.centre.x}
+          y={L.centre.y - L.radius - 26}
+          size={FONT.small}
+          color={palette.textMuted}
+          mono
         >
-          {`${stats.peakToMean.toFixed(2)}x`}
-        </text>
-        <Label x={520} y={206} size={FONT.sublabel} color={palette.textMuted} anchor="start">
-          {stats.peakToMean > 1.25 ? 'lopsided — add virtual nodes' : 'evenly spread'}
+          0
+        </Label>
+        <Label
+          x={L.centre.x}
+          y={L.centre.y - L.radius - 40}
+          size={FONT.small}
+          color={palette.textMuted}
+        >
+          hash space wraps here
         </Label>
 
-        {moved !== null && moduloMoved !== null ? (
-          <>
-            <line x1={520} y1={236} x2={776} y2={236} stroke={palette.border} strokeWidth={1} />
-            <Label x={520} y={262} size={FONT.small} color={palette.textMuted} anchor="start">
-              KEYS THAT MOVED
-            </Label>
+        {keys.map((key, i) => {
+          const owner = ownerOf(ring, key);
+          const wasOwner = compareRing ? ownerOf(compareRing, key) : owner;
+          const didMove = owner !== wasOwner;
+          const at = pointOnCircle(
+            L.centre.x,
+            L.centre.y,
+            L.radius - fs(30),
+            ringFraction(key) * 360,
+          );
+          const appear = fadeIn(frame, 10 + stagger(i % 24, 0.4), 12);
+          return (
+            <circle
+              key={key}
+              cx={at.x}
+              cy={at.y}
+              r={fs(didMove ? 3.6 : 2.4)}
+              fill={didMove ? palette.danger : owner ? colorFor(owner) : palette.textMuted}
+              opacity={keysOpacity * appear * (didMove ? 1 : 0.75)}
+            />
+          );
+        })}
 
-            {/* Percentages sit beside their bars, never inside: at small
+        {showMarkers
+          ? ring.map((entry, i) => {
+              const at = pointOnCircle(L.centre.x, L.centre.y, L.radius, entry.position * 360);
+              const isNew = compareNodes ? !compareNodes.includes(entry.node) : false;
+              const pop = interpolate(frame, [6 + stagger(i, 1.5), 22 + stagger(i, 1.5)], [0, 1], {
+                easing: easeOutCubic,
+              });
+              return (
+                <g key={`${entry.node}-${entry.replica}`} opacity={pop}>
+                  <circle
+                    cx={at.x}
+                    cy={at.y}
+                    r={fs(isNew ? 9 : 7)}
+                    fill={palette.bg}
+                    stroke={colorFor(entry.node)}
+                    strokeWidth={fs(isNew ? 3.5 : 2.5)}
+                  />
+                  {replicas === 1 ? (
+                    <text
+                      x={
+                        pointOnCircle(
+                          L.centre.x,
+                          L.centre.y,
+                          L.radius + fs(26),
+                          entry.position * 360,
+                        ).x
+                      }
+                      y={
+                        pointOnCircle(
+                          L.centre.x,
+                          L.centre.y,
+                          L.radius + fs(26),
+                          entry.position * 360,
+                        ).y
+                      }
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={fs(FONT.small)}
+                      fontWeight={700}
+                      fill={colorFor(entry.node)}
+                    >
+                      {entry.node.replace('node-', '').toUpperCase()}
+                    </text>
+                  ) : null}
+                </g>
+              );
+            })
+          : null}
+
+        {/* ---- stats panel: beside the ring when wide, beneath it when not ---- */}
+        <g opacity={fadeIn(frame, 18, 14)} transform={`translate(${L.panelX} ${L.panelY})`}>
+          <Label x={0} y={0} size={fs(FONT.small)} color={palette.textMuted} anchor="start">
+            Ring
+          </Label>
+          <Label x={0} y={fs(26)} size={fs(20)} anchor="start">
+            {`${nodes.length} nodes, ${replicas} position${replicas === 1 ? '' : 's'} each`}
+          </Label>
+          <Label x={0} y={fs(50)} size={fs(FONT.sublabel)} color={palette.textMuted} anchor="start">
+            {`${ring.length} positions on the ring, ${keys.length} keys`}
+          </Label>
+
+          <Label x={0} y={fs(92)} size={fs(FONT.small)} color={palette.textMuted} anchor="start">
+            Busiest node against fair share
+          </Label>
+          <text
+            x={0}
+            y={fs(124)}
+            fontSize={fs(30)}
+            fontWeight={700}
+            fill={palette.text}
+            style={{ fontFamily: MONO_STACK }}
+          >
+            {`${stats.peakToMean.toFixed(2)}x`}
+          </text>
+          <Label
+            x={0}
+            y={fs(148)}
+            size={fs(FONT.sublabel)}
+            color={palette.textMuted}
+            anchor="start"
+          >
+            {stats.peakToMean > 1.25 ? 'lopsided — add virtual nodes' : 'evenly spread'}
+          </Label>
+
+          <line
+            x1={0}
+            y1={fs(176)}
+            x2={L.panelWidth}
+            y2={fs(176)}
+            stroke={palette.border}
+            strokeWidth={1}
+          />
+
+          {moved !== null && moduloMoved !== null ? (
+            <>
+              <Label
+                x={0}
+                y={fs(202)}
+                size={fs(FONT.small)}
+                color={palette.textMuted}
+                anchor="start"
+              >
+                KEYS THAT MOVED
+              </Label>
+
+              {/* Percentages sit beside their bars, never inside: at small
                 values the fill is narrower than the text. */}
-            {(
-              [
-                { y: 280, value: moved, color: palette.ok, label: 'hash ring' },
-                { y: 324, value: moduloMoved, color: palette.danger, label: 'hash(key) % n' },
-              ] as const
-            ).map((bar) => (
-              <g key={bar.label}>
-                <rect
-                  x={520}
-                  y={bar.y}
-                  width={BAR_WIDTH}
-                  height={22}
-                  rx={5}
-                  fill={withAlpha(palette.border, 0.5)}
-                />
-                <rect
-                  x={520}
-                  y={bar.y}
-                  width={Math.max(3, BAR_WIDTH * bar.value)}
-                  height={22}
-                  rx={5}
-                  fill={bar.color}
-                />
-                <text
-                  x={520 + BAR_WIDTH + 10}
-                  y={bar.y + 16}
-                  fontSize={16}
-                  fontWeight={700}
-                  fill={bar.color}
-                  style={{ fontFamily: MONO_STACK }}
-                >
-                  {`${(bar.value * 100).toFixed(1)}%`}
-                </text>
-                <Label
-                  x={520}
-                  y={bar.y + 33}
-                  size={FONT.small}
-                  color={palette.textMuted}
-                  anchor="start"
-                >
-                  {bar.label}
-                </Label>
-              </g>
-            ))}
+              {(
+                [
+                  { y: fs(220), value: moved, color: palette.ok, label: 'hash ring' },
+                  { y: fs(264), value: moduloMoved, color: palette.danger, label: 'hash(key) % n' },
+                ] as const
+              ).map((bar) => (
+                <g key={bar.label}>
+                  <rect
+                    x={0}
+                    y={bar.y}
+                    width={L.barWidth}
+                    height={fs(22)}
+                    rx={5}
+                    fill={withAlpha(palette.border, 0.5)}
+                  />
+                  <rect
+                    x={0}
+                    y={bar.y}
+                    width={Math.max(3, L.barWidth * bar.value)}
+                    height={fs(22)}
+                    rx={5}
+                    fill={bar.color}
+                  />
+                  <text
+                    x={L.barWidth + 10}
+                    y={bar.y + fs(16)}
+                    fontSize={fs(16)}
+                    fontWeight={700}
+                    fill={bar.color}
+                    style={{ fontFamily: MONO_STACK }}
+                  >
+                    {`${(bar.value * 100).toFixed(1)}%`}
+                  </text>
+                  <Label
+                    x={0}
+                    y={bar.y + fs(33)}
+                    size={fs(FONT.small)}
+                    color={palette.textMuted}
+                    anchor="start"
+                  >
+                    {bar.label}
+                  </Label>
+                </g>
+              ))}
 
-            <Label x={520} y={392} size={FONT.sublabel} color={palette.textMuted} anchor="start">
-              {`${(moduloMoved / Math.max(moved, 0.0001)).toFixed(0)}x fewer keys move`}
-            </Label>
-          </>
-        ) : (
-          <>
-            <line x1={520} y1={236} x2={776} y2={236} stroke={palette.border} strokeWidth={1} />
-            <Label x={520} y={262} size={FONT.small} color={palette.textMuted} anchor="start">
-              SERVERS
-            </Label>
-            {nodes.map((node, i) => (
-              <g key={node}>
-                <rect
-                  x={520}
-                  y={278 + i * 26}
-                  width={14}
-                  height={14}
-                  rx={4}
-                  fill={colorFor(node)}
-                />
-                <Label
-                  x={544}
-                  y={286 + i * 26}
-                  size={FONT.sublabel}
-                  color={palette.text}
-                  anchor="start"
-                  mono
-                >
-                  {node}
-                </Label>
-                <Label
-                  x={776}
-                  y={286 + i * 26}
-                  size={FONT.sublabel}
-                  color={palette.textMuted}
-                  anchor="end"
-                >
-                  {`${((stats.shares.get(node) ?? 0) * 100).toFixed(1)}% of ring`}
-                </Label>
-              </g>
-            ))}
-          </>
-        )}
-      </g>
-    </Stage>
-  );
+              <Label
+                x={0}
+                y={fs(332)}
+                size={fs(FONT.sublabel)}
+                color={palette.textMuted}
+                anchor="start"
+              >
+                {`${(moduloMoved / Math.max(moved, 0.0001)).toFixed(0)}x fewer keys move`}
+              </Label>
+            </>
+          ) : (
+            <>
+              <Label
+                x={0}
+                y={fs(202)}
+                size={fs(FONT.small)}
+                color={palette.textMuted}
+                anchor="start"
+              >
+                Servers
+              </Label>
+              {nodes.map((node, i) => (
+                <g key={node}>
+                  <rect
+                    x={0}
+                    y={fs(218) + i * fs(26)}
+                    width={fs(14)}
+                    height={fs(14)}
+                    rx={4}
+                    fill={colorFor(node)}
+                  />
+                  <Label
+                    x={fs(24)}
+                    y={fs(226) + i * fs(26)}
+                    size={fs(FONT.sublabel)}
+                    color={palette.text}
+                    anchor="start"
+                    mono
+                  >
+                    {node}
+                  </Label>
+                  <Label
+                    x={L.panelWidth}
+                    y={fs(226) + i * fs(26)}
+                    size={fs(FONT.sublabel)}
+                    color={palette.textMuted}
+                    anchor="end"
+                  >
+                    {`${((stats.shares.get(node) ?? 0) * 100).toFixed(1)}% of ring`}
+                  </Label>
+                </g>
+              ))}
+            </>
+          )}
+        </g>
+      </Stage>
+    );
+  };
 
   return (
     <WidgetFrame
       id="ConsistentHashRing"
       title="Consistent hash ring"
       presentation={presentation}
-      ratio={WIDTH / HEIGHT}
+      ratio={WIDE.width / WIDE.height}
+      compactRatio={COMPACT.width / COMPACT.height}
       caption="Each key belongs to the first node clockwise from its hash. Adding a node only steals the arc behind it, so only the keys in that arc move."
       controls={
         <>
@@ -357,7 +498,9 @@ export function ConsistentHashRing({
             onClick={() => {
               if (nodeCount >= NODE_NAMES.length) return;
               setPreviousNodes(NODE_NAMES.slice(0, nodeCount));
+              setSweepFrom(ring);
               setNodeCount(nodeCount + 1);
+              setChange((n) => n + 1);
             }}
           >
             Add a node
@@ -366,7 +509,9 @@ export function ConsistentHashRing({
             onClick={() => {
               if (nodeCount <= 2) return;
               setPreviousNodes(NODE_NAMES.slice(0, nodeCount));
+              setSweepFrom(ring);
               setNodeCount(nodeCount - 1);
+              setChange((n) => n + 1);
             }}
           >
             Remove a node
@@ -379,8 +524,11 @@ export function ConsistentHashRing({
               key={choice}
               active={replicas === choice}
               onClick={() => {
+                if (choice === replicas) return;
                 setPreviousNodes(null);
+                setSweepFrom(ring);
                 setReplicas(choice);
+                setChange((n) => n + 1);
               }}
             >
               {String(choice)}

@@ -1,0 +1,11 @@
+# Owned by the b1-reading-a-diagram module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+trust boundary: A line in a diagram across which the caller can no longer be assumed to be who it claims to be, so every request crossing it must be authenticated, authorised and validated.
+synchronous call: A call whose caller waits for the response before continuing, so the callee's latency and failures become the caller's own.
+critical path: The chain of hops a request has to complete in order, whose latencies add together to make the response time.
+fan-out: One incoming request causing several outgoing calls, so the response cannot be sent until all of them have returned.
+tail latency: The response time of the slowest requests, usually quoted as a high percentile such as p99, rather than the typical request.
+bottleneck: The one resource that saturates first as load rises, and therefore the only one whose capacity limits the whole system's throughput.
+saturation: The state of a resource with no spare capacity left, where additional load turns into waiting rather than into extra work completed.
+queueing delay: Time a request spends waiting for a busy resource instead of being served by it.

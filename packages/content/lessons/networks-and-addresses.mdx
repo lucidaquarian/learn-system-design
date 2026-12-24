@@ -1,0 +1,147 @@
+---
+slug: networks-and-addresses
+title: How Machines Find Each Other
+module: b0-how-software-runs
+order: 6
+layer: foundations
+tracks: [foundations]
+duration_minutes: 8
+prerequisites: [what-is-a-server, clients-and-requests]
+go_deeper: [dns, tcp-and-tls]
+video: networks-and-addresses
+widgets: []
+quiz: networks-and-addresses.quiz.json
+glossary_terms: [ip address, nat, private address, loopback address]
+summary: "A request needs two numbers to arrive: an address that identifies a machine and a port that identifies the program on it. This lesson builds the picture from there - the four layers and what each one actually promises, why a connection is really named by four numbers rather than two, and why private addresses and NAT mean your laptop can reach the whole internet while nothing on the internet can reach your laptop."
+---
+
+Your service is running. On the machine itself:
+
+```
+$ curl http://localhost:8080/health
+{"status":"ok"}
+```
+
+From your own laptop, the same request to the same service is refused. Nothing
+in the logs. The process did not restart. It simply cannot be reached.
+
+There are three common causes, and they are all about addresses and ports. By
+the end of this lesson you will be able to tell them apart in about a minute,
+which is roughly an hour faster than guessing.
+
+## Two numbers, not one
+
+An <Term>IP address</Term> identifies a machine on a network — more precisely, a
+network interface, since a machine with both Wi-Fi and Ethernet has two. It
+looks like `203.0.113.15`: four numbers, each 0 to 255, giving about 4.3 billion
+possibilities. That sounded like plenty in the 1980s. It is not plenty now,
+which is why a longer format called IPv6 exists alongside it.
+
+A port, from the first lesson in this module, identifies *which program on that
+machine* a connection is for.
+
+You need both. The address gets the packet to the building; the port gets it to
+the right desk. An address with no port is a building with no room number, and a
+port with no address is a room number with no building.
+
+<Callout kind="insight" title="A connection is actually four numbers">
+Your browser can hold twenty connections to the same server at once, and none of
+them get confused, because a connection is identified by *source address, source
+port, destination address, destination port*. The destination pair is the same
+every time; your machine picks a different source port for each connection. That
+four-part name is what lets a server keep thousands of simultaneous
+conversations straight.
+</Callout>
+
+## The layers, in plain language
+
+Networking is built as a stack in which each layer solves exactly one problem
+and assumes the layer beneath it is unreliable. Four layers is the practical
+model. (You may also meet a seven-layer model called OSI; the ideas are the
+same, and the extra layers rarely come up in system design.)
+
+**Link.** Get this chunk of data to the next device on this physical network —
+over a cable, over Wi-Fi. It knows nothing beyond the local network.
+
+**Network.** Get this packet across many networks to an IP address. This is what
+IP does, and it is worth being precise about what it promises: essentially
+nothing. A packet may be lost, may arrive twice, and may arrive out of order.
+"Best effort" means the network will try.
+
+**Transport.** Turn that into something a program can use. TCP numbers every
+byte, acknowledges what arrived, retransmits what did not, and hands your
+application an ordered, reliable stream — built on top of a layer that
+guarantees none of those things. UDP does not: it sends a message and hopes,
+which is the right answer when a late packet is worth less than a lost one, as
+in a live video call. Ports live at this layer.
+
+**Application.** What the bytes mean. HTTP, SMTP, your own protocol.
+
+The reason to hold the layers in your head is that failures announce themselves
+at the layer where they happen. "No route to host" is the network layer.
+"Connection refused" is the transport layer, and means the packet arrived and
+nothing was listening. A 500 is the application layer, and means everything
+underneath worked perfectly.
+
+## Public and private addresses
+
+Not every address can be reached from the internet, and most of them cannot.
+
+Certain ranges are reserved as <Term>private addresses</Term>: anything starting
+`10.`, the block from `172.16.` to `172.31.`, and anything starting `192.168.`.
+These are deliberately *not* routable on the public internet. They are meant to
+be reused, and they are — your home network, your neighbour's, and a few million
+corporate networks are all quietly using `192.168.1.x` right now, with no
+conflict, because those addresses never leave their own networks.
+
+Two of them have their own jobs. `127.0.0.1`, the <Term>loopback
+address</Term>, always means "this machine, talking to itself" and never leaves
+it. And `0.0.0.0`, used when a server binds, means "every interface on this
+machine" — which is the difference between a service the world can reach and one
+only the machine itself can.
+
+## What NAT does
+
+If your laptop's address is private, how does it reach the internet at all?
+
+Your router has one public address. When a packet leaves, the router rewrites
+the source address to its own public one, picks a spare source port, and writes
+the swap into a table. When the reply comes back to that port, it looks up the
+table and rewrites the destination back to your laptop. This is
+<Term>NAT</Term> — network address translation — and it is how one public
+address serves every device in a house.
+
+The consequence is the part worth remembering. **The table only gets an entry
+when something inside starts a conversation.** A connection arriving from
+outside, unprompted, matches nothing, and the router has no idea which of your
+devices it was for. So it is dropped.
+
+That is why you can browse from home but cannot run a public server there
+without deliberately configuring one, and it is the same mechanism behind
+cloud instances that have a private address for internal traffic and,
+separately, a public one only if you asked for it.
+
+## Back to the puzzle
+
+Three causes, three signatures.
+
+**The program bound to `127.0.0.1`.** It is listening only on loopback, so it
+can hear itself and nobody else. The packet reaches the machine and is refused
+immediately, because nothing is listening on that interface. Fast failure. The
+fix is to bind `0.0.0.0`.
+
+**A firewall or security group is blocking the port.** The packets are usually
+dropped in silence, so your client waits and times out. Slow failure — which,
+per the first lesson in this module, is what tells you it is different from the
+case above.
+
+**You are connecting to an address you cannot route to.** A private address from
+outside its network goes nowhere. No route to host, or a timeout.
+
+Same symptom, three causes, and the speed of the failure plus the exact error
+splits them apart. That is the whole trick, and it works because each message
+comes from a different layer.
+
+Naming is the piece still missing: people type `api.example.com`, not
+`203.0.113.15`. Turning names into addresses is its own system, with its own
+caching and its own outages, and it is where the next module begins.

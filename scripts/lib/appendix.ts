@@ -1,4 +1,5 @@
 import type { Layer, Track, WidgetId } from '@course/content-schema';
+import { SCOPE } from './scope';
 
 export interface AppendixLesson {
   slug: string;
@@ -46,6 +47,11 @@ export const APPENDIX: AppendixModule[] = [
       },
       { slug: 'what-a-database-does', title: 'What a Database Does', widgets: [] },
       { slug: 'what-the-cloud-is', title: 'What "the Cloud" Actually Means', widgets: [] },
+      {
+        slug: 'networks-and-addresses',
+        title: 'How Machines Find Each Other',
+        widgets: [],
+      },
     ],
   },
   {
@@ -85,7 +91,11 @@ export const APPENDIX: AppendixModule[] = [
     tracks: ['core', 'staff'],
     order: 3,
     lessons: [
-      { slug: 'thinking-in-scale', title: 'Thinking in Orders of Magnitude', widgets: [] },
+      {
+        slug: 'thinking-in-scale',
+        title: 'Thinking in Orders of Magnitude',
+        widgets: [],
+      },
       {
         slug: 'latency-numbers',
         title: 'Latency Numbers Every Engineer Should Know',
@@ -97,6 +107,21 @@ export const APPENDIX: AppendixModule[] = [
         widgets: ['EstimationCalculator'],
       },
       { slug: 'request-lifecycle', title: 'The Life of a Request', widgets: ['RequestLifecycle'] },
+      {
+        slug: 'availability-and-nines',
+        title: 'Availability, Nines, and What They Cost',
+        widgets: ['SloBudget'],
+      },
+      {
+        slug: 'single-points-of-failure',
+        title: 'Finding the Single Point of Failure',
+        widgets: ['RequestLifecycle'],
+      },
+      {
+        slug: 'vertical-vs-horizontal',
+        title: 'Scaling Up vs Scaling Out',
+        widgets: ['AutoscalerSim'],
+      },
     ],
   },
   {
@@ -106,7 +131,11 @@ export const APPENDIX: AppendixModule[] = [
     order: 4,
     lessons: [
       { slug: 'dns', title: 'DNS: How Names Become Addresses', widgets: ['DnsResolver'] },
-      { slug: 'tcp-and-tls', title: 'TCP and TLS Handshakes', widgets: ['TcpHandshake'] },
+      {
+        slug: 'tcp-and-tls',
+        title: 'TCP, UDP, and TLS Handshakes',
+        widgets: ['TcpHandshake'],
+      },
       { slug: 'http-versions', title: 'HTTP/1.1 vs 2 vs 3', widgets: ['HttpVersionCompare'] },
       {
         slug: 'load-balancers',
@@ -124,10 +153,38 @@ export const APPENDIX: AppendixModule[] = [
     ],
   },
   {
-    id: 'm2-storage-fundamentals',
+    id: 'm1a-api-design',
     layer: 'core',
     tracks: ['core', 'staff'],
     order: 5,
+    lessons: [
+      {
+        slug: 'api-styles',
+        title: 'REST, RPC, and GraphQL',
+        widgets: ['HttpVersionCompare'],
+      },
+      {
+        slug: 'api-design-principles',
+        title: 'Designing an API That Survives Its Callers',
+        widgets: [],
+      },
+      {
+        slug: 'pagination-and-filtering',
+        title: 'Pagination, Filtering, and Large Result Sets',
+        widgets: [],
+      },
+      {
+        slug: 'webhooks-and-callbacks',
+        title: 'Webhooks and Outbound Integration',
+        widgets: ['DeliveryGuarantees'],
+      },
+    ],
+  },
+  {
+    id: 'm2-storage-fundamentals',
+    layer: 'core',
+    tracks: ['core', 'staff'],
+    order: 6,
     lessons: [
       {
         slug: 'database-families',
@@ -153,13 +210,18 @@ export const APPENDIX: AppendixModule[] = [
         widgets: ['ConsistentHashRing', 'MigrationTimeline'],
         layer: 'depth',
       },
+      {
+        slug: 'bloom-filters',
+        title: 'Bloom Filters and Probabilistic Structures',
+        widgets: [],
+      },
     ],
   },
   {
     id: 'm3-caching',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 6,
+    order: 7,
     lessons: [
       { slug: 'why-cache', title: 'Why Caching Works', widgets: [] },
       {
@@ -186,7 +248,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 'm4-async-systems',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 7,
+    order: 8,
     lessons: [
       {
         slug: 'queues-vs-streams',
@@ -216,13 +278,33 @@ export const APPENDIX: AppendixModule[] = [
         widgets: [],
         layer: 'depth',
       },
+      {
+        slug: 'change-data-capture',
+        title: 'Change Data Capture',
+        widgets: ['OutboxPattern'],
+      },
+      {
+        slug: 'batch-vs-stream',
+        title: 'Batch and Stream Processing',
+        widgets: ['QueueVsStream'],
+      },
+      {
+        slug: 'push-vs-pull',
+        title: 'Push, Pull, and Fan-out Strategies',
+        widgets: ['QueueVsStream'],
+      },
+      {
+        slug: 'analytical-storage',
+        title: 'Lakehouses and Open Table Formats',
+        widgets: [],
+      },
     ],
   },
   {
     id: 'm5-distributed-theory',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 8,
+    order: 9,
     lessons: [
       { slug: 'cap-and-pacelc', title: 'CAP and PACELC', widgets: ['CapTriangle'] },
       { slug: 'consensus-raft', title: 'Consensus: Raft Step by Step', widgets: ['RaftElection'] },
@@ -245,13 +327,23 @@ export const APPENDIX: AppendixModule[] = [
         widgets: [],
         layer: 'depth',
       },
+      {
+        slug: 'failure-detection',
+        title: 'Heartbeats, Gossip, and Knowing a Node Is Dead',
+        widgets: [],
+      },
+      {
+        slug: 'distributed-locking',
+        title: 'Distributed Locks and Why They Are Hard',
+        widgets: [],
+      },
     ],
   },
   {
     id: 'm6-reliability-and-ops',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 9,
+    order: 10,
     lessons: [
       { slug: 'rate-limiting', title: 'Rate Limiting Algorithms', widgets: ['RateLimiterCompare'] },
       {
@@ -272,10 +364,20 @@ export const APPENDIX: AppendixModule[] = [
         widgets: [],
       },
       {
+        slug: 'cell-based-architecture',
+        title: 'Cells, Blast Radius, and Shuffle Sharding',
+        widgets: ['MultiRegionFailover'],
+      },
+      {
         slug: 'chaos-engineering',
         title: 'Chaos Engineering in Practice',
         widgets: [],
         layer: 'depth',
+      },
+      {
+        slug: 'disaster-recovery',
+        title: 'Backups, RPO, and RTO',
+        widgets: ['MultiRegionFailover'],
       },
     ],
   },
@@ -283,7 +385,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 'm7-scaling-compute',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 10,
+    order: 11,
     lessons: [
       { slug: 'stateless-services', title: 'Stateless Services and Session Stores', widgets: [] },
       { slug: 'autoscaling', title: 'Autoscaling Policies', widgets: ['AutoscalerSim'] },
@@ -311,7 +413,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 'm8-security-and-tenancy',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 11,
+    order: 12,
     lessons: [
       { slug: 'authn-vs-authz', title: 'Authentication vs Authorization', widgets: [] },
       { slug: 'oauth-and-oidc', title: 'OAuth 2 and OIDC Flows', widgets: ['OAuthFlow'] },
@@ -320,6 +422,16 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'multi-tenancy',
         title: 'Multi-Tenancy Isolation Models',
         widgets: ['TenancyModels'],
+      },
+      {
+        slug: 'workload-identity',
+        title: 'Service Identity, mTLS, and Short-Lived Credentials',
+        widgets: [],
+      },
+      {
+        slug: 'supply-chain-security',
+        title: 'Dependencies, Signing, and Provenance',
+        widgets: [],
       },
       {
         slug: 'data-residency',
@@ -333,8 +445,13 @@ export const APPENDIX: AppendixModule[] = [
     id: 'm9-capstones',
     layer: 'core',
     tracks: ['core', 'staff'],
-    order: 12,
+    order: 13,
     lessons: [
+      {
+        slug: 'answering-a-design-question',
+        title: 'A Framework for Any Design Question',
+        widgets: ['EstimationCalculator'],
+      },
       { slug: 'design-url-shortener', title: 'Design a URL Shortener', widgets: [] },
       {
         slug: 'design-rate-limiter',
@@ -352,10 +469,103 @@ export const APPENDIX: AppendixModule[] = [
     ],
   },
   {
+    id: 'm10-more-capstone-designs',
+    layer: 'core',
+    tracks: ['core', 'staff'],
+    order: 14,
+    lessons: [
+      {
+        slug: 'design-key-value-store',
+        title: 'Design a Distributed Key-Value Store',
+        widgets: ['ConsistentHashRing', 'QuorumCalculator'],
+      },
+      {
+        slug: 'design-web-crawler',
+        title: 'Design a Web Crawler',
+        widgets: ['BackpressureSim'],
+      },
+      {
+        slug: 'design-job-scheduler',
+        title: 'Design a Distributed Job Scheduler',
+        widgets: ['QueueVsStream'],
+      },
+      {
+        slug: 'design-proximity-service',
+        title: 'Design a Proximity Service',
+        widgets: ['ShardRouter'],
+      },
+      {
+        slug: 'design-collaborative-editor',
+        title: 'Design a Collaborative Editor',
+        widgets: ['VectorClocks'],
+      },
+      {
+        slug: 'design-ticket-booking',
+        title: 'Design a Ticket Booking System',
+        widgets: ['IsolationLevelExplorer'],
+      },
+      {
+        slug: 'design-metrics-platform',
+        title: 'Design a Metrics and Analytics Platform',
+        widgets: ['TraceViewer'],
+      },
+    ],
+  },
+  {
+    id: 'm11-ai-infrastructure',
+    layer: 'core',
+    tracks: ['core', 'staff'],
+    order: 15,
+    lessons: [
+      {
+        slug: 'vector-search',
+        title: 'Vector Search and Approximate Nearest Neighbours',
+        widgets: [],
+      },
+      {
+        slug: 'embeddings-and-reindexing',
+        title: 'Embeddings, Drift, and the Re-index Problem',
+        widgets: [],
+      },
+      { slug: 'rag-pipelines', title: 'Retrieval-Augmented Generation End to End', widgets: [] },
+      {
+        slug: 'llm-serving',
+        title: 'Serving a Model: Batching, KV Cache, and GPU Scheduling',
+        widgets: ['BackpressureSim'],
+      },
+      {
+        slug: 'inference-latency-and-cost',
+        title: 'When a Call Takes Seconds and Costs Money',
+        widgets: ['LatencyLadder'],
+      },
+      {
+        slug: 'semantic-caching-and-quotas',
+        title: 'Caching and Limiting What You Cannot Count',
+        widgets: ['CacheStrategyCompare'],
+      },
+      {
+        slug: 'evals-and-guardrails',
+        title: 'Evaluation and Guardrails as System Design',
+        widgets: [],
+      },
+      {
+        slug: 'agentic-systems',
+        title: 'Tool Use, Long-Running State, and Human in the Loop',
+        widgets: ['SagaOrchestrator'],
+      },
+      { slug: 'design-rag-service', title: 'Design a Document Q&A Service', widgets: [] },
+      {
+        slug: 'design-llm-gateway',
+        title: 'Design an LLM Gateway',
+        widgets: ['RateLimiterCompare'],
+      },
+    ],
+  },
+  {
     id: 's1-designing-for-change',
     layer: 'depth',
     tracks: ['staff'],
-    order: 13,
+    order: 16,
     lessons: [
       {
         slug: 'strangler-fig',
@@ -376,7 +586,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's2-tradeoff-reasoning',
     layer: 'depth',
     tracks: ['staff'],
-    order: 14,
+    order: 17,
     lessons: [
       { slug: 'cost-modelling', title: 'Modelling Infrastructure Cost', widgets: ['CostModeler'] },
       { slug: 'build-vs-buy', title: 'Build vs Buy', widgets: [] },
@@ -397,7 +607,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's3-failure-analysis',
     layer: 'depth',
     tracks: ['staff'],
-    order: 15,
+    order: 18,
     lessons: [
       { slug: 'cascading-failures', title: 'Cascading Failures', widgets: ['IncidentReplay'] },
       {
@@ -422,7 +632,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's4-org-design',
     layer: 'depth',
     tracks: ['staff'],
-    order: 16,
+    order: 19,
     lessons: [
       { slug: 'conways-law', title: "Conway's Law in Practice", widgets: ['TeamTopology'] },
       {
@@ -439,7 +649,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's5-strategy-and-communication',
     layer: 'depth',
     tracks: ['staff'],
-    order: 17,
+    order: 20,
     lessons: [
       {
         slug: 'writing-design-docs',
@@ -460,7 +670,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's6-staff-interview-craft',
     layer: 'depth',
     tracks: ['staff'],
-    order: 18,
+    order: 21,
     lessons: [
       {
         slug: 'staff-design-round',
@@ -481,7 +691,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's7-senior-capstones',
     layer: 'depth',
     tracks: ['staff'],
-    order: 19,
+    order: 22,
     lessons: [
       {
         slug: 'migrate-monolith-zero-downtime',
@@ -544,6 +754,13 @@ export function widgetOwnership(): Map<WidgetId, string> {
   }
   return owners;
 }
+
+/** The scope contract for a lesson, or an empty list if none is recorded. */
+export const coversFor = (slug: string): readonly string[] => SCOPE[slug] ?? [];
+
+/** Planned slugs that still have no scope contract. */
+export const lessonsWithoutScope = (): string[] =>
+  APPENDIX.flatMap((m) => m.lessons.map((l) => l.slug)).filter((slug) => !SCOPE[slug]);
 
 export const layerFor = (module: AppendixModule, lesson: AppendixLesson): Layer =>
   lesson.layer ?? module.layer;

@@ -33,22 +33,19 @@ export function PlacementForm({ currentTrack }: { currentTrack: Track }) {
     <div className="mt-8">
       <ol data-testid="placement-questions" className="space-y-6">
         {PLACEMENT_QUESTIONS.map((question, index) => (
-          <li
-            key={question.id}
-            className="rounded-xl border border-[var(--dk-border)] bg-[var(--dk-surface)] p-5"
-          >
+          <li key={question.id} className="rounded-plate border border-app-border bg-app-well p-5">
             <p className="font-semibold">
-              <span className="mr-2 text-[var(--dk-text-muted)]">{index + 1}.</span>
+              <span className="mr-2 text-app-ink-muted">{index + 1}.</span>
               {question.prompt}
             </p>
             <div className="mt-3 space-y-2">
               {question.options.map((option) => (
                 <label
                   key={option.id}
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${
+                  className={`flex cursor-pointer items-start gap-3 rounded-control border p-3 t-body ${
                     answers[question.id] === option.id
-                      ? 'border-[var(--dk-accent)] bg-[var(--dk-surface-alt)]'
-                      : 'border-[var(--dk-border)] hover:border-[var(--dk-accent)]'
+                      ? 'border-app-ink bg-app-well'
+                      : 'border-app-border hover:border-app-ink'
                   }`}
                 >
                   <input
@@ -57,7 +54,7 @@ export function PlacementForm({ currentTrack }: { currentTrack: Track }) {
                     value={option.id}
                     checked={answers[question.id] === option.id}
                     onChange={() => setAnswers((prev) => ({ ...prev, [question.id]: option.id }))}
-                    className="mt-0.5 accent-[var(--dk-accent)]"
+                    className="mt-0.5 accent-[var(--app-accent)]"
                   />
                   <span>{option.text}</span>
                 </label>
@@ -67,25 +64,22 @@ export function PlacementForm({ currentTrack }: { currentTrack: Track }) {
         ))}
       </ol>
 
-      <div className="mt-8 rounded-xl border border-[var(--dk-border)] bg-[var(--dk-surface)] p-5">
+      <div className="mt-8 rounded-plate border border-app-border bg-app-well p-5">
         {saved ? (
           <>
-            <p className="text-sm text-[var(--dk-text-muted)]">
+            <p className="t-body text-app-ink-muted">
               Saved. You are on the{' '}
-              <strong className="text-[var(--dk-text)]">{TRACK_LABELS[saved.track].title}</strong>{' '}
-              track.
+              <strong className="text-app-ink">{TRACK_LABELS[saved.track].title}</strong> track.
             </p>
-            <p className="mt-1 text-sm text-[var(--dk-text-muted)]">
-              {TRACK_LABELS[saved.track].blurb}
-            </p>
+            <p className="mt-1 t-body text-app-ink-muted">{TRACK_LABELS[saved.track].blurb}</p>
           </>
         ) : (
           <>
-            <p className="text-sm text-[var(--dk-text-muted)]">
+            <p className="t-body text-app-ink-muted">
               {complete
                 ? `Score ${preview.score} of ${MAX_PLACEMENT_SCORE} — suggested track: `
                 : 'Answer all six questions to see a suggestion. Current track: '}
-              <strong className="text-[var(--dk-text)]">
+              <strong className="text-app-ink">
                 {TRACK_LABELS[complete ? preview.track : currentTrack].title}
               </strong>
             </p>
@@ -93,17 +87,15 @@ export function PlacementForm({ currentTrack }: { currentTrack: Track }) {
               type="button"
               disabled={!complete || pending}
               onClick={() => commit()}
-              className="mt-4 rounded-lg bg-[var(--dk-accent)] px-4 py-2 text-sm font-semibold text-[var(--dk-bg)] disabled:opacity-40"
+              className="mt-4 rounded-control bg-app-accent px-4 py-2 t-body font-semibold text-app-on-accent disabled:opacity-40"
             >
               {pending ? 'Saving…' : 'Use this track'}
             </button>
           </>
         )}
 
-        <div className="mt-6 border-t border-[var(--dk-border)] pt-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-[var(--dk-text-muted)]">
-            Or choose for yourself
-          </p>
+        <div className="mt-6 border-t border-app-border pt-4">
+          <p className="t-label font-semibold r text-app-ink-muted">Or choose for yourself</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {TRACKS.map((track) => (
               <button
@@ -111,10 +103,10 @@ export function PlacementForm({ currentTrack }: { currentTrack: Track }) {
                 type="button"
                 disabled={pending}
                 onClick={() => commit(track)}
-                className={`rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:opacity-40 ${
+                className={`rounded-control border px-3 py-1.5 t-body font-semibold disabled:opacity-40 ${
                   (saved?.track ?? currentTrack) === track
-                    ? 'border-[var(--dk-accent)] text-[var(--dk-accent)]'
-                    : 'border-[var(--dk-border)] hover:border-[var(--dk-accent)]'
+                    ? 'border-app-ink text-app-ink'
+                    : 'border-app-border hover:border-app-ink'
                 }`}
               >
                 {TRACK_LABELS[track].title}

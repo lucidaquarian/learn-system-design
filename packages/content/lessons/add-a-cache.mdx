@@ -1,0 +1,163 @@
+---
+slug: add-a-cache
+title: Adding a Cache and Watching It Help
+module: b2-first-system
+order: 3
+layer: foundations
+tracks: [foundations]
+duration_minutes: 9
+prerequisites: [add-a-database, deploy-a-tiny-app]
+go_deeper: [why-cache, cache-strategies, cache-invalidation]
+video: add-a-cache
+widgets: []
+quiz: add-a-cache.quiz.json
+glossary_terms: [cache-aside, hit rate, stale read, latency]
+summary: "A cache is the first optimisation everyone reaches for and the easiest one to add without knowing whether it helped. This lesson measures the link shortener before touching it, adds the simplest possible cache-aside path — look, miss, fetch, store — and measures again, so the improvement is a number. It then looks at the number that actually decides whether a cache is worth having, at what a low one is telling you, and at the price you just agreed to pay: the cache is a second copy of the truth, and it can be wrong."
+---
+
+Adding a cache feels like free speed, which is exactly why it is the change
+people make without measuring. Two things go wrong when you do.
+
+The first is that you cannot tell whether it worked. "It feels snappier" is not a
+result, and a cache that helps nothing still adds a network hop, a second thing
+that can fail, and a copy of your data that can be wrong. The second is subtler:
+a cache in front of something that was not the bottleneck makes the system
+*slower*, because every request now pays for a cache lookup as well as everything
+it was already paying for.
+
+So this lesson is really about the measurement. The cache is four lines of code.
+
+## Measure first
+
+Point a load generator at the running system, hold it at a steady 500 redirects
+a second, and record four numbers:
+
+- **Latency percentiles.** p50 is the typical request; p99 is the slowest one in
+  a hundred. Both, always. One number cannot describe a distribution.
+- **Throughput.** Requests completed per second, which tells you the offered
+  load was actually served rather than queued.
+- **Database queries per second**, so you know what the database is being asked
+  to do.
+- **Where the time goes.** Most frameworks can tell you how much of a request was
+  spent waiting on the database.
+
+For the link shortener, the baseline came back like this: **p50 of 9 ms, p99 of
+34 ms**, 500 queries a second hitting the database, and most of each request
+spent waiting on that one lookup.
+
+One more fact matters, and it is the one that makes a cache worth trying at all:
+traffic to a link shortener is extremely uneven. A handful of links get shared
+widely and are fetched constantly; the rest are fetched once or twice ever. The
+same few thousand rows are being read over and over, which means the answer is
+worth keeping.
+
+## Cache-aside, in four lines
+
+A cache is a separate store that keeps values in memory and forgets them
+cheerfully — Redis and Memcached are the usual choices. The simplest way to use
+one is <Term>cache-aside</Term>: the application asks the cache first, and on a
+miss it goes to the source of truth itself and puts the answer back.
+
+```
+url = cache.get(code)              # 1. look
+if url is null:                    # 2. a miss
+    url = db.lookup(code)          # 3. fetch from the source of truth
+    cache.set(code, url, ttl=60s)  # 4. store, with an expiry
+return url
+```
+
+Four steps: look, miss, fetch, store. Note what the pattern does *not* do. The
+cache never talks to the database; it does not know the database exists. The
+application is in charge of both, which is why cache-aside is the one to learn
+first: if the cache is unavailable, every `get` fails, the code falls through to
+the database, and you are back to the system you had last lesson. Degrading to
+"slower" rather than "broken" is worth a great deal.
+
+That safety net has a limit. It holds only while the database can still carry
+the full load; once you are leaning on the cache to survive, losing it is an
+outage — a failure mode with its own name and its own lesson.
+
+## Hit rate is the number
+
+The <Term>hit rate</Term> is the share of lookups that find what they wanted:
+hits divided by hits plus misses. It is the number that decides whether the cache
+is helping, because it is the fraction of requests that get to skip the expensive
+work — and `1 - hit rate` is the fraction of the original load that still lands on
+the database.
+
+The link shortener settled at **96%**. That means the database now sees about 20
+queries a second instead of 500.
+
+A low hit rate is not a reason to give up; it is a diagnosis. It usually means
+one of three things. Your keys are too specific, so nothing is ever asked for
+twice — caching by full URL including tracking parameters is the classic version.
+Your expiry is shorter than the gap between requests for the same key, so entries
+die before they are reused. Or the set of things being asked for does not fit in
+the cache, so entries are evicted to make room and then immediately wanted again.
+
+<Callout kind="insight" title="Check this before you celebrate">
+A cache with a poor hit rate is not neutral, it is a net cost: every request pays
+for the cache lookup, and most of them pay for the database query as well. If you
+cannot show the hit rate, you cannot claim the cache is helping.
+</Callout>
+
+## The same load, measured again
+
+| | before | after |
+| --- | --- | --- |
+| p50 | 9 ms | 4 ms |
+| p99 | 34 ms | 20 ms |
+| database queries | 500 /s | 20 /s |
+
+The p50 halved. The p99 did not, and the reason is worth sitting with, because it
+is the first time percentiles will pay you back.
+
+At a 96% hit rate, four requests in a hundred miss. The 99th percentile request
+is by definition in the slowest one percent — which sits *inside* that missing
+four percent. So p99 still measures a miss, and a miss now costs a cache lookup
+**plus** the database query it always cost. It improved only because the database
+is doing a twenty-fifth of the work and so answers its remaining queries faster.
+
+The general rule: a cache moves the typical request a long way and the tail
+request hardly at all. If your problem is a slow tail, a cache is usually not the
+tool.
+
+## The bill: a second copy of the truth
+
+Before this lesson, one fact lived in one place. Now the mapping for a popular
+code exists in the database and in the cache, and the moment somebody edits or
+deletes that link, those two copies disagree.
+
+Until the entry expires, the cache keeps serving the old destination. That is a
+<Term>stale read</Term>, and you now own one. There are two blunt instruments for
+it, and real systems use both.
+
+A **time to live** bounds how wrong you can be. A 60-second expiry means a change
+is visible everywhere within a minute, guaranteed, with no extra code. It costs
+hit rate: shorter expiries mean more misses.
+
+**Deleting the key on write** closes the window in the common case. Change the
+row, then delete the cached copy, and the next reader takes the miss and repopulates
+it.
+
+Neither is exact, and it is important to know why. Between the write committing
+and the delete landing there is a window in which readers get the old value. If
+the delete fails — the cache was briefly unreachable, the process died between the
+two statements — the stale value survives until its expiry. Which is the real
+argument for keeping a time to live even when you invalidate: it is the backstop
+for every case your invalidation missed.
+
+What you have actually done is trade a little correctness for a lot of speed. For
+a link shortener, "an edited destination can take up to a minute to take effect
+everywhere" is an easy trade. For "has this customer paid", it would not be. The
+skill is not avoiding staleness; it is knowing the size of the window you agreed
+to.
+
+## What you have now
+
+A client, a stateless instance, a cache it checks first, and a database behind
+both. The typical request is twice as fast and the database is doing a
+twenty-fifth of the reads.
+
+Which means you have no idea what this system's limits are. Next, we find them on
+purpose.

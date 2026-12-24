@@ -1,0 +1,140 @@
+---
+slug: what-a-database-does
+title: What a Database Does
+module: b0-how-software-runs
+order: 4
+layer: foundations
+tracks: [foundations]
+duration_minutes: 8
+prerequisites: [what-is-a-server, processes-and-threads]
+go_deeper: [add-a-database, indexes]
+video: what-a-database-does
+widgets: []
+quiz: what-a-database-does.quiz.json
+glossary_terms: [durability, fsync, full table scan]
+summary: "Storing data in a file works right up until two requests write at once, the process dies halfway through a save, or you need one record out of a million. A database is a program that owns its files and, in exchange, promises four things a file cannot: writes that survive a crash, concurrent access that does not corrupt anything, lookups that do not read everything, and groups of changes that land together or not at all."
+---
+
+You are storing orders. You start with the obvious thing:
+
+```
+orders.json   -> read the whole file, append an order, write it back
+```
+
+It works. It is easy to debug, easy to back up, and you can read it in a text
+editor. For a single user on a laptop, it is genuinely the right answer.
+
+Then three things happen, and each one takes something away.
+
+## One: two requests arrive at the same moment
+
+Your server handles them on two threads. Both read the file. Both append their
+order to the copy they read. Both write the whole thing back.
+
+One of the two orders no longer exists. Nobody was told.
+
+This is exactly the counter from the previous lesson, scaled up to a file: a
+read, a change, and a write, with a gap in the middle where someone else can
+slip in. A file gives you no way to close that gap. You would have to invent
+locking yourself — and inventing locking yourself is the beginning of writing a
+database.
+
+## Two: the process dies mid-write
+
+Saving a large file is not one instant. The program is partway through writing
+when the process is killed, the container is evicted, or the power goes.
+
+What is on disk now is half of the new file. Not the old version, not the new
+one — an incomplete one, very likely not even valid JSON. Your entire order
+history is now unreadable, and the backup is from last night.
+
+## Three: you need one order out of a million
+
+`orders.json` is now 900 MB. A customer asks about order `SKU-91-0042`. To
+answer, your code reads all 900 MB and looks at every record until it finds the
+one. That is a <Term>full table scan</Term>, and its cost grows in a straight
+line with the amount of data you hold. It was instant at a thousand orders. At a
+million it takes seconds, and every one of those seconds is a worker parked.
+
+## What a database adds
+
+A database is, first of all, a server — a program listening on a port, in the
+sense of the first lesson in this module. What makes it worth running is that it
+owns its files exclusively and, in exchange, offers four guarantees a plain file
+cannot.
+
+### Writes that survive a crash
+
+<Term>Durability</Term> means that once the database says a write succeeded, it
+will still be there after a crash. That word "says" is doing a lot of work, and
+the mechanism behind it is worth knowing.
+
+When ordinary code writes to a file, the operating system usually copies the
+bytes into memory and returns immediately, promising to put them on the physical
+device shortly. That is what makes file writing feel fast. It also means that if
+the machine loses power a moment later, the write is gone — the program was told
+it succeeded, and it was not lying, it just was not talking about the disk.
+
+<Term>fsync</Term> is the call that says: do not come back until the bytes are
+actually on the device. It is dramatically slower than a normal write, because
+it waits for physical hardware rather than for memory. Every durable database
+pays this cost somewhere, and most of them do the same trick to survive it: they
+append a compact record of what is about to change to a log, sync that one small
+sequential write, and only then update the real data structures at their
+leisure. Many also gather the commits that arrive in the same brief window and
+sync them together, so a busy system pays for one sync across many writes.
+
+<Callout kind="insight" title="The trade you are actually making">
+Durability is a dial, not a switch. Sync every commit and you get the strongest
+promise at the highest cost per write. Sync less often and writes get faster,
+with a window of recent commits that a power failure could take. Systems that
+advertise enormous write throughput have usually turned this dial, and it is
+always worth asking which way.
+</Callout>
+
+### Lookups that do not read everything
+
+An index is a second structure kept alongside your data, arranged so that
+finding a value does not require looking at all of them — the way an index at
+the back of a book turns "read every page" into "check one page."
+
+The gain is enormous and the cost is real. Every index has to be kept correct,
+so every insert, update and delete has to change the index too, and each one
+occupies space. An index is a bet that you will read the data this way far more
+often than you write it. Usually that bet is good, which is why tables have
+several. Occasionally it is bad, which is why a table with fifteen indexes is
+slow to write to.
+
+### Concurrent access that does not corrupt anything
+
+The database is a single program with exclusive ownership of the files, so it
+can do what your application could not: decide the order in which conflicting
+changes are applied. Two clients asking to modify the same row do not race —
+they queue.
+
+### Changes that land together, or not at all
+
+Move money between two accounts and there are two changes: one balance down, one
+balance up. A crash between them destroys money. There is no ordering of those
+two writes that is safe on its own.
+
+A transaction makes them one unit. The database applies all of the changes or
+none of them, and no crash can leave you in between. In practice you mark the
+start, make your changes, and commit; if anything goes wrong before the commit,
+you roll back and it is as though nothing happened.
+
+<Callout kind="note" title="Where this goes next">
+These guarantees travel together under the name ACID, and the interesting part
+is what concurrent transactions are allowed to see of each other while they are
+running. That question has several defensible answers with real performance
+differences, and it gets its own lesson later in the course.
+</Callout>
+
+## So when is a file enough?
+
+Reaching for a file is not foolish. It is a bet: that you will never have two
+writers at once, never crash partway through a save, never need one record out
+of a million, and never need two changes to land together.
+
+Every one of those bets is fine on day one. A database is what you run when you
+have stopped being willing to make them.

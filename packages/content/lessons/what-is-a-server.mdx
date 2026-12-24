@@ -1,0 +1,167 @@
+---
+slug: what-is-a-server
+title: What a Server Actually Is
+module: b0-how-software-runs
+order: 1
+layer: foundations
+tracks: [foundations]
+duration_minutes: 7
+prerequisites: []
+go_deeper: [processes-and-threads, vertical-vs-horizontal]
+video: what-is-a-server
+widgets: []
+quiz: what-is-a-server.quiz.json
+glossary_terms: [server, port, socket, process, accept queue]
+summary: "A server is not a kind of machine. It is a program that claims a port and runs a loop, accepting a connection, reading a request, doing the work and writing a response. Once you see it that way, one machine running six servers makes sense, one server spanning forty machines makes sense, and the sentence the server is down splits into four different problems with four different fixes."
+---
+
+Someone messages you: **the server is down.**
+
+What do you check first?
+
+If the word "server" means "a large computer in a rack somewhere," you will
+check the wrong thing. You will ask whether the machine is powered on — and the
+machine is fine. A program on it exited four minutes ago. Or you will restart
+the machine, which works, and you will never find out why it broke, so it breaks
+again next Tuesday.
+
+Almost everything else in this course is stacked on top of this one idea. Load
+balancing, scaling, deployment, caching: all of them are arrangements of
+programs that listen. If "server" stays fuzzy, everything built on it stays
+fuzzy too.
+
+## A server is a program
+
+The word does double duty in English, which is where the confusion comes from.
+It names a piece of hardware — "we bought four servers" — and it names a piece
+of software — "the server returned a 500." In this course, and in almost every
+conversation that matters, it is the software.
+
+A <Term>server</Term> is a program that waits to be asked something.
+
+That is the whole definition. It is not fast hardware, it is not in a data
+centre, it does not need to be Linux. The Node process on your laptop that
+prints `listening on http://localhost:3000` is a server in exactly the same
+sense that the machine answering `google.com` is. The difference is scale, not
+kind.
+
+## The loop
+
+Strip away the framework and every server ever written is this:
+
+```
+bind to an address and a port
+listen
+forever:
+    accept a connection
+    read the request
+    do the work
+    write the response
+```
+
+`bind` claims an address and a port on this machine. `listen` tells the
+operating system to start collecting incoming connections on that claim,
+holding them in a short queue. `accept` takes the next connection off the queue
+and hands you a two-way pipe to that one client — a <Term>socket</Term>.
+
+Then the program reads what the client sent, does whatever it does, writes an
+answer back, and goes round again.
+
+Everything a web framework gives you — routing, templating, middleware, an ORM
+— lives inside step three, "do the work." It is a large and useful step. It is
+still one step of four.
+
+<Callout kind="insight" title="The queue is the part people forget">
+The operating system accepts connections on your program's behalf and holds
+them in the <Term>accept queue</Term> until your code calls `accept`. If your
+program is busy, connections do not fail — they *wait*. When that queue fills
+up, new connections finally start getting refused or dropped. This is why an
+overloaded server so often looks healthy right up until it looks dead.
+</Callout>
+
+## Ports: how one machine runs many servers
+
+A machine has an address. A <Term>port</Term> is a number from 0 to 65535 that
+says *which listening program on that machine* an arriving connection is meant
+for. Conventions do the rest of the work: 443 is where web traffic goes, 5432 is
+where PostgreSQL listens, 6379 Redis, 22 SSH.
+
+So one laptop can quite happily run a web app on port 3000, a Postgres on 5432
+and a Redis on 6379 at the same time. Three servers, one machine, no
+contradiction — because "server" was never a property of the machine.
+
+The rule is one listener per address-and-port pair. Start a second program on
+port 3000 and it fails with **address already in use**, which is probably the
+most common error in local development, and which you can now read literally:
+something else already claimed that number. (Servers that run several worker
+processes can opt into sharing one port deliberately, using an operating system
+option built for that purpose, but the sharing has to be asked for.)
+
+## One server can also span many machines
+
+Now turn it around.
+
+`api.example.com` looks like one server to anyone using it. Behind the name
+there may be a load balancer, and behind that forty identical copies of the same
+program running across a dozen machines. Any of them can answer. They take turns.
+
+From outside there is one server. From inside there are forty. That gap is where
+a great deal of system design lives: the single server a client believes in is a
+fiction the system works hard to maintain, and most of the machinery in later
+modules exists to keep that fiction true while machines fail, deploy and restart
+underneath it.
+
+Notice that both directions follow from the same definition. A server is a
+program listening somewhere, so of course one machine can host several, and of
+course one endpoint can be served by many.
+
+## What "the server is down" actually means
+
+Here is the payoff. At least four different situations produce that sentence,
+and they need different responses.
+
+**The process died.** The machine is healthy, but the program exited — a crash,
+an out-of-memory kill, a bad deploy. Nothing holds port 443 any more. A client
+trying to connect gets refused straight away, because the machine itself answers
+on the absent program's behalf: *nothing is listening here*.
+
+**The process is alive but cannot keep up.** It is listening. The accept queue
+is full, or every worker is stuck waiting on a slow database. Connections are
+accepted and then nothing comes back. The client waits, and waits, and gives up.
+
+**The machine is gone.** Powered off, terminated, or a firewall dropping packets
+without comment. Nothing answers at all.
+
+**Nothing is wrong with the server — you just cannot reach it.** It is serving
+every other client perfectly. Your route to it is broken, or a name is pointing
+at an address that stopped being correct.
+
+There is a rough signal that separates these, and it is worth internalising: a
+**fast refusal** usually means something was reachable and had nothing listening
+on that port, while a **slow timeout** means you got no answer at all — either
+because nothing is there, or because something is there and too busy to reply.
+It is not a proof, but it splits four possibilities into two, in one second, for
+free.
+
+<Callout kind="note" title="A useful habit">
+When someone tells you the server is down, the question that moves things
+forward is not "is it up?" It is: **which program, on which machine, listening
+on which port — and what exactly happened when something tried to connect to
+it?**
+</Callout>
+
+## Where the process comes in
+
+One more piece of vocabulary, because the next lesson leans on it. The running
+copy of a program is a process: its own memory, its own file handles, its own
+view of the world. "The server died" and "the process exited" are usually the
+same sentence.
+
+That matters because a process can only do so much at once, and a server has to
+serve many clients at once. How a single listening program handles a thousand
+simultaneous conversations — and how that goes wrong — is the subject of a
+later lesson in this module.
+
+For now, hold on to the shape: **a server is a program that claims a port and
+answers in a loop.** Every diagram in this course that draws a green box is
+drawing one of those.

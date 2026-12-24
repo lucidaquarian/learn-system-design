@@ -245,18 +245,22 @@ export function evaluateLesson(lesson: LoadedLesson, context: StatusContext): Le
 
   // --- rendered video -------------------------------------------------------
   const videoFile = join(VIDEO_OUT_DIR, `${fm.video}.mp4`);
+  const posterFile = join(VIDEO_OUT_DIR, `${fm.video}.jpg`);
   const videoExists = existsSync(videoFile);
+  const posterExists = existsSync(posterFile);
   const tooSmall = videoExists && statSync(videoFile).size < 10_000;
   checks.push({
     id: 'video',
-    label: 'MP4 rendered into apps/web/public/videos',
-    ok: videoExists && !tooSmall,
+    label: 'MP4 and poster rendered into apps/web/public/videos',
+    ok: videoExists && posterExists && !tooSmall,
     advisory: !context.requireVideo && !videoExists,
     detail: tooSmall
       ? `${repoPath(videoFile)} is suspiciously small`
-      : videoExists
-        ? `${(statSync(videoFile).size / 1_000_000).toFixed(2)} MB`
-        : `not rendered - run \`pnpm render ${fm.slug}\``,
+      : videoExists && !posterExists
+        ? `${repoPath(posterFile)} is missing - re-run \`pnpm render ${fm.slug}\``
+        : videoExists
+          ? `${(statSync(videoFile).size / 1_000_000).toFixed(2)} MB`
+          : `not rendered - run \`pnpm render ${fm.slug}\``,
   });
 
   return {

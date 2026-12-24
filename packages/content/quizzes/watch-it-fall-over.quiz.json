@@ -1,0 +1,113 @@
+[
+  {
+    "id": "watch-it-fall-over-q1",
+    "prompt": "You run a load test with 200 virtual users, each of which waits for its response before sending the next request. You raise it to 400, then 800. Latency climbs steadily but the system never actually breaks. What has the test design hidden from you?",
+    "options": [
+      { "id": "a", "text": "Nothing — if it never breaks, it never breaks" },
+      {
+        "id": "b",
+        "text": "A closed model is self-limiting: as the system slows, the test sends more slowly too, so the offered rate falls exactly when you were trying to push past capacity"
+      },
+      { "id": "c", "text": "Virtual users are too lightweight to generate realistic load" },
+      { "id": "d", "text": "The test is measuring latency from the wrong side of the network" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With a fixed number of waiting users, the arrival rate is a consequence of the response time, so a slowing system automatically receives less traffic. You get a curve that bends and never a cliff. Real users are closer to an open model: they arrive at whatever rate they arrive at, and a queue forms in front of a system that cannot keep up. Option (a) is the tempting conclusion and the dangerous one — it reads a property of the test as a property of the system, and production will disagree."
+  },
+  {
+    "id": "watch-it-fall-over-q2",
+    "prompt": "In the run, completed throughput rises to about 1,975 a second and then *falls* to 1,180 when the offered rate is pushed to 3,000. Why would pushing harder get less work done?",
+    "options": [
+      { "id": "a", "text": "The load generator cannot sustain 3,000 requests a second" },
+      {
+        "id": "b",
+        "text": "Throughput is capped by capacity, so the excess is simply dropped and throughput stays flat — the drop must be a measurement error"
+      },
+      {
+        "id": "c",
+        "text": "The system spends capacity on requests whose clients have already timed out, and those clients retry, so the real offered load is higher than the number configured"
+      },
+      {
+        "id": "d",
+        "text": "The database begins rejecting connections once the queue is long enough"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Past capacity, work is wasted twice over: requests that time out are still being processed for nobody, and every timeout tends to produce a retry, so the queue that caused the failure gets longer. That feedback is why the cliff is steep rather than a plateau. Option (b) is the intuitive model — capacity as a hard ceiling with the excess discarded — and it is wrong in a specific, useful way: nothing discards the excess, it accumulates, and accumulating costs capacity."
+  },
+  {
+    "id": "watch-it-fall-over-q3",
+    "prompt": "At the 2,000-a-second step the metrics show: database CPU 12%, two pool connections in use out of ten and no measurable wait for one, cache hit rate steady at 96%, app instance CPU pinned at 100%. What is the bottleneck, and what test confirms it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The connection pool — ten connections is clearly too few for 2,000 requests a second; raise it to 100 and re-measure"
+      },
+      {
+        "id": "b",
+        "text": "The app instance's CPU — add a second instance, change nothing else, and see whether capacity rises roughly in proportion"
+      },
+      { "id": "c", "text": "The database — 12% CPU just means it is waiting on slow disks" },
+      {
+        "id": "d",
+        "text": "The cache — a 96% hit rate means 4% of requests are dragging everything down"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The bottleneck is the resource that is both saturated and being waited on. Only the app instance qualifies: the database is idle, the pool has spare connections and nothing queued for them, and the cache is answering in under a millisecond. Confirming it by adding an instance and watching capacity scale is the cheapest possible experiment. Option (a) is the tempting fix because ten sounds small next to 2,000 — but with a 96% hit rate the database sees only about 80 queries a second, and raising a limit nothing is queueing for creates no capacity."
+  },
+  {
+    "id": "watch-it-fall-over-q4",
+    "prompt": "An endpoint reports a mean latency of 120 ms. Inspecting the raw data shows 98% of requests at about 22 ms and 2% over 5 seconds. Why is the mean the wrong number to act on here?",
+    "options": [
+      { "id": "a", "text": "The mean is calculated incorrectly when there are outliers" },
+      {
+        "id": "b",
+        "text": "120 ms describes no request that actually happened: the distribution has a fast clump and a catastrophic clump, and averaging the two hides the failure that percentiles show plainly"
+      },
+      {
+        "id": "c",
+        "text": "Means are fine for latency as long as you also report the standard deviation"
+      },
+      { "id": "d", "text": "The mean is too low because timed-out requests are excluded from it" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The arithmetic is right and the summary is still useless: a mean collapses a two-humped distribution into a single value that sits in the empty space between the humps, which reads as a mild regression rather than the 2% of users getting nothing. A p99 of 5,200 ms keeps the shape. Option (d) points at a real trap — excluding timeouts does flatter your numbers, and is why error rate must be reported alongside latency — but here the timed-out requests are included, and the mean is misleading anyway."
+  },
+  {
+    "id": "watch-it-fall-over-q5",
+    "prompt": "At 1,800 requests a second the p99 has risen from 26 ms to 160 ms while the work each request does has not changed at all. Where did the extra 130 ms come from?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The requests are doing more work, because the cache hit rate drops under load"
+      },
+      {
+        "id": "b",
+        "text": "Queueing: the system is close enough to capacity that queues no longer empty between arrivals, so requests spend time waiting rather than being served"
+      },
+      { "id": "c", "text": "Network latency rises with the number of open connections" },
+      { "id": "d", "text": "The clocks drift under load, so the measurement is inflated" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Approaching capacity, arrivals start to overlap with work already in progress, and the backlog between them stops clearing. The extra time is waiting, not working, which is exactly why latency can climb steeply while CPU, query plans and payload sizes are all unchanged. Option (a) is a real effect in some systems and worth checking — but the metrics here show the hit rate steady at 96%, so nothing is doing more work; there is simply a line."
+  },
+  {
+    "id": "watch-it-fall-over-q6",
+    "prompt": "You measure capacity at about 2,000 requests a second per instance. Which conclusion is safe to draw?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The architecture supports 2,000 requests a second per instance, so the figure holds as the system evolves"
+      },
+      { "id": "b", "text": "Peak traffic can be served by peak divided by 2,000 instances" },
+      {
+        "id": "c",
+        "text": "This code, on this instance size, at this cache hit rate, does about 2,000 a second — so plan against peak traffic with room to lose an instance, and re-measure after changes that could move it"
+      },
+      { "id": "d", "text": "Average traffic divided by 2,000 gives the number of instances to run" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The number belongs to a specific build running on a specific instance size with a specific hit rate, not to the diagram, so it has to be re-measured whenever any of those change. Planning uses peak rather than average, with headroom for an instance failing. Option (b) is the tempting arithmetic and it leaves no margin at all: sizing exactly to measured capacity means running at the knee, where latency is already climbing, and losing one instance puts you over the cliff."
+  }
+]

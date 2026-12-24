@@ -17,7 +17,8 @@ import { join } from 'node:path';
 import { darkPalette } from '@course/diagram-kit';
 import { lessonFiles, loadAllLessons, loadGlossary, loadModules } from '@course/content';
 import { EXERCISES_DIR, QUIZZES_DIR, DIAGRAM_KIT_DIR } from './lib/paths';
-import { APPENDIX } from './lib/appendix';
+import { APPENDIX, lessonsWithoutScope } from './lib/appendix';
+import { SCOPE } from './lib/scope';
 import { readCatalog } from './lib/catalog';
 import { evaluateLesson } from './lib/lesson-status';
 import { registryIsCurrent } from './gen-compositions';
@@ -36,6 +37,25 @@ function main(): number {
   try {
     const modules = loadModules();
     moduleIds = new Set(modules.map((m) => m.id));
+
+    // modules.yaml is what the app renders; the Appendix is what the build
+    // plans. They are separate files and would otherwise drift silently.
+    const plannedModules = new Set(APPENDIX.map((m) => m.id));
+    for (const id of plannedModules) {
+      if (!moduleIds.has(id)) report.error(`Appendix module "${id}" is missing from modules.yaml`);
+    }
+    for (const id of moduleIds) {
+      if (!plannedModules.has(id))
+        report.error(`modules.yaml has "${id}", which the Appendix does not plan`);
+    }
+    for (const module of APPENDIX) {
+      const declared = modules.find((m) => m.id === module.id);
+      if (declared && declared.order !== module.order) {
+        report.error(
+          `module "${module.id}" is order ${declared.order} in modules.yaml but ${module.order} in the Appendix`,
+        );
+      }
+    }
     info(`${modules.length} modules`);
   } catch (error) {
     report.error((error as Error).message);
@@ -138,6 +158,24 @@ function main(): number {
       if (!expectedExercises.has(file)) report.warn(`exercises/${file} belongs to no lesson`);
     }
   }
+
+  // ---- scope contracts ---------------------------------------------------
+  // Every planned lesson needs one, and every contract needs a planned lesson:
+  // a typo in either direction would silently leave a lesson without scope,
+  // which is exactly the drift these contracts exist to prevent.
+  report.section('scope');
+  const plannedSlugs = new Set(APPENDIX.flatMap((m) => m.lessons.map((l) => l.slug)));
+  for (const slug of lessonsWithoutScope()) {
+    report.error(`lesson "${slug}" has no scope contract in scripts/lib/scope.ts`);
+  }
+  for (const slug of Object.keys(SCOPE)) {
+    if (!plannedSlugs.has(slug)) {
+      report.error(`scope.ts has "${slug}", which is not a lesson in the Appendix`);
+    }
+  }
+  info(
+    `${Object.keys(SCOPE).length} scope contracts, ${Object.values(SCOPE).flat().length} points`,
+  );
 
   // ---- generated registry ------------------------------------------------
   report.section('compositions');

@@ -1,0 +1,163 @@
+---
+slug: processes-and-threads
+title: Processes, Threads, and Why Concurrency Is Hard
+module: b0-how-software-runs
+order: 3
+layer: foundations
+tracks: [foundations]
+duration_minutes: 8
+prerequisites: [what-is-a-server]
+go_deeper: [watch-it-fall-over, backpressure]
+video: processes-and-threads
+widgets: []
+quiz: processes-and-threads.quiz.json
+glossary_terms: [thread, race condition, concurrency, parallelism, blocking call, connection pool]
+summary: "A service refusing connections at three per cent CPU is not short of computing power - it is short of somewhere to put the next request. This lesson builds up to that from the bottom: what a process owns, what threads share, why sharing is what makes concurrency hard, why a thread waiting on the network is a thread doing nothing, and why every worker count and pool size in your configuration is really a limit on how many things can be in flight at once."
+---
+
+Here is a puzzle that catches almost everyone once.
+
+Your service is refusing connections. Requests are timing out, the dashboard is
+red, users are complaining. You check the CPU.
+
+**Three per cent.**
+
+The machine is almost entirely idle and the service cannot serve anybody. Adding
+a bigger machine will not help. Adding more machines will help a little, for
+reasons that are mostly luck. To actually fix it — and to stop it happening
+again — you need to know what a process is, what a thread is, and what "waiting"
+costs.
+
+## A process owns memory. Threads share it.
+
+A <Term>process</Term> is one running copy of a program. The operating system
+gives it a private region of memory, and that privacy is enforced by hardware:
+one process cannot reach into another's memory, even by accident, even with a
+catastrophic bug. Two processes on the same machine are about as isolated as
+two machines. That is why a crash in one takes only itself down.
+
+A <Term>thread</Term> is a strand of execution *inside* a process. A process
+starts with one and can create more. Every thread in a process shares the
+process's memory — the same variables, the same objects, the same open files and
+connections. Each thread gets its own stack, so each has its own local variables
+and its own position in the code, but everything else is common ground.
+
+That sharing is the whole point. It is also the whole problem.
+
+## Two threads, one counter
+
+Take the most ordinary line of code imaginable:
+
+```
+count = count + 1
+```
+
+The machine does not have a single instruction for that. It has three: read
+`count` out of memory, add one, write the result back. Now run that line on two
+threads at the same moment, starting from `count = 41`:
+
+```
+thread A: read count      -> 41
+thread B: read count      -> 41
+thread A: add 1           -> 42
+thread B: add 1           -> 42
+thread A: write count     -> 42
+thread B: write count     -> 42
+```
+
+Two increments went in. One came out. Nothing crashed, no error was logged, and
+the number is simply wrong.
+
+This is a <Term>race condition</Term>: the result depends on the order in which
+threads happen to be scheduled, and that order changes from run to run. It is
+the defining difficulty of concurrent code, and the reason is worth saying out
+loud — *shared mutable state*. Two threads, one piece of memory, at least one of
+them writing. Remove any of those three and the problem disappears, which is why
+so much concurrency advice reduces to "share less."
+
+<Callout kind="warning" title="Why these bugs survive testing">
+A race is a *timing* bug. It needs two threads to interleave in one specific
+way, which might happen in one run out of ten thousand — on your laptop, with
+four cores and no load. In production, with different hardware, more cores and
+real traffic, "one in ten thousand" becomes several times a minute. A test that
+passes tells you almost nothing here.
+</Callout>
+
+## Concurrency is not parallelism
+
+These two words get used interchangeably and they mean different things.
+
+<Term>Concurrency</Term> is about structure: several tasks are in progress at
+once, and the system switches between them. <Term>Parallelism</Term> is about
+execution: several tasks are literally running in the same instant, on different
+cores.
+
+A single-core machine can be extremely concurrent — thousands of tasks in
+progress, the scheduler switching between them thousands of times a second — and
+never parallel, because there is only one place for work to actually happen.
+Conversely, four cores give you parallelism only if you have given the system
+four things to do.
+
+The distinction matters because it tells you what a fix will buy. More cores
+help when your problem is *computing*. They do nothing when your problem is
+*waiting* — which brings us back to the puzzle.
+
+## A thread waiting on the network is doing nothing
+
+Most of what a server does is not computing. It is asking someone else for
+something and waiting: a database query, an internal service call, a file read.
+
+A <Term>blocking call</Term> is one where the thread stops at that line and
+stays stopped until the answer comes back. For the whole of that wait, the
+thread is parked. It uses essentially no CPU — and it is still holding its
+memory, still counted against your worker limit, and still unavailable to any
+other request.
+
+Now the puzzle solves itself. A server with sixteen worker threads can have
+sixteen requests in flight. If a database query that normally takes five
+milliseconds starts taking two seconds, all sixteen workers spend almost all
+their time parked. The seventeenth request waits in the accept queue. The CPU,
+meanwhile, has nothing to do — hence three per cent. **The service ran out of
+workers, not out of computing power.**
+
+There are two ways out, and they are genuinely different.
+
+**Run more threads.** Simple, and it works up to a point. But threads are not
+free: each reserves memory for its own stack, and every switch between them
+costs the operating system a little time and throws away some of the processor's
+cached state. Thousands of mostly idle threads is a design that spends real
+resources on waiting.
+
+**Stop blocking.** Instead of parking a thread on the slow call, hand the
+operating system the request, register what to do when the answer arrives, and
+go serve somebody else. One thread can keep thousands of conversations in
+progress this way, because it is never sitting still. This is what an "async" or
+"event loop" runtime is doing, and it is why such runtimes shine on
+network-heavy work — and why a single blocking call dropped into one is so
+damaging, since it parks the one thread everybody is sharing.
+
+Neither approach makes the database faster. Both stop the waiting from consuming
+something scarce.
+
+## Where you will meet this again
+
+You will rarely configure a thread by hand. You will constantly configure the
+numbers that follow from all this:
+
+- **Worker or thread counts** — how many requests can be in flight in one
+  process.
+- **<Term>Connection pool</Term> size** — how many database connections the
+  process may hold open. A pool of twenty means at most twenty queries are
+  running; the twenty-first caller waits for a connection to come back.
+- **Max connections on the database** — the same limit, enforced from the other
+  end, shared by every service that connects to it.
+
+Every one of those is a ceiling on in-flight work, and behind every ceiling
+there is a queue, whether or not anyone drew it on the diagram. When demand
+exceeds the ceiling, the queue grows, and latency rises long before anything
+reports an error.
+
+So when you next see a service that is busy but not working, ask what it is
+waiting for and how many things it is allowed to wait on at once. The answer is
+almost always a number somebody typed into a configuration file, without
+realising they were sizing a queue.

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "what-a-database-does-q1",
+    "prompt": "A service stores records by reading a JSON file, appending an entry, and writing the whole file back. Under light concurrent traffic, records occasionally vanish with no error logged. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The filesystem silently drops writes when a file is opened twice"
+      },
+      {
+        "id": "b",
+        "text": "Two requests read the same version, each appends to its own copy, and the second write overwrites the first one's entry"
+      },
+      {
+        "id": "c",
+        "text": "JSON cannot represent more than a few thousand entries reliably"
+      },
+      {
+        "id": "d",
+        "text": "The disk is reordering the writes, so one arrives before the other"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "It is the counter race at file scale: read, modify, write, with a gap in the middle where another writer can read the same starting state. The second full-file write simply does not contain the first one's entry, and because both writes succeeded, nothing errors. Option (d) is close enough to sound right — ordering really is involved — but even if the disk applied both writes in perfect order, the later file's *contents* were computed from stale data, so the record would still be missing. Nothing about JSON or the filesystem is at fault."
+  },
+  {
+    "id": "what-a-database-does-q2",
+    "prompt": "Code writes a record to a file and the write call returns successfully. A moment later the machine loses power. Is the record there when it comes back?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yes — the write returned, so the bytes were written"
+      },
+      {
+        "id": "b",
+        "text": "Not necessarily — the operating system usually copies the bytes into memory and returns before they reach the device, unless something forces a flush"
+      },
+      {
+        "id": "c",
+        "text": "Yes, provided the file was closed before the power failed"
+      },
+      {
+        "id": "d",
+        "text": "No — file writes are never durable without a database"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A successful write means the operating system has taken responsibility for the bytes, not that the device holds them; flushing to hardware normally happens later. Option (a) is the intuition almost everyone starts with, and it is why \"we write it to a file\" so often fails only during real outages — the happy path is indistinguishable. Closing the file is not a guarantee either. Durability is reachable without a database, but only by paying for the flush explicitly, which is exactly what a database does on your behalf."
+  },
+  {
+    "id": "what-a-database-does-q3",
+    "prompt": "Why do databases append a small record to a log and flush *that*, rather than flushing the updated data pages directly?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because logs are compressed and therefore faster to write"
+      },
+      {
+        "id": "b",
+        "text": "Because one small sequential flush is far cheaper than flushing scattered data structures, and the log is enough to reconstruct the change after a crash"
+      },
+      {
+        "id": "c",
+        "text": "Because the log is kept in memory, so nothing has to be flushed at all"
+      },
+      {
+        "id": "d",
+        "text": "Because it lets the database skip flushing entirely when the machine has a battery"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The expensive part of durability is waiting on the device, so the trick is to make the thing you wait for as small and as sequential as possible. Once the intent is safely recorded, the real data structures can be updated at leisure, because a crash can be repaired from the log. Option (c) inverts the whole point: a log held only in memory would be exactly as lost as the data it was protecting. Compression is not what makes it fast; being one small append is."
+  },
+  {
+    "id": "what-a-database-does-q4",
+    "prompt": "A table is queried on one column and written to constantly. Someone proposes adding indexes on eight more columns \"just in case.\" What is the cost?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing but disk space, which is cheap"
+      },
+      {
+        "id": "b",
+        "text": "Reads on the indexed columns get slower, because the planner has more options to consider"
+      },
+      {
+        "id": "c",
+        "text": "Every insert, update and delete must also maintain all eight indexes, so the write path gets slower for reads that may never happen"
+      },
+      {
+        "id": "d",
+        "text": "The table can no longer be scanned, only looked up by index"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "An index is a second structure that has to stay correct, so each one adds work to every write. On a write-heavy table, eight speculative indexes are eight taxes paid on every row change in exchange for reads nobody has asked for. Option (a) is tempting because storage genuinely is cheap — but storage was never the main cost of an index. Scans remain available; adding an index only gives the database another way to find rows, never fewer ways."
+  },
+  {
+    "id": "what-a-database-does-q5",
+    "prompt": "Transferring money means debiting one account and crediting another. Which ordering of those two writes is safe against a crash between them?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Credit first, then debit — worst case the recipient gets it twice"
+      },
+      {
+        "id": "b",
+        "text": "Debit first, then credit — worst case the money is only delayed"
+      },
+      {
+        "id": "c",
+        "text": "Neither — any ordering leaves a moment where one change has landed and the other has not, which is why the two must be one transaction"
+      },
+      {
+        "id": "d",
+        "text": "Either, as long as both writes go to the same table"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "There is no ordering that removes the gap; there is only a choice of which wrong state a crash leaves behind. That is precisely the problem a transaction solves: the database applies all of the changes or none of them, so no crash can be observed in between. Option (b) is the one people reach for, and it is not harmless — the money has left one account and arrived nowhere, and \"delayed\" assumes a recovery process that has to be written, tested and trusted. Being in one table changes nothing."
+  },
+  {
+    "id": "what-a-database-does-q6",
+    "prompt": "A new service will be used by one internal team, holds a few hundred rows, and is written to by a single process. Is a plain file a defensible choice?",
+    "options": [
+      {
+        "id": "a",
+        "text": "No — production systems must always use a database"
+      },
+      {
+        "id": "b",
+        "text": "Yes, and it is worth naming the bets: one writer at a time, no crash mid-save, no need for fast lookups, and no multi-step changes"
+      },
+      {
+        "id": "c",
+        "text": "Yes, because files are durable as long as the data is small"
+      },
+      {
+        "id": "d",
+        "text": "No, because a few hundred rows will still be slow to scan"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The honest framing is that a file is a set of bets, and at this size every one of them is reasonable; the value of knowing what a database does is being able to say which bet would have to lose before you move. Option (c) gets the reasoning wrong even though it reaches a similar conclusion — data size has nothing to do with whether a write reached the device, and a small file is just as easy to truncate by a crash. Scanning a few hundred rows is genuinely fast, so that is not the constraint either."
+  }
+]

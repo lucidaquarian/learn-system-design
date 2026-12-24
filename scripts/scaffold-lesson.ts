@@ -17,6 +17,7 @@ import matter from 'gray-matter';
 import { lessonFrontmatterSchema, type LessonFrontmatter } from '@course/content-schema';
 import { EXERCISES_DIR, LESSONS_DIR, QUIZZES_DIR, COMPOSITIONS_DIR, repoPath } from './lib/paths';
 import { Report, info, step } from './lib/report';
+import { APPENDIX, coversFor, layerFor, type AppendixLesson } from './lib/appendix';
 
 interface Flags {
   [key: string]: string | undefined;
@@ -51,27 +52,47 @@ const list = (value: string | undefined): string[] =>
         .filter(Boolean)
     : [];
 
+const plannedTracks = (moduleId: string): string =>
+  (APPENDIX.find((m) => m.id === moduleId)?.tracks ?? ['core', 'staff']).join(',');
+
 const titleCase = (slug: string): string =>
   slug
     .split('-')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 
+/** The Appendix entry for a slug, plus the module that owns it. */
+function fromAppendix(
+  slug: string,
+): { lesson: AppendixLesson; moduleId: string; layer: string; order: number } | null {
+  for (const module of APPENDIX) {
+    const index = module.lessons.findIndex((l) => l.slug === slug);
+    if (index === -1) continue;
+    const lesson = module.lessons[index] as AppendixLesson;
+    return { lesson, moduleId: module.id, layer: layerFor(module, lesson), order: index + 1 };
+  }
+  return null;
+}
+
 function frontmatterFromFlags(slug: string, flags: Flags): LessonFrontmatter {
-  const tracks = list(flags.tracks ?? 'core,staff');
-  const layer = flags.layer ?? 'core';
+  // Flags win; the Appendix fills in everything they do not say. A planned
+  // lesson therefore scaffolds correctly from `pnpm scaffold <slug>` alone.
+  const planned = fromAppendix(slug);
+  const moduleId = flags.module ?? planned?.moduleId;
+  const tracks = list(flags.tracks ?? (planned ? plannedTracks(planned.moduleId) : 'core,staff'));
+  const layer = flags.layer ?? planned?.layer ?? 'core';
   const draft = {
     slug,
-    title: flags.title ?? titleCase(slug),
-    module: flags.module,
-    order: Number(flags.order ?? 1),
+    title: flags.title ?? planned?.lesson.title ?? titleCase(slug),
+    module: moduleId,
+    order: Number(flags.order ?? planned?.order ?? 1),
     layer,
     tracks,
     duration_minutes: Number(flags.duration ?? (layer === 'depth' ? 12 : 9)),
     prerequisites: list(flags.prerequisites),
     go_deeper: list(flags['go-deeper']),
     video: slug,
-    widgets: list(flags.widgets),
+    widgets: flags.widgets ? list(flags.widgets) : (planned?.lesson.widgets ?? []),
     quiz: `${slug}.quiz.json`,
     ...(tracks.includes('staff') ? { exercise: `${slug}.exercise.md` } : {}),
     glossary_terms: list(flags['glossary-terms']),
@@ -89,9 +110,16 @@ const pascal = (slug: string): string => {
   return c.charAt(0).toUpperCase() + c.slice(1);
 };
 
-function mdxTemplate(fm: LessonFrontmatter): string {
+function mdxTemplate(fm: LessonFrontmatter, covers: readonly string[] = []): string {
   const imports = fm.widgets.length
     ? `\nimport { ${fm.widgets.join(', ')} } from '@course/diagram-kit';\n`
+    : '';
+  // The Appendix's scope contract, carried into the file so a worker inherits
+  // it rather than inventing one. Delete the block once every point is covered.
+  const scope = covers.length
+    ? `\n{/* SCOPE - from the Appendix. This lesson must cover:\n${covers
+        .map((point) => `  - [ ] ${point}`)
+        .join('\n')}\nDelete this block once all of them are covered. */}\n`
     : '';
   const embeds = fm.widgets.map((w: string) => `\n<${w} />\n`).join('');
   const opener =
@@ -110,7 +138,7 @@ ${Object.entries(fm)
   })
   .join('\n')}
 ---
-${imports}
+${imports}${scope}
 ${opener}
 
 ## TODO: first section
@@ -241,8 +269,10 @@ function main(): number {
     fm = result.data;
     info(`reusing frontmatter from ${repoPath(mdxPath)}`);
   } else {
-    if (!flags.module) {
-      report.error('--module is required when the lesson does not exist yet');
+    if (!flags.module && !fromAppendix(slug)) {
+      report.error(
+        `"${slug}" is not in the Appendix, so --module is required (and consider adding it to scripts/lib/appendix.ts)`,
+      );
       return report.finish('scaffold');
     }
     try {
@@ -264,7 +294,7 @@ function main(): number {
   };
 
   mkdirSync(LESSONS_DIR, { recursive: true });
-  write(mdxPath, mdxTemplate(fm));
+  write(mdxPath, mdxTemplate(fm, coversFor(slug)));
   write(join(QUIZZES_DIR, fm.quiz), quizTemplate(slug));
   if (fm.exercise) write(join(EXERCISES_DIR, fm.exercise), exerciseTemplate(fm));
   write(join(COMPOSITIONS_DIR, fm.video, 'narration.ts'), narrationTemplate(fm));

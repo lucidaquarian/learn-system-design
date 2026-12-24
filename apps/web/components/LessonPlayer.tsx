@@ -48,13 +48,19 @@ export function LessonPlayer({ slug, title, initialSeconds }: LessonPlayerProps)
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--dk-border)] bg-black">
+    /*
+      The one raised object on a lesson page: a plate holding the video. On the
+      light ground it is framed rather than lifted, because nothing is lighter
+      than the page; on the dark ground the same plate lifts.
+    */
+    <div className="rounded-plate border border-app-border bg-app-plate p-2.5">
       {missing ? (
-        <div className="flex aspect-video flex-col items-center justify-center gap-2 bg-[var(--dk-surface)] p-6 text-center">
-          <p className="text-sm font-semibold text-[var(--dk-text)]">Video not rendered yet</p>
-          <p className="text-xs text-[var(--dk-text-muted)]">
-            Run <code className="rounded bg-[var(--dk-surface-alt)] px-1">pnpm render {slug}</code>{' '}
-            to produce <code className="rounded bg-[var(--dk-surface-alt)] px-1">{slug}.mp4</code>.
+        <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-control bg-app-well p-6 text-center">
+          <p className="t-label font-semibold">This lesson has no rendered video yet</p>
+          <p className="t-label text-app-ink-muted">
+            Run{' '}
+            <code className="t-tick rounded-control bg-app-surface px-1">pnpm render {slug}</code>{' '}
+            to produce it.
           </p>
         </div>
       ) : null}
@@ -68,7 +74,8 @@ export function LessonPlayer({ slug, title, initialSeconds }: LessonPlayerProps)
         title={title}
         onTimeUpdate={onTimeUpdate}
         onError={() => setMissing(true)}
-        className={`aspect-video w-full ${missing ? 'hidden' : 'block'}`}
+        className={`aspect-video w-full rounded-control bg-black ${missing ? 'hidden' : 'block'}`}
+        poster={`/videos/${slug}.jpg`}
         src={`/videos/${slug}.mp4`}
       >
         <track kind="captions" label="Captions are burned into the video" />
