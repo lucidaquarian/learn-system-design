@@ -311,3 +311,41 @@ merging is what serialises them. Later waves use
 `git worktree add ../course-<module-id> -b feature/<module-id>` as the brief
 says. The lesson is narrower than "follow the brief" — it is that the isolation
 was doing work I had attributed to the file layout.
+
+---
+
+### D-023 — Browser paths are discovered, not pinned
+
+D-006 and D-014 pinned `/opt/pw-browsers/chromium_headless_shell-1194/...` and
+`/opt/pw-browsers/chromium`. When this session's container was rebuilt, the image
+shipped build **1243** and renamed both the directory and the binary
+(`chrome-linux/headless_shell` → `chrome-headless-shell-linux64/chrome-headless-shell`).
+Every render in a fresh container would have failed.
+
+`scripts/lib/chromium.ts` now finds the newest `chromium_headless_shell-*` and
+tries each known layout, falling back to letting Remotion resolve its own
+browser; `playwright.config.ts` honours `PLAYWRIGHT_BROWSERS_PATH` instead of
+assuming `/opt/pw-browsers`. `REMOTION_CHROMIUM` and `PLAYWRIGHT_CHROMIUM_PATH`
+still override.
+
+The general lesson, which applies beyond browsers: a path containing a version
+number is a time bomb in an environment someone else rebuilds.
+
+---
+
+### D-024 — A fresh container cannot pass the gate without a full re-render
+
+Rendered MP4s are build artifacts (D-007), so only the reference lesson's video
+is in git. A rebuilt container therefore has 13 lessons whose video is missing,
+and `validate --require-video` fails until every one is re-rendered — about
+thirty minutes before any commit, however small, can be pushed.
+
+This is the cost of D-007 and it is still the right trade: 141 committed videos
+would be hundreds of megabytes. But it means the gate is not portable, and the
+freshness check added for speed cannot help, because the files genuinely are not
+there.
+
+If this becomes painful, the fix is to publish rendered videos to object storage
+keyed by a hash of the composition and its inputs, and have the gate fetch
+rather than re-render. Not built; recorded so the next person does not rediscover
+the thirty minutes by surprise.

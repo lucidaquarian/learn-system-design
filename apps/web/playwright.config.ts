@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.SMOKE_PORT ?? 3210);
@@ -9,7 +10,9 @@ const PORT = Number(process.env.SMOKE_PORT ?? 3210);
  * instance. Point at it when it is there; otherwise let Playwright resolve its
  * own, which is what happens on a normal development machine.
  */
-const PROVIDED_CHROMIUM = process.env.PLAYWRIGHT_CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
+const PROVIDED_CHROMIUM =
+  process.env.PLAYWRIGHT_CHROMIUM_PATH ??
+  join(process.env.PLAYWRIGHT_BROWSERS_PATH ?? '/opt/pw-browsers', 'chromium');
 const executablePath = existsSync(PROVIDED_CHROMIUM) ? PROVIDED_CHROMIUM : undefined;
 
 export default defineConfig({
