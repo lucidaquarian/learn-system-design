@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import type { MDXComponents } from 'mdx/types';
 import * as widgets from '@course/diagram-kit/widgets';
 import { normalizeTerm } from '@course/content-schema';
+import { headingId } from '@/lib/outline';
 import { GlossaryTerm } from './GlossaryTerm';
 
 export type CalloutKind = 'note' | 'warning' | 'insight' | 'tradeoff';
 
 const CALLOUT_STYLE: Record<CalloutKind, { border: string; label: string }> = {
-  note: { border: 'var(--dk-accent)', label: 'Note' },
+  note: { border: 'var(--app-ink)', label: 'Note' },
   warning: { border: 'var(--dk-danger)', label: 'Watch out' },
   insight: { border: 'var(--dk-ok)', label: 'Key idea' },
   tradeoff: { border: 'var(--dk-warn)', label: 'Trade-off' },
@@ -25,19 +26,9 @@ export function Callout({
 }) {
   const style = CALLOUT_STYLE[kind];
   return (
-    <aside
-      className="my-6 rounded-xl border border-l-4 border-[var(--dk-border)] bg-[var(--dk-surface)] p-4"
-      style={{ borderLeftColor: style.border }}
-    >
-      <p
-        className="mb-1 text-xs font-bold uppercase tracking-wider"
-        style={{ color: style.border }}
-      >
-        {title ?? style.label}
-      </p>
-      <div className="text-[0.98rem] leading-relaxed text-[var(--dk-text-muted)] [&>*+*]:mt-3">
-        {children}
-      </div>
+    <aside className="my-6 border-l-2 py-1 pl-4" style={{ borderLeftColor: style.border }}>
+      <p className="t-label mb-1 font-semibold">{title ?? style.label}</p>
+      <div className="t-body text-app-ink-muted [&>*+*]:mt-3">{children}</div>
     </aside>
   );
 }
@@ -45,16 +36,11 @@ export function Callout({
 /** A definition list of numbers worth remembering. */
 export function Figures({ items }: { items: { label: string; value: string }[] }) {
   return (
-    <dl className="my-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <dl className="my-7 grid gap-x-6 gap-y-4 border-y border-app-border py-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
-        <div
-          key={item.label}
-          className="rounded-xl border border-[var(--dk-border)] bg-[var(--dk-surface)] p-4"
-        >
-          <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--dk-text-muted)]">
-            {item.label}
-          </dt>
-          <dd className="mt-1 text-lg font-bold tabular-nums">{item.value}</dd>
+        <div key={item.label}>
+          <dd className="t-readout tabular-nums">{item.value}</dd>
+          <dt className="t-label mt-1 text-app-ink-muted">{item.label}</dt>
         </div>
       ))}
     </dl>
@@ -75,8 +61,16 @@ export function mdxComponents(glossary: { term: string; definition: string }[]):
     </GlossaryTerm>
   );
 
+  const headingText = (node: ReactNode): string =>
+    typeof node === 'string' ? node : Array.isArray(node) ? node.map(headingText).join('') : '';
+
   return {
     ...(widgets as unknown as MDXComponents),
+    h2: ({ children }: { children?: ReactNode }) => (
+      <h2 id={headingId(headingText(children))} className="scroll-mt-20">
+        {children}
+      </h2>
+    ),
     Callout,
     Figures,
     Term,

@@ -6,7 +6,11 @@ const BASE_URL = `http://127.0.0.1:${process.env.SMOKE_PORT ?? 3210}`;
 
 test('the module index lists published lessons', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('System Design');
+  // The index leads with the course's promise, not its name — the name is in
+  // the sidebar and the document title.
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Every system you will be asked to design',
+  );
   if (lessons.length > 0) {
     await expect(page.locator('a[href^="/learn/"]').first()).toBeVisible();
   }

@@ -21,7 +21,7 @@ export function ThemeToggle({ mode }: { mode: ThemeMode }) {
           void setThemeAction(next);
         });
       }}
-      className="rounded-lg border border-[var(--dk-border)] bg-[var(--dk-surface-alt)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dk-text)] hover:border-[var(--dk-accent)] disabled:opacity-60"
+      className="rounded-control border border-app-border bg-app-well px-2.5 py-1.5 t-label font-semibold text-app-ink hover:border-app-ink disabled:opacity-60"
     >
       {mode === 'dark' ? 'Light' : 'Dark'}
     </button>

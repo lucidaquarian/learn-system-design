@@ -15,8 +15,8 @@ export default async function SignInPage() {
 
   return (
     <div className="mx-auto max-w-md px-6 py-16">
-      <h1 className="text-2xl font-bold">Sign in</h1>
-      <p className="mt-2 text-sm text-[var(--dk-text-muted)]">
+      <h1 className="t-title font-semibold">Sign in</h1>
+      <p className="mt-2 t-body text-app-ink-muted">
         Development sign-in: any email address works, and no password is required. Progress is saved{' '}
         {isDatabaseConfigured() ? 'to the local database' : 'only once DATABASE_URL is set'}.
       </p>
@@ -30,7 +30,7 @@ export default async function SignInPage() {
         }}
         className="mt-6 space-y-3"
       >
-        <label htmlFor="email" className="block text-sm font-semibold">
+        <label htmlFor="email" className="block t-body font-semibold">
           Email
         </label>
         <input
@@ -39,11 +39,11 @@ export default async function SignInPage() {
           type="email"
           required
           placeholder="you@example.com"
-          className="w-full rounded-lg border border-[var(--dk-border)] bg-[var(--dk-surface)] px-3 py-2 outline-none focus:border-[var(--dk-accent)]"
+          className="w-full rounded-control border border-app-border bg-app-well px-3 py-2 outline-none focus:border-app-ink"
         />
         <button
           type="submit"
-          className="w-full rounded-lg bg-[var(--dk-accent)] px-4 py-2 text-sm font-semibold text-[var(--dk-bg)]"
+          className="w-full rounded-control bg-app-accent px-4 py-2 t-body font-semibold text-app-on-accent"
         >
           Continue
         </button>

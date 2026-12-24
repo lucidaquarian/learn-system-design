@@ -7,9 +7,10 @@ import { getLesson, getLessonSlugs } from '@course/content';
 import { LessonPlayer } from '@/components/LessonPlayer';
 import { Quiz } from '@/components/Quiz';
 import { ExercisePanel } from '@/components/ExercisePanel';
-import { GlossaryStrip, GoDeeperPanel, PrerequisitePanel } from '@/components/LessonPanels';
+import { GlossaryStrip, GoDeeperPanel, LessonRail } from '@/components/LessonPanels';
 import { mdxComponents } from '@/components/mdx';
 import { getLessonProgress, getTrack } from '@/lib/learner';
+import { outlineOf } from '@/lib/outline';
 import { showExercise, showGoDeeper, showPrerequisites } from '@/lib/panels';
 
 export function generateStaticParams() {
@@ -42,57 +43,68 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   });
 
   return (
-    <article className="mx-auto max-w-3xl px-6 py-10">
-      <p className="text-xs font-bold uppercase tracking-widest text-[var(--dk-accent)]">
-        {fm.layer} · {fm.duration_minutes} min
-      </p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{fm.title}</h1>
-      <p className="mt-3 text-lg leading-relaxed text-[var(--dk-text-muted)]">{fm.summary}</p>
+    <div className="mx-auto flex max-w-[1040px] justify-center gap-12 px-6 py-10">
+      <LessonRail
+        outline={outlineOf(lesson.body)}
+        prerequisites={showPrerequisites(track, fm.layer) ? lesson.prerequisites : []}
+        durationMinutes={fm.duration_minutes}
+        questionCount={lesson.quiz.length}
+      />
 
-      <div className="mt-8">
-        <LessonPlayer slug={slug} title={fm.title} initialSeconds={progress.secondsWatched} />
-      </div>
+      {/*
+        One column of reading at a 70-character measure, and a figure that
+        breaks out wider than it. The video is what the lesson is for, so it
+        gets the room; the prose does not widen to match.
+      */}
+      <article className="w-full min-w-0 max-w-[760px]">
+        <h1 className="t-readout">{fm.title}</h1>
+        <p className="t-body measure mt-3.5">{fm.summary}</p>
 
-      {showPrerequisites(track, fm.layer) ? (
-        <PrerequisitePanel lessons={lesson.prerequisites} />
-      ) : null}
+        <figure className="mt-7">
+          <LessonPlayer slug={slug} title={fm.title} initialSeconds={progress.secondsWatched} />
+          <figcaption className="t-label measure mt-3 text-app-ink-muted">
+            Captions are burned into the video, so the lesson reads with the sound off.
+          </figcaption>
+        </figure>
 
-      <div className="lesson-prose mt-10">{content}</div>
+        <div className="lesson-prose mt-9">{content}</div>
 
-      <GlossaryStrip entries={lesson.glossary.filter((entry) => entry.definition)} />
+        <GlossaryStrip entries={lesson.glossary.filter((entry) => entry.definition)} />
 
-      {showGoDeeper(track, fm.layer) ? <GoDeeperPanel lessons={lesson.goDeeper} /> : null}
+        {showGoDeeper(track, fm.layer) ? <GoDeeperPanel lessons={lesson.goDeeper} /> : null}
 
-      <Quiz slug={slug} questions={lesson.quiz} />
+        <Quiz slug={slug} questions={lesson.quiz} />
 
-      {lesson.exercise && showExercise(track) ? (
-        <ExercisePanel slug={slug} exercise={lesson.exercise} />
-      ) : null}
+        {lesson.exercise && showExercise(track) ? (
+          <ExercisePanel slug={slug} exercise={lesson.exercise} />
+        ) : null}
 
-      <nav className="mt-14 flex items-stretch justify-between gap-4 border-t border-[var(--dk-border)] pt-6 text-sm">
-        {lesson.neighbours.previous ? (
-          <Link
-            href={`/learn/${lesson.neighbours.previous.slug}`}
-            className="flex-1 rounded-lg border border-[var(--dk-border)] p-3 hover:border-[var(--dk-accent)]"
-          >
-            <span className="block text-xs text-[var(--dk-text-muted)]">Previous</span>
-            <span className="font-semibold">{lesson.neighbours.previous.title}</span>
-          </Link>
-        ) : (
-          <span className="flex-1" />
-        )}
-        {lesson.neighbours.next ? (
-          <Link
-            href={`/learn/${lesson.neighbours.next.slug}`}
-            className="flex-1 rounded-lg border border-[var(--dk-border)] p-3 text-right hover:border-[var(--dk-accent)]"
-          >
-            <span className="block text-xs text-[var(--dk-text-muted)]">Next</span>
-            <span className="font-semibold">{lesson.neighbours.next.title}</span>
-          </Link>
-        ) : (
-          <span className="flex-1" />
-        )}
-      </nav>
-    </article>
+        <nav className="mt-14 flex items-stretch justify-between gap-6 border-t border-app-border pt-5">
+          {lesson.neighbours.previous ? (
+            <Link href={`/learn/${lesson.neighbours.previous.slug}`} className="group flex-1">
+              <span className="t-label block text-app-ink-muted">Previous</span>
+              <span className="t-body block font-medium group-hover:underline">
+                {lesson.neighbours.previous.title}
+              </span>
+            </Link>
+          ) : (
+            <span className="flex-1" />
+          )}
+          {lesson.neighbours.next ? (
+            <Link
+              href={`/learn/${lesson.neighbours.next.slug}`}
+              className="group flex-1 text-right"
+            >
+              <span className="t-label block text-app-ink-muted">Next</span>
+              <span className="t-body block font-medium group-hover:underline">
+                {lesson.neighbours.next.title}
+              </span>
+            </Link>
+          ) : (
+            <span className="flex-1" />
+          )}
+        </nav>
+      </article>
+    </div>
   );
 }

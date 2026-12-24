@@ -4,6 +4,25 @@ import { useState, useTransition } from 'react';
 import type { Quiz as QuizData } from '@course/content-schema';
 import { submitQuizAction, type QuizResult } from '@/lib/actions';
 
+const WORDS = [
+  'No',
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+];
+
+/** Small counts read better spelled out in a heading; larger ones do not. */
+const count = (n: number) => WORDS[n] ?? String(n);
+
 /**
  * The answer key stays on the server: options are rendered without their
  * correctness, grading happens in a server action, and explanations only
@@ -18,41 +37,39 @@ export function Quiz({ slug, questions }: { slug: string; questions: QuizData })
   const complete = answered === questions.length;
 
   return (
-    <section id="quiz" className="mt-14 scroll-mt-20">
-      <h2 className="text-2xl font-bold">Check your understanding</h2>
-      <p className="mt-1 text-sm text-[var(--dk-text-muted)]">
-        {questions.length} questions. {answered} answered.
+    <section id="quiz" className="mt-14 scroll-mt-6 border-t border-app-ink pt-6">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="t-title">
+          {count(questions.length)} question{questions.length === 1 ? '' : 's'}
+        </h2>
+        {/* A number that changes in place — the one job the mono step has. */}
+        <p className="t-tick text-app-ink-muted">
+          {answered} of {questions.length} answered
+        </p>
+      </div>
+      <p className="t-body measure mt-2 text-app-ink-muted">
+        Answer them all, then check. Each explanation also says why the near-miss is wrong.
       </p>
 
-      <ol className="mt-6 space-y-6">
+      <ol className="mt-6">
         {questions.map((question, index) => {
           const chosen = answers[question.id];
           const verdict = result?.correctness[question.id];
           return (
-            <li
-              key={question.id}
-              className="rounded-xl border border-[var(--dk-border)] bg-[var(--dk-surface)] p-5"
-            >
-              <p className="font-semibold">
-                <span className="mr-2 text-[var(--dk-text-muted)]">{index + 1}.</span>
+            <li key={question.id} className="border-t border-app-border py-5">
+              <p className="t-body font-medium">
+                <span className="text-app-ink-muted">{index + 1}. </span>
                 {question.prompt}
               </p>
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 ml-5 space-y-2">
                 {question.options.map((option) => {
                   const selected = chosen === option.id;
                   const isCorrectChoice = result && option.id === question.correct_option_id;
+                  const wrongPick = selected && result && verdict === false;
                   return (
                     <label
                       key={option.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors ${
-                        isCorrectChoice
-                          ? 'border-[var(--dk-ok)] bg-[var(--dk-surface-alt)]'
-                          : selected && result && verdict === false
-                            ? 'border-[var(--dk-danger)] bg-[var(--dk-surface-alt)]'
-                            : selected
-                              ? 'border-[var(--dk-accent)] bg-[var(--dk-surface-alt)]'
-                              : 'border-[var(--dk-border)] hover:border-[var(--dk-accent)]'
-                      }`}
+                      className="t-body flex cursor-pointer items-start gap-2.5"
                     >
                       <input
                         type="radio"
@@ -63,22 +80,30 @@ export function Quiz({ slug, questions }: { slug: string; questions: QuizData })
                         onChange={() =>
                           setAnswers((prev) => ({ ...prev, [question.id]: option.id }))
                         }
-                        className="mt-0.5 accent-[var(--dk-accent)]"
+                        className="mt-1 shrink-0 accent-[var(--app-accent)]"
                       />
-                      <span>{option.text}</span>
+                      {/* Right and wrong are marked by a rule under the words,
+                          never by colour alone. */}
+                      <span
+                        className={
+                          isCorrectChoice
+                            ? 'border-b-2 border-[var(--dk-ok)] font-medium'
+                            : wrongPick
+                              ? 'border-b-2 border-[var(--dk-danger)]'
+                              : selected
+                                ? 'border-b-2 border-app-ink-muted'
+                                : ''
+                        }
+                      >
+                        {option.text}
+                      </span>
                     </label>
                   );
                 })}
               </div>
               {result ? (
-                <p
-                  className={`mt-3 rounded-lg border-l-2 py-1 pl-3 text-sm leading-relaxed ${
-                    verdict
-                      ? 'border-[var(--dk-ok)] text-[var(--dk-text-muted)]'
-                      : 'border-[var(--dk-danger)] text-[var(--dk-text-muted)]'
-                  }`}
-                >
-                  <strong className="text-[var(--dk-text)]">
+                <p className="t-body mt-3 ml-5 text-app-ink-muted">
+                  <strong className="font-semibold text-app-ink">
                     {verdict ? 'Correct. ' : 'Not quite. '}
                   </strong>
                   {question.explanation}
@@ -89,10 +114,10 @@ export function Quiz({ slug, questions }: { slug: string; questions: QuizData })
         })}
       </ol>
 
-      <div className="mt-6 flex items-center gap-4">
+      <div className="flex items-center gap-5 border-t border-app-border pt-5">
         {result ? (
           <>
-            <p className="text-lg font-semibold">
+            <p className="t-readout tabular-nums">
               {result.score} / {result.total}
             </p>
             <button
@@ -101,7 +126,7 @@ export function Quiz({ slug, questions }: { slug: string; questions: QuizData })
                 setResult(null);
                 setAnswers({});
               }}
-              className="rounded-lg border border-[var(--dk-border)] px-4 py-2 text-sm font-semibold hover:border-[var(--dk-accent)]"
+              className="t-label rounded-control border border-app-border-strong px-4 py-2.5 font-medium hover:border-app-ink"
             >
               Try again
             </button>
@@ -115,9 +140,9 @@ export function Quiz({ slug, questions }: { slug: string; questions: QuizData })
                 setResult(await submitQuizAction(slug, answers));
               })
             }
-            className="rounded-lg bg-[var(--dk-accent)] px-4 py-2 text-sm font-semibold text-[var(--dk-bg)] disabled:opacity-40"
+            className="t-label rounded-control bg-app-accent px-4 py-2.5 font-medium text-app-on-accent disabled:opacity-40"
           >
-            {pending ? 'Checking…' : 'Check answers'}
+            {pending ? 'Checking…' : 'Check my answers'}
           </button>
         )}
       </div>

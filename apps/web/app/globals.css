@@ -1,102 +1,254 @@
 @import 'tailwindcss';
 @import '@course/diagram-kit/theme.css';
 
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+
 /*
- * The app's surface colours are the diagram palette, so a diagram never looks
- * pasted onto the page. Tailwind utilities read these through @theme inline.
+ * Two palettes, and the rule that keeps them apart.
+ *
+ * `--dk-*` is the course's diagram vocabulary: seven colours that each mean one
+ * kind of component, identical in every video, widget and still. It is defined
+ * in diagram-kit and must not be edited here — changing it re-renders 155 videos.
+ *
+ * `--app-*` is the chrome: ink, three surfaces and two hairlines. It carries no
+ * meaning and holds no hue, so the only saturated colour on a screen is inside a
+ * diagram, where it already says something. Those two facts are why the app
+ * stopped drawing its chrome from `--dk-bg` and `--dk-surface`.
  */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/*
+ * Declared here rather than inside `@theme inline`, which inlines values into
+ * utilities and emits no custom property. diagram-kit's widget chrome reads
+ * these directly, so they have to exist at runtime.
+ */
+:root {
+  /* Three tiers, and raised-ness is rationed to one object per screen.
+     On the light ground there is nothing lighter than the page to lift a plate
+     to, so depth runs downward: bare page, framed plate, well sunk below both.
+     On the dark ground it runs the usual way and the plate lifts. */
+  --app-surface: light-dark(#ffffff, #13181a);
+  --app-plate: light-dark(#ffffff, #1c2426);
+  --app-well: light-dark(#f4f5f6, #121a26);
+  --app-border: light-dark(#e4e6e8, #2a3336);
+  --app-border-strong: light-dark(#c6cacd, #3b464a);
+
+  --app-ink: light-dark(#121614, #e9ede9);
+  --app-ink-muted: light-dark(#4f575a, #99a3a7);
+  /* The accent is ink, not a hue, so no chrome colour competes with a diagram. */
+  --app-accent: light-dark(#101a1d, #e9ede9);
+  --app-on-accent: light-dark(#ffffff, #13181a);
+}
+
 @theme inline {
-  --color-bg: var(--dk-bg);
-  --color-surface: var(--dk-surface);
-  --color-surface-alt: var(--dk-surface-alt);
-  --color-border-subtle: var(--dk-border);
-  --color-fg: var(--dk-text);
-  --color-fg-muted: var(--dk-text-muted);
-  --color-accent: var(--dk-accent);
-  --color-ok: var(--dk-ok);
-  --color-warn: var(--dk-warn);
-  --color-danger: var(--dk-danger);
-  --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'DejaVu Sans', Helvetica, Arial, sans-serif;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-app-surface: var(--app-surface);
+  --color-app-plate: var(--app-plate);
+  --color-app-well: var(--app-well);
+  --color-app-border: var(--app-border);
+  --color-app-border-strong: var(--app-border-strong);
+  --color-app-ink: var(--app-ink);
+  --color-app-ink-muted: var(--app-ink-muted);
+  --color-app-accent: var(--app-accent);
+  --color-app-on-accent: var(--app-on-accent);
+
+  --radius-plate: 4px;
+  --radius-control: 3px;
 }
 
 html,
 body {
-  background: var(--dk-bg);
-  color: var(--dk-text);
+  background: var(--app-surface);
+  color: var(--app-ink);
 }
 
-/* Lesson prose. Deliberately hand-rolled rather than @tailwindcss/typography:
-   the scripts are long-form and need tighter control than the plugin's scale. */
-.lesson-prose {
-  font-size: 1.0625rem;
-  line-height: 1.75;
+/*
+ * The type scale and the measure live in `components` so a utility class can
+ * still override one step — `t-label font-semibold` has to mean weight 600.
+ * Unlayered, these would outrank every Tailwind utility and silently win.
+ */
+@layer components {
+  /*
+   * Six type steps. There are no others anywhere in the app, which is checkable:
+   * a `text-[…]` or a bare font-size outside this block is a violation.
+   * Letter-spacing is never positive, and `text-transform: uppercase` appears
+   * nowhere — a section name is set apart by weight and full ink, not by tracking.
+   */
+  .t-display {
+    font-size: 44px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  @media (max-width: 767px) {
+    .t-display {
+      font-size: 36px;
+    }
+  }
+  .t-readout {
+    font-size: 30px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+  .t-title {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .t-body {
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.55;
+  }
+  .t-label {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+  /* Ticks and live counters only. Tabular, so a changing number does not
+     jitter its neighbours. Not footers, not small labels reaching for texture. */
+  .t-tick {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * A measure, not a container width: about 70 characters of this face at the
+   * body step. In rem, not em — on the 44px display step `35em` would be 1540px
+   * and cap nothing at all, which is the kind of rule that looks applied and
+   * is not.
+   */
+  .measure {
+    max-width: 33rem;
+  }
+  /* The display step sets its own, since 70 characters of 44px type is a
+     different number of pixels. */
+  .measure-display {
+    max-width: 52rem;
+  }
+
+  /*
+   * Lesson prose. Hand-rolled rather than @tailwindcss/typography because the
+   * scripts are long-form and the scale above is the whole point.
+   */
+  .lesson-prose {
+    font-size: 15px;
+    line-height: 1.55;
+    max-width: 35em;
+  }
+  .lesson-prose > * + * {
+    margin-top: 1em;
+  }
+  .lesson-prose h2 {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+    margin-top: 2.4em;
+  }
+  .lesson-prose h2 + * {
+    margin-top: 0.8em;
+  }
+  .lesson-prose h3 {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+    margin-top: 1.9em;
+    color: var(--app-ink-muted);
+  }
+  .lesson-prose ul,
+  .lesson-prose ol {
+    padding-left: 1.4em;
+  }
+  .lesson-prose ul {
+    list-style: disc;
+  }
+  .lesson-prose ol {
+    list-style: decimal;
+  }
+  .lesson-prose li + li {
+    margin-top: 0.35em;
+  }
+  .lesson-prose code {
+    font-family: var(--font-mono);
+    /* `++` and `===` stay two glyphs and three. */
+    font-variant-ligatures: none;
+    font-size: 13px;
+    background: var(--app-well);
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-control);
+    padding: 0.1em 0.35em;
+  }
+  .lesson-prose pre {
+    background: var(--app-well);
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-plate);
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+  }
+  .lesson-prose pre code {
+    background: none;
+    border: none;
+    padding: 0;
+  }
+  .lesson-prose blockquote {
+    border-left: 2px solid var(--app-border-strong);
+    padding-left: 1rem;
+    color: var(--app-ink-muted);
+  }
+  .lesson-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .lesson-prose th,
+  .lesson-prose td {
+    border-bottom: 1px solid var(--app-border);
+    padding: 0.55rem 0.7rem 0.55rem 0;
+    text-align: left;
+    vertical-align: top;
+  }
+  .lesson-prose th {
+    font-weight: 600;
+    border-bottom-color: var(--app-ink);
+  }
 }
-.lesson-prose > * + * {
-  margin-top: 1.15em;
+
+/* A control is reachable on a touch screen even where the pointer version is
+   deliberately smaller. */
+@media (pointer: coarse) {
+  button,
+  a[role='button'],
+  input[type='radio'],
+  input[type='checkbox'],
+  summary {
+    min-height: 44px;
+  }
 }
-.lesson-prose h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin-top: 2.4rem;
-  letter-spacing: -0.01em;
-}
-.lesson-prose h3 {
-  font-size: 1.175rem;
-  font-weight: 650;
-  margin-top: 1.9rem;
-}
-.lesson-prose ul,
-.lesson-prose ol {
-  padding-left: 1.35rem;
-}
-.lesson-prose ul {
-  list-style: disc;
-}
-.lesson-prose ol {
-  list-style: decimal;
-}
-.lesson-prose li + li {
-  margin-top: 0.4rem;
-}
-.lesson-prose code {
-  font-family: ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace;
-  font-size: 0.9em;
-  background: var(--dk-surface-alt);
-  border: 1px solid var(--dk-border);
-  border-radius: 5px;
-  padding: 0.1em 0.35em;
-}
-.lesson-prose pre {
-  background: var(--dk-surface);
-  border: 1px solid var(--dk-border);
-  border-radius: 10px;
-  padding: 1rem 1.15rem;
-  overflow-x: auto;
-}
-.lesson-prose pre code {
-  background: none;
-  border: none;
-  padding: 0;
-}
-.lesson-prose blockquote {
-  border-left: 3px solid var(--dk-accent);
-  padding-left: 1rem;
-  color: var(--dk-text-muted);
-}
-.lesson-prose table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.95rem;
-}
-.lesson-prose th,
-.lesson-prose td {
-  border: 1px solid var(--dk-border);
-  padding: 0.5rem 0.7rem;
-  text-align: left;
-}
-.lesson-prose th {
-  background: var(--dk-surface-alt);
+
+/*
+ * Outside any cascade layer on purpose: Tailwind's utilities live in layers, so
+ * no utility class can outrank focus visibility.
+ */
+:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

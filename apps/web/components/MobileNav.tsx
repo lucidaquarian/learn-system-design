@@ -38,7 +38,7 @@ export function MobileNav({ children }: { children: ReactNode }) {
         aria-controls="mobile-course-nav"
         aria-label="Course navigation"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 rounded-lg border border-[var(--dk-border)] bg-[var(--dk-surface-alt)] px-2.5 py-1.5 text-xs font-semibold"
+        className="flex items-center gap-2 rounded-control border border-app-border bg-app-well px-2.5 py-1.5 t-label font-semibold"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden fill="none">
           <path
@@ -61,13 +61,13 @@ export function MobileNav({ children }: { children: ReactNode }) {
           />
           <div
             id="mobile-course-nav"
-            className="relative flex h-full w-80 max-w-[85vw] flex-col bg-[var(--dk-surface)]"
+            className="relative flex h-full w-80 max-w-[85vw] flex-col bg-app-well"
           >
-            <div className="flex justify-end border-b border-[var(--dk-border)] p-2">
+            <div className="flex justify-end border-b border-app-border p-2">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-1.5 text-sm font-semibold"
+                className="rounded-control px-3 py-1.5 t-body font-semibold"
               >
                 Close
               </button>

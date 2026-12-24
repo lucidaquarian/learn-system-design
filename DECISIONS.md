@@ -386,3 +386,68 @@ the sources were prep sites and vendor blogs rather than primary engineering
 writing. The scope contracts were written to favour mechanisms that are unlikely
 to move — why approximate search exists, what a KV cache is, why a retry costs
 money — over product names and figures, which would be stale within a year.
+
+## D-026 — The chrome stops being the diagram palette
+
+The app drew its surfaces, ink and accent from `--dk-*`, the same tokens the
+diagrams use. That is why the interface and the SVGs were the same navy and
+cyan, and why the course's strongest asset was invisible: seven colours that
+each mean one kind of component had nothing to be distinct _from_.
+
+The app now has its own `--app-*` layer — ink, three surfaces, two hairlines,
+and an accent that is also ink. It carries no hue, so the only saturated colour
+on a screen is inside a diagram, where it already says something. `--dk-*` is
+untouched and still owns the diagram vocabulary, which is what lets this land
+without re-rendering 155 videos.
+
+Taken from a design system the owner supplied: Instrument Sans and JetBrains
+Mono, six type steps and no others, three surfaces with raised-ness rationed to
+one plate per screen, no shadows at all, two radii, and the house rules (no
+tracked-out capitals, no eyebrow labels, no middle-dot meta, nothing said twice).
+
+**Two deviations, both deliberate.**
+
+_The ground is white, not the system's `#e7eae5`._ On a white page there is
+nothing lighter to lift a plate to, so `#fbfcf9` would read as sunk and the
+`#ffffff` recessed tier would vanish into the background. Depth therefore runs
+downward here: bare page, framed plate, grey well. The rationing rule is
+unchanged — one framed plate per screen. The hairlines were neutralised with it,
+since a green-grey rule against white reads as a mistake rather than a choice.
+
+_The seven diagram colours stay._ They mean component types, not the system's
+algorithm states, and they are baked into fourteen rendered videos and the
+widget catalogue. They are confined to diagrams and to a three-pixel mark
+against a module's name in a list — a label on the thing it names, never a wash
+across a page. An earlier proposal tinted each lesson's chrome by the concept it
+taught; the accent-is-ink rule kills it, correctly, because purple chrome beside
+a purple database cylinder double-books the colour.
+
+The system's own dichromacy principle applies to the kept palette: compute green
+and cache amber collapse under red-green dichromacy exactly as its swap and
+sorted pair does. The second channel already exists and is not a swatch —
+compute is a rack unit with vent lines, cache is a box with a bolt.
+
+## D-027 — A widget is composed on arrival, and moves only when asked
+
+`useFrame` started the browser clock at zero, so every widget assembled itself
+while the reader was already looking at it. One screenshot caught the hash ring
+with its entire stats panel at a third opacity — the frame was correct and the
+image was not, which is the same defect the first fan-out wave produced in the
+videos.
+
+The clock gained `settledFrame` (where the browser starts) and `restartKey`
+(what replays it). A widget now paints finished and animates only in answer to a
+click. Remotion is unaffected: a composition passes `staticFrame` and drives the
+frame itself, where the entrance is the point.
+
+With that in place the hash ring hands over rather than jumps. For twenty frames
+after a change the ring holds its previous colours and the new arcs sweep across
+them on a normalised `pathLength`, so you watch the key space change owner
+instead of finding that it already has. Arcs that did not change owner sweep
+their own colour over itself and stay invisible, which is why no arc is
+special-cased. `RequestLifecycle` stopped looping forever and gained a
+"Send a request" control.
+
+**Still to do.** The same treatment for the lesson videos — scenes that cut and
+elements gated on their own narration cue — is a separate piece of work, and it
+invalidates every render.
