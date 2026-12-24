@@ -49,42 +49,60 @@ been checked is worse than one that admits uncertainty:
 | Envoy ring hash "keeps a given user pinned to a given backend across deploys" | A rolling deploy replaces every backend, so this overstated it and contradicted the lesson's own point. Now: when the backend set changes, most users keep the backend they had. |
 | "A single failure domain **cannot** hold every replica" | Absolute, and Cassandra's `NetworkTopologyStrategy` contradicts it — rack repeats are permitted once racks run short. Now scoped to when there are fewer domains than replicas. |
 
-## Still open — a human should decide
+## Closed — the five items that were open
 
-1. **A rejecting firewall fails fast.** The lesson teaches fast refusal versus
-   timeout as the way to tell "nothing listening" from "nothing answering". A
-   firewall set to `reject` rather than `drop` answers immediately, so it lands
-   in the fast bucket. Both reviewers agreed the underlying fact is right and
-   disagreed about whether it misleads at foundations level: the refused case
-   returns `ECONNREFUSED` and the rejected case `EHOSTUNREACH`, so a learner
-   following the lesson does not reach the wrong fix, only an incomplete story.
-   Left as written; worth a sentence if someone disagrees.
+All five were settled by survey rather than by opinion. Two of them turned out
+to rest on a false premise, both of which were this file's.
 
-2. **`fsync` as a comparison, not a figure.** The comparative claim is safe —
-   measured on this container the gap was between 63× and 148× depending on who
-   ran the benchmark, and a 7200 rpm platter is roughly 2,500×. The two reviewers
-   could not reproduce each other's numbers to better than a factor of four,
-   which is itself the argument for quoting no figure. A reviewer may want the
-   mechanism half hedged as well.
+1. **A rejecting firewall fails fast.** The entry here said the rejected case
+   returns `EHOSTUNREACH`, so a learner would not reach the wrong fix. That is
+   wrong, and it was measured: with a listener running and an `iptables` rule in
+   front of it, a bare `-j REJECT` — whose default reject type is
+   `icmp-port-unreachable` — returns `ECONNREFUSED`, byte-identical to nothing
+   listening. `EHOSTUNREACH` only appears with `--reject-with
+   icmp-host-prohibited`. So a learner *can* reach the wrong fix.
 
-3. **CIDR notation on screen but not in the prose.** `networks-and-addresses`
-   describes the private ranges in words because CIDR is not introduced yet,
-   while the composition shows `/8`, `/12` and `/16` unexplained. The ranges
-   themselves are correct (RFC 1918). Either introduce the notation or drop it
-   from the diagram.
+   The rule itself still stands: it is given as "a rough signal" that is "not a
+   proof", the lesson splits causes by the speed of the failure *plus* the exact
+   error rather than speed alone, and every other statement of the firewall case
+   — quiz, on-screen table, narration — is correctly scoped to packets being
+   dropped. The one unhedged sentence was definitional: "Connection refused …
+   **means** the packet arrived and nothing was listening", where both halves
+   fail under a bare reject. It now reads "usually means". Hedging the rule
+   itself would have desynchronised the prose from the narration for no gain.
 
-4. **"A bare arrow means somebody is waiting."** This file previously said
-   `Arrow.dashed` had no caller. Fourteen call sites exist. On review the lesson
-   survives anyway: "bare" contrasts with the queue box, not with dashed, and
-   thirteen of the fourteen dashed arrows carry a label or a danger mark, so
-   usage does not contradict the sentence. But the course has a styling degree of
-   freedom it has never decided. If dashed-for-async is ever adopted, this
-   paragraph must change.
+2. **The fsync hedge.** No change. The lesson says fsync does not return "until
+   the bytes are actually on the device", which is true of a platter, a
+   battery-backed controller and a cloud volume alike; it never says "the
+   platter", and it never says "always". The comparative claim is safe at both
+   ends — measured on this container the gap ran between 63× and 148× depending
+   on who ran the benchmark, and a 7200 rpm platter is roughly 2,500×. That the
+   two reviewers could not reproduce each other to better than a factor of four
+   is the argument for continuing to quote no figure.
 
-5. **"About 2,000 requests a second per instance."** Unverifiable as stated — it
-   depends entirely on language, runtime and what the handler does. It is now
-   covered by the illustrative-figures disclaimer rather than defended, but if
-   the lesson should name the assumed workload, that is a content decision.
+3. **CIDR notation on screen but not in the prose.** CIDR is taught *nowhere* in
+   the 155-lesson curriculum — the appendix and every scope contract have zero
+   hits for cidr, subnet, netmask or prefix — so `/8`, `/12` and `/16` on screen
+   were a leak rather than foreshadowing. The notation is now introduced in the
+   lesson in three lines. Prose was the cheap fix and the diagram was not:
+   `renderIsFresh()` keys staleness off the composition directory's mtime, so
+   editing the composition at all — even to delete the prefixes — forces a
+   re-render, while the lesson had 160 words spare. Keeping the notation is also
+   the better answer, since `10.0.0.0/8` is RFC 1918's own form and the one a
+   learner meets in their first cloud security-group rule.
+
+4. **"A bare arrow means somebody is waiting."** Settled as `DECISIONS.md`
+   D-030: a dashed line carries no meaning, because dashed-for-async fits one of
+   the fourteen call sites and is argued against by name in the lesson that
+   teaches the vocabulary, while dashed-for-failure fits only seven. The survey
+   also turned up a real defect behind the question — dashed arrows ignored
+   `progress` and drew full-length — which is fixed in the same commit.
+
+5. **"About 2,000 requests a second per instance."** No change. The lesson
+   already scopes the figure in the next paragraph — "it belongs to this code,
+   on this instance size, at this cache hit rate" — and now also says its numbers
+   are illustrative rather than measured. The assumed workload is named by the
+   lesson's own worked system.
 
 ## Measured by code, not by opinion
 
