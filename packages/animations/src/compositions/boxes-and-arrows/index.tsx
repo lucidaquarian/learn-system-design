@@ -141,13 +141,7 @@ function VocabularyScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'Role, not product'}
       </Label>
 
@@ -204,13 +198,7 @@ function ArrowScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'An arrow is a call'}
       </Label>
       <Caption
@@ -309,13 +297,7 @@ function FailureDomainScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'WHAT FAILS TOGETHER?'}
       </Label>
 
@@ -399,7 +381,6 @@ function TrustBoundaryScene() {
         height={140}
         label="a caller"
         sublabel="claims to be a user"
-        opacity={fadeIn(frame, 0, 12)}
       />
 
       <Region
@@ -472,24 +453,11 @@ function GapsScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={CONTENT.centreX}
-        y={HEADING_Y}
-        size={24}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={CONTENT.centreX} y={HEADING_Y} size={24} color={palette.textMuted}>
         {'What the picture does not say'}
       </Label>
 
-      <Client
-        x={250}
-        y={chainY}
-        width={152}
-        height={110}
-        label="client"
-        opacity={fadeIn(frame, 0, 10)}
-      />
+      <Client x={250} y={chainY} width={152} height={110} label="client" />
       <Server
         x={620}
         y={chainY}

@@ -95,7 +95,7 @@ function LostWriteScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={58} size={FONT.heading} color={palette.textMuted}>
           {'Read the file, append, write it back'}
         </Label>
@@ -226,7 +226,7 @@ function TornWriteScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={58} size={FONT.heading} color={palette.textMuted}>
           {'Saving is not one instant'}
         </Label>
@@ -382,7 +382,7 @@ function ScanScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={58} size={FONT.heading} color={palette.textMuted}>
           {'Find one order in a million'}
         </Label>
@@ -500,7 +500,7 @@ function DurabilityScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
           {'What "the write succeeded" is a claim about'}
         </Label>
@@ -659,7 +659,7 @@ function TransactionScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={CONTENT.top + 22} size={FONT.heading} color={palette.textMuted}>
           {'Two changes, one unit'}
         </Label>

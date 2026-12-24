@@ -12,6 +12,7 @@ import {
   Server,
   Stage,
   fadeIn,
+  heldEmphasis,
   packetTravel,
   pulse,
   riseIn,
@@ -98,7 +99,7 @@ function LaptopScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Region x={boxX} y={124} width={boxW} height={320} label="your laptop" />
       </g>
 
@@ -175,20 +176,25 @@ function DeployScene() {
 
   const portGlow = frame >= PORT ? 0.55 + 0.45 * pulse(frame - PORT, 24) : 0;
 
+  /*
+   * All five steps are on screen from the first frame, because the heading
+   * promises five. Gated on their own cues they arrived at 5.5, 10.5, 15.5,
+   * 20.5 and 25.5 seconds, so this thirty-one-second scene opened on a line
+   * reading "A deploy is five things" above an empty frame and stayed nearly
+   * empty for nine of them. The arrows between them draw in the opening
+   * second — a half-drawn arrow is wrong at rest in a way a dimmed one is not.
+   */
+  const step = (cue: number, fade = 14) => heldEmphasis(frame, cue, 0.4, fade);
+  const linked = (order: number) => fadeIn(frame, order * 7, 16);
+
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={88}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={88} size={FONT.heading} color={palette.textMuted}>
         {'A deploy is five things'}
       </Label>
 
       {/* source -> build -> artifact */}
-      <g opacity={fadeIn(frame, BUILD, 12)}>
+      <g opacity={step(BUILD)}>
         <rect
           x={96}
           y={cardY - 40}
@@ -208,7 +214,7 @@ function DeployScene() {
         <Arrow
           from={{ x: 244, y: cardY }}
           to={{ x: buildX - 142, y: cardY }}
-          progress={fadeIn(frame, BUILD + 6, 12)}
+          progress={linked(0)}
           color={palette.border}
         />
       </g>
@@ -219,32 +225,34 @@ function DeployScene() {
         index={1}
         name="build"
         note="dependencies pinned, once"
-        opacity={fadeIn(frame, BUILD + 4, 14)}
+        opacity={step(BUILD + 4)}
         accent={palette.compute}
       />
 
-      <Arrow
-        from={{ x: buildX + 142, y: cardY }}
-        to={{ x: artifactX - 142, y: cardY }}
-        progress={fadeIn(frame, ARTIFACT, 12)}
-        color={palette.border}
-      />
+      <g opacity={step(ARTIFACT)}>
+        <Arrow
+          from={{ x: buildX + 142, y: cardY }}
+          to={{ x: artifactX - 142, y: cardY }}
+          progress={linked(1)}
+          color={palette.border}
+        />
+      </g>
       <StepCard
         x={artifactX}
         y={cardY}
         index={2}
         name="artifact v1.4.0"
         note="one package, immutable"
-        opacity={fadeIn(frame, ARTIFACT + 4, 14)}
+        opacity={step(ARTIFACT + 4)}
         accent={palette.accent}
       />
 
       {/* the artifact becomes a running process */}
-      <g opacity={fadeIn(frame, PROCESS, 14)}>
+      <g opacity={step(PROCESS)}>
         <Arrow
           from={{ x: artifactX, y: cardY + 53 }}
           to={{ x: serverX + 24, y: serverY - 48 }}
-          progress={fadeIn(frame, PROCESS, 16)}
+          progress={linked(2)}
           color={palette.accent}
           dashed
           label="started and kept running"
@@ -255,12 +263,12 @@ function DeployScene() {
           y={serverY}
           width={148}
           label="one instance"
-          sublabel="STEP 3: a process"
+          sublabel="Step 3: a process"
         />
       </g>
 
       {/* the port it binds */}
-      <g opacity={fadeIn(frame, PORT, 12)}>
+      <g opacity={step(PORT)}>
         <rect
           x={serverX + 92}
           y={serverY - 20}
@@ -286,21 +294,21 @@ function DeployScene() {
         <Caption
           x={serverX + 144}
           y={serverY + 42}
-          lines={['STEP 4: bound to 0.0.0.0,', 'not to localhost']}
+          lines={['Step 4: bound to 0.0.0.0,', 'not to localhost']}
           size={13}
         />
       </g>
 
       {/* and the name that points at it */}
-      <g opacity={fadeIn(frame, NAME, 14)}>
+      <g opacity={step(NAME)}>
         <Client x={clientX} y={serverY} label="a stranger" />
         <Arrow
           from={{ x: clientX + 58, y: serverY }}
           to={{ x: serverX - 84, y: serverY }}
-          progress={fadeIn(frame, NAME, 18)}
+          progress={linked(3)}
           color={palette.client}
           width={2.4}
-          label="STEP 5: links.example.com"
+          label="Step 5: links.example.com"
           labelOffset={-14}
         />
       </g>
@@ -337,9 +345,9 @@ function ConfigScene() {
         x={WIDTH / 2}
         y={120}
         index={2}
+        opacity={1}
         name="artifact v1.4.0"
         note="the exact bytes you tested"
-        opacity={fadeIn(frame, 0, 12)}
         accent={palette.accent}
       />
 
@@ -426,17 +434,11 @@ function HealthScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={92}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={92} size={FONT.heading} color={palette.textMuted}>
         {'GET /healthz, every few seconds'}
       </Label>
 
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <LoadBalancer x={routerX} y={344} label="router" />
       </g>
 
@@ -513,13 +515,7 @@ function NowScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={140}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={140} size={FONT.heading} color={palette.textMuted}>
         {'What you have now'}
       </Label>
 

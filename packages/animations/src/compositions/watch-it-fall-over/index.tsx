@@ -15,6 +15,7 @@ import {
   Stage,
   countUp,
   fadeIn,
+  heldEmphasis,
   interpolate,
   packetTravel,
   pulse,
@@ -130,13 +131,7 @@ function UnknownScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={140}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={140} size={FONT.heading} color={palette.textMuted}>
         {'The system the last three lessons built'}
       </Label>
 
@@ -145,9 +140,8 @@ function UnknownScene() {
         y={rowY}
         label={frame >= GENERATOR ? 'load generator' : 'client'}
         highlight={frame >= GENERATOR ? fadeIn(frame, GENERATOR, 12) : 0}
-        opacity={fadeIn(frame, 0, 12)}
       />
-      <SystemRow y={rowY} opacity={fadeIn(frame, 0, 12)} />
+      <SystemRow y={rowY} opacity={1} />
       {frame >= GENERATOR ? (
         <Packet at={stream.point} size={14} color={palette.packet} trail={22} />
       ) : null}
@@ -193,7 +187,7 @@ function OpenClosedScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <rect
           x={70}
           y={panelTop}
@@ -318,7 +312,7 @@ function RampScene() {
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       {/* ---- the table ---- */}
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         {cols.map((col) => (
           <text
             key={col.head}
@@ -380,7 +374,7 @@ function RampScene() {
       })}
 
       {/* ---- the p99 curve ---- */}
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={(chartLeft + chartRight) / 2} y={106} size={16} color={palette.textMuted}>
           {'p99 latency, log scale'}
         </Label>
@@ -426,7 +420,7 @@ function RampScene() {
       </g>
 
       {/* ---- completed throughput, as bars ---- */}
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={(chartLeft + chartRight) / 2} y={416} size={16} color={palette.textMuted}>
           {'completed requests per second'}
         </Label>
@@ -484,14 +478,13 @@ function QueueingScene() {
         y={104}
         size={FONT.heading}
         color={frame >= OVER ? palette.danger : palette.ok}
-        opacity={fadeIn(frame, 0, 12)}
       >
         {frame >= OVER
           ? 'above capacity: the queue never clears'
           : 'below capacity: the queue clears'}
       </Label>
 
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Client x={220} y={rowY} width={100} height={72} label="arrivals" />
         <Queue
           x={560}
@@ -604,18 +597,20 @@ function BottleneckScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={92}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={92} size={FONT.heading} color={palette.textMuted}>
         {'Everyone guessed the database'}
       </Label>
 
+      {/*
+        All three panels are up from the first frame. Revealed one at a time
+        this scene opened on a single card in a corner under a line reading
+        "Everyone guessed the database" — the comparison the heading sets up was
+        the one thing not on screen, and 85% of the frame was empty. The cue now
+        moves the emphasis along a row that is already there, which is also what
+        makes the app instance pulsing at the end read as a verdict.
+      */}
       {panels.map((panel) => (
-        <g key={panel.title} opacity={fadeIn(frame, panel.at, 14)}>
+        <g key={panel.title} opacity={heldEmphasis(frame, panel.at, 0.4, 14)}>
           <rect
             x={panel.x - 178}
             y={140}
@@ -646,7 +641,7 @@ function BottleneckScene() {
         </g>
       ))}
 
-      <g opacity={fadeIn(frame, CONFIRM, 14)}>
+      <g opacity={heldEmphasis(frame, CONFIRM, 0.35, 14)}>
         <LoadBalancer x={300} y={452} width={104} height={72} label="router" />
         <Server x={560} y={410} width={128} label="instance 1" />
         <Server x={560} y={506} width={128} label="instance 2" />
@@ -671,15 +666,14 @@ function BottleneckScene() {
           fill={palette.ok}
           style={{ fontFamily: MONO_STACK }}
         >
-          {`${(Math.round(countUp(frame, CONFIRM + 8, 26, 3900) / 10) * 10).toLocaleString('en-US')} /s`}
+          {frame < CONFIRM + 8
+            ? '—'
+            : `${(Math.round(countUp(frame, CONFIRM + 8, 26, 3900) / 10) * 10).toLocaleString('en-US')} /s`}
         </text>
         <Caption
           x={880}
           y={484}
-          lines={[
-            'capacity that scales with instances is',
-            'capacity limited by something inside one',
-          ]}
+          lines={['Two instances, nothing else changed.', 'Capacity nearly doubled — confirmed.']}
           size={18}
         />
       </g>
@@ -813,7 +807,6 @@ function UserScene() {
         label="instance"
         sublabel="past its capacity"
         status="danger"
-        opacity={fadeIn(frame, 0, 12)}
       />
       <Arrow
         from={{ x: 430, y: rowY - 24 }}

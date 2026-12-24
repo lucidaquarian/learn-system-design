@@ -13,6 +13,7 @@ import {
   Stage,
   countUp,
   fadeIn,
+  heldEmphasis,
   interpolate,
   packetTravel,
   pulse,
@@ -113,7 +114,7 @@ function BaselineScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Client x={CLIENT_X} y={ROW_Y} label="client" />
         <Arrow
           from={{ x: CLIENT_X + 58, y: ROW_Y }}
@@ -206,24 +207,18 @@ function CacheAsideScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={76}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={76} size={FONT.heading} color={palette.textMuted}>
         {'Cache-aside: the cache never talks to the database'}
       </Label>
 
-      <Client x={CLIENT_X} y={ROW_Y} label="client" opacity={fadeIn(frame, 0, 10)} />
+      <Client x={CLIENT_X} y={ROW_Y} label="client" />
       <Arrow
         from={{ x: CLIENT_X + 58, y: ROW_Y }}
         to={{ x: APP_X - 84, y: ROW_Y }}
         progress={fadeIn(frame, 2, 10)}
         color={palette.client}
       />
-      <Server x={APP_X} y={ROW_Y} width={148} label="instance" opacity={fadeIn(frame, 0, 10)} />
+      <Server x={APP_X} y={ROW_Y} width={148} label="instance" />
 
       <Arrow
         from={{ x: APP_RIGHT, y: ROW_Y }}
@@ -260,7 +255,6 @@ function CacheAsideScene() {
         height={112}
         label="links"
         sublabel="source of truth"
-        opacity={fadeIn(frame, 0, 10)}
       />
 
       {/* the miss verdict, replaced by the hit once the entry is stored */}
@@ -316,7 +310,7 @@ function CacheAsideScene() {
           anchor="start"
           weight={600}
           color={i === 1 ? palette.warn : palette.text}
-          opacity={fadeIn(frame, step.at, 12)}
+          opacity={heldEmphasis(frame, step.at, 0.4, 12)}
         >
           {step.text}
         </Label>
@@ -350,13 +344,7 @@ function HitRateScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={gridMidX}
-        y={104}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={gridMidX} y={104} size={FONT.heading} color={palette.textMuted}>
         {'one hundred lookups'}
       </Label>
 
@@ -461,13 +449,7 @@ function ResultScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={92}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={92} size={FONT.heading} color={palette.textMuted}>
         {'The same 500 requests a second, measured again'}
       </Label>
 
@@ -572,18 +554,12 @@ function StalenessScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={100}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={100} size={FONT.heading} color={palette.textMuted}>
         {'Two copies of one fact'}
       </Label>
 
-      <Client x={CLIENT_X} y={ROW_Y} label="editor" opacity={fadeIn(frame, 0, 10)} />
-      <Server x={APP_X} y={ROW_Y} width={148} label="instance" opacity={fadeIn(frame, 0, 10)} />
+      <Client x={CLIENT_X} y={ROW_Y} label="editor" />
+      <Server x={APP_X} y={ROW_Y} width={148} label="instance" />
       <Arrow
         from={{ x: CLIENT_X + 58, y: ROW_Y }}
         to={{ x: APP_X - 84, y: ROW_Y }}
@@ -607,7 +583,6 @@ function StalenessScene() {
         label="links"
         {...(frame >= STALE ? { sublabel: 'the NEW destination' } : {})}
         status={frame >= STALE ? 'ok' : 'idle'}
-        opacity={fadeIn(frame, 0, 10)}
       />
 
       <Cache
@@ -618,7 +593,6 @@ function StalenessScene() {
         label="cache"
         sublabel={deleted ? 'empty again' : 'still the OLD destination'}
         status={deleted ? 'idle' : frame >= STALE ? 'danger' : 'idle'}
-        opacity={fadeIn(frame, 0, 10)}
       />
 
       <g
@@ -703,13 +677,7 @@ function NowScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label
-        x={WIDTH / 2}
-        y={124}
-        size={FONT.heading}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, 0, 12)}
-      >
+      <Label x={WIDTH / 2} y={124} size={FONT.heading} color={palette.textMuted}>
         {'What you have now'}
       </Label>
 

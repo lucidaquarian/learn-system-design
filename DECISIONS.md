@@ -507,29 +507,62 @@ them, one for each pattern CLAUDE.md names:
 It reports rather than gates: sparse is sometimes right, and a threshold that
 failed the build would be wrong about a closing card every time.
 
-**Still to do.** `pnpm coverage --all` on the rebuilt videos reports 62 thin
-frames. Most are the closing cards, which hold one question and are meant to be
-sparse — they are the last two or three samples of every lesson. Discounting
-those and the deliberate text beats, about thirty-five remain mid-lesson, and
-the runs are where to start:
+**The fix, in one pass.** Every mid-lesson thin frame sat near the start of a
+scene, and once the frames were on screen beside each other it was one defect
+with eleven instances, not eleven defects. The scenes were _assembling_
+themselves on their narration cues instead of being composed at frame 0, so each
+opened on a heading over an empty frame and only became the picture the heading
+described some seconds later. `watch-it-fall-over` ran a line reading "Everyone
+guessed the database" over a single card in a corner with 85% of the frame
+empty; `networks-and-addresses` opened a twenty-six-second scene on a heading
+alone, which is the defect CLAUDE.md names word for word; `deploy-a-tiny-app`
+said "A deploy is five things" and showed none of them for five and a half
+seconds of a thirty-one-second scene.
 
-| Lesson                   | Thin at               |
-| ------------------------ | --------------------- |
-| `deploy-a-tiny-app`      | 12s 15s 18s 21s, 45s  |
-| `processes-and-threads`  | 33s 36s 39s 42s       |
-| `clients-and-requests`   | 24s 27s, 45s, 57s 60s |
-| `watch-it-fall-over`     | 24s, 66s 69s 72s      |
-| `what-the-cloud-is`      | 15s, 45s 48s, 63s     |
-| `networks-and-addresses` | 30s 33s, 81s          |
-| `boxes-and-arrows`       | 45s                   |
-| `reading-a-request-path` | 24s, 57s              |
-| `add-a-cache`            | 18s                   |
-| `add-a-database`         | 12s                   |
-| `what-a-database-does`   | 27s                   |
+Eleven scenes across seven compositions now draw the complete set from the first
+frame and let the cue move the emphasis, which is the first pattern CLAUDE.md
+lists. Two reveals were deliberately left sequential, because there the order is
+the content and holding it early would give the ending away: the interleaved
+read-add-write trace in `processes-and-threads`, and the "identical from where
+the client is standing" verdict in `clients-and-requests`. What sits beside each
+of them — the memory cell, the four worlds — is now there from the start, so the
+region is occupied while the reveal still lands.
 
-A run of three or four consecutive samples is ten seconds or more of a frame the
-viewer is only partly using, and is worth opening first. A single sample is
-often the first second of a scene and may be fine.
+Measured on the rebuilt videos, all four runs of three or more consecutive thin
+samples are gone, and the medians moved: `what-the-cloud-is` 55% to 83%,
+`networks-and-addresses` 55% to 70%, `clients-and-requests` 48% to 65%,
+`watch-it-fall-over` 45% to 60%.
+
+**A second defect the measurement found.** Ninety-one elements faded in from
+zero starting at frame 0 of their scene. Because scenes cut (D-028) and nothing
+fades the outgoing scene out, every one of those boundaries played as a full
+frame of content, one black frame, then a 0.4-second fade up — an asymmetric
+dip, which is the half-transition D-028 concluded against, built into the
+compositions rather than into `Scene`. A sampled frame at a scene boundary
+measured 0% reached. They are removed: scenes now cut at full opacity, which is
+what D-028 decided and what the compositions were quietly undoing.
+
+Removing them exposed one readout that had been hidden behind an entrance fade:
+`watch-it-fall-over` showed `0 /s` before its counter started, which states a
+measurement that was never taken. It now shows an em dash until the count runs.
+The caption beside it read "capacity that scales with instances is / capacity
+limited by something inside one" — two lines stacking into a sentence that says
+the opposite of the lesson. It now says what the narration says at that cue.
+
+**Where this stops.** 88 thin frames became 43, and nothing mid-lesson runs for
+more than one sample. What is left is two kinds of frame, both of which the
+tool is right to report and wrong to call a defect: the closing cards, which
+hold one question and are meant to be sparse, and about nine scene openings
+whose entrance completes inside a second and a half.
+
+A further 117 sites stagger their contents in over roughly a second — 89
+opacity fades and 28 arrows that draw. Stripping those would have cleared the
+last singles and taken the motion with them: an arrow drawing in half a second
+is how a diagram says which way the request goes. The defect this pass was
+chasing was a frame left empty for six to ten seconds while the narration
+described it, not an entrance. The measurement grid samples every three
+seconds, so a scene that composes within a second and a half can only ever
+catch one sample, and that is what these are.
 
 `sharp` was added as a direct dev dependency for it. It was already in the tree
 via Next.js, it is the standard Node image library, and the alternative was

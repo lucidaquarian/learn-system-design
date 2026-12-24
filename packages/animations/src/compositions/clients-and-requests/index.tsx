@@ -11,6 +11,7 @@ import {
   Server,
   Stage,
   fadeIn,
+  heldEmphasis,
   interpolate,
   packetTravel,
   pulse,
@@ -93,7 +94,7 @@ function PairScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={58} size={FONT.heading} color={palette.textMuted}>
           {'One asks. One answers.'}
         </Label>
@@ -250,7 +251,7 @@ function StatusScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={92} size={34} weight={700} color={palette.text}>
           {'Whose move is it?'}
         </Label>
@@ -262,9 +263,14 @@ function StatusScene() {
       {GROUPS.map((group, i) => {
         const y = BAND_TOP + i * (BAND_HEIGHT + BAND_GAP);
         const tone = palette[group.tone];
-        const { opacity, dy } = riseIn(frame, sec(group.at), 18, 16);
+        /*
+         * Every band is on screen from the first frame. Risen in one at a time
+         * they left this twenty-one-second scene nearly empty for its first
+         * five, under a heading comparing groups the viewer could not yet see.
+         */
+        const opacity = heldEmphasis(frame, sec(group.at), 0.4, 18);
         return (
-          <g key={group.code} opacity={opacity} transform={`translate(0 ${dy})`}>
+          <g key={group.code} opacity={opacity}>
             <rect
               x={160}
               y={y}
@@ -312,7 +318,7 @@ function RolesScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={CONTENT.top + 22} size={FONT.heading} color={palette.textMuted}>
           {'A role, not a kind of software'}
         </Label>
@@ -418,7 +424,7 @@ function TimeoutScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={fadeIn(frame, 0, 12)}>
+      <g>
         <Label x={WIDTH / 2} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
           {'No answer came back'}
         </Label>
@@ -477,10 +483,14 @@ function TimeoutScene() {
 
       {WORLDS.map((world, i) => {
         const y = 350 + i * 58;
-        const { opacity, dy } = riseIn(frame, sec(world.at), 16, 14);
+        // Same again: the four worlds fill the lower half from the first
+        // frame, where before them it was empty for five of twenty-nine
+        // seconds. The verdict line at the end still arrives on its cue — that
+        // one is the punchline, and holding it early would give it away.
+        const opacity = heldEmphasis(frame, sec(world.at), 0.4, 16);
         const tone = world.done ? palette.danger : palette.textMuted;
         return (
-          <g key={world.text} opacity={opacity} transform={`translate(0 ${dy})`}>
+          <g key={world.text} opacity={opacity}>
             <text
               x={268}
               y={y + 7}
