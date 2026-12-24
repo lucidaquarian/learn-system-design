@@ -148,3 +148,91 @@ populated for lessons this audit touched. `pnpm scaffold <slug>` writes them int
 the MDX as a checklist, so a fan-out worker inherits the intended scope instead
 of inferring it from a title. Backfilling contracts for the other 118 lessons
 would raise the floor on consistency and has not been done.
+
+---
+
+# Second audit — currency, December 2026
+
+The first audit (above) checked the plan for **completeness** against a topic index. This one
+checks it for **currency**: are these still the topics the field is working on?
+
+**Verdict: the fundamentals are sound and need no change. There is one category-level hole and
+five smaller drifts.**
+
+Consistent hashing, CAP, Raft, quorums, replication, caching, queues, idempotency, the whole
+failure-analysis and org-design spine — none of that has moved. A course that teaches them well
+is not dated. The problem is what has appeared *beside* them since this plan was written.
+
+**On sources.** The searches behind this audit returned mostly interview-prep sites, vendor
+blogs and conference talks rather than primary engineering writing or independent surveys.
+Where a claim rests on that, it is marked. Numbers quoted by those sources ("more than half of
+senior rounds") are anecdotal and are not repeated here as fact.
+
+---
+
+## The hole: no AI infrastructure, anywhere
+
+**Zero of 141 lessons** touch embeddings, vector search, retrieval pipelines, model serving, or
+inference cost. For a course whose explicit audience includes engineers preparing for senior
+and staff interviews, that is the one gap that would make it read as out of date.
+
+What the prep guides consistently list as now-standard in senior rounds, and where this course
+has nothing:
+
+| Topic | Nearest existing lesson | Why that is not enough |
+| --- | --- | --- |
+| Vector search, ANN indexes (HNSW, IVF) | `indexes` (B-tree, LSM) | A different index structure with different failure modes; `bloom-filters` is the closest neighbour and is not it |
+| Embeddings, re-embedding, re-indexing | — | The re-index-on-model-change problem has no analogue in the course |
+| RAG pipelines: chunk, embed, index, retrieve, re-rank, generate | — | A multi-stage pipeline design, and a common interview prompt |
+| Model serving: batching, KV cache, GPU scheduling, routing | `autoscaling`, `stateless-services` | GPU capacity does not behave like stateless CPU capacity |
+| Second-scale latency and per-token cost | `latency-numbers` ladder tops out at cross-continent RTT | A dependency that takes seconds and bills per token breaks the timeout, caching and streaming assumptions the course teaches |
+| Semantic caching | `cache-strategies` (exact-key) | Cache hit on *similar*, not *equal*, is a different design |
+| Token and cost quotas | `rate-limiting` (request-based) | Limiting by request count does not bound spend |
+| Evaluation, guardrails, hallucination containment | — | Treated by the field as a system-design concern, not only a model concern |
+| Agentic systems: tool orchestration, long-running state, human-in-the-loop | `sagas`, `design-job-scheduler` | Related shapes, but neither covers the loop or the approval step |
+
+## Five smaller drifts in existing lessons
+
+These are scope edits, not new lessons.
+
+1. **`observability` does not name OpenTelemetry.** Its scope says "metrics, logs and traces"
+   generically. OTel is now the default instrumentation standard and the lesson should say so.
+2. **`rate-limiting` is request-count only.** Needs cost- and token-based limiting as a case.
+3. **m8 has no workload identity.** It covers human auth (`authn-vs-authz`, `oauth-and-oidc`)
+   and secrets, but not service-to-service identity — mTLS, SPIFFE/SPIRE, short-lived
+   workload credentials. `service-mesh` mentions mTLS from the mesh's side, which is not the
+   same lesson. Current guidance treats this as the default posture.
+4. **No supply-chain security.** Signing, provenance, SBOM. Absent entirely.
+5. **No analytical storage.** `batch-vs-stream` covers the processing model but not where the
+   data sits: open table formats (Iceberg, Delta), a catalog, and the OLTP/analytics boundary.
+
+## One judgement call, lower confidence
+
+**Cell-based architecture** — partitioning a system into self-contained cells to bound blast
+radius, with per-cell deployment and shuffle sharding. `graceful-degradation` and `multi-region`
+circle it without naming it. Sources here were secondary blogs rather than AWS's or Slack's own
+writing, so this is flagged as my judgement rather than established need.
+
+---
+
+## Proposed change
+
+Tiered, so the first tier can land alone.
+
+**Tier 1 — closes the hole (8 lessons, new module `m11-ai-infrastructure`, core + staff):**
+`vector-search`, `embeddings-and-reindexing`, `rag-pipelines`, `llm-serving`,
+`inference-latency-and-cost`, `semantic-caching-and-quotas`, `evals-and-guardrails`,
+`agentic-systems`.
+
+**Tier 2 — two capstones:** `design-rag-service`, `design-llm-gateway`.
+
+**Tier 3 — the drifts (3 new lessons + 2 scope edits):** `workload-identity` and
+`supply-chain-security` into m8; `analytical-storage` into m4; scope edits to `observability`
+and `rate-limiting`. Optionally `cell-based-architecture` into m6.
+
+Totals: 141 → 151 at tier 2, → 154 with tier 3.
+
+**Cost.** No new widgets are strictly required — a vector-space visual would help
+`vector-search` but existing primitives can carry it. The 13 added lessons are roughly a 9%
+increase on a course that is 14/141 written, so the marginal cost is small *now* and rises with
+every module completed. This is the cheapest moment to decide.
