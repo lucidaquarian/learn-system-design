@@ -51,11 +51,14 @@ to those existing definitions rather than writing second ones, which is what kee
 `pnpm validate` reports them as advisory warnings rather than errors. They resolve once those
 modules land.
 
-## Flagged for review
+## Flagged for review — all five closed
 
-These are the claims in this module I am not fully confident of. Nothing here is believed to be
+These were the claims in this module I was not fully confident of. Nothing here was believed to be
 wrong; each is either a figure that depends on an environment, or a number invented to make a
-lesson concrete.
+lesson concrete. **All five have since been closed**; `CONTENT-REVIEW.md` records the verdict on
+each. The substantive change: when this note was written the illustrative nature of the figures was
+recorded *only here and in a source comment*, nowhere the reader could see it. Both lessons now say
+so in their own prose. The text is kept rather than deleted so the reasoning stays auditable.
 
 **Every performance figure in `add-a-cache` and `watch-it-fall-over` is an illustrative run, not
 a measurement.** No load test was actually executed against anything. The numbers were chosen to

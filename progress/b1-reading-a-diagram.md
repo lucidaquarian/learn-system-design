@@ -73,8 +73,10 @@ advance-width factor for all text and under-measures bold. They are stacked now.
 
 ## For whoever renders this
 
-The MP4s and posters in `apps/web/public/videos/` predate the layout rework described above and
-are stale — all three need re-rendering. `registry.generated.ts` is current, but
+~~The MP4s and posters in `apps/web/public/videos/` predate the layout rework described above and
+are stale — all three need re-rendering.~~ **Done, and since superseded:** all three are current,
+and every video in the course was re-rendered again under `DECISIONS.md` D-030, which changed an
+`Arrow` primitive. `registry.generated.ts` is current, but
 `spotting-the-bottleneck` now has seven scenes rather than six (`resources` was split), which does
 not change its duration or its narration.
 
@@ -84,11 +86,14 @@ Stills used to check the rework are under `.stills/` (gitignored, per D-019).
 `request-lifecycle`, `observability`, `single-points-of-failure`, `cascading-failures`). They are
 advisory warnings in `pnpm validate` until those exist.
 
-## Flagged for review
+## Flagged for review — all six closed
 
-Claims below are believed correct and are phrased conservatively in the lessons, but a human with
-domain expertise should confirm them. (These belong in `CONTENT-REVIEW.md` under a
-`### b1-reading-a-diagram` heading once the fan-out wave is consolidated.)
+Claims below were believed correct and phrased conservatively in the lessons, pending confirmation
+by someone with domain expertise. **All six have since been checked and closed**; `CONTENT-REVIEW.md`
+records the verdict on each. Item 1 is the one that moved: the dashed-arrow convention is now
+settled as `DECISIONS.md` D-030 — a dashed line carries no meaning — and the survey behind that
+decision also found a real defect in `Arrow`, where a dashed line ignored its `progress` prop and
+drew full-length. The text is kept rather than deleted so the reasoning stays auditable.
 
 ### 1. "A bare arrow means somebody is waiting" — a convention asserted, not enforced
 
@@ -96,10 +101,15 @@ domain expertise should confirm them. (These belong in `CONTENT-REVIEW.md` under
 it means the sender does not wait, and that a bare arrow should therefore be read as
 synchronous by default. The `Queue` primitive's own doc comment ("a buffer between producers and
 consumers") supports the first half. The second half is a reading convention this lesson
-introduces; `Arrow` has a `dashed` prop with no documented meaning and, at the time of writing,
-no caller anywhere in the repository uses it. If the course later adopts "dashed arrow =
-asynchronous", this paragraph should be updated to say so, and `Arrow`'s doc comment should say
-it too.
+introduces; `Arrow` has a `dashed` prop with no documented meaning.
+
+**Correction, and the outcome.** The claim that "no caller anywhere in the repository uses it" was
+wrong when written — there are fourteen, across nine compositions, added by the same commit as this
+note. The course did *not* adopt "dashed arrow = asynchronous": `DECISIONS.md` D-030 settles that a
+dashed line carries no meaning at all, because dashed-for-async fits one of those fourteen sites and
+is argued against by name in this very lesson, which justifies the teal queue box on the grounds
+that async is "drawn as its own box rather than as a style of line". `Arrow`'s doc comment now says
+so. The paragraph flagged here stands as written.
 
 ### 2. Edge pink has no shape of its own
 

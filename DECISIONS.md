@@ -614,3 +614,44 @@ The fix is `polylineUpTo(points, t)`: a dash pattern cannot be trimmed with
 than hiding its tail, so a partial dashed line has to come from a shorter path.
 This is a change to a diagram-kit primitive, so it invalidates every render and
 lands as its own commit.
+
+## D-031 — lesson titles stay Title Case, and the three copies are now checked
+
+Raised as a loose end on the premise that titles are Title Case while the design
+system calls for sentence case. Both halves of that premise were wrong, and the
+survey is worth recording because the wrong version is the intuitive one.
+
+The corpus is not mixed. All 155 Appendix titles are Title Case; the three that
+look like exceptions — "HTTP/1.1 vs 2 vs 3", "CAP and PACELC", "Backups, RPO,
+and RTO" — carry only acronyms after the first word and so read identically
+under either convention. There is no drift to repair.
+
+And no design system here asks for sentence case on titles. D-026 records the
+house rules as supplied: no tracked-out capitals, no eyebrow labels, no
+middle-dot meta, nothing said twice. Sentence case is not among them. CLAUDE.md
+scopes its own rule to "every label and heading", which the app's labels already
+honour — "On this page", "Assumed known", "Go deeper", "Terms used here". A
+lesson title is a work's name, not a label.
+
+Converting would also cost more than it returns. The title renders on screen at
+60px in every video's opening card, so touching the composition copy marks all
+fourteen MP4s stale. The 23 module titles in `modules.yaml` are Title Case too,
+and module workers may not edit that file, so converting lessons alone would
+print sentence case directly under Title Case in the sidebar. And the rule is
+genuinely ambiguous over this corpus — mTLS, B-Trees, Conway's Law, Bloom
+Filters, Strangler Fig, Change Data Capture — which would hand 141 independent
+workers 141 judgement calls and manufacture exactly the drift the change claims
+to prevent. CONTENT-REVIEW.md item 3 already declined to pay a re-render for a
+cosmetic text change; this is the same trade, larger.
+
+**The real defect was underneath.** Every title exists in three uncoordinated
+copies — the Appendix plans it, the MDX frontmatter declares it, the composition
+bakes it into the video's title card — and `validate-content.ts` did not mention
+the word `title` anywhere. All three agree today only because one author wrote
+them. Renaming a lesson in the Appendix and regenerating would have left the
+MDX and the video card on the old name, silently, and the composition copy is
+the expensive one to notice late, because fixing it re-renders the video.
+
+`pnpm validate` now compares all three and fails on a mismatch, so the
+convention is enforced rather than merely observed. Verified by breaking one
+title and watching both errors fire.

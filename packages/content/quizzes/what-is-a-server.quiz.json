@@ -93,7 +93,7 @@
       }
     ],
     "correct_option_id": "c",
-    "explanation": "Speed of failure splits the possibilities. An immediate refusal means a reply came back saying nothing is listening there — so something was reachable. A timeout means nothing replied, which fits a dead machine, a dropping firewall, a broken route, or a process too busy to answer. Option (a) is the tempting shrug, and it throws away free evidence: the two teammates are almost certainly hitting different addresses or taking different routes. Option (b) has the refusal backwards — refusal means nothing is listening."
+    "explanation": "Speed of failure splits the possibilities. An immediate refusal usually means a reply came back saying nothing is listening there — so something was reachable. A timeout means nothing replied, which fits a dead machine, a dropping firewall, a broken route, or a process too busy to answer. Option (a) is the tempting shrug, and it throws away free evidence: the two teammates are almost certainly hitting different addresses or taking different routes. Option (b) has the refusal backwards — refusal means nothing is listening."
   },
   {
     "id": "what-is-a-server-q5",

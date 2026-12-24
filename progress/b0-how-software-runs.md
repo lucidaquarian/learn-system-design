@@ -62,10 +62,16 @@ and three cards whose text touched both borders. Worth budgeting stills time int
 
 `RequestLifecycle` is embedded in `clients-and-requests` and was not modified.
 
-## Flagged for review
+## Flagged for review — all eight closed
 
-Everything below is believed correct and is phrased conservatively in the lesson. It is listed
-so that "believed correct" is auditable. Nothing here is measured by code in this repository.
+Everything below was believed correct and phrased conservatively in the lesson. It was listed so
+that "believed correct" was auditable. **All eight items have since been reviewed against sources
+and closed**; see `CONTENT-REVIEW.md`, which records the verdict on each. Items 2, 4 and 8 are
+worth reading there rather than here: the refusal-versus-timeout rule (2) turned out to need one
+hedged word, because a firewall set to `reject` rather than `drop` returns `ECONNREFUSED` and so
+fails exactly as fast as nothing listening; the fsync comparison (4) was confirmed and left alone;
+and the private-range prefixes (8) are now introduced in the lesson prose. The text is kept rather
+than deleted so the reasoning stays auditable.
 
 ### 1. `SO_REUSEPORT` described without naming it — `what-is-a-server`
 
