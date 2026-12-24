@@ -179,7 +179,6 @@ function DefinitionScene() {
             y={PANEL_TOP + 34}
             fontSize={FONT.sublabel}
             fontWeight={700}
-            letterSpacing={1.2}
             fill={palette.accent}
           >
             {`0${i + 1}`}
@@ -277,10 +276,10 @@ function BuyingScene() {
   const palette = usePalette();
 
   const cards = [
-    { x: 196, title: 'COMPUTE', price: 'per second it exists', at: 0.4 },
-    { x: 492, title: 'STORAGE', price: 'per GB-month + per request', at: 4.0 },
-    { x: 788, title: 'NETWORK', price: 'in is cheap, out is not', at: 8.4 },
-    { x: 1084, title: 'MANAGED', price: 'someone else runs it', at: 10.0 },
+    { x: 196, title: 'Compute', price: 'per second it exists', at: 0.4 },
+    { x: 492, title: 'Storage', price: 'per GB-month + per request', at: 4.0 },
+    { x: 788, title: 'Network', price: 'in is cheap, out is not', at: 8.4 },
+    { x: 1084, title: 'Managed', price: 'someone else runs it', at: 10.0 },
   ];
 
   return (
@@ -550,9 +549,9 @@ function BillsScene() {
   const palette = usePalette();
 
   const cards = [
-    { x: 246, title: 'EGRESS', line: 'in is free. out is billed.', at: 0.4 },
-    { x: 640, title: 'NOISY NEIGHBOURS', line: 'shared hardware you cannot see', at: 5.5 },
-    { x: 1034, title: 'LOCK-IN', line: 'more done for you, more to unpick', at: 10.0 },
+    { x: 246, title: 'Egress', line: 'in is free. out is billed.', at: 0.4 },
+    { x: 640, title: 'Noisy neighbours', line: 'shared hardware you cannot see', at: 5.5 },
+    { x: 1034, title: 'Lock-in', line: 'more done for you, more to unpick', at: 10.0 },
   ];
 
   return (

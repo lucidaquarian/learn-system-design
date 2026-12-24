@@ -71,6 +71,15 @@ export interface ConsistentHashRingProps extends StaticFrameProps {
    * stage the "a node joins" beat; interactively it is set by the buttons.
    */
   comparedWith?: string[];
+  /**
+   * Configuration to sweep *from*, for a composition that holds one ring on
+   * screen across several narration beats instead of cutting to a new one.
+   * Interactively the widget tracks this itself; a composition has no state
+   * between frames, so it passes both ends and the progress.
+   */
+  handoverFrom?: { nodes: number; replicas: number };
+  /** 0..1 progress of that sweep. 1, or omitted, draws no handover. */
+  handoverProgress?: number;
 }
 
 const nodeColorFor = (palette: ReturnType<typeof usePalette>, index: number): string =>
@@ -111,6 +120,8 @@ export function ConsistentHashRing({
   initialReplicas = 1,
   keyCount = 260,
   comparedWith,
+  handoverFrom,
+  handoverProgress,
 }: ConsistentHashRingProps) {
   const palette = usePalette();
   const [nodeCount, setNodeCount] = useState(initialNodes);
@@ -166,11 +177,25 @@ export function ConsistentHashRing({
    * not change owner sweep their own colour over itself and stay invisible,
    * which is why no arc needs special-casing.
    *
-   * Compositions opt out: there the narration, not a click, decides when a
-   * change is seen, and the composition drives the frame itself.
+   * A composition drives the same sweep through `handoverFrom` and
+   * `handoverProgress`: it has no state between frames, so it passes both ends
+   * of the change and how far through it the narration is.
    */
-  const handing = !presentation && sweepFrom !== null;
-  const handover = handing ? progress(frame, 0, HANDOVER_FRAMES, easeOutCubic) : 1;
+  const sweepNodes = handoverFrom?.nodes;
+  const sweepReplicas = handoverFrom?.replicas;
+  const presentationSweep = useMemo(
+    () =>
+      presentation && sweepNodes !== undefined && sweepReplicas !== undefined
+        ? buildRing(NODE_NAMES.slice(0, sweepNodes), sweepReplicas)
+        : null,
+    [presentation, sweepNodes, sweepReplicas],
+  );
+
+  const sweepRing = presentation ? presentationSweep : sweepFrom;
+  const handing = sweepRing !== null;
+  const handover = presentation
+    ? (handoverProgress ?? 1)
+    : progress(frame, 0, HANDOVER_FRAMES, easeOutCubic);
 
   const ringOpacity = fadeIn(frame, 0, 14);
   const keysOpacity = fadeIn(frame, 10, 16);
@@ -200,8 +225,8 @@ export function ConsistentHashRing({
           opacity={ringOpacity * 0.5}
         />
 
-        {handing && handover < 1 && sweepFrom
-          ? arcs(sweepFrom).map(({ entry, from, to }, i) => (
+        {handing && handover < 1 && sweepRing
+          ? arcs(sweepRing).map(({ entry, from, to }, i) => (
               <path
                 key={`was-${entry.node}-${entry.replica}-${i}`}
                 d={arcPath(L.centre.x, L.centre.y, L.radius, from, to)}
@@ -375,7 +400,7 @@ export function ConsistentHashRing({
                 color={palette.textMuted}
                 anchor="start"
               >
-                KEYS THAT MOVED
+                Keys that moved
               </Label>
 
               {/* Percentages sit beside their bars, never inside: at small

@@ -24,25 +24,27 @@
     "prepare": "husky",
     "gen:progress": "tsx scripts/gen-progress.ts",
     "stills": "tsx scripts/stills.ts",
-    "shots": "tsx scripts/shots.ts"
+    "shots": "tsx scripts/shots.ts",
+    "coverage": "tsx scripts/coverage.ts"
   },
   "devDependencies": {
+    "@course/animations": "workspace:*",
+    "@course/content": "workspace:*",
+    "@course/content-schema": "workspace:*",
+    "@course/diagram-kit": "workspace:*",
+    "@playwright/test": "^1.49.1",
+    "@remotion/bundler": "^4.0.0",
+    "@remotion/renderer": "^4.0.0",
     "@types/node": "^22.10.2",
+    "gray-matter": "^4.0.3",
+    "husky": "^9.1.7",
     "prettier": "^3.4.2",
+    "sharp": "0.35.4",
     "tsx": "^4.19.2",
     "turbo": "^2.3.3",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
-    "husky": "^9.1.7",
-    "yaml": "^2.6.1",
-    "gray-matter": "^4.0.3",
-    "@playwright/test": "^1.49.1",
-    "@remotion/bundler": "^4.0.0",
-    "@remotion/renderer": "^4.0.0",
-    "@course/content": "workspace:*",
-    "@course/content-schema": "workspace:*",
-    "@course/diagram-kit": "workspace:*",
-    "@course/animations": "workspace:*"
+    "yaml": "^2.6.1"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

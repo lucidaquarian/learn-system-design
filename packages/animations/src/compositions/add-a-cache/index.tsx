@@ -162,7 +162,7 @@ function BaselineScene() {
           strokeWidth={2}
         />
         <Label x={640} y={458} size={13} color={palette.textMuted} weight={700}>
-          {'BASELINE, AT A STEADY 500 REDIRECTS PER SECOND'}
+          {'Baseline, at a steady 500 redirects per second'}
         </Label>
         <Stat x={390} y={510} value="9 ms" label="p50" colour={palette.text} />
         <Stat x={640} y={510} value="34 ms" label="p99" colour={palette.text} />
@@ -276,7 +276,7 @@ function CacheAsideScene() {
           strokeWidth={2}
         />
         <Label x={CACHE_X} y={221} size={22} weight={700} color={palette.warn}>
-          {'MISS'}
+          {'Miss'}
         </Label>
       </g>
 
@@ -292,7 +292,7 @@ function CacheAsideScene() {
           strokeWidth={2}
         />
         <Label x={CACHE_X} y={221} size={22} weight={700} color={palette.ok}>
-          {'HIT'}
+          {'Hit'}
         </Label>
       </g>
 
@@ -360,11 +360,19 @@ function HitRateScene() {
         {'one hundred lookups'}
       </Label>
 
+      {/*
+        All hundred slots are outlined from the first frame and fill in over the
+        next two seconds. Built up from nothing, this scene opened on two rows
+        huddled in a corner under a heading that said "one hundred lookups" —
+        the count the scene is about was the one thing you could not see. An
+        outline the fill lands in costs nothing and keeps the shape honest.
+      */}
       {Array.from({ length: 100 }, (_, i) => {
         const row = Math.floor(i / 10);
         const col = i % 10;
         const isMiss = MISSES.has(i);
-        return i < shown ? (
+        const filled = i < shown;
+        return (
           <rect
             key={i}
             x={gridX + col * (cell + gap)}
@@ -372,11 +380,14 @@ function HitRateScene() {
             width={cell}
             height={cell}
             rx={6}
-            fill={isMiss ? palette.data : withAlpha(palette.cache, 0.8)}
-            stroke={isMiss ? palette.data : palette.cache}
+            fill={filled ? (isMiss ? palette.data : withAlpha(palette.cache, 0.8)) : 'none'}
+            stroke={
+              filled ? (isMiss ? palette.data : palette.cache) : withAlpha(palette.cache, 0.3)
+            }
             strokeWidth={1.5}
+            {...(filled ? {} : { strokeDasharray: '3 3' })}
           />
-        ) : null;
+        );
       })}
 
       <g opacity={fadeIn(frame, RESULT, 14)}>

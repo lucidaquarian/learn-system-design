@@ -81,9 +81,8 @@ function MemoryBox({
         fontSize={12}
         fontWeight={700}
         fill={palette.textMuted}
-        letterSpacing={1.1}
       >
-        {'IN THIS PROCESS'}
+        {'In this process'}
       </text>
       {empty ? (
         <Label x={x} y={y + 14} size={19} color={palette.danger} weight={700}>
@@ -607,7 +606,7 @@ function MigrationScene() {
           stroke={palette.ok}
           strokeWidth={2}
         />
-        <text x={1028} y={276} fontSize={12} fontWeight={700} fill={palette.ok} letterSpacing={1.1}>
+        <text x={1028} y={276} fontSize={12} fontWeight={700} fill={palette.ok}>
           {'SCHEMA_MIGRATIONS'}
         </text>
         {['001', '002', '003', '004'].map((v, i) => (

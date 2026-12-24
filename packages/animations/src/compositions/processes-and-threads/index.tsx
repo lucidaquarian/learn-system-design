@@ -91,14 +91,7 @@ function Meter({
   const palette = usePalette();
   return (
     <g opacity={opacity}>
-      <text
-        x={x}
-        y={y - 14}
-        fontSize={FONT.sublabel}
-        fontWeight={700}
-        letterSpacing={1.2}
-        fill={palette.textMuted}
-      >
+      <text x={x} y={y - 14} fontSize={FONT.sublabel} fontWeight={700} fill={palette.textMuted}>
         {label}
       </text>
       <text
@@ -198,7 +191,7 @@ function PuzzleScene() {
         x={876}
         y={326}
         width={330}
-        label="PROCESSOR"
+        label="Processor"
         value={0.03}
         color={palette.ok}
         opacity={fadeIn(frame, sec(3.4), 16)}
@@ -207,7 +200,7 @@ function PuzzleScene() {
         x={876}
         y={418}
         width={330}
-        label="WORKERS IN USE"
+        label="Workers in use"
         value={1}
         color={palette.danger}
         opacity={fadeIn(frame, sec(4.6), 16)}
@@ -243,15 +236,8 @@ function MemoryScene() {
         stroke={palette.accent}
         strokeWidth={1.8}
       />
-      <text
-        x={x + 16}
-        y={446}
-        fontSize={FONT.sublabel}
-        fontWeight={700}
-        letterSpacing={1.2}
-        fill={palette.accent}
-      >
-        {'MEMORY'}
+      <text x={x + 16} y={446} fontSize={FONT.sublabel} fontWeight={700} fill={palette.accent}>
+        {'Memory'}
       </text>
       {[0, 1, 2, 3].map((i) => (
         <rect
@@ -492,7 +478,7 @@ function RaceScene() {
           strokeWidth={2}
         />
         <Label x={950} y={324} size={FONT.sublabel} color={palette.textMuted}>
-          {'COUNT, IN MEMORY'}
+          {'Count, in memory'}
         </Label>
         <text
           x={950}
@@ -547,7 +533,7 @@ function ConcurrencyScene() {
       {/* Concurrency: one core, switching. */}
       <g opacity={fadeIn(frame, 8, 14)}>
         <Label x={350} y={162} size={26} weight={700} color={palette.text}>
-          {'CONCURRENCY'}
+          {'Concurrency'}
         </Label>
         <Label x={350} y={194} size={18} color={palette.textMuted}>
           {'one core, switching between tasks'}
@@ -579,7 +565,7 @@ function ConcurrencyScene() {
       {/* Parallelism: three cores, at the same instant. */}
       <g opacity={rightIn}>
         <Label x={930} y={162} size={26} weight={700} color={palette.text}>
-          {'PARALLELISM'}
+          {'Parallelism'}
         </Label>
         <Label x={930} y={194} size={18} color={palette.textMuted}>
           {'three cores, at the same instant'}
@@ -729,7 +715,7 @@ function BlockedScene() {
         x={860}
         y={176}
         width={300}
-        label="PROCESSOR"
+        label="Processor"
         value={0.03}
         color={palette.ok}
         opacity={fadeIn(frame, sec(1.0), 14)}

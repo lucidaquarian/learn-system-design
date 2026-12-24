@@ -85,6 +85,19 @@ export function packetTravelCurve(
   };
 }
 
+/**
+ * Opacity for an element that is on screen from the scene's first frame and
+ * takes the foreground on its cue.
+ *
+ * The commonest way to compose a scene that is empty for its first seconds is
+ * to gate each element on its own narration cue, so the frame assembles itself
+ * while the viewer watches. Draw the element from the start at `rest` instead
+ * and let the cue bring it to full: its region of the frame is never blank, and
+ * the cue still does its job of moving the eye.
+ */
+export const heldEmphasis = (frame: number, cue: number, rest = 0.45, duration = 14): number =>
+  rest + (1 - rest) * progress(frame, cue, duration, easeOutCubic);
+
 /** Frame offset for the nth item in a staggered group. */
 export const stagger = (index: number, framesApart = 4): number => index * framesApart;
 

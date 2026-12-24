@@ -11,6 +11,7 @@ import {
   Server,
   Stage,
   fadeIn,
+  heldEmphasis,
   interpolate,
   pulse,
   riseIn,
@@ -155,7 +156,13 @@ function AddressScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
 
-  const tuple = fadeIn(frame, sec(9.0), 16);
+  /*
+   * The connection table is on screen from the first frame, held back rather
+   * than withheld. Gated on its own cue it arrived nine seconds into a
+   * seventeen-second scene, so for more than half the scene the lower half of
+   * the frame was empty — the longest thin stretch in the course.
+   */
+  const tuple = heldEmphasis(frame, sec(9.0), 0.4, 16);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
@@ -195,15 +202,15 @@ function AddressScene() {
 
       <g opacity={tuple}>
         <Label x={330} y={314} size={FONT.sublabel} anchor="start" color={palette.textMuted}>
-          {'SOURCE'}
+          {'Source'}
         </Label>
         <Label x={760} y={314} size={FONT.sublabel} anchor="start" color={palette.textMuted}>
-          {'DESTINATION'}
+          {'Destination'}
         </Label>
         {CONNECTIONS.map((row, i) => {
           const y = 368 + i * 52;
           return (
-            <g key={row.port} opacity={fadeIn(frame, sec(9.6) + stagger(i, 12), 12)}>
+            <g key={row.port} opacity={heldEmphasis(frame, sec(9.6) + stagger(i, 12), 0.55, 12)}>
               <text x={330} y={y} fontSize={24} style={{ fontFamily: MONO_STACK }}>
                 <tspan fill={palette.textMuted}>{row.src}</tspan>
                 <tspan fill={palette.accent} fontWeight={700}>
@@ -467,7 +474,7 @@ function NatScene() {
           strokeWidth={1.8}
         />
         <Label x={640} y={508} size={FONT.sublabel} color={palette.ok}>
-          {'TRANSLATION TABLE'}
+          {'Translation table'}
         </Label>
         <text
           x={640}

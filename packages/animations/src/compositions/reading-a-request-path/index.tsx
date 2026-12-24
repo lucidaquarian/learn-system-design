@@ -105,7 +105,7 @@ function HopsScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'NAME EVERY HOP'}
+        {'Name every hop'}
       </Label>
 
       <Region
@@ -213,7 +213,7 @@ function BudgetScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'WHERE THE TIME GOES'}
+        {'Where the time goes'}
       </Label>
 
       {HOPS.map((hop, i) => {
@@ -372,7 +372,7 @@ function ChainScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'THE CALLER WAITS AT EVERY HOP'}
+        {'The caller waits at every hop'}
       </Label>
 
       <Panel
@@ -380,7 +380,7 @@ function ChainScene() {
         y={panelY}
         width={540}
         height={PANEL_H}
-        title="LATENCY ADDS"
+        title="Latency adds"
         formula="6 x 10 ms = 60 ms"
         note="six hops, sixty milliseconds"
         accent={palette.accent}
@@ -391,7 +391,7 @@ function ChainScene() {
         y={panelY}
         width={540}
         height={PANEL_H}
-        title="AVAILABILITY MULTIPLIES"
+        title="Availability multiplies"
         formula="0.999 ^ 6 = 0.994"
         note="43 min a month becomes 4 h 19 min"
         accent={palette.danger}
@@ -443,7 +443,7 @@ function FanOutScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'ONE REQUEST IN, FIVE OUT'}
+        {'One request in, five out'}
       </Label>
 
       <Server
@@ -539,7 +539,7 @@ function ClosingScene() {
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <g opacity={opacity} transform={`translate(0 ${dy})`}>
         <Label x={CONTENT.centreX} y={top} size={26} color={palette.accent}>
-          {'FOUR MOVES, EVERY TIME'}
+          {'Four moves, every time'}
         </Label>
         <Caption
           x={CONTENT.centreX}

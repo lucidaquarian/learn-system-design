@@ -162,7 +162,7 @@ export function RequestLifecycle({ staticFrame, presentation = false }: StaticFr
         {/* ---- where the time goes ---- */}
         <g opacity={fadeIn(frame, 16, 14)} transform={`translate(${L.panelX} ${L.panelY})`}>
           <Label x={0} y={0} size={fs(FONT.small)} color={palette.textMuted} anchor="start">
-            WHERE THE TIME GOES
+            Where the time goes
           </Label>
           {active.map((hop, i) => {
             const barWidth = compact ? 300 : 240;
