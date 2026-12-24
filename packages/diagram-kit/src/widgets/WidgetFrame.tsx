@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { usePalette } from '../theme/theme';
-import { FONT_STACK } from '../primitives/tokens';
 import { COMPACT_WIDTH, useElementWidth } from '../anim/measure';
 
 export interface WidgetLayout {
@@ -78,29 +77,43 @@ export function WidgetFrame({
   // A video frame is 1280 wide, so presentation is never compact.
   if (presentation) return <>{render({ width: null, compact: false })}</>;
 
+  /*
+   * Chrome, not diagram. It takes the host page's ink and surfaces where they
+   * exist and falls back to the palette when the kit is used on its own, so a
+   * widget sits on a lesson page without looking pasted onto it. The drawing
+   * area below keeps `palette.bg`, which has to match the diagram exactly.
+   */
+  const chrome = {
+    border: `var(--app-border, ${palette.border})`,
+    plate: `var(--app-plate, ${palette.surface})`,
+    ink: `var(--app-ink, ${palette.text})`,
+    inkMuted: `var(--app-ink-muted, ${palette.textMuted})`,
+  };
+
   return (
     <figure
       ref={frameRef}
       data-widget={id}
       data-compact={compact ? 'true' : 'false'}
       style={{
-        fontFamily: FONT_STACK,
+        // Inherit the page's face; only the drawing inside needs the
+        // render-deterministic stack.
+        font: 'inherit',
         margin: '2rem 0',
-        border: `1px solid ${palette.border}`,
-        borderRadius: 14,
-        background: palette.surface,
+        border: `1px solid ${chrome.border}`,
+        borderRadius: 4,
+        background: chrome.plate,
         overflow: 'hidden',
       }}
     >
       <figcaption
         style={{
-          padding: '0.75rem 1rem',
-          borderBottom: `1px solid ${palette.border}`,
+          padding: '0.7rem 0.9rem',
+          borderBottom: `1px solid ${chrome.border}`,
           fontSize: 13,
           fontWeight: 600,
-          letterSpacing: 0.3,
-          color: palette.textMuted,
-          textTransform: 'uppercase',
+          lineHeight: 1.45,
+          color: chrome.ink,
         }}
       >
         {title}
@@ -132,11 +145,11 @@ export function WidgetFrame({
         <p
           style={{
             margin: 0,
-            padding: '0.75rem 1rem',
-            borderTop: `1px solid ${palette.border}`,
-            fontSize: 14,
-            lineHeight: 1.55,
-            color: palette.textMuted,
+            padding: '0.7rem 0.9rem',
+            borderTop: `1px solid ${chrome.border}`,
+            fontSize: 13,
+            lineHeight: 1.45,
+            color: chrome.inkMuted,
           }}
         >
           {caption}
@@ -155,6 +168,9 @@ export interface WidgetButtonProps {
 
 export function WidgetButton({ onClick, active = false, children, title }: WidgetButtonProps) {
   const palette = usePalette();
+  // The selected state is ink, not a hue — a coloured control beside a diagram
+  // reads as part of the diagram.
+  const ink = `var(--app-accent, ${palette.text})`;
   return (
     <button
       type="button"
@@ -163,13 +179,14 @@ export function WidgetButton({ onClick, active = false, children, title }: Widge
       style={{
         font: 'inherit',
         fontSize: 13,
-        fontWeight: 600,
-        padding: '0.4rem 0.8rem',
-        borderRadius: 8,
+        fontWeight: 500,
+        lineHeight: 1.45,
+        padding: '0.45rem 0.75rem',
+        borderRadius: 3,
         cursor: 'pointer',
-        border: `1px solid ${active ? palette.accent : palette.border}`,
-        background: active ? palette.accent : palette.surfaceAlt,
-        color: active ? palette.bg : palette.text,
+        border: `1px solid ${active ? ink : `var(--app-border-strong, ${palette.border})`}`,
+        background: active ? ink : 'transparent',
+        color: active ? `var(--app-on-accent, ${palette.bg})` : ink,
       }}
     >
       {children}

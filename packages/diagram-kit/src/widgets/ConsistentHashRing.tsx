@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import type { StaticFrameProps } from '../anim/clock';
 import { useFrame } from '../anim/clock';
 import { fadeIn, interpolate, stagger } from '../anim/helpers';
+import { progress } from '../anim/interpolate';
 import { easeOutCubic } from '../anim/easing';
 import { arcPath, pointOnCircle } from '../anim/geometry';
 import { withAlpha } from '../theme/palette';
@@ -99,6 +100,10 @@ function arcs(ring: readonly RingEntry[]): { entry: RingEntry; from: number; to:
  * the keyspace moves when the cluster changes size — next to what modulo
  * hashing would have moved for the same change.
  */
+/** Frames an arc takes to change hands. Long enough to follow, short enough
+ *  to feel like an answer to the click that caused it. */
+const HANDOVER_FRAMES = 20;
+
 export function ConsistentHashRing({
   staticFrame,
   presentation = false,
@@ -111,8 +116,20 @@ export function ConsistentHashRing({
   const [nodeCount, setNodeCount] = useState(initialNodes);
   const [replicas, setReplicas] = useState(initialReplicas);
   const [previousNodes, setPreviousNodes] = useState<string[] | null>(null);
+  // Bumped by every control. The clock replays from zero on each change, so the
+  // drawing is still until the reader does something, and then it moves.
+  const [change, setChange] = useState(0);
+  // The ring as it was before that change, kept only to draw the handover.
+  // Deliberately separate from `previousNodes`, which drives the *statistics*:
+  // a virtual-node change should re-draw but must not claim keys moved.
+  const [sweepFrom, setSweepFrom] = useState<RingEntry[] | null>(null);
 
-  const frame = useFrame(staticFrame, { durationInFrames: 90, loop: false });
+  const frame = useFrame(staticFrame, {
+    durationInFrames: 90,
+    loop: false,
+    settledFrame: 90,
+    restartKey: change,
+  });
 
   const nodes = useMemo(() => NODE_NAMES.slice(0, nodeCount), [nodeCount]);
   const keys = useMemo(() => sampleKeys(keyCount), [keyCount]);
@@ -135,8 +152,25 @@ export function ConsistentHashRing({
     [compareNodes, nodes, keys],
   );
 
-  const nodeIndex = new Map(nodes.map((node, i) => [node, i]));
-  const colorFor = (node: string) => nodeColorFor(palette, nodeIndex.get(node) ?? 0);
+  /*
+   * A node's colour is its position in NODE_NAMES, and every node list here is
+   * a prefix of that array — so this is stable across an add or a remove, and
+   * a node that has just been removed still draws in the colour it had.
+   */
+  const colorFor = (node: string) => nodeColorFor(palette, Math.max(NODE_NAMES.indexOf(node), 0));
+
+  /*
+   * Handover, not a jump. For twenty frames after a change the ring holds its
+   * previous colours and the new arcs sweep over them, so you watch the key
+   * space change owner instead of finding that it already has. Arcs that did
+   * not change owner sweep their own colour over itself and stay invisible,
+   * which is why no arc needs special-casing.
+   *
+   * Compositions opt out: there the narration, not a click, decides when a
+   * change is seen, and the composition drives the frame itself.
+   */
+  const handing = !presentation && sweepFrom !== null;
+  const handover = handing ? progress(frame, 0, HANDOVER_FRAMES, easeOutCubic) : 1;
 
   const ringOpacity = fadeIn(frame, 0, 14);
   const keysOpacity = fadeIn(frame, 10, 16);
@@ -166,6 +200,20 @@ export function ConsistentHashRing({
           opacity={ringOpacity * 0.5}
         />
 
+        {handing && handover < 1 && sweepFrom
+          ? arcs(sweepFrom).map(({ entry, from, to }, i) => (
+              <path
+                key={`was-${entry.node}-${entry.replica}-${i}`}
+                d={arcPath(L.centre.x, L.centre.y, L.radius, from, to)}
+                fill="none"
+                stroke={colorFor(entry.node)}
+                strokeWidth={fs(22)}
+                opacity={ringOpacity * 0.85}
+                strokeLinecap="butt"
+              />
+            ))
+          : null}
+
         {arcs(ring).map(({ entry, from, to }, i) => (
           <path
             key={`${entry.node}-${entry.replica}-${i}`}
@@ -175,6 +223,11 @@ export function ConsistentHashRing({
             strokeWidth={fs(22)}
             opacity={ringOpacity * 0.85}
             strokeLinecap="butt"
+            /* pathLength normalises every arc to 1, so one dash offset sweeps
+               a short arc and a long one at the same rate. */
+            pathLength={1}
+            strokeDasharray={1}
+            strokeDashoffset={1 - handover}
           />
         ))}
 
@@ -272,7 +325,7 @@ export function ConsistentHashRing({
         {/* ---- stats panel: beside the ring when wide, beneath it when not ---- */}
         <g opacity={fadeIn(frame, 18, 14)} transform={`translate(${L.panelX} ${L.panelY})`}>
           <Label x={0} y={0} size={fs(FONT.small)} color={palette.textMuted} anchor="start">
-            RING
+            Ring
           </Label>
           <Label x={0} y={fs(26)} size={fs(20)} anchor="start">
             {`${nodes.length} nodes, ${replicas} position${replicas === 1 ? '' : 's'} each`}
@@ -282,7 +335,7 @@ export function ConsistentHashRing({
           </Label>
 
           <Label x={0} y={fs(92)} size={fs(FONT.small)} color={palette.textMuted} anchor="start">
-            BUSIEST NODE vs FAIR SHARE
+            Busiest node against fair share
           </Label>
           <text
             x={0}
@@ -391,7 +444,7 @@ export function ConsistentHashRing({
                 color={palette.textMuted}
                 anchor="start"
               >
-                SERVERS
+                Servers
               </Label>
               {nodes.map((node, i) => (
                 <g key={node}>
@@ -445,7 +498,9 @@ export function ConsistentHashRing({
             onClick={() => {
               if (nodeCount >= NODE_NAMES.length) return;
               setPreviousNodes(NODE_NAMES.slice(0, nodeCount));
+              setSweepFrom(ring);
               setNodeCount(nodeCount + 1);
+              setChange((n) => n + 1);
             }}
           >
             Add a node
@@ -454,7 +509,9 @@ export function ConsistentHashRing({
             onClick={() => {
               if (nodeCount <= 2) return;
               setPreviousNodes(NODE_NAMES.slice(0, nodeCount));
+              setSweepFrom(ring);
               setNodeCount(nodeCount - 1);
+              setChange((n) => n + 1);
             }}
           >
             Remove a node
@@ -467,8 +524,11 @@ export function ConsistentHashRing({
               key={choice}
               active={replicas === choice}
               onClick={() => {
+                if (choice === replicas) return;
                 setPreviousNodes(null);
+                setSweepFrom(ring);
                 setReplicas(choice);
+                setChange((n) => n + 1);
               }}
             >
               {String(choice)}

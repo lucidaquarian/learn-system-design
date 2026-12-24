@@ -77,7 +77,15 @@ const NODE_FOR = {
 export function RequestLifecycle({ staticFrame, presentation = false }: StaticFrameProps) {
   const palette = usePalette();
   const [cacheHit, setCacheHit] = useState(false);
-  const frame = useFrame(staticFrame, { durationInFrames: 150, loop: true });
+  // Nothing on a lesson page moves unprompted. The trace holds its finished
+  // state until the reader sends a request, and then plays once.
+  const [run, setRun] = useState(0);
+  const frame = useFrame(staticFrame, {
+    durationInFrames: 150,
+    loop: false,
+    settledFrame: 150,
+    restartKey: run,
+  });
 
   const active = HOPS.filter((hop) => !(cacheHit && hop.onMissOnly));
   const total = active.reduce((sum, hop) => sum + hop.ms, 0);
@@ -111,7 +119,7 @@ export function RequestLifecycle({ staticFrame, presentation = false }: StaticFr
           color={palette.textMuted}
           anchor={compact ? 'middle' : 'start'}
         >
-          {cacheHit ? 'CACHE HIT' : 'CACHE MISS'}
+          {cacheHit ? 'Cache hit' : 'Cache miss'}
         </Label>
 
         {path.map((point, i) => {
@@ -247,10 +255,28 @@ export function RequestLifecycle({ staticFrame, presentation = false }: StaticFr
       caption="Representative figures for a warm service in one region. The relative size of each hop is the point, not the absolute numbers."
       controls={
         <>
-          <WidgetButton active={!cacheHit} onClick={() => setCacheHit(false)}>
+          <WidgetButton
+            onClick={() => setRun((n) => n + 1)}
+            title="Replay the request from the client"
+          >
+            Send a request
+          </WidgetButton>
+          <WidgetButton
+            active={!cacheHit}
+            onClick={() => {
+              setCacheHit(false);
+              setRun((n) => n + 1);
+            }}
+          >
             Cache miss
           </WidgetButton>
-          <WidgetButton active={cacheHit} onClick={() => setCacheHit(true)}>
+          <WidgetButton
+            active={cacheHit}
+            onClick={() => {
+              setCacheHit(true);
+              setRun((n) => n + 1);
+            }}
+          >
             Cache hit
           </WidgetButton>
         </>
