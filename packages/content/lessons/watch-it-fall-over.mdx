@@ -19,10 +19,9 @@ Your system works. You have no idea how much of it there is.
 
 Somewhere above your current traffic is a rate at which this thing stops
 answering, and you will find out what it is one way or the other: deliberately,
-on a Tuesday afternoon with nobody watching, or during your best week, from your
-users. The number itself matters less than knowing *which* piece gave out,
-because that is what tells you what to do next — and guessing gets it wrong more
-often than not.
+on a quiet Tuesday, or during your best week, from your users. Which piece gave
+out matters more than the number, because that is what tells you what to do
+next — and guessing gets it wrong more often than not.
 
 ## What a load test actually is
 
@@ -51,15 +50,16 @@ never heard of your capacity. Use it.
   drags the median down beautifully.
 - **Error rate.** Non-2xx responses plus timeouts, as a share of requests sent.
 
-Each lies on its own. Throughput can look healthy while errors climb, because
-failing is quick. A great p50 says nothing about the tail. And zero errors at
-forty seconds a request is still an outage — the users left.
+Each lies alone. Throughput can look healthy while errors climb, because failing
+is quick. A great p50 says nothing about the tail. Zero errors at forty seconds a
+request is still an outage — the users left.
 
 ## The run
 
-Here is the link shortener from the last three lessons — one instance, a 96%
+Picture the link shortener from the last three lessons — one instance, a 96%
 cache hit rate, a database behind it — with the offered rate stepped up over
-several minutes.
+several minutes. The numbers are illustrative rather than measured; the shape is
+what transfers.
 
 | offered | completed | p50 | p99 | errors |
 | --- | --- | --- | --- | --- |
@@ -74,11 +74,11 @@ Read the *completed* column first. It rises with the offered rate, flattens at
 about 1,975 a second, then falls. That flat number is this system's capacity as
 currently built, and the rest of the table follows from it.
 
-Now read the latency: flat, flat, a slight lift, a knee, a cliff. You will see
+Now read the latency: flat, flat, a slight lift, a knee, a cliff. You will meet
 this shape for the rest of your career, and it is worth understanding once,
 properly.
 
-## Why it is always this shape
+## Why it is usually this shape
 
 Below capacity, requests arrive slower than they can be served, so queues stay
 near empty and latency is just the work itself. As you approach capacity the
@@ -86,11 +86,15 @@ queues stop clearing between arrivals, and waiting starts to dominate: the p99 a
 1,800 a second is not slower work, it is <Term>queueing delay</Term>.
 
 Past capacity, arrivals exceed departures and the queue does not stop growing.
-The number of requests in flight is roughly the arrival rate multiplied by the
-time each one spends inside — so at 1,975 a second and 22 ms each, about 43
-requests are in the system at once, but at five seconds each it is nearly ten
-thousand. Each of those is holding a connection and some memory. The system does
-not get slower gracefully; it accumulates.
+Requests in flight is roughly arrival rate times time inside — at 1,975 a second
+and 22 ms each, about 43 at once; at five seconds each, nearly ten thousand, each
+holding a connection and some memory. The system does not get slower gracefully;
+it accumulates.
+
+This is the shape of a system that never refuses work. One that sheds load —
+turning away arrivals it cannot serve inside the client's timeout — plateaus near
+capacity instead of falling past it. That has to be built deliberately, so the
+curve above is the one you meet first.
 
 The errors are the client's timeout catching up with that queue. And notice that
 completed throughput *falls* once you are over the edge. Two reasons: the system
@@ -107,16 +111,16 @@ step say otherwise:
 - Cache: hit rate steady at 96%, sub-millisecond responses throughout.
 - App instance CPU: pinned at 100% for the whole step.
 
-The <Term>bottleneck</Term> was the application instance's own CPU. The database
+The <Term>bottleneck</Term> was the instance's own CPU. The database
 was barely working, because the cache was doing its job and shielding it.
 
 The method generalises. For each resource on the request path, ask two things:
 was it saturated, and were requests waiting for it? The bottleneck answers yes to
-both. A resource that is busy but that nobody waits on is not your problem, and a
-queue in front of something idle means the constraint is elsewhere.
+both. Busy with nobody waiting is not your problem; a queue in front of something
+idle means the constraint is elsewhere.
 
-Then confirm by changing one thing. We ran a second instance behind the router,
-changed nothing else, and re-ran: capacity rose to about 3,900 a second. Capacity
+Then confirm by changing one thing. Run a second instance behind the router,
+change nothing else, re-run: capacity rises to about 3,900 a second. Capacity
 that scales with instances is capacity limited by something inside an
 instance.
 
@@ -135,23 +139,23 @@ longer than five seconds. The mean of that is about 120 milliseconds.
 
 A hundred and twenty milliseconds looks like a mild regression. But no request
 took 120 ms. The distribution has two clumps, "fine" and "catastrophic", and an
-average of two clumps describes neither. The p99 of 5,200 ms is the honest number, and that is
-what <Term>tail latency</Term> is for: percentiles keep the shape of the
-distribution instead of flattening it.
+average of two clumps describes neither. The p99 of 5,200 ms is the honest
+number, and that is what <Term>tail latency</Term> is for: percentiles keep the
+shape instead of flattening it.
 
 ## What falling over looks like from outside
 
-Not like a graph. The page does nothing. The tab spins for eight seconds and then
-shows an error, or shows nothing at all. So the person hits reload — which sends
-a second request at the precise moment the system has the least capacity to
-answer it, and which your metrics cannot distinguish from new traffic.
+Not like a graph. The page does nothing. The tab spins for eight seconds, then
+shows an error or nothing at all. So the person hits reload — a second request at
+the moment the system can least answer it, and one your metrics cannot tell from
+new traffic.
 
-That is why the cliff is steep rather than gradual. A system past its capacity
-generates extra load out of its own failure, and every retry that arrives makes
+That is why the cliff is steep. A system past its capacity generates extra load
+out of its own failure, and every retry that arrives makes
 the queue that caused it longer.
 
 A percentile is also a headcount. At ten million requests a day, a 1% error rate
-is a hundred thousand people who saw the error. Nobody experiences an average.
+is a hundred thousand people who saw it. Nobody experiences an average.
 
 ## What to do with the number
 

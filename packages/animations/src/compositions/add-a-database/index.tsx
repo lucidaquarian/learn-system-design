@@ -493,7 +493,7 @@ function PoolSizeScene() {
           style={{ fontFamily: MONO_STACK }}
           opacity={fadeIn(frame, MATH + 16, 12)}
         >
-          {'server limit  ~ 100'}
+          {'Postgres limit  ~ 100'}
         </text>
         <Caption
           x={WIDTH / 2}

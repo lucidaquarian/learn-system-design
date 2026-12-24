@@ -57,7 +57,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "Every instance opens its own pool, so the number the database sees is instances multiplied by pool size — 75 before, 300 after — and database servers cap concurrent connections, often around a hundred by default. This is why scaling out can take the database down at exactly the moment you were adding capacity, and why pool size and instance count are one decision rather than two. Deadlocks, option (c), are a real multi-writer problem and are covered later, but they show up as failed transactions, not as refused connections."
+    "explanation": "Every instance opens its own pool, so the number the database sees is instances multiplied by pool size — 75 before, 300 after — and database servers cap concurrent connections — PostgreSQL's max_connections defaults to a hundred, and other engines are in the same region. This is why scaling out can take the database down at exactly the moment you were adding capacity, and why pool size and instance count are one decision rather than two. Deadlocks, option (c), are a real multi-writer problem and are covered later, but they show up as failed transactions, not as refused connections."
   },
   {
     "id": "add-a-database-q4",

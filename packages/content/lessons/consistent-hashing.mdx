@@ -124,9 +124,9 @@ server clockwise, keep walking and take the next R *distinct physical* servers.
 
 The word "distinct" is load-bearing. With virtual nodes, the next few positions
 clockwise may all belong to the same machine, and three copies on one machine is
-one copy with extra steps. Production implementations also skip successors in
-the same rack or availability zone, so a single failure domain cannot hold every
-replica.
+one copy with extra steps. Implementations that know the cluster's topology also
+skip successors in the same rack or availability zone, so a single failure domain
+holds every replica only when there are fewer domains than replicas.
 
 ## What the ring does not fix
 
@@ -150,8 +150,8 @@ The technique comes from a 1997 paper on distributed web caching, and reached
 most engineers through Amazon's 2007 Dynamo paper. You will find it in
 Dynamo-lineage stores such as Cassandra and Riak, in memcached clients using the
 ketama algorithm, and in load balancers — Envoy's ring hash policy is consistent
-hashing with the backends as ring positions, used to keep a given user pinned to
-a given backend across deploys.
+hashing with the backends as ring positions, so that when the backend set changes
+most users keep the backend they had.
 
 When you meet a sharded system, the question to ask is not "how does it hash?"
 It is: **when this cluster changes size, what fraction of the keyspace moves?**

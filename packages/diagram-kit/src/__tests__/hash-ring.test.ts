@@ -133,15 +133,32 @@ describe('remapFraction — the claim the lesson is built on', () => {
 });
 
 describe('loadStats — why virtual nodes exist', () => {
+  /*
+   * These pin the exact figures the lessons and the narration quote, rather
+   * than a loose bound. CONTENT-REVIEW.md says every quantitative claim in
+   * `consistent-hashing` is asserted here instead of being flagged for a human
+   * — that was only true of the direction, not the number, until these.
+   * The ring is deterministic (fixed hash, fixed sample keys), so an exact
+   * assertion is as stable as an inequality and actually guards the prose.
+   */
   it('is badly skewed with one position per node', () => {
     // Four arbitrary points on a circle do not divide it into four equal arcs.
-    expect(loadStats(buildRing(NODES, 1), KEYS).peakToMean).toBeGreaterThan(1.3);
+    // `consistent-hashing.mdx`: "the busiest owning 1.94 times its fair share".
+    expect(loadStats(buildRing(NODES, 1), KEYS).peakToMean).toBeCloseTo(1.94, 2);
+  });
+
+  it('is skewed worse again at five nodes, one position each', () => {
+    // The narration at 60.0s says "nearly two and a half times its fair share",
+    // and by then the ring on screen has five nodes, not four.
+    expect(loadStats(buildRing([...NODES, 'node-e'], 1), KEYS).peakToMean).toBeCloseTo(2.42, 2);
   });
 
   it('evens out as replicas increase', () => {
     const naive = loadStats(buildRing(NODES, 1), KEYS).peakToMean;
     const many = loadStats(buildRing(NODES, 200), KEYS).peakToMean;
     expect(many).toBeLessThan(naive);
+    // `consistent-hashing.mdx` quotes 1.08 at 128 positions per server.
+    expect(loadStats(buildRing(NODES, 128), KEYS).peakToMean).toBeCloseTo(1.08, 2);
     expect(many).toBeLessThan(1.2);
   });
 

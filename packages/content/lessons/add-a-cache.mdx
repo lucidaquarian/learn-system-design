@@ -22,10 +22,10 @@ The first is that you cannot tell whether it worked. "It feels snappier" is not 
 result, and a cache that helps nothing still adds a network hop, a second thing
 that can fail, and a copy of your data that can be wrong. The second is subtler:
 a cache in front of something that was not the bottleneck makes the system
-*slower*, because every request now pays for a cache lookup as well as everything
-it was already paying for.
+*slower*, because every request now pays for a cache lookup on top of what it
+already paid.
 
-So this lesson is really about the measurement. The cache is four lines of code.
+So this lesson is about the measurement. The cache is four lines of code.
 
 ## Measure first
 
@@ -41,19 +41,19 @@ a second, and record four numbers:
 - **Where the time goes.** Most frameworks can tell you how much of a request was
   spent waiting on the database.
 
-For the link shortener, the baseline came back like this: **p50 of 9 ms, p99 of
-34 ms**, 500 queries a second hitting the database, and most of each request
-spent waiting on that one lookup.
+For the link shortener, suppose the baseline looks like this: **p50 of 9 ms, p99
+of 34 ms**, 500 queries a second hitting the database, and most of each request
+spent waiting on that one lookup. These figures are illustrative rather than
+measured.
 
-One more fact matters, and it is the one that makes a cache worth trying at all:
-traffic to a link shortener is extremely uneven. A handful of links get shared
-widely and are fetched constantly; the rest are fetched once or twice ever. The
-same few thousand rows are being read over and over, which means the answer is
-worth keeping.
+One more fact makes a cache worth trying at all: traffic to a link shortener is
+extremely uneven. A handful of links get shared widely and are fetched
+constantly; the rest are fetched once or twice ever. The same few thousand rows
+are read over and over, which means the answer is worth keeping.
 
 ## Cache-aside, in four lines
 
-A cache is a separate store that keeps values in memory and forgets them
+A cache is a store that keeps values in memory and forgets them
 cheerfully — Redis and Memcached are the usual choices. The simplest way to use
 one is <Term>cache-aside</Term>: the application asks the cache first, and on a
 miss it goes to the source of truth itself and puts the answer back.
@@ -70,8 +70,8 @@ Four steps: look, miss, fetch, store. Note what the pattern does *not* do. The
 cache never talks to the database; it does not know the database exists. The
 application is in charge of both, which is why cache-aside is the one to learn
 first: if the cache is unavailable, every `get` fails, the code falls through to
-the database, and you are back to the system you had last lesson. Degrading to
-"slower" rather than "broken" is worth a great deal.
+the database, and you are back to last lesson's system. Degrading to "slower"
+rather than "broken" is worth a great deal.
 
 That safety net has a limit. It holds only while the database can still carry
 the full load; once you are leaning on the cache to survive, losing it is an
@@ -88,9 +88,9 @@ the database.
 The link shortener settled at **96%**. That means the database now sees about 20
 queries a second instead of 500.
 
-A low hit rate is not a reason to give up; it is a diagnosis. It usually means
-one of three things. Your keys are too specific, so nothing is ever asked for
-twice — caching by full URL including tracking parameters is the classic version.
+A low hit rate is not a reason to give up; it is a diagnosis, usually of one of
+three things. Your keys are too specific, so nothing is asked for twice —
+caching by full URL including tracking parameters is the classic version.
 Your expiry is shorter than the gap between requests for the same key, so entries
 die before they are reused. Or the set of things being asked for does not fit in
 the cache, so entries are evicted to make room and then immediately wanted again.
@@ -113,14 +113,16 @@ The p50 halved. The p99 did not, and the reason is worth sitting with, because i
 is the first time percentiles will pay you back.
 
 At a 96% hit rate, four requests in a hundred miss. The 99th percentile request
-is by definition in the slowest one percent — which sits *inside* that missing
-four percent. So p99 still measures a miss, and a miss now costs a cache lookup
-**plus** the database query it always cost. It improved only because the database
-is doing a twenty-fifth of the work and so answers its remaining queries faster.
+is in the slowest one percent, which sits *inside* that missing four percent, so
+p99 still measures a miss — and a miss now costs a cache lookup **plus** the
+database query it always cost. It improved anyway, and not because the database
+got faster. Solve `0.96 + 0.04x = 0.99` and `x` is 0.75: the overall p99 is now
+the *75th* percentile of the misses, where before it was the 99th of everything.
+A far less extreme point of the same distribution. A lighter-loaded database
+helps too, but less than that remapping does.
 
 The general rule: a cache moves the typical request a long way and the tail
-request hardly at all. If your problem is a slow tail, a cache is usually not the
-tool.
+hardly at all. If your problem is a slow tail, a cache is usually not the tool.
 
 ## The bill: a second copy of the truth
 
@@ -140,18 +142,16 @@ hit rate: shorter expiries mean more misses.
 row, then delete the cached copy, and the next reader takes the miss and repopulates
 it.
 
-Neither is exact, and it is important to know why. Between the write committing
-and the delete landing there is a window in which readers get the old value. If
-the delete fails — the cache was briefly unreachable, the process died between the
-two statements — the stale value survives until its expiry. Which is the real
-argument for keeping a time to live even when you invalidate: it is the backstop
-for every case your invalidation missed.
+Neither is exact. Between the write committing and the delete landing there is a
+window in which readers get the old value, and if the delete fails — the cache
+briefly unreachable, the process dead between the two statements — the stale
+value survives until its expiry. That is the real argument for keeping a time to
+live even when you invalidate: it backstops every case invalidation missed.
 
-What you have actually done is trade a little correctness for a lot of speed. For
-a link shortener, "an edited destination can take up to a minute to take effect
-everywhere" is an easy trade. For "has this customer paid", it would not be. The
-skill is not avoiding staleness; it is knowing the size of the window you agreed
-to.
+You have traded a little correctness for a lot of speed. For a link shortener,
+"an edited destination can take up to a minute to take effect everywhere" is an
+easy trade. For "has this customer paid", it would not be. The skill is not
+avoiding staleness; it is knowing the size of the window you agreed to.
 
 ## What you have now
 
