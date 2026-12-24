@@ -40,6 +40,8 @@ pnpm scaffold <slug>     create mdx + quiz + exercise + composition + narration
 pnpm render <slug>       render one lesson; also --all and --changed
 pnpm gen:compositions    regenerate the Remotion registry (ci fails if stale)
 pnpm gen:progress        regenerate PROGRESS.md from the appendix and the content tree
+pnpm stills <slug>       render frames from one composition, to review an animation
+pnpm coverage <slug>     how much of the frame each scene reaches; also --all
 pnpm smoke               build the web app and run the Playwright smoke test
 pnpm dev                 run the web app
 pnpm db:up               local Postgres
@@ -105,19 +107,25 @@ seconds. Three patterns that fix it:
 **Check text fits its box.** SVG does not wrap or clip. Shorten the label or widen the shape,
 and record the character ceiling in a comment if it is tight.
 
-**One object across several beats is one scene.** `<Scene>` handles its own
-handover — it clears before the next scene arrives, so never hand-roll a fade at
-a scene edge. But a scene boundary unmounts everything in it, so a diagram the
-narration keeps talking through must not be split across two of them: the
-viewer is following an arc and it is rebuilt under them. Put the whole stretch
-in one `<Scene>`, drive the beats from the scene-local frame, and let the change
-be _drawn_ — `consistent-hashing` is the worked example. Four `<Scene>`s there
-cut to a freshly built ring on every beat, and one of those beats changed no
-part of the ring at all: the video redrew an identical diagram to swap a
-caption.
+**One object across several beats is one scene.** Scenes cut, with no
+transition, and that is deliberate — see `DECISIONS.md` D-028, where a
+cross-dissolve and a clear-then-arrive handover were both built, rendered and
+rejected on the frames. A cut between two well-composed scenes is invisible. Do
+not hand-roll a fade at a scene edge to compensate for a scene that has not
+finished composing itself; fix the composition.
+
+But a scene boundary unmounts everything inside it, so a diagram the narration
+keeps talking through must not be split across two of them: the viewer is
+following an arc and it is rebuilt under them. Put the whole stretch in one
+`<Scene>`, drive the beats from the scene-local frame, and let the change be
+_drawn_ — `consistent-hashing` is the worked example. Four `<Scene>`s there cut
+to a freshly built ring on every beat, and one of those beats changed no part of
+the ring at all: the video redrew an identical diagram to swap a caption.
 
 **Verify by rendering, not by reading coordinates.** `pnpm stills <slug> --at 20,40,55,72` runs
 one bundle and gives you real frames; sample a few per scene, including early in each scene.
+`pnpm coverage <slug>` does the sampling for you and reports how much of the content area each
+frame reaches, which is the quickest way to find a scene that is still assembling itself.
 Measuring the geometry a scene _declares_ is not the same as measuring the image — opacity is
 driven by the frame number, so a static measurement counts elements the viewer cannot see. A
 harness built exactly that way scored a scene at 95% when the rendered frame was nearly blank.
