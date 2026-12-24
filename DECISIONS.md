@@ -507,8 +507,29 @@ them, one for each pattern CLAUDE.md names:
 It reports rather than gates: sparse is sometimes right, and a threshold that
 failed the build would be wrong about a closing card every time.
 
-**Still to do.** Roughly thirty thin frames remain across the other compositions,
-each now findable with `pnpm coverage --all`.
+**Still to do.** `pnpm coverage --all` on the rebuilt videos reports 62 thin
+frames. Most are the closing cards, which hold one question and are meant to be
+sparse — they are the last two or three samples of every lesson. Discounting
+those and the deliberate text beats, about thirty-five remain mid-lesson, and
+the runs are where to start:
+
+| Lesson | Thin at |
+| --- | --- |
+| `deploy-a-tiny-app` | 12s 15s 18s 21s, 45s |
+| `processes-and-threads` | 33s 36s 39s 42s |
+| `clients-and-requests` | 24s 27s, 45s, 57s 60s |
+| `watch-it-fall-over` | 24s, 66s 69s 72s |
+| `what-the-cloud-is` | 15s, 45s 48s, 63s |
+| `networks-and-addresses` | 30s 33s, 81s |
+| `boxes-and-arrows` | 45s |
+| `reading-a-request-path` | 24s, 57s |
+| `add-a-cache` | 18s |
+| `add-a-database` | 12s |
+| `what-a-database-does` | 27s |
+
+A run of three or four consecutive samples is ten seconds or more of a frame the
+viewer is only partly using, and is worth opening first. A single sample is
+often the first second of a scene and may be fine.
 
 `sharp` was added as a direct dev dependency for it. It was already in the tree
 via Next.js, it is the standard Node image library, and the alternative was
