@@ -83,6 +83,13 @@ the time give you a path that is up about 99.4% of the time — call it four hou
 a month of failure rather than forty minutes, without anything having gone wrong
 that was not already in the diagram.
 
+That multiplication assumes the hops fail independently. Real ones often do not
+— they share a region, a deploy, a config store — and correlated failures
+overlap rather than accumulate, so a real path is usually a little more available
+than the arithmetic says. The direction is the part to keep: every synchronous
+hop you add takes some availability away, and it is worth knowing roughly how
+much before you add it.
+
 <Callout kind="insight" title="A chain is less available than its weakest link">
 Every synchronous hop you add makes the path slower *and* less reliable. That is
 why the interesting designs later in this course are mostly about taking hops

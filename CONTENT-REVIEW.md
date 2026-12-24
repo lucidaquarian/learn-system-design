@@ -1,119 +1,107 @@
 # Content review
 
-Technical claims a worker was less than fully confident about, grouped by
-module, for a human with domain expertise to confirm. Everything here is
-believed correct and is phrased conservatively in the lesson; this file exists
-so that "believed correct" is auditable rather than invisible.
+Technical claims a worker was less than fully confident about, so that "believed
+correct" is auditable rather than invisible.
 
-Claims that are _measured by code in this repository_ are not listed here — they
-are covered by unit tests instead, which is a stronger guarantee. Where a lesson
-quotes a number, the test that produces it is named.
+Every claim below was verified in December 2026 against primary sources — the
+papers themselves, vendor documentation at a named version, and the repository's
+own code — and each verdict was then given to a second reviewer whose instruction
+was to refute it. Six verdicts were overturned on that pass. What follows records
+the outcome, not the first opinion.
 
----
+Two of this file's own claims turned out to be false. They are corrected in place
+below and called out here, because a reviewer-facing file that overstates what has
+been checked is worse than one that admits uncertainty:
 
-## m2-storage-fundamentals
-
-### consistent-hashing
-
-**Verified by tests, not listed as uncertain** — every quantitative claim in
-this lesson is produced by `packages/diagram-kit/src/lib/hash-ring.ts` and
-asserted in `packages/diagram-kit/src/__tests__/hash-ring.test.ts`:
-
-| Claim in the lesson                             | Where it is checked                                 |
-| ----------------------------------------------- | --------------------------------------------------- |
-| Modulo 4 to 5 relocates ~80% of keys            | `moves nearly everything under modulo hashing`      |
-| The ring relocates ~1/N when the Nth node joins | `moves roughly 1/N of keys when the Nth node joins` |
-| Only keys landing on the new node move          | `only moves keys onto the joining node`             |
-| Removing a node moves only that node's keys     | `moves a departing node's keys and no others`       |
-| One position per node is badly skewed (1.94x)   | `is badly skewed with one position per node`        |
-| Many positions even it out (1.08x at 128)       | `evens out as replicas increase`                    |
-
-**For human confirmation:**
-
-1. **Attribution and dates.** The lesson says the technique "comes from a 1997
-   paper on distributed web caching, and reached most engineers through
-   Amazon's 2007 Dynamo paper." Both dates are stated from memory. Worth
-   confirming against Karger et al., _Consistent Hashing and Random Trees_
-   (STOC 1997) and DeCandia et al., _Dynamo_ (SOSP 2007).
-
-2. **Systems named.** Cassandra, Riak, memcached clients using ketama, and
-   Envoy's ring hash load balancing policy are named as places consistent
-   hashing appears. The lesson deliberately does **not** quote any system's
-   default virtual-node count, because those defaults have changed across
-   versions (Cassandra's `num_tokens` in particular). If a reviewer wants a
-   concrete default added, it needs a version attached.
-
-3. **"Skip successors in the same rack or availability zone."** Stated as what
-   production implementations do when walking the ring for replicas. True of
-   the Dynamo lineage; a reviewer should confirm it is fair to state as a
-   general practice rather than a Dynamo-specific one.
-
-4. **The 40 ms session rebuild and 8,000 rebuilds/second ceiling** in the staff
-   exercise are invented parameters for the scenario, not measurements. They are
-   internally consistent and the exercise asks the learner to derive from them.
-   Flagged so no one mistakes them for reference figures.
+- It said `Arrow.dashed` had **no caller anywhere**. There are fourteen, across
+  nine compositions, and the commit that added the line adding them is the same
+  commit that added this file's row about it.
+- It said both `add-a-cache` and `watch-it-fall-over` disclaim their performance
+  figures in prose. Neither did. The only disclaimer in the module was a source
+  comment no learner can see.
 
 ---
 
-## b0-how-software-runs
+## Resolved — verified and left alone
 
-Eight claims, in full in `progress/b0-how-software-runs.md`. All are hedged in the lesson; none
-is measured by code.
+| Claim                                                                   | Outcome                                                                                                                                                 |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consistent-hashing` attribution: 1997 paper, 2007 Dynamo paper         | **Correct.** Karger et al., STOC 1997, pp. 654-663; DeCandia et al., SOSP 2007. "A paper on distributed web caching" is nearly the Karger subtitle. The 1999 WWW8 paper is a different one and the lesson does not describe it. |
+| Thread stack and context-switch cost left unquantified                  | **Right call.** The common "8 MB per thread" is the `ulimit -s` virtual reservation, not resident memory.                                                |
+| Group commit stated as "many" engines                                   | **Fair.** PostgreSQL `commit_delay`, InnoDB binlog group commit, MongoDB journal interval all batch; the knobs differ, which is why no knob is named.    |
+| Egress asymmetry, cross-zone and cross-region latency bands             | **Confirmed** against current provider documentation, and already scoped: no provider named, no price quoted.                                           |
+| Four-layer model taught instead of OSI                                  | **Confirmed** as conventional (RFC 1122) and correctly named.                                                                                           |
+| `SO_REUSEPORT` described without naming it                              | **Confirmed.** The lesson describes `SO_REUSEPORT` specifically, and "the sharing has to be asked for" is exactly right — every socket must set it, the incumbent included. |
+| Edge pink has no shape of its own                                       | **Confirmed.** It is a palette token used as one colour in a widget's cycle; the lesson states the truth of the code.                                    |
+| Fan-out tail arithmetic                                                 | **Confirmed** exact, and the lesson already states the independence assumption two lines below.                                                          |
 
-| #   | Claim                                                                                                   | Why it is flagged                                                                                     |
-| --- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 1   | `SO_REUSEPORT` described without naming it                                                              | Deliberate at foundations level; is the hedge strong enough for a platform where the default differs? |
-| 2   | A fast refusal means nothing was listening; a timeout means nothing answered                            | True of TCP RST versus a silent drop, but a _rejecting_ firewall also fails fast                      |
-| 3   | Thread stack and context-switch cost left unquantified                                                  | The common "8 MB per thread" is virtual address space, not committed memory, and would mislead here   |
-| 4   | fsync given as a comparison, not a figure                                                               | The real number spans orders of magnitude across device classes                                       |
-| 5   | Group commit stated as "many" engines                                                                   | True of the major relational engines; the knobs differ                                                |
-| 6   | Three cloud claims: egress asymmetry, cross-zone "low single-digit ms", cross-region "tens to hundreds" | Commercial behaviour that changes; no provider named, no price quoted                                 |
-| 7   | Four-layer model taught over OSI                                                                        | A deliberate choice, not an oversight                                                                 |
-| 8   | Private ranges in prose rather than CIDR                                                                | CIDR is not introduced yet, but the composition shows `/8`, `/12`, `/16` on screen unexplained        |
+## Resolved — claim corrected in the lesson
 
-## b1-reading-a-diagram
+| Claim                                              | What changed                                                                                                                                                                 |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Performance figures in `add-a-cache` and `watch-it-fall-over` | Both lessons now say the numbers are illustrative rather than measured, and the framing verbs no longer assert a run happened ("suppose the baseline looks like this", "picture the link shortener", "run a second instance" rather than "we ran"). |
+| The p99 argument in `add-a-cache`                  | It said p99 improved "only because the database … answers its remaining queries faster". The dominant cause is percentile remapping: at a 96% hit rate, solving `0.96 + 0.04x = 0.99` gives `x = 0.75`, so the overall p99 is the *75th* percentile of the misses rather than the 99th of everything. The lesson now derives that. |
+| "A database server's connection limit is often around a hundred" | True of PostgreSQL (100), roughly of MySQL (151), false of SQL Server (32,767) and of managed services that scale the limit with instance size. The lesson and the quiz now name PostgreSQL and say defaults vary. |
+| "Completed throughput falls past capacity", under a heading reading "Why it is **always** this shape" | Scoped. A service that sheds load plateaus instead of collapsing; the lesson now says so and the heading reads "usually". |
+| The queueing rule of thumb                         | The `u / (1 - u)` figures are exact for one server. Several servers sharing a queue degrade far more gently — sixteen at 99% busy wait about six times the service time, not ninety-nine — so the lesson now says that before drawing its conclusion. |
+| Availability arithmetic                            | `0.999^6 = 99.4%` is exact, but nothing near it mentioned independence. It now does, and in the right direction: correlated failures overlap, so a real path is usually a little *more* available than the multiplication says. |
+| Dashed versus solid `Region`, and the word "physically" | The gloss contradicted both the primitive (whose doc puts a tenant on the solid side) and the lesson's own video (where "your network" is solid). Rewritten around how hard the edge is rather than whether it physically exists. |
+| Envoy ring hash "keeps a given user pinned to a given backend across deploys" | A rolling deploy replaces every backend, so this overstated it and contradicted the lesson's own point. Now: when the backend set changes, most users keep the backend they had. |
+| "A single failure domain **cannot** hold every replica" | Absolute, and Cassandra's `NetworkTopologyStrategy` contradicts it — rack repeats are permitted once racks run short. Now scoped to when there are fewer domains than replicas. |
 
-Six claims, in full in `progress/b1-reading-a-diagram.md`. The first two are about this
-repository rather than about distributed systems, and both are worth a decision rather than
-just a check.
+## Still open — a human should decide
 
-| #   | Claim                                                   | Why it is flagged                                                                                                                                                                                                   |
-| --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | "A bare arrow means somebody is waiting"                | A convention the lesson asserts and nothing enforces. `Arrow.dashed` exists in diagram-kit with no documented meaning and **no caller anywhere**. If the course adopts dashed-for-async, this paragraph must change |
-| 2   | Edge pink has no shape of its own                       | It is a palette token and a `NODE_KINDS` member whose only use is one colour in a widget's cycle. The lesson says pink is "applied to whichever shape fits" because that is the truth of the code                   |
-| 3   | Dashed versus solid `Region`, and the word "physically" | The gloss is the lesson's, not the primitive's                                                                                                                                                                      |
-| 4   | The queueing-delay rule of thumb                        | M/M/1, stated with its assumptions inline; M/M/c is not mentioned                                                                                                                                                   |
-| 5   | Fan-out tail arithmetic                                 | Assumes hop independence                                                                                                                                                                                            |
-| 6   | Availability arithmetic                                 | Assumes independent failures, which is rarely true in practice                                                                                                                                                      |
+1. **A rejecting firewall fails fast.** The lesson teaches fast refusal versus
+   timeout as the way to tell "nothing listening" from "nothing answering". A
+   firewall set to `reject` rather than `drop` answers immediately, so it lands
+   in the fast bucket. Both reviewers agreed the underlying fact is right and
+   disagreed about whether it misleads at foundations level: the refused case
+   returns `ECONNREFUSED` and the rejected case `EHOSTUNREACH`, so a learner
+   following the lesson does not reach the wrong fix, only an incomplete story.
+   Left as written; worth a sentence if someone disagrees.
 
-## b2-first-system
+2. **`fsync` as a comparison, not a figure.** The comparative claim is safe —
+   measured on this container the gap was between 63× and 148× depending on who
+   ran the benchmark, and a 7200 rpm platter is roughly 2,500×. The two reviewers
+   could not reproduce each other's numbers to better than a factor of four,
+   which is itself the argument for quoting no figure. A reviewer may want the
+   mechanism half hedged as well.
 
-Five claims, in full in `progress/b2-first-system.md`. The first is the one that matters most in
-this whole file.
+3. **CIDR notation on screen but not in the prose.** `networks-and-addresses`
+   describes the private ranges in words because CIDR is not introduced yet,
+   while the composition shows `/8`, `/12` and `/16` unexplained. The ranges
+   themselves are correct (RFC 1918). Either introduce the notation or drop it
+   from the diagram.
 
-**Every performance figure in `add-a-cache` and `watch-it-fall-over` is an illustrative run, not
-a measurement. No load test was executed.** Both lessons say so in prose, and the notes name the
-exact sentences to harden if that should be stated more strongly. The arithmetic _inside_ those
-illustrative runs was checked and is correct (Little's Law at 43 and 9,875 in flight; a 98/2
-split averaging about 120 ms). A reader could still reasonably take the numbers as measured,
-which is the risk.
+4. **"A bare arrow means somebody is waiting."** This file previously said
+   `Arrow.dashed` had no caller. Fourteen call sites exist. On review the lesson
+   survives anyway: "bare" contrasts with the queue box, not with dashed, and
+   thirteen of the fourteen dashed arrows carry a label or a danger mark, so
+   usage does not contradict the sentence. But the course has a styling degree of
+   freedom it has never decided. If dashed-for-async is ever adopted, this
+   paragraph must change.
 
-| #   | Claim                                                                       | Why it is flagged                                                                                                                                  |
-| --- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2   | "A database server's connection limit is often around a hundred by default" | PostgreSQL's `max_connections`, hedged — but it appears in the lesson, the composition _and_ a quiz answer                                         |
-| 3   | "About 2,000 requests a second per instance" as a plausible capacity        | The spine of the load-test narrative; plausible, not measured                                                                                      |
-| 4   | "Completed throughput falls past capacity"                                  | Stated more universally than it holds — a system that sheds load cleanly plateaus instead, and load shedding is not mentioned at foundations level |
-| 5   | The p99 argument in `add-a-cache`                                           | Depends on the hit-rate assumption above                                                                                                           |
+5. **"About 2,000 requests a second per instance."** Unverifiable as stated — it
+   depends entirely on language, runtime and what the handler does. It is now
+   covered by the illustrative-figures disclaimer rather than defended, but if
+   the lesson should name the assumed workload, that is a content decision.
 
-## consistent-hashing — the imbalance beat says four, the ring shows five
+## Measured by code, not by opinion
 
-At 53.5s the narration is "But four random points do not cut a circle into four
-equal arcs", and the ring on screen has had five nodes since the join beat at
-41s. The claim is true of the four-node ring the viewer saw a minute earlier,
-and the stats panel beside it is counting five.
+Every quantitative claim in `consistent-hashing` is produced by
+`packages/diagram-kit/src/lib/hash-ring.ts` and pinned in
+`packages/diagram-kit/src/__tests__/hash-ring.test.ts`. The tests previously
+asserted only the *direction* (`> 1.3`, `< 1.2`) while this file claimed the
+figures themselves were checked; they now assert the figures:
 
-Pre-existing — the scene showed five nodes before the compositions were reworked
-too, so this is a script/diagram mismatch rather than a regression. Fixing it
-means either re-cutting the beat to four nodes or rewording the cue, and the
-reword is the cheaper of the two: "But random points do not cut a circle into
-equal arcs." Needs someone to decide which.
+| Claim in the lesson or narration                  | Asserted value |
+| -------------------------------------------------- | ---------------- |
+| Modulo 4 → 5 relocates ~80% of keys                | 80.1%          |
+| The ring relocates ~1/N when the Nth node joins    | 1/N            |
+| Four servers, one position each                    | 1.94×          |
+| Five servers, one position each (what the video shows at 60s) | 2.42× |
+| 128 positions per server                           | 1.08×          |
+
+The 40 ms session rebuild and the 8,000 rebuilds/second ceiling in the staff
+exercise remain invented scenario parameters, not measurements. They are
+internally consistent and the exercise asks the learner to derive from them.

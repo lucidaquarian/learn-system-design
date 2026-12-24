@@ -65,8 +65,8 @@ Where the database itself runs is a separate choice. A *managed* database means
 somebody else runs the process: they patch it, take backups, monitor it, and can
 fail over to a standby when the machine underneath it dies. You get an endpoint
 and credentials, and you pay for it. Amazon RDS, Google Cloud SQL, Neon and
-Supabase are all this; so is a Postgres you install on a virtual machine and run
-yourself, minus the parts somebody else was doing. Start managed. Backups and
+Supabase are all this; so is a Postgres you install on a virtual machine, minus
+the parts somebody else was doing. Start managed. Backups and
 failover are unglamorous, easy to postpone, and the reason to have them arrives
 without warning.
 
@@ -89,9 +89,10 @@ more queries running at once makes every one of them slower rather than getting
 more work done.
 
 The number is also per instance, which is the part people miss. Ten instances
-with a pool of twenty is two hundred connections arriving at one database, and a
-database server's connection limit is often around a hundred by default. Pool
-size and instance count have to be chosen together, or scaling out takes the
+with a pool of twenty is two hundred connections arriving at one database, and
+PostgreSQL's `max_connections` defaults to a hundred. Defaults vary by engine,
+and managed services often scale the limit with instance size, so look yours up.
+Pool size and instance count have to be chosen together, or scaling out takes the
 database down.
 
 Remember this number. In the last lesson of this module we load-test the system

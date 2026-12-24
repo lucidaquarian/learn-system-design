@@ -86,7 +86,10 @@ comfortable, you are looking for a queue you have not drawn.
 Under a simple queueing model — random arrivals, one server — the average
 <Term>queueing delay</Term> is the service time multiplied by `u / (1 - u)`,
 where `u` is utilisation. At 50% busy a request waits about as long as it takes
-to serve. At 90% it waits nine times as long. At 99%, ninety-nine times. Real
+to serve. At 90% it waits nine times as long. At 99%, ninety-nine times. Several
+servers sharing one queue soften this considerably — sixteen of them at 99% busy
+wait about six times the service time, not ninety-nine — but the curve still
+bends upward sharply near saturation, and the bend is the part to carry. Real
 systems are messier than the model, but the shape is right, and it is why "we
 are only at 80% CPU, we have plenty of headroom" is a sentence worth arguing
 with.

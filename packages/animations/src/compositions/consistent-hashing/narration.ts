@@ -38,7 +38,7 @@ export const cues: Cue[] = [
   {
     from: 53.5,
     to: 60.0,
-    text: 'But four random points do not cut a circle into four equal arcs.',
+    text: 'But random points do not cut a circle into equal arcs.',
   },
   {
     from: 60.0,

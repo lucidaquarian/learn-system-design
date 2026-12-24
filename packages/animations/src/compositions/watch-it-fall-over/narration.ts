@@ -86,7 +86,7 @@ export const cues: Cue[] = [
   {
     from: 90.0,
     to: 96.0,
-    text: 'Ninety-eight percent came back in twenty-two milliseconds. Two percent took over five seconds.',
+    text: 'Ninety-eight percent come back in twenty-two milliseconds. Two percent take over five seconds.',
   },
   {
     from: 96.0,
