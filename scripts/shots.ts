@@ -60,17 +60,27 @@ async function waitForServer(): Promise<void> {
   throw new Error(`the app did not start on ${baseUrl}`);
 }
 
-await waitForServer();
+// Wrapped rather than top-level await: tsx compiles this to CJS, where a
+// top-level await is a hard transform error.
+async function main(): Promise<void> {
+  await waitForServer();
 
-rmSync(outDir, { recursive: true, force: true });
-mkdirSync(outDir, { recursive: true });
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
 
-step(`capturing ${paths.length} page(s) at 2 widths x 2 themes`);
-const capture = spawnSync('node', ['e2e/capture.mjs', baseUrl, outDir, ...paths], {
-  cwd: WEB_DIR,
-  stdio: 'inherit',
+  step(`capturing ${paths.length} page(s) at 2 widths x 2 themes`);
+  const capture = spawnSync('node', ['e2e/capture.mjs', baseUrl, outDir, ...paths], {
+    cwd: WEB_DIR,
+    stdio: 'inherit',
+  });
+
+  shutdown();
+  if (capture.status !== 0) process.exit(capture.status ?? 1);
+  info(`screenshots in ${repoPath(outDir)}`);
+}
+
+main().catch((error) => {
+  shutdown();
+  console.error(error);
+  process.exit(1);
 });
-
-shutdown();
-if (capture.status !== 0) process.exit(capture.status ?? 1);
-info(`screenshots in ${repoPath(outDir)}`);
