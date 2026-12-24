@@ -349,3 +349,40 @@ If this becomes painful, the fix is to publish rendered videos to object storage
 keyed by a hash of the composition and its inputs, and have the gate fetch
 rather than re-render. Not built; recorded so the next person does not rediscover
 the thirty minutes by surprise.
+
+---
+
+### D-025 — AI infrastructure becomes a module; the drifts become edits
+
+The currency audit found one category-level hole and five smaller drifts. All
+three proposed tiers are adopted: 141 → 155 lessons, 22 → 23 modules.
+
+**`m11-ai-infrastructure` (10 lessons)** sits after the capstone modules, because
+it assumes storage, caching, queueing and rate limiting are already understood —
+every one of its lessons is a variation on something earlier in the course
+(an index that is approximate, a cache that hits on similar, a limiter that
+counts tokens), and that framing only works if the original is in place.
+
+**No new widgets.** The audit said none were strictly required and that holds:
+`llm-serving` reuses `BackpressureSim`, `inference-latency-and-cost` reuses
+`LatencyLadder` (an LLM rung on the existing ladder is exactly the point),
+`semantic-caching-and-quotas` reuses `CacheStrategyCompare`, `agentic-systems`
+reuses `SagaOrchestrator`, `design-llm-gateway` reuses `RateLimiterCompare`.
+Each of those is a deliberate echo: the lesson lands better when the same widget
+the learner already met behaves differently. Bespoke visuals go in compositions,
+which may draw anything from primitives.
+
+Every widget m11 reuses is owned by an earlier module in spawn order, so all of
+them exist by the time m11 is built.
+
+**The drifts** became three lessons (`workload-identity`, `supply-chain-security`
+in m8; `analytical-storage` in m4) plus `cell-based-architecture` in m6, and two
+scope edits: `observability` now names OpenTelemetry, and `rate-limiting` now
+covers limiting by cost rather than request count.
+
+**Confidence.** The AI material is the part of this course furthest from settled
+practice and closest to its own expiry date. `CURRICULUM-REVIEW.md` records that
+the sources were prep sites and vendor blogs rather than primary engineering
+writing. The scope contracts were written to favour mechanisms that are unlikely
+to move — why approximate search exists, what a KV cache is, why a retry costs
+money — over product names and figures, which would be stale within a year.

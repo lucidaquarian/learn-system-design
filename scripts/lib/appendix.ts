@@ -293,6 +293,11 @@ export const APPENDIX: AppendixModule[] = [
         title: 'Push, Pull, and Fan-out Strategies',
         widgets: ['QueueVsStream'],
       },
+      {
+        slug: 'analytical-storage',
+        title: 'Lakehouses and Open Table Formats',
+        widgets: [],
+      },
     ],
   },
   {
@@ -359,6 +364,11 @@ export const APPENDIX: AppendixModule[] = [
         widgets: [],
       },
       {
+        slug: 'cell-based-architecture',
+        title: 'Cells, Blast Radius, and Shuffle Sharding',
+        widgets: ['MultiRegionFailover'],
+      },
+      {
         slug: 'chaos-engineering',
         title: 'Chaos Engineering in Practice',
         widgets: [],
@@ -412,6 +422,16 @@ export const APPENDIX: AppendixModule[] = [
         slug: 'multi-tenancy',
         title: 'Multi-Tenancy Isolation Models',
         widgets: ['TenancyModels'],
+      },
+      {
+        slug: 'workload-identity',
+        title: 'Service Identity, mTLS, and Short-Lived Credentials',
+        widgets: [],
+      },
+      {
+        slug: 'supply-chain-security',
+        title: 'Dependencies, Signing, and Provenance',
+        widgets: [],
       },
       {
         slug: 'data-residency',
@@ -492,10 +512,60 @@ export const APPENDIX: AppendixModule[] = [
     ],
   },
   {
+    id: 'm11-ai-infrastructure',
+    layer: 'core',
+    tracks: ['core', 'staff'],
+    order: 15,
+    lessons: [
+      {
+        slug: 'vector-search',
+        title: 'Vector Search and Approximate Nearest Neighbours',
+        widgets: [],
+      },
+      {
+        slug: 'embeddings-and-reindexing',
+        title: 'Embeddings, Drift, and the Re-index Problem',
+        widgets: [],
+      },
+      { slug: 'rag-pipelines', title: 'Retrieval-Augmented Generation End to End', widgets: [] },
+      {
+        slug: 'llm-serving',
+        title: 'Serving a Model: Batching, KV Cache, and GPU Scheduling',
+        widgets: ['BackpressureSim'],
+      },
+      {
+        slug: 'inference-latency-and-cost',
+        title: 'When a Call Takes Seconds and Costs Money',
+        widgets: ['LatencyLadder'],
+      },
+      {
+        slug: 'semantic-caching-and-quotas',
+        title: 'Caching and Limiting What You Cannot Count',
+        widgets: ['CacheStrategyCompare'],
+      },
+      {
+        slug: 'evals-and-guardrails',
+        title: 'Evaluation and Guardrails as System Design',
+        widgets: [],
+      },
+      {
+        slug: 'agentic-systems',
+        title: 'Tool Use, Long-Running State, and Human in the Loop',
+        widgets: ['SagaOrchestrator'],
+      },
+      { slug: 'design-rag-service', title: 'Design a Document Q&A Service', widgets: [] },
+      {
+        slug: 'design-llm-gateway',
+        title: 'Design an LLM Gateway',
+        widgets: ['RateLimiterCompare'],
+      },
+    ],
+  },
+  {
     id: 's1-designing-for-change',
     layer: 'depth',
     tracks: ['staff'],
-    order: 15,
+    order: 16,
     lessons: [
       {
         slug: 'strangler-fig',
@@ -516,7 +586,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's2-tradeoff-reasoning',
     layer: 'depth',
     tracks: ['staff'],
-    order: 16,
+    order: 17,
     lessons: [
       { slug: 'cost-modelling', title: 'Modelling Infrastructure Cost', widgets: ['CostModeler'] },
       { slug: 'build-vs-buy', title: 'Build vs Buy', widgets: [] },
@@ -537,7 +607,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's3-failure-analysis',
     layer: 'depth',
     tracks: ['staff'],
-    order: 17,
+    order: 18,
     lessons: [
       { slug: 'cascading-failures', title: 'Cascading Failures', widgets: ['IncidentReplay'] },
       {
@@ -562,7 +632,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's4-org-design',
     layer: 'depth',
     tracks: ['staff'],
-    order: 18,
+    order: 19,
     lessons: [
       { slug: 'conways-law', title: "Conway's Law in Practice", widgets: ['TeamTopology'] },
       {
@@ -579,7 +649,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's5-strategy-and-communication',
     layer: 'depth',
     tracks: ['staff'],
-    order: 19,
+    order: 20,
     lessons: [
       {
         slug: 'writing-design-docs',
@@ -600,7 +670,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's6-staff-interview-craft',
     layer: 'depth',
     tracks: ['staff'],
-    order: 20,
+    order: 21,
     lessons: [
       {
         slug: 'staff-design-round',
@@ -621,7 +691,7 @@ export const APPENDIX: AppendixModule[] = [
     id: 's7-senior-capstones',
     layer: 'depth',
     tracks: ['staff'],
-    order: 21,
+    order: 22,
     lessons: [
       {
         slug: 'migrate-monolith-zero-downtime',

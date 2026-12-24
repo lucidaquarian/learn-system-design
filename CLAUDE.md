@@ -5,7 +5,7 @@ Working notes for anyone — human or model — continuing this build.
 ## What this is
 
 An animated system design course: a pnpm/Turborepo monorepo holding the learner platform, a
-shared diagram and animation library, and 141 lessons. Each lesson is an MDX script, a rendered
+shared diagram and animation library, and 155 lessons. Each lesson is an MDX script, a rendered
 Remotion video, embedded interactive widgets, a quiz, and — on the staff track — a rubric-graded
 design exercise.
 
@@ -121,7 +121,7 @@ harness built exactly that way scored a scene at 95% when the rendered frame was
 - **`diagram-kit` stays generic.** No lesson-specific visuals. If a lesson needs a bespoke
   drawing, it belongs in that lesson's composition, built from primitives.
 - **The visual vocabulary is fixed.** Same colour, shape and motion for the same concept across
-  all 141 videos: client blue, compute green, data purple, cache amber, queue teal, routing
+  all 155 videos: client blue, compute green, data purple, cache amber, queue teal, routing
   indigo, edge pink. Change these in `packages/diagram-kit/src/theme/palette.ts` and nowhere
   else — and changing them is a separate commit that re-renders everything.
 - **Accuracy over flourish.** If unsure of a claim, phrase it conservatively and add it to
@@ -144,7 +144,7 @@ Glossary terms go in `packages/content/glossary/<module-id>.yaml` fragments, whi
 ## Fan-out (Phase 3)
 
 Begins only after the reference lesson is approved. One worker per module, in the spawn order
-recorded in `PROGRESS.md` (b0, b1, b2, m0, m1, m1a, m2…m9, m10, s1…s7), 4-6 concurrently. Each worker:
+recorded in `PROGRESS.md` (b0, b1, b2, m0, m1, m1a, m2…m9, m10, m11, s1…s7), 4-6 concurrently. Each worker:
 
 - owns exactly one module and builds every lesson in it;
 - implements only the widgets `PROGRESS.md` assigns it, and never reimplements one another

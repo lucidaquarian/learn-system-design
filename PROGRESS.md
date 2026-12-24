@@ -4,7 +4,7 @@
 > actual state of the content tree. **Do not edit by hand** — module workers write notes to
 > `progress/<module-id>.md` and this file folds them in.
 
-**14 of 141 lessons complete** · 14 started · 2 of 41 widgets implemented
+**14 of 155 lessons complete** · 14 started · 2 of 41 widgets implemented
 
 A lesson is checked only when every Definition-of-Done clause passes:
 script within word bounds, composition with valid narration timing, declared widgets embedded,
@@ -556,7 +556,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `cache-stampedes` — Stampedes, Thundering Herds, and Request Coalescing [CacheStampede] — not started
 - [ ] `cache-tiers` — Browser, CDN, App, and DB Cache Tiers _(depth)_ — not started
 
-### m4-async-systems (0/10) · spawn order 8
+### m4-async-systems (0/11) · spawn order 8
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -570,6 +570,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `change-data-capture` — Change Data Capture [OutboxPattern] — not started
 - [ ] `batch-vs-stream` — Batch and Stream Processing [QueueVsStream] — not started
 - [ ] `push-vs-pull` — Push, Pull, and Fan-out Strategies [QueueVsStream] — not started
+- [ ] `analytical-storage` — Lakehouses and Open Table Formats — not started
 
 ### m5-distributed-theory (0/10) · spawn order 9
 
@@ -586,7 +587,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `failure-detection` — Heartbeats, Gossip, and Knowing a Node Is Dead — not started
 - [ ] `distributed-locking` — Distributed Locks and Why They Are Hard — not started
 
-### m6-reliability-and-ops (0/8) · spawn order 10
+### m6-reliability-and-ops (0/9) · spawn order 10
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -596,6 +597,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `observability` — Metrics, Logs, and Traces [TraceViewer] — not started
 - [ ] `slos-and-error-budgets` — SLOs and Error Budgets [SloBudget] — not started
 - [ ] `graceful-degradation` — Graceful Degradation and Load Shedding — not started
+- [ ] `cell-based-architecture` — Cells, Blast Radius, and Shuffle Sharding [MultiRegionFailover] — not started
 - [ ] `chaos-engineering` — Chaos Engineering in Practice _(depth)_ — not started
 - [ ] `disaster-recovery` — Backups, RPO, and RTO [MultiRegionFailover] — not started
 
@@ -611,7 +613,7 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `multi-region` — Multi-Region and Active-Active [MultiRegionFailover] — not started
 - [ ] `data-locality` — Data Locality and Cross-Region Consistency _(depth)_ — not started
 
-### m8-security-and-tenancy (0/5) · spawn order 12
+### m8-security-and-tenancy (0/7) · spawn order 12
 
 Tracks: `core`, `staff` · default layer: `core`
 
@@ -619,6 +621,8 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `oauth-and-oidc` — OAuth 2 and OIDC Flows [OAuthFlow] — not started
 - [ ] `secrets-and-keys` — Secrets Management and Key Rotation — not started
 - [ ] `multi-tenancy` — Multi-Tenancy Isolation Models [TenancyModels] — not started
+- [ ] `workload-identity` — Service Identity, mTLS, and Short-Lived Credentials — not started
+- [ ] `supply-chain-security` — Dependencies, Signing, and Provenance — not started
 - [ ] `data-residency` — Data Residency and Compliance Boundaries _(depth)_ — not started
 
 ### m9-capstones (0/11) · spawn order 13
@@ -649,7 +653,22 @@ Tracks: `core`, `staff` · default layer: `core`
 - [ ] `design-ticket-booking` — Design a Ticket Booking System [IsolationLevelExplorer] — not started
 - [ ] `design-metrics-platform` — Design a Metrics and Analytics Platform [TraceViewer] — not started
 
-### s1-designing-for-change (0/5) · spawn order 15
+### m11-ai-infrastructure (0/10) · spawn order 15
+
+Tracks: `core`, `staff` · default layer: `core`
+
+- [ ] `vector-search` — Vector Search and Approximate Nearest Neighbours — not started
+- [ ] `embeddings-and-reindexing` — Embeddings, Drift, and the Re-index Problem — not started
+- [ ] `rag-pipelines` — Retrieval-Augmented Generation End to End — not started
+- [ ] `llm-serving` — Serving a Model: Batching, KV Cache, and GPU Scheduling [BackpressureSim] — not started
+- [ ] `inference-latency-and-cost` — When a Call Takes Seconds and Costs Money [LatencyLadder] — not started
+- [ ] `semantic-caching-and-quotas` — Caching and Limiting What You Cannot Count [CacheStrategyCompare] — not started
+- [ ] `evals-and-guardrails` — Evaluation and Guardrails as System Design — not started
+- [ ] `agentic-systems` — Tool Use, Long-Running State, and Human in the Loop [SagaOrchestrator] — not started
+- [ ] `design-rag-service` — Design a Document Q&A Service — not started
+- [ ] `design-llm-gateway` — Design an LLM Gateway [RateLimiterCompare] — not started
+
+### s1-designing-for-change (0/5) · spawn order 16
 
 Tracks: `staff` · default layer: `depth`
 
@@ -659,7 +678,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `deprecation` — Deprecating Systems Without Breaking Users — not started
 - [ ] `zero-downtime-migrations` — Zero-Downtime Data Migrations [MigrationTimeline] — not started
 
-### s2-tradeoff-reasoning (0/5) · spawn order 16
+### s2-tradeoff-reasoning (0/5) · spawn order 17
 
 Tracks: `staff` · default layer: `depth`
 
@@ -669,7 +688,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `when-not-to-scale` — When Not to Scale — not started
 - [ ] `technical-debt-portfolio` — Managing Technical Debt as a Portfolio — not started
 
-### s3-failure-analysis (0/5) · spawn order 17
+### s3-failure-analysis (0/5) · spawn order 18
 
 Tracks: `staff` · default layer: `depth`
 
@@ -679,7 +698,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `config-change-outages` — When Config Changes Take Down Production [IncidentReplay] — not started
 - [ ] `writing-postmortems` — Writing Blameless Postmortems — not started
 
-### s4-org-design (0/5) · spawn order 18
+### s4-org-design (0/5) · spawn order 19
 
 Tracks: `staff` · default layer: `depth`
 
@@ -689,7 +708,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `ownership-models` — Ownership, On-Call, and Escalation — not started
 - [ ] `scaling-the-org` — Scaling Engineering Orgs Alongside Systems — not started
 
-### s5-strategy-and-communication (0/5) · spawn order 19
+### s5-strategy-and-communication (0/5) · spawn order 20
 
 Tracks: `staff` · default layer: `depth`
 
@@ -699,7 +718,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `presenting-to-non-engineers` — Presenting Designs to Non-Engineers — not started
 - [ ] `roadmap-sequencing` — Sequencing a Technical Roadmap — not started
 
-### s6-staff-interview-craft (0/5) · spawn order 20
+### s6-staff-interview-craft (0/5) · spawn order 21
 
 Tracks: `staff` · default layer: `depth`
 
@@ -709,7 +728,7 @@ Tracks: `staff` · default layer: `depth`
 - [ ] `system-you-led` — Telling the "System You Led" Story — not started
 - [ ] `manager-design-interview` — The Engineering Manager Design Interview — not started
 
-### s7-senior-capstones (0/8) · spawn order 21
+### s7-senior-capstones (0/8) · spawn order 22
 
 Tracks: `staff` · default layer: `depth`
 

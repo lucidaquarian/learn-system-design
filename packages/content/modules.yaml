@@ -75,38 +75,43 @@
   order: 14
   track_default: core
   description: Seven further interview-scale designs - a key-value store, a crawler, a job scheduler, proximity search, collaborative editing, ticket booking, and a metrics platform.
+- id: m11-ai-infrastructure
+  title: AI Infrastructure
+  order: 15
+  track_default: core
+  description: The systems around a model - vector search, retrieval pipelines, serving and batching, token cost, evaluation and guardrails, and agent loops.
 - id: s1-designing-for-change
   title: Designing for Change
-  order: 15
+  order: 16
   track_default: staff
   description: Migrating live systems — strangler fig, dual writes and backfills, versioning, deprecation, and zero-downtime data moves.
 - id: s2-tradeoff-reasoning
   title: Trade-off Reasoning
-  order: 16
+  order: 17
   track_default: staff
   description: Cost modelling, build versus buy, treating consistency as a business decision, when not to scale, and debt as a portfolio.
 - id: s3-failure-analysis
   title: Failure Analysis
-  order: 17
+  order: 18
   track_default: staff
   description: How real outages unfold — cascading failure, retry storms, thundering herds, config-change incidents — and how to write them up.
 - id: s4-org-design
   title: Organisational Design
-  order: 18
+  order: 19
   track_default: staff
   description: Conway's law in practice, aligning service and team boundaries, platform teams, ownership models, and scaling an org.
 - id: s5-strategy-and-communication
   title: Strategy and Communication
-  order: 19
+  order: 20
   track_default: staff
   description: Design docs that get approved, running RFC reviews, driving alignment, presenting to non-engineers, and sequencing a roadmap.
 - id: s6-staff-interview-craft
   title: Staff Interview Craft
-  order: 20
+  order: 21
   track_default: staff
   description: What changes in the design round at staff level — ambiguity, pushing back on requirements, the system-you-led story, EM rounds.
 - id: s7-senior-capstones
   title: Senior Capstones
-  order: 21
+  order: 22
   track_default: staff
   description: Eight constrained designs with an explicit team ownership map, from a zero-downtime monolith split to a platform for fifty teams.

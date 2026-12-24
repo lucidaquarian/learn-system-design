@@ -161,7 +161,7 @@ five smaller drifts.**
 
 Consistent hashing, CAP, Raft, quorums, replication, caching, queues, idempotency, the whole
 failure-analysis and org-design spine — none of that has moved. A course that teaches them well
-is not dated. The problem is what has appeared *beside* them since this plan was written.
+is not dated. The problem is what has appeared _beside_ them since this plan was written.
 
 **On sources.** The searches behind this audit returned mostly interview-prep sites, vendor
 blogs and conference talks rather than primary engineering writing or independent surveys.
@@ -179,17 +179,17 @@ and staff interviews, that is the one gap that would make it read as out of date
 What the prep guides consistently list as now-standard in senior rounds, and where this course
 has nothing:
 
-| Topic | Nearest existing lesson | Why that is not enough |
-| --- | --- | --- |
-| Vector search, ANN indexes (HNSW, IVF) | `indexes` (B-tree, LSM) | A different index structure with different failure modes; `bloom-filters` is the closest neighbour and is not it |
-| Embeddings, re-embedding, re-indexing | — | The re-index-on-model-change problem has no analogue in the course |
-| RAG pipelines: chunk, embed, index, retrieve, re-rank, generate | — | A multi-stage pipeline design, and a common interview prompt |
-| Model serving: batching, KV cache, GPU scheduling, routing | `autoscaling`, `stateless-services` | GPU capacity does not behave like stateless CPU capacity |
-| Second-scale latency and per-token cost | `latency-numbers` ladder tops out at cross-continent RTT | A dependency that takes seconds and bills per token breaks the timeout, caching and streaming assumptions the course teaches |
-| Semantic caching | `cache-strategies` (exact-key) | Cache hit on *similar*, not *equal*, is a different design |
-| Token and cost quotas | `rate-limiting` (request-based) | Limiting by request count does not bound spend |
-| Evaluation, guardrails, hallucination containment | — | Treated by the field as a system-design concern, not only a model concern |
-| Agentic systems: tool orchestration, long-running state, human-in-the-loop | `sagas`, `design-job-scheduler` | Related shapes, but neither covers the loop or the approval step |
+| Topic                                                                      | Nearest existing lesson                                  | Why that is not enough                                                                                                       |
+| -------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Vector search, ANN indexes (HNSW, IVF)                                     | `indexes` (B-tree, LSM)                                  | A different index structure with different failure modes; `bloom-filters` is the closest neighbour and is not it             |
+| Embeddings, re-embedding, re-indexing                                      | —                                                        | The re-index-on-model-change problem has no analogue in the course                                                           |
+| RAG pipelines: chunk, embed, index, retrieve, re-rank, generate            | —                                                        | A multi-stage pipeline design, and a common interview prompt                                                                 |
+| Model serving: batching, KV cache, GPU scheduling, routing                 | `autoscaling`, `stateless-services`                      | GPU capacity does not behave like stateless CPU capacity                                                                     |
+| Second-scale latency and per-token cost                                    | `latency-numbers` ladder tops out at cross-continent RTT | A dependency that takes seconds and bills per token breaks the timeout, caching and streaming assumptions the course teaches |
+| Semantic caching                                                           | `cache-strategies` (exact-key)                           | Cache hit on _similar_, not _equal_, is a different design                                                                   |
+| Token and cost quotas                                                      | `rate-limiting` (request-based)                          | Limiting by request count does not bound spend                                                                               |
+| Evaluation, guardrails, hallucination containment                          | —                                                        | Treated by the field as a system-design concern, not only a model concern                                                    |
+| Agentic systems: tool orchestration, long-running state, human-in-the-loop | `sagas`, `design-job-scheduler`                          | Related shapes, but neither covers the loop or the approval step                                                             |
 
 ## Five smaller drifts in existing lessons
 
@@ -234,5 +234,5 @@ Totals: 141 → 151 at tier 2, → 154 with tier 3.
 
 **Cost.** No new widgets are strictly required — a vector-space visual would help
 `vector-search` but existing primitives can carry it. The 13 added lessons are roughly a 9%
-increase on a course that is 14/141 written, so the marginal cost is small *now* and rises with
+increase on a course that is 14/141 written, so the marginal cost is small _now_ and rises with
 every module completed. This is the cheapest moment to decide.
