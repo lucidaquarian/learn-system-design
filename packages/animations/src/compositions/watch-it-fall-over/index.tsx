@@ -327,7 +327,6 @@ function RampScene() {
             fontSize={15}
             fontWeight={700}
             fill={palette.textMuted}
-            letterSpacing={0.8}
           >
             {col.head.toUpperCase()}
           </text>

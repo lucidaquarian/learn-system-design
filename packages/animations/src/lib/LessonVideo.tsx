@@ -14,7 +14,7 @@ import type { Cue } from './narration';
 
 export interface LessonVideoProps {
   title: string;
-  /** Module or section name shown under the title card. */
+  /** Module or section name, shown under the title. */
   eyebrow?: string;
   cues: readonly Cue[];
   mode?: ThemeMode;
@@ -26,7 +26,7 @@ export interface LessonVideoProps {
 /**
  * The shell every lesson composition uses: theme, background, an opening title
  * card, and the caption band. Compositions supply only their scenes, which is
- * what keeps 118 videos looking like one course.
+ * what keeps 155 videos looking like one course.
  */
 export function LessonVideo({
   title,
@@ -39,6 +39,13 @@ export function LessonVideo({
   const frame = useCurrentFrame();
   const palette = paletteFor(mode);
   const titleFrames = Math.round(titleSeconds * FPS);
+
+  /*
+   * The card clears in the frames before the first scene begins, not across it,
+   * so the lesson never shows a title lying over a diagram.
+   */
+  // The card is gone by the frame the first scene starts, so the lesson never
+  // shows a title lying across a diagram.
   const titleOpacity = titleSeconds > 0 ? fadeInOut(frame, 0, titleFrames - 20, 10) : 0;
   const { dy } = riseIn(frame, 4, 20, 18);
 
@@ -56,27 +63,15 @@ export function LessonVideo({
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 14,
+              gap: 18,
             }}
           >
-            {eyebrow ? (
-              <div
-                style={{
-                  fontSize: 17,
-                  letterSpacing: 2.4,
-                  textTransform: 'uppercase',
-                  fontWeight: 600,
-                  color: palette.accent,
-                  transform: `translateY(${dy}px)`,
-                }}
-              >
-                {eyebrow}
-              </div>
-            ) : null}
             <div
               style={{
                 fontSize: 60,
-                fontWeight: 700,
+                fontWeight: 600,
+                letterSpacing: '-0.02em',
+                lineHeight: 1.1,
                 color: palette.text,
                 textAlign: 'center',
                 maxWidth: WIDTH - 240,
@@ -85,7 +80,18 @@ export function LessonVideo({
             >
               {title}
             </div>
-            <div style={{ width: 76, height: 3, background: palette.accent, borderRadius: 2 }} />
+            {eyebrow ? (
+              <div
+                style={{
+                  fontSize: 21,
+                  fontWeight: 400,
+                  color: palette.textMuted,
+                  transform: `translateY(${dy}px)`,
+                }}
+              >
+                {eyebrow}
+              </div>
+            ) : null}
           </AbsoluteFill>
         ) : null}
 

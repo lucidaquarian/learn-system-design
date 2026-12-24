@@ -14,6 +14,7 @@ import {
   Server,
   Stage,
   fadeIn,
+  heldEmphasis,
   interpolate,
   packetTravel,
   pulse,
@@ -124,7 +125,7 @@ function LoopScene() {
           {':443'}
         </text>
         <Label x={SERVER.x} y={SERVER.y - 182} size={FONT.sublabel} color={palette.textMuted}>
-          {'BIND, THEN LISTEN'}
+          {'Bind, then listen'}
         </Label>
       </g>
 
@@ -222,15 +223,8 @@ function LoopScene() {
           stroke={palette.border}
           strokeWidth={1.5}
         />
-        <text
-          x={152}
-          y={482}
-          fontSize={FONT.sublabel}
-          fontWeight={700}
-          letterSpacing={1.2}
-          fill={palette.textMuted}
-        >
-          {'ONCE, BEFORE THE LOOP'}
+        <text x={152} y={482} fontSize={FONT.sublabel} fontWeight={700} fill={palette.textMuted}>
+          {'Once, before the loop'}
         </text>
         <text
           x={152}
@@ -549,12 +543,20 @@ function DownScene() {
         </Label>
       </g>
 
+      {/*
+        All four rows are on screen from the first frame, because the heading
+        promises four. Revealed one cue at a time, this scene spent twelve of
+        its twenty-two seconds showing a single row under a line that said
+        "four different problems" — three-quarters of the frame empty and the
+        claim unmet. The cue now moves the emphasis across a complete set.
+      */}
       {STATES.map((state, i) => {
         const y = ROW_Y[i] as number;
         const start = sec(state.at);
-        const appear = fadeIn(frame, start, 14);
+        const appear = heldEmphasis(frame, start);
         const tone = palette[state.tone];
-        const drawn = interpolate(frame, [start + 8, start + 26], [0, 1]) * state.reach;
+        const entrance = stagger(i, 5);
+        const drawn = interpolate(frame, [entrance, entrance + 22], [0, 1]) * state.reach;
         const xBreak = CLIENT_X + 38 + (SERVER_X - 54 - CLIENT_X - 38) * 0.52;
 
         return (
@@ -575,7 +577,7 @@ function DownScene() {
             />
 
             {state.broken ? (
-              <g opacity={fadeIn(frame, start + 20, 10)}>
+              <g opacity={fadeIn(frame, entrance + 20, 10)}>
                 <line
                   x1={xBreak - 11}
                   y1={y - 11}

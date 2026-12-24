@@ -57,7 +57,7 @@ const VOCABULARY: {
     id: 'client',
     Shape: Client,
     kind: 'client',
-    name: 'CLIENT',
+    name: 'Client',
     note: 'starts a request',
     cue: 7.0,
     width: 164,
@@ -67,7 +67,7 @@ const VOCABULARY: {
     id: 'compute',
     Shape: Server,
     kind: 'compute',
-    name: 'COMPUTE',
+    name: 'Compute',
     note: 'runs your code',
     cue: 10.5,
     width: 188,
@@ -77,7 +77,7 @@ const VOCABULARY: {
     id: 'data',
     Shape: Database,
     kind: 'data',
-    name: 'DATA',
+    name: 'Data',
     note: 'the source of truth',
     cue: 13.5,
     width: 164,
@@ -87,7 +87,7 @@ const VOCABULARY: {
     id: 'cache',
     Shape: Cache,
     kind: 'cache',
-    name: 'CACHE',
+    name: 'Cache',
     note: 'fast, losable',
     cue: 16.5,
     width: 168,
@@ -97,7 +97,7 @@ const VOCABULARY: {
     id: 'queue',
     Shape: Queue,
     kind: 'queue',
-    name: 'QUEUE',
+    name: 'Queue',
     note: 'hand off, move on',
     cue: 19.5,
     width: 220,
@@ -107,7 +107,7 @@ const VOCABULARY: {
     id: 'route',
     Shape: LoadBalancer,
     kind: 'route',
-    name: 'ROUTING',
+    name: 'Routing',
     note: 'picks the next hop',
     cue: 22.5,
     width: 182,
@@ -117,7 +117,7 @@ const VOCABULARY: {
     id: 'edge',
     Shape: Cache,
     kind: 'edge',
-    name: 'EDGE',
+    name: 'Edge',
     note: 'a colour, not a shape',
     cue: 26.0,
     width: 168,
@@ -148,7 +148,7 @@ function VocabularyScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'ROLE, NOT PRODUCT'}
+        {'Role, not product'}
       </Label>
 
       {VOCABULARY.map((entry, i) => {
@@ -211,7 +211,7 @@ function ArrowScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'AN ARROW IS A CALL'}
+        {'An arrow is a call'}
       </Label>
       <Caption
         x={CONTENT.centreX}
@@ -379,7 +379,7 @@ function TrustBoundaryScene() {
         color={palette.warn}
         opacity={fadeIn(frame, 4, 12)}
       >
-        {'TRUST BOUNDARY'}
+        {'Trust boundary'}
       </Label>
       <line
         x1={LINE_X}
@@ -479,7 +479,7 @@ function GapsScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'WHAT THE PICTURE DOES NOT SAY'}
+        {'What the picture does not say'}
       </Label>
 
       <Client
@@ -557,7 +557,7 @@ function ClosingScene() {
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <g opacity={opacity} transform={`translate(0 ${dy})`}>
         <Label x={CONTENT.centreX} y={top} size={26} color={palette.accent}>
-          {'READ IT IN FOUR PASSES'}
+          {'Read it in four passes'}
         </Label>
         <Caption
           x={CONTENT.centreX}

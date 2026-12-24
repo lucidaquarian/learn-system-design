@@ -61,7 +61,6 @@ function WireLine({
         textAnchor="end"
         fontSize={13}
         fontWeight={700}
-        letterSpacing={1.1}
         fill={palette.textMuted}
       >
         {note}
@@ -80,14 +79,14 @@ function PairScene() {
 
   const requestLines = [
     { text: 'POST  /orders  HTTP/1.1', note: 'METHOD + PATH', color: palette.text },
-    { text: 'Host: api.example.com', note: 'HEADERS', color: palette.textMuted },
+    { text: 'Host: api.example.com', note: 'Headers', color: palette.textMuted },
     { text: 'Content-Type: application/json', note: '', color: palette.textMuted },
-    { text: '{"sku": "SKU-91", "quantity": 2}', note: 'BODY', color: palette.client },
+    { text: '{"sku": "SKU-91", "quantity": 2}', note: 'Body', color: palette.client },
   ];
   const responseLines = [
-    { text: 'HTTP/1.1  201 Created', note: 'STATUS CODE', color: palette.ok },
-    { text: 'Content-Type: application/json', note: 'HEADERS', color: palette.textMuted },
-    { text: '{"id": 8817, "status": "confirmed"}', note: 'BODY', color: palette.text },
+    { text: 'HTTP/1.1  201 Created', note: 'Status code', color: palette.ok },
+    { text: 'Content-Type: application/json', note: 'Headers', color: palette.textMuted },
+    { text: '{"id": 8817, "status": "confirmed"}', note: 'Body', color: palette.text },
   ];
 
   const methodGlow = frame >= sec(10.1) ? 0.55 + 0.45 * pulse(frame, 36) : 0;
@@ -162,7 +161,7 @@ function PairScene() {
             strokeWidth={2}
           />
           <Label x={352} y={96} size={FONT.sublabel} color={palette.accent}>
-            {'A PROMISE, NOT A LABEL'}
+            {'A promise, not a label'}
           </Label>
         </g>
       ) : null}

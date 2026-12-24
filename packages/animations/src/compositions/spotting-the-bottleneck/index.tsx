@@ -77,7 +77,7 @@ function PipelineScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'THE NARROWEST POINT SETS THE PACE'}
+        {'The narrowest point sets the pace'}
       </Label>
 
       <Client
@@ -208,7 +208,7 @@ const RESOURCES = [
   },
   {
     id: 'mem',
-    title: 'MEMORY',
+    title: 'Memory',
     note: ['no gradual slope — a cliff:', 'thrash, swap, or killed'],
     cue: 30,
   },
@@ -220,7 +220,7 @@ const RESOURCES = [
   },
   {
     id: 'net',
-    title: 'NETWORK',
+    title: 'Network',
     note: ['the link fills, and packets', 'queue or drop'],
     cue: 37,
   },
@@ -253,7 +253,7 @@ function ResourcesScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'FOUR THINGS RUN OUT'}
+        {'Four things run out'}
       </Label>
 
       {RESOURCES.map((resource, i) => {
@@ -320,7 +320,7 @@ function ConfiguredLimitScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'AND A FIFTH, USUALLY THE REAL ONE'}
+        {'And a fifth, usually the real one'}
       </Label>
 
       <g opacity={fadeIn(frame, 0, 14)}>
@@ -335,7 +335,7 @@ function ConfiguredLimitScene() {
           strokeWidth={2.5}
         />
         <Label x={CONTENT.centreX} y={panelY + 58} size={30} color={palette.warn}>
-          {'A NUMBER SOMEBODY CONFIGURED'}
+          {'A number somebody configured'}
         </Label>
       </g>
 
@@ -401,7 +401,7 @@ function QueueingScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'WAITING IS NOT LINEAR'}
+        {'Waiting is not linear'}
       </Label>
 
       <g opacity={fadeIn(frame, 0, 12)}>
@@ -544,7 +544,7 @@ function SecondWorstScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'FIXING THE SECOND-WORST THING'}
+        {'Fixing the second-worst thing'}
       </Label>
 
       <g opacity={fadeIn(frame, 4, 12)}>
@@ -604,7 +604,7 @@ function ThumbScene() {
         color={palette.textMuted}
         opacity={fadeIn(frame, 0, 12)}
       >
-        {'COVER EACH BOX IN TURN'}
+        {'Cover each box in turn'}
       </Label>
 
       <Client
@@ -716,7 +716,7 @@ function ClosingScene() {
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <g opacity={opacity} transform={`translate(0 ${dy})`}>
         <Label x={CONTENT.centreX} y={top} size={26} color={palette.accent}>
-          {'THE QUESTION TO ASK'}
+          {'The question to ask'}
         </Label>
         <Caption
           x={CONTENT.centreX}

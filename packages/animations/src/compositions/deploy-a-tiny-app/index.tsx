@@ -73,14 +73,7 @@ function StepCard({
         stroke={accent}
         strokeWidth={2}
       />
-      <text
-        x={x - w / 2 + 16}
-        y={y - h / 2 + 26}
-        fontSize={13}
-        fontWeight={700}
-        fill={accent}
-        letterSpacing={1.2}
-      >
+      <text x={x - w / 2 + 16} y={y - h / 2 + 26} fontSize={13} fontWeight={700} fill={accent}>
         {`STEP ${index}`}
       </text>
       <Label x={x} y={y + 5} size={24} weight={700} color={palette.text}>

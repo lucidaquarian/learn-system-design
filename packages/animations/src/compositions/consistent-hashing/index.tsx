@@ -9,10 +9,13 @@ import {
   Packet,
   Server,
   Stage,
+  clamp01,
   countUp,
+  easeOutCubic,
   fadeIn,
   hash32,
   interpolate,
+  progress,
   pulse,
   riseIn,
   stagger,
@@ -238,45 +241,106 @@ function InputScene() {
   );
 }
 
+/** The cluster as it stands before the fifth server joins. */
+const FOUR = SERVERS.slice(0, 4);
+
 /**
- * Scenes 3-6 all show the ring widget; only its configuration changes. Each
- * scene is its own component so `useCurrentFrame` is scene-relative and the
- * widget's entrance animation replays on each beat.
+ * Scenes 3-6 of the script are one scene here, and the ring inside it is drawn
+ * once.
+ *
+ * As four separate `<Scene>`s the video cut to a freshly built ring on every
+ * beat — and the third beat changes no part of the ring at all, so it redrew an
+ * identical diagram just to swap a caption. A viewer following one arc lost it
+ * four times. Driving the beats from inside one scene means the two moments the
+ * lesson exists for — a server joining, and one server becoming many small arcs
+ * — are things you watch happen rather than find already done.
  */
-function RingScene({
-  nodes,
-  replicas,
-  comparedWith,
-  headline,
-  sub,
-  accent,
-}: {
+interface RingBeat {
+  /** Seconds from the start of this scene. */
+  at: number;
   nodes: number;
   replicas: number;
   comparedWith?: string[];
   headline: string;
-  sub?: string;
+  sub: string;
   accent?: 'ok' | 'danger';
-}) {
+}
+
+const RING_BEATS: readonly RingBeat[] = [
+  {
+    at: 0,
+    nodes: 4,
+    replicas: 1,
+    headline: 'Bend the hash space into a circle',
+    sub: 'A key belongs to the first server clockwise from its own position',
+  },
+  {
+    at: 18,
+    nodes: 5,
+    replicas: 1,
+    comparedWith: FOUR,
+    accent: 'ok',
+    headline: 'A fifth server takes only the arc behind it',
+    sub: 'Keys shown in red are the ones that moved',
+  },
+  {
+    at: 30.5,
+    nodes: 5,
+    replicas: 1,
+    accent: 'danger',
+    headline: 'But random points do not cut a circle evenly',
+    sub: 'One position per server leaves the busiest holding far more than its share',
+  },
+  {
+    at: 43,
+    nodes: 5,
+    replicas: 128,
+    accent: 'ok',
+    headline: 'Virtual nodes: many small arcs each',
+    sub: '128 positions per server, so the arcs average out',
+  },
+];
+
+/** Frames a beat's change takes to sweep across the ring. */
+const BEAT_SWEEP = 26;
+/** Frames the headline takes to clear, and to return on the next beat. */
+const BEAT_TEXT = 8;
+
+function RingSequence() {
   const frame = useCurrentFrame();
   const palette = usePalette();
+  const seconds = frame / FPS;
+
+  let index = 0;
+  for (let i = 0; i < RING_BEATS.length; i += 1) {
+    if (seconds >= (RING_BEATS[i] as RingBeat).at) index = i;
+  }
+  const beat = RING_BEATS[index] as RingBeat;
+  const previous = index > 0 ? (RING_BEATS[index - 1] as RingBeat) : null;
+  const next = RING_BEATS[index + 1];
+
+  const sinceBeat = frame - Math.round(beat.at * FPS);
+  const untilNext = next ? Math.round(next.at * FPS) - frame : Number.POSITIVE_INFINITY;
+
+  /*
+   * The headline clears before its beat ends and returns after the next
+   * begins, so no frame holds two headlines in the same place. The ring
+   * underneath never goes anywhere, which is the point.
+   */
+  const headlineOpacity = clamp01(Math.min(sinceBeat / BEAT_TEXT, untilNext / BEAT_TEXT, 1));
+  const sweep = previous ? progress(sinceBeat, 0, BEAT_SWEEP, easeOutCubic) : 1;
+
   const headlineColour =
-    accent === 'ok' ? palette.ok : accent === 'danger' ? palette.danger : palette.text;
+    beat.accent === 'ok' ? palette.ok : beat.accent === 'danger' ? palette.danger : palette.text;
 
   return (
     <AbsoluteFill>
-      <AbsoluteFill
-        style={{
-          alignItems: 'center',
-          justifyContent: 'flex-start',
-          paddingTop: 20,
-        }}
-      >
-        <div style={{ opacity: fadeIn(frame, 0, 12), textAlign: 'center' }}>
-          <div style={{ fontSize: 27, fontWeight: 700, color: headlineColour }}>{headline}</div>
-          {sub ? (
-            <div style={{ marginTop: 6, fontSize: 17, color: palette.textMuted }}>{sub}</div>
-          ) : null}
+      <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'flex-start', paddingTop: 20 }}>
+        <div style={{ opacity: headlineOpacity, textAlign: 'center' }}>
+          <div style={{ fontSize: 27, fontWeight: 700, color: headlineColour }}>
+            {beat.headline}
+          </div>
+          <div style={{ marginTop: 6, fontSize: 17, color: palette.textMuted }}>{beat.sub}</div>
         </div>
       </AbsoluteFill>
 
@@ -292,10 +356,16 @@ function RingScene({
           <ConsistentHashRing
             presentation
             staticFrame={frame}
-            initialNodes={nodes}
-            initialReplicas={replicas}
+            initialNodes={beat.nodes}
+            initialReplicas={beat.replicas}
             keyCount={240}
-            {...(comparedWith ? { comparedWith } : {})}
+            {...(beat.comparedWith ? { comparedWith: beat.comparedWith } : {})}
+            {...(previous
+              ? {
+                  handoverFrom: { nodes: previous.nodes, replicas: previous.replicas },
+                  handoverProgress: sweep,
+                }
+              : {})}
           />
         </div>
       </AbsoluteFill>
@@ -337,8 +407,6 @@ function ClosingScene() {
   );
 }
 
-const FOUR = SERVERS.slice(0, 4);
-
 export default function ConsistentHashing() {
   return (
     <LessonVideo title={title} eyebrow="Storage Fundamentals" cues={cues}>
@@ -350,44 +418,8 @@ export default function ConsistentHashing() {
         <InputScene />
       </Scene>
 
-      <Scene from={23} durationInSeconds={18} name="ring-intro">
-        <RingScene
-          nodes={4}
-          replicas={1}
-          headline="Bend the hash space into a circle"
-          sub="A key belongs to the first server clockwise from its own position"
-        />
-      </Scene>
-
-      <Scene from={41} durationInSeconds={12.5} name="ring-join">
-        <RingScene
-          nodes={5}
-          replicas={1}
-          comparedWith={FOUR}
-          headline="A fifth server takes only the arc behind it"
-          sub="Keys shown in red are the ones that moved"
-          accent="ok"
-        />
-      </Scene>
-
-      <Scene from={53.5} durationInSeconds={12.5} name="imbalance">
-        <RingScene
-          nodes={5}
-          replicas={1}
-          headline="But random points do not cut a circle evenly"
-          sub="One position per server leaves the busiest holding far more than its share"
-          accent="danger"
-        />
-      </Scene>
-
-      <Scene from={66} durationInSeconds={19} name="virtual-nodes">
-        <RingScene
-          nodes={5}
-          replicas={128}
-          headline="Virtual nodes: many small arcs each"
-          sub="128 positions per server, so the arcs average out"
-          accent="ok"
-        />
+      <Scene from={23} durationInSeconds={62} name="the-ring">
+        <RingSequence />
       </Scene>
 
       <Scene from={85} durationInSeconds={7.7} name="closing">

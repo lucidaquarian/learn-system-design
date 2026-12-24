@@ -97,12 +97,24 @@ seconds. Three patterns that fix it:
 - _Focus ring over a complete set_ — draw the whole grid immediately and let the cue move the
   emphasis, rather than adding items one cue at a time.
 - _Hold at reduced emphasis_ — draw an element from scene start at ~45% opacity and take it to
-  full on its cue, so its region of the frame is never blank.
+  full on its cue, so its region of the frame is never blank. `heldEmphasis(frame, cue)` is
+  this pattern; prefer it to `fadeIn(frame, cue)` for anything that is not genuinely arriving.
 - _Outline placeholder that fills in_ — draw the shape a later reveal will occupy as a dashed
   outline, so the reveal fills a slot the viewer is already looking at.
 
 **Check text fits its box.** SVG does not wrap or clip. Shorten the label or widen the shape,
 and record the character ceiling in a comment if it is tight.
+
+**One object across several beats is one scene.** `<Scene>` handles its own
+handover — it clears before the next scene arrives, so never hand-roll a fade at
+a scene edge. But a scene boundary unmounts everything in it, so a diagram the
+narration keeps talking through must not be split across two of them: the
+viewer is following an arc and it is rebuilt under them. Put the whole stretch
+in one `<Scene>`, drive the beats from the scene-local frame, and let the change
+be _drawn_ — `consistent-hashing` is the worked example. Four `<Scene>`s there
+cut to a freshly built ring on every beat, and one of those beats changed no
+part of the ring at all: the video redrew an identical diagram to swap a
+caption.
 
 **Verify by rendering, not by reading coordinates.** `pnpm stills <slug> --at 20,40,55,72` runs
 one bundle and gives you real frames; sample a few per scene, including early in each scene.
@@ -120,6 +132,9 @@ harness built exactly that way scored a scene at 95% when the rendered frame was
 - **Never create `.github/workflows/`.** The local gate is the only gate.
 - **`diagram-kit` stays generic.** No lesson-specific visuals. If a lesson needs a bespoke
   drawing, it belongs in that lesson's composition, built from primitives.
+- **Videos follow the same type rules as the app.** Sentence case for every label and
+  heading, no tracked-out capitals, and letter-spacing is never positive. Acronyms (CPU, DNS,
+  HTTP) keep their capitals; `WHAT THE PICTURE DOES NOT SAY` is a heading, not an acronym.
 - **The visual vocabulary is fixed.** Same colour, shape and motion for the same concept across
   all 155 videos: client blue, compute green, data purple, cache amber, queue teal, routing
   indigo, edge pink. Change these in `packages/diagram-kit/src/theme/palette.ts` and nowhere

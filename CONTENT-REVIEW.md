@@ -104,3 +104,16 @@ which is the risk.
 | 3   | "About 2,000 requests a second per instance" as a plausible capacity        | The spine of the load-test narrative; plausible, not measured                                                                                      |
 | 4   | "Completed throughput falls past capacity"                                  | Stated more universally than it holds — a system that sheds load cleanly plateaus instead, and load shedding is not mentioned at foundations level |
 | 5   | The p99 argument in `add-a-cache`                                           | Depends on the hit-rate assumption above                                                                                                           |
+
+## consistent-hashing — the imbalance beat says four, the ring shows five
+
+At 53.5s the narration is "But four random points do not cut a circle into four
+equal arcs", and the ring on screen has had five nodes since the join beat at
+41s. The claim is true of the four-node ring the viewer saw a minute earlier,
+and the stats panel beside it is counting five.
+
+Pre-existing — the scene showed five nodes before the compositions were reworked
+too, so this is a script/diagram mismatch rather than a regression. Fixing it
+means either re-cutting the beat to four nodes or rewording the cue, and the
+reword is the cheaper of the two: "But random points do not cut a circle into
+equal arcs." Needs someone to decide which.

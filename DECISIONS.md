@@ -451,3 +451,66 @@ special-cased. `RequestLifecycle` stopped looping forever and gained a
 **Still to do.** The same treatment for the lesson videos — scenes that cut and
 elements gated on their own narration cue — is a separate piece of work, and it
 invalidates every render.
+
+## D-028 — Scenes cut, and the fix is composition rather than transition
+
+The lesson videos cut between scenes with no transition, which looked like the
+obvious thing to improve. Two softer handovers were built and rendered before
+this went back to a cut, and the frames settled it.
+
+A cross-dissolve puts two different diagrams on screen at once. In the
+reference lesson a formula landed across a server box: consecutive scenes here
+are usually unrelated drawings rather than two states of one thing, so
+overlapping them is illegible. Clearing one scene before the next arrives
+avoids that, but a scene at zero beside a scene at zero is a black frame —
+measured on the rendered output it was a quarter-second of near-dark at every
+boundary, a blink, and worse than the cut it replaced.
+
+What made boundaries feel abrupt was never the cut. It was arriving at a scene
+that had not finished composing itself. A cut between two well-composed scenes
+is invisible, which is what a cut should be.
+
+Two things did survive the experiment. One diagram the narration talks through
+across several beats now belongs in a single `<Scene>` — a scene boundary
+unmounts everything inside it, so splitting one there rebuilds the diagram under
+the viewer. In `consistent-hashing` the ring was split across four scenes and
+rebuilt on each; one of those beats changed no part of the ring at all, so the
+video redrew an identical diagram to swap a caption. And the title card dropped
+its tracked-out uppercase eyebrow, which was the design system's first
+prohibition sitting in all 155 videos.
+
+## D-029 — `pnpm coverage`, because nothing measured the rendered frame
+
+`pnpm validate` checks narration timing, word counts and link resolution. None
+of those can tell you a frame is two-thirds empty, and CLAUDE.md already warned
+that reading the coordinates a scene _declares_ cannot either: opacity is driven
+by the frame number, so a static reading counts elements the viewer cannot see.
+
+`pnpm coverage` renders real frames on a grid and counts the pixels that are not
+background, with the caption band excluded because its text would mask an empty
+diagram area. On the fourteen built lessons it found 88 thin frames of 430.
+Most are legitimate — the content area under the opening title card, a closing
+scene holding one question, a deliberate text beat. The finding is a _run_ of
+thin frames mid-lesson, and there were three distinct causes behind the worst of
+them, one for each pattern CLAUDE.md names:
+
+- `what-is-a-server` promised "four different problems" and revealed one row per
+  cue, so twelve of its twenty-two seconds showed a single row under a heading
+  that said four. Now a complete set with the cue moving the emphasis.
+- `add-a-cache` built a hundred-cell grid from nothing, opening on two rows in a
+  corner under the words "one hundred lookups". Now outlined from the first
+  frame and filled in.
+- `networks-and-addresses` withheld half its frame for nine seconds of a
+  seventeen-second scene — the longest thin stretch in the course. Now held at
+  reduced emphasis instead of withheld.
+
+It reports rather than gates: sparse is sometimes right, and a threshold that
+failed the build would be wrong about a closing card every time.
+
+**Still to do.** Roughly thirty thin frames remain across the other compositions,
+each now findable with `pnpm coverage --all`.
+
+`sharp` was added as a direct dev dependency for it. It was already in the tree
+via Next.js, it is the standard Node image library, and the alternative was
+hand-rolling a PNG decoder to read back frames the course's own stated
+verification method depends on.

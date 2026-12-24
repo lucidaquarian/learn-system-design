@@ -526,7 +526,7 @@ function DurabilityScene() {
           strokeWidth={2}
         />
         <Label x={628} y={294} size={FONT.sublabel} color={palette.accent}>
-          {'MEMORY'}
+          {'Memory'}
         </Label>
         <Label x={628} y={334} size={22} color={palette.text} weight={600}>
           {'fast, not yet safe'}
@@ -681,12 +681,12 @@ function TransactionScene() {
       {card(
         214,
         CARD_Y,
-        'ACCOUNT A',
+        'Account A',
         debited ? '75' : '100',
         debited ? palette.danger : palette.text,
         fadeIn(frame, 10, 12),
       )}
-      {card(506, CARD_Y, 'ACCOUNT B', '40', palette.text, fadeIn(frame, 14, 12))}
+      {card(506, CARD_Y, 'Account B', '40', palette.text, fadeIn(frame, 14, 12))}
       <Arrow
         from={{ x: 322, y: CARD_Y }}
         to={{ x: 398, y: CARD_Y }}
@@ -739,12 +739,12 @@ function TransactionScene() {
         {card(
           790,
           CARD_Y,
-          'ACCOUNT A',
+          'Account A',
           rolledBack ? '100' : '75',
           rolledBack ? palette.ok : palette.textMuted,
           1,
         )}
-        {card(1050, CARD_Y, 'ACCOUNT B', '40', rolledBack ? palette.ok : palette.textMuted, 1)}
+        {card(1050, CARD_Y, 'Account B', '40', rolledBack ? palette.ok : palette.textMuted, 1)}
         <Label
           x={920}
           y={TOTAL_Y}
