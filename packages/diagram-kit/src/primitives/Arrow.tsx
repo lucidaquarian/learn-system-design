@@ -1,4 +1,4 @@
-import { pointOnPolyline, type Point } from '../anim/geometry';
+import { pointOnPolyline, polylineUpTo, type Point } from '../anim/geometry';
 import { usePalette } from '../theme/theme';
 import { FONT, STROKE } from './tokens';
 
@@ -13,6 +13,12 @@ export interface ArrowProps {
   progress?: number;
   color?: string;
   width?: number;
+  /**
+   * Draws the line down relative to the solid ones around it. It carries no
+   * meaning of its own — not async, not failure — so whatever is being said
+   * has to come from the label, the colour, or a mark beside it. See
+   * DECISIONS.md D-030.
+   */
   dashed?: boolean;
   label?: string;
   labelOffset?: number;
@@ -102,6 +108,21 @@ export function Arrow({
 
   if (t <= 0) return null;
 
+  /*
+   * A dashed line cannot be drawn on with `strokeDashoffset`, because the
+   * offset shifts its dash pattern rather than hiding its tail — so before
+   * this, a dashed arrow ignored `progress` and spanned the full distance
+   * however low it was set, while only the head stopped partway. Four scenes
+   * cap progress precisely to show a request that did not arrive; all four
+   * drew a line that plainly did. Truncating the path is what `progress` means
+   * for a dashed arrow.
+   */
+  const dashedD = dashed
+    ? polylineUpTo(points, t)
+        .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
+        .join(' ')
+    : d;
+
   const tip = pointOnPolyline(points, t);
   const justBefore = pointOnPolyline(points, Math.max(0, t - 0.02));
   const mid = pointOnPolyline(points, 0.5);
@@ -109,13 +130,13 @@ export function Arrow({
   return (
     <g opacity={opacity}>
       <path
-        d={d}
+        d={dashed ? dashedD : d}
         fill="none"
         stroke={stroke}
         strokeWidth={width}
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeDasharray={dashed ? `${total} ${total}` : total}
+        strokeDasharray={dashed ? undefined : total}
         strokeDashoffset={dashed ? undefined : total * (1 - t)}
         style={dashed ? { strokeDasharray: '7 6' } : undefined}
       />

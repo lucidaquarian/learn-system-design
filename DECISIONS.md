@@ -568,3 +568,49 @@ catch one sample, and that is what these are.
 via Next.js, it is the standard Node image library, and the alternative was
 hand-rolling a PNG decoder to read back frames the course's own stated
 verification method depends on.
+
+## D-030 — a dashed line means nothing, and `progress` now trims one
+
+`Arrow.dashed` was the only undocumented prop on its interface, and fourteen
+call sites across nine compositions had each decided for themselves what it
+meant: seven a failed or blocked path, two a cache-miss path now rarely taken,
+two a read as against a write, two an annotation that is not a network link at
+all, and exactly one a genuinely asynchronous handoff. With Phase 3 about to add
+141 lessons on top of that, the choice was to settle it or to inherit fourteen
+private conventions.
+
+Dashed-for-async is the obvious candidate and is wrong here. It fits one of the
+fourteen sites, is contradicted by nine, and the lesson that teaches the visual
+vocabulary argues against it by name: `boxes-and-arrows` justifies drawing a
+queue as a teal box on the grounds that async is "drawn as its own box rather
+than as a style of line", and then says "a bare arrow, by default, means
+somebody is waiting". Encoding async in a line style would contradict the
+sentence the course uses to explain why it does not.
+
+Dashed-for-failure is the plurality at seven of fourteen, which still leaves
+seven sites wrong and a full re-render to make them right — and it does not
+survive contact with the cases: a cache-miss path is not a failure, and neither
+is a read.
+
+So the rule is that **a dashed line carries no meaning**. It draws the line down
+relative to the solid ones around it, and whatever is being said comes from the
+label, the colour, or a mark beside it — which is what all fourteen sites were
+already doing. Nothing changes and nothing re-renders. `Region` keeps its own
+dashed/solid distinction, which is documented and does mean something; a line
+style and a boundary style are different vocabularies and there is no collision.
+
+**A real defect fell out of the survey.** `Arrow` set `strokeDasharray` as a
+presentation attribute and then overrode it with an inline `style`, which wins
+in the cascade, leaving `strokeDashoffset` with nothing to act on. A dashed
+arrow therefore ignored `progress` entirely and spanned the full distance
+however low it was set; only the arrowhead stopped partway. Four scenes cap
+`progress` precisely to show a request that did not arrive — a refused
+connection, an unsolicited inbound packet, a process reaching into another's
+memory, a payment response that never came — and all four drew a line that
+plainly did arrive, with a cross hanging in the middle of it.
+
+The fix is `polylineUpTo(points, t)`: a dash pattern cannot be trimmed with
+`strokeDashoffset`, because the offset shifts the pattern along the line rather
+than hiding its tail, so a partial dashed line has to come from a shorter path.
+This is a change to a diagram-kit primitive, so it invalidates every render and
+lands as its own commit.

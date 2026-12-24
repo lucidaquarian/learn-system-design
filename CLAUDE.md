@@ -147,6 +147,11 @@ harness built exactly that way scored a scene at 95% when the rendered frame was
   all 155 videos: client blue, compute green, data purple, cache amber, queue teal, routing
   indigo, edge pink. Change these in `packages/diagram-kit/src/theme/palette.ts` and nowhere
   else — and changing them is a separate commit that re-renders everything.
+- **Line style carries no meaning.** A dashed `Arrow` is de-emphasis and nothing more; say what
+  you mean with the label, the colour, or a mark beside the line. Async in particular is a queue
+  box, never a line style — `boxes-and-arrows` teaches that explicitly. A dashed `Region` is the
+  exception and does mean something: a grouping you chose, against a solid one you cannot redraw.
+  See `DECISIONS.md` D-030.
 - **Accuracy over flourish.** If unsure of a claim, phrase it conservatively and add it to
   `CONTENT-REVIEW.md`.
 - **No new dependencies** outside the decided stack without a justification in the commit
