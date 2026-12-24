@@ -45,14 +45,7 @@ export function Region({
         strokeDasharray={solid ? undefined : '8 7'}
       />
       {label ? (
-        <text
-          x={x + 16}
-          y={y + 22}
-          fontSize={FONT.sublabel}
-          fontWeight={600}
-          fill={stroke}
-          letterSpacing={0.6}
-        >
+        <text x={x + 16} y={y + 22} fontSize={FONT.sublabel} fontWeight={600} fill={stroke}>
           {label.toUpperCase()}
         </text>
       ) : null}
