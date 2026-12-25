@@ -1,0 +1,146 @@
+[
+  {
+    "id": "writing-design-docs-q1",
+    "prompt": "You are proposing to move notification fan-out onto a queue. The reviewers are two senior engineers on your team, the platform on-call lead, and a director who signs off on spend. Which change to the document most reduces how long the review takes?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Add an appendix with the full schema and the benchmark results, so that every question is already answered somewhere in the document"
+      },
+      {
+        "id": "b",
+        "text": "Say near the top what each of the three groups is being asked to accept, so each reader can find their own decision rather than reading for all of them"
+      },
+      {
+        "id": "c",
+        "text": "Cut the document to two pages, because shorter documents are read faster"
+      },
+      {
+        "id": "d",
+        "text": "Move the alternatives into a separate document so the main one carries only the proposal"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The three groups want different things — the engineers want the alternatives taken seriously, the on-call lead wants what they inherit, the director wants the cost and the risk of being wrong — and a document that does not distinguish them makes each reader search the whole thing for their own part. Option (a) is the near miss: a complete appendix is genuinely useful and costs nothing, because the two people who check detail will go looking for it. But completeness is not what is slowing the review down; three readers each reading eleven undifferentiated pages is. Option (d) is actively worse, since the engineers' main objection lives in the document you just removed."
+  },
+  {
+    "id": "writing-design-docs-q2",
+    "prompt": "Two proposals arrive the same week. One changes the primary key of a table other teams already join against. The other adds a caching layer behind an interface, which could be removed in an afternoon. How should the two documents differ?",
+    "options": [
+      {
+        "id": "a",
+        "text": "They should not differ in length; consistent documents make reviews predictable"
+      },
+      {
+        "id": "b",
+        "text": "The caching proposal should be longer, because caching has more failure modes to enumerate"
+      },
+      {
+        "id": "c",
+        "text": "The key change earns a long document and a slow review; the cache should say in its first paragraph that it is reversible in a day, and get a shorter one"
+      },
+      {
+        "id": "d",
+        "text": "Both should be short, and the detail moved to the review meeting where it can be discussed"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Scrutiny should be proportional to the cost of being wrong, and the cost of being wrong is dominated by what it takes to undo. A primary key other teams join against is a one-way door: reversing it is a coordinated migration. The cache is a two-way door, and saying so early is what gets it a proportionate review. Option (a) is the near miss, and it sounds like good discipline — a uniform template really does make reviews predictable. It also means spending three weeks aligning on something you could have reverted in a day, which is its own failure and one the document can prevent. Option (d) hands the detail to the meeting, which is the most expensive place to discover it."
+  },
+  {
+    "id": "writing-design-docs-q3",
+    "prompt": "A design doc's alternatives section reads: \"2. Buy a hosted sender — too expensive.\" What is the most likely consequence of leaving that line as it is?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Reviewers will accept it, because the author has clearly considered the option"
+      },
+      {
+        "id": "b",
+        "text": "A reviewer who prefers the hosted sender has nothing specific to argue with, so the option gets re-opened in the meeting instead of in the document"
+      },
+      {
+        "id": "c",
+        "text": "The document will be rejected outright for insufficient rigour"
+      },
+      {
+        "id": "d",
+        "text": "It will slow the review only if a vendor relationship already exists"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "\"Too expensive\" is an assertion, not an argument: there is no volume, no price, and no break-even to dispute, so the only available response is to ask the question the author should have answered — and that happens live, in the most expensive room. Written at its strongest (\"operationally free, we stop owning retry logic; about four times our cost at current volume, break-even near two million sends a month\") it becomes contestable, and a reviewer who disputes the volume forecast is now arguing about a number rather than re-opening the decision. Option (a) is the near miss: the line does show the option was considered, which is exactly why authors leave it — but considering an option and arguing it are different acts, and only the second closes it."
+  },
+  {
+    "id": "writing-design-docs-q4",
+    "prompt": "Which opening problem statement does the most work for the rest of the document?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"Our notification pipeline has significant scalability and maintainability issues that are getting worse as we grow.\""
+      },
+      {
+        "id": "b",
+        "text": "\"The 95th percentile send delay is eleven minutes against a two-minute target, and it crossed in March.\""
+      },
+      {
+        "id": "c",
+        "text": "\"The notification pipeline is a cron job, which is the wrong architecture for this problem.\""
+      },
+      {
+        "id": "d",
+        "text": "\"Several teams have complained about notification delays over the past two quarters.\""
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every later judgement in the document gets checked against this number: whether the proposed design is big enough, whether a cheaper option would have sufficed, and whether the thing shipped actually worked. Option (d) is the near miss and is the version most often written, because complaints are real evidence and they are what prompted the work. But complaints measure attention, not the system — they can rise because one loud team noticed, or stay flat while the delay doubles — and a problem sized by complaint volume gets a solution sized by taste. Option (c) states a conclusion about architecture in the slot reserved for the problem, which is how a document ends up defending a decision made before it was written."
+  },
+  {
+    "id": "writing-design-docs-q5",
+    "prompt": "Your doc is ready and the review meeting is on Friday. What is the most effective way to circulate it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Attach it to the Friday invitation so everyone has it in front of them during the meeting"
+      },
+      {
+        "id": "b",
+        "text": "Send it Monday asking for comments by Thursday, and say Friday is for resolving what is still open"
+      },
+      {
+        "id": "c",
+        "text": "Send it Monday with no deadline, so people can read it when they have time"
+      },
+      {
+        "id": "d",
+        "text": "Walk the reviewers through it one by one before Friday, so nobody arrives cold"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A pre-read with a deadline and a stated purpose for the meeting is what gets a document actually read beforehand, which converts an hour of reading-aloud into an hour of resolving disagreements. Option (d) is the near miss, and in one specific case it is right: a reviewer you expect to object strongly is usually worth talking to first, which is the pre-socialisation that driving-alignment covers. As a general policy it does not scale past about four reviewers and it costs you the written comments, which are the ones that survive the meeting. Option (a) reliably produces a meeting where the first twenty minutes are silent reading."
+  },
+  {
+    "id": "writing-design-docs-q6",
+    "prompt": "Six months after a design ships, a new engineer asks why the system works this way. What should be able to answer them without anyone rereading the eleven-page document?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The architecture diagram in the team wiki, kept current"
+      },
+      {
+        "id": "b",
+        "text": "A decision log entry: what was decided, which options lost and why, who agreed, and the date"
+      },
+      {
+        "id": "c",
+        "text": "The commit history, which records what was actually built"
+      },
+      {
+        "id": "d",
+        "text": "The original review meeting's recording and notes"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The question is not what the system does but why it is this and not something else, and the rejected options with their reasons are the only artefact that answers it — which is also what stops the decision being re-argued from scratch every time someone new meets it. Option (a) is the near miss: a current diagram is genuinely valuable and answers the first half of the question. It shows the outcome of the decision and nothing about the alternatives, so a new engineer looking at it will propose the option you rejected, in good faith, and nobody will remember why it lost. Option (c) has the same gap, with less context."
+  }
+]

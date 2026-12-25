@@ -1,0 +1,183 @@
+---
+slug: thundering-herd-postmortem
+title: Anatomy of a Thundering Herd
+module: s3-failure-analysis
+order: 3
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [cache-stampedes, cascading-failures]
+go_deeper: [writing-postmortems, rate-limiting]
+video: thundering-herd-postmortem
+widgets: [IncidentReplay]
+quiz: thundering-herd-postmortem.quiz.json
+exercise: thundering-herd-postmortem.exercise.md
+glossary_terms:
+  [synchronised cohort, herd signature, thundering herd, cache stampede, request coalescing, jitter]
+summary: 'Four million notifications, one cache entry expiring, and a database that saw its read rate go up a hundredfold in twenty seconds. A herd is rarely bad luck — it is normally manufactured by a change that looked like a tidy-up, and it is the one overload where adding capacity reliably makes things worse.'
+---
+
+import { IncidentReplay } from '@course/diagram-kit';
+
+Spreading work out costs something. A notification campaign sent over fifteen
+minutes converts worse than one sent at once. A cache entry with a randomised
+lifetime is refreshed more often than one with a fixed hour. A fleet that
+restarts in waves takes longer to deploy. Every one of those is a real cost,
+paid every day, against a failure that may never happen.
+
+A <Term>thundering herd</Term> is what the other side of that trade looks like.
+Independent clients become a <Term>synchronised cohort</Term> — something they
+share puts them all on one schedule — and a system sized for the average of
+their arrivals meets the sum of them instead.
+
+[Cache stampedes](/learn/cache-stampedes) covers the cache-shaped version and
+the mechanisms that fix it. This lesson is about the incident: how a herd is
+manufactured, how to recognise one in the first ninety seconds, and why the
+usual reflex is the wrong one.
+
+## Four sources, one shape
+
+Herds come from a short list, and it is worth memorising because the list is
+also a checklist for any change you are about to make.
+
+**An expiry.** A hot cache entry with a one-hour lifetime expires at one
+instant for every reader at once. The more popular the key, the more requests
+arrive in the window before it is repopulated.
+
+**A restart.** A fleet that comes back together arrives with empty caches,
+empty connection pools and a simultaneous need to warm all of them. The herd
+here is directed at everything the fleet depends on.
+
+**A schedule.** Jobs written as `0 * * * *` run at the top of the hour. So does
+every other job anybody wrote, on every other service, which is why the top of
+the hour is a load pattern rather than a moment in time.
+
+**A push.** Notifications, emails and in-app prompts are a deliberate
+instruction to several million people to open the same screen at the same
+second. This one is special: it is the only source that is explicitly planned
+by somebody, usually outside engineering, usually with a success metric that
+rewards making it sharper.
+
+<IncidentReplay scenario="thundering-herd" />
+
+## The incident
+
+A product page served 1,100 requests a second, 94% from cache, so the database
+saw about 66 reads a second. A campaign went out at T+7: four million
+notifications in twenty seconds, all linking to that page.
+
+At T+8 the page's cache entry reached the end of its hour. The two events were
+unrelated, which is the part worth sitting with — the campaign did not cause
+the expiry, it simply made the expiry expensive. Every request that missed went
+to the database, and with 8,400 requests a second arriving, that was 8,400
+database reads a second against a steady state of 66.
+
+At T+11 the autoscaler did what it is built to do and added forty instances.
+Served traffic went *down*. More instances meant more connections to the same
+database, forty more cold caches to fill, and a larger share of the herd
+reaching the one component that was actually saturated.
+
+At T+15 somebody turned on <Term>request coalescing</Term>: one read per key
+per instance, with the rest of the callers waiting on its result. Database load
+fell by two orders of magnitude within a minute, the cache refilled, and the
+remaining herd — still arriving, still large — was served from cache without
+difficulty.
+
+That last sentence is the lesson's hinge. The traffic was never the problem.
+8,400 requests a second against a cache is an ordinary afternoon. 8,400
+requests a second against a database that normally sees 66 is an outage, and
+the only thing standing between those two sentences is whether a cache miss
+multiplies.
+
+## It is usually self-inflicted
+
+Herds are rarely bad luck. In the postmortem, trace the synchronisation back
+and there is almost always a change that made something *more uniform*, and
+whose author had a good reason.
+
+Randomised cache lifetimes replaced by a flat hour, because the configuration
+was simpler to explain. A staggered deploy replaced by a parallel one, because
+the deploy took forty minutes and now takes six. Per-tenant job schedules
+replaced by one cron entry, because per-tenant schedules were hard to reason
+about. A campaign sent in batches replaced by one send, because the batched
+version had a worse open rate.
+
+None of those is a mistake in isolation. Each removes variance, and variance
+was the thing absorbing the load. The question for a design review is not "is
+this simpler?" but **"what was the old irregularity doing?"**
+
+## The signature in the metrics
+
+You need to tell a herd from organic growth inside about ninety seconds,
+because the correct response to the two is opposite. Three signals make up the
+<Term>herd signature</Term>.
+
+**The rise is near-vertical.** Organic traffic has a slope — it doubles over
+minutes or hours. A herd goes from baseline to peak within one scrape interval,
+which often means the graph shows the step entirely between two points.
+
+**The caller mix does not change.** Real growth brings new users, new regions,
+a different device mix. A herd is the same population arriving at once, so the
+composition of the traffic is identical to five minutes earlier while the
+volume is eight times higher.
+
+**The arrivals concentrate on very few keys.** Herds have a focus: one cache
+key, one endpoint, one tenant, one URL. If request rate rose eightfold and the
+number of distinct keys requested did not, that is a herd.
+
+A fourth, weaker signal is worth knowing: a herd usually decays. Four million
+people do not keep tapping; the arrival rate falls on its own over the
+following ten or twenty minutes, which is why a system that survives the first
+two minutes usually survives the event.
+
+<Callout kind="warning" title="Scaling up is the reflex, and it is often wrong">
+Autoscaling answers "there is more work than there are workers". A herd is
+usually "there is more work than one shared thing can take" — a database, a
+lock, a single cache key. Adding instances adds connections to that thing,
+adds cold caches that must be filled from it, and spreads the same herd across
+more callers who each miss independently. Scale up only after you know which
+component is the constraint, and only if adding callers does not load it.
+</Callout>
+
+## What to do while it is happening
+
+Three moves, in this order.
+
+**Stop the multiplication.** Coalesce requests per key so concurrent misses
+become one upstream read. Serve stale data while a refresh happens in the
+background. If the hot key is known, write it into the cache by hand with a
+long lifetime. All three turn a miss storm back into a cache hit rate.
+
+**Take load off the shared component.** Shed a share of arriving traffic at the
+edge, so the share admitted is served properly rather than everything failing
+slowly. Prefer shedding the cheapest-to-refuse traffic, and refuse it fast.
+
+**Stop the source if it is still running.** A campaign mid-send can be paused.
+A job that is retrying can be stopped. This is the most effective single action
+available and it is routinely overlooked, because the source usually belongs to
+a different team and sometimes to a different department.
+
+## Prevention, and what it costs
+
+Each of these is variance you deliberately put back, and each has a price. The
+general name for the first one is <Term>jitter</Term>: a random offset added to
+a time so that the things using it stop agreeing.
+
+| Fix                                      | What it costs                                        |
+| ---------------------------------------- | ---------------------------------------------------- |
+| Randomised cache lifetimes               | More refreshes overall, so a slightly lower hit rate  |
+| Request coalescing                       | A little latency for the waiters, and a lock per key  |
+| Staggered schedules                      | Jobs no longer finish at a predictable time           |
+| Staged campaign sends                    | A measurably worse conversion rate for the campaign   |
+| Rolling restarts                         | A slower deploy, and two versions live for longer     |
+
+The campaign row is the one that needs an owner outside engineering. Everything
+else can be decided by the team that owns the service; the send schedule cannot,
+and a postmortem whose only action item is "ask marketing to stagger sends"
+will not survive the next quarter's launch. Make the send rate a property of
+the sending platform — a maximum per minute enforced in the tool — rather than
+an agreement.
+
+So the question to leave with: **what in your system is currently synchronised
+that does not have to be, and which of those was made uniform on purpose,
+because it looked simpler?**

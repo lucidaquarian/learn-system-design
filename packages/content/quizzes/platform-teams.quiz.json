@@ -1,0 +1,146 @@
+[
+  {
+    "id": "platform-teams-q1",
+    "prompt": "Adoption of the internal deploy platform has stalled at 40%. A director proposes requiring every team to use it by the end of the quarter. What is the main objection?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Mandates take longer to enforce than they take to announce, so the deadline is unrealistic"
+      },
+      {
+        "id": "b",
+        "text": "Requiring adoption removes the signal that was telling you the platform is not yet good enough"
+      },
+      {
+        "id": "c",
+        "text": "The platform team does not have the capacity to onboard every remaining team this quarter"
+      },
+      {
+        "id": "d",
+        "text": "Teams that are forced onto a platform file more support requests, raising the platform team's load"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The option to decline is the feedback mechanism: a platform that cannot lose its customers learns nothing from keeping them, and its roadmap starts being set by whoever escalates loudest. The near-miss (c) is a real operational concern and the wrong level of objection — if capacity were the only problem, a slower mandate would fix it, and it would not. The honest version of the conversation names what is harder about the road than the alternative."
+  },
+  {
+    "id": "platform-teams-q2",
+    "prompt": "A security requirement says every service must emit audit logs in a specified format. How should the mandate be written?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Every service must use the platform logging library version 4"
+      },
+      {
+        "id": "b",
+        "text": "Every service must emit audit logging that satisfies the stated requirement"
+      },
+      {
+        "id": "c",
+        "text": "Every service must be deployed through the platform pipeline, which adds audit logging"
+      },
+      {
+        "id": "d",
+        "text": "Every team must get an exemption signed off before shipping without platform logging"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A mandate belongs on the outcome, not the tool: an outcome is enforceable and auditable, and it leaves room for a team with a real reason to meet it differently. The near-miss (a) is how it is usually written and it converts every legitimate edge case into an exception negotiation, because the moment the implementation is wrong for somebody the rule itself has to be argued with. Mandating the pipeline (c) has the same defect one level up."
+  },
+  {
+    "id": "platform-teams-q3",
+    "prompt": "A platform team reports that it closed 412 support requests last quarter, up from 280. What does this tell you?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The platform is being adopted more widely, since more teams are asking questions"
+      },
+      {
+        "id": "b",
+        "text": "The team is more responsive than last quarter and should be recognised for it"
+      },
+      {
+        "id": "c",
+        "text": "Almost nothing on its own; what matters is how many of those were the same question"
+      },
+      {
+        "id": "d",
+        "text": "The platform is becoming harder to use, since request volume rose faster than adoption"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Tickets closed rewards a product that generates questions, so the raw count is compatible with both a very good quarter and a very bad product. The useful number is repetition: one question asked thirty times names a specific defect — a missing default, an unhelpful error message, a step that lives only in somebody's head — and fixing it retires the question rather than the ticket. The near-miss (d) draws the opposite conclusion from the same uninformative number and is equally unsupported."
+  },
+  {
+    "id": "platform-teams-q4",
+    "prompt": "Five separate teams have each stepped off the paved road at the same point, replacing the standard runtime. How should the platform team read this?",
+    "options": [
+      {
+        "id": "a",
+        "text": "As five legitimate exceptions, each to be reviewed and approved individually"
+      },
+      {
+        "id": "b",
+        "text": "As evidence the escape hatch is too easy to use and should require sign-off"
+      },
+      {
+        "id": "c",
+        "text": "As a missing feature on the road, and the most reliable roadmap input available"
+      },
+      {
+        "id": "d",
+        "text": "As a sign those five teams should be merged, since they share a requirement"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "One escape is an exception; five at the same point is the road not covering a real case, and that clustering is the strongest roadmap signal a platform team gets. The near-miss (a) is the instinct that keeps the defect alive: treating each escape as an individual decision means nobody ever aggregates them, and the pattern that would have fixed the road never becomes visible. Making the hatch harder (b) pushes those teams off the platform entirely, which is how a second unowned platform appears."
+  },
+  {
+    "id": "platform-teams-q5",
+    "prompt": "An organisation has three product teams, all deploying the same way, and proposes forming a platform team. What is the strongest reason to wait?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Three teams is below the headcount at which a platform team can be staffed properly"
+      },
+      {
+        "id": "b",
+        "text": "There is not enough variation yet, so the team will abstract over the wrong axis"
+      },
+      {
+        "id": "c",
+        "text": "Platform work should always follow a documented pain point raised by product teams"
+      },
+      {
+        "id": "d",
+        "text": "A platform team would slow the three teams down by introducing review steps"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A platform abstracts over variation; with no variation the team will invent some and will pick an axis that this quarter's understanding suggests rather than the one that turns out to matter. The near-miss (d) describes a real later failure — a platform team that must be in the room for every change becomes the bottleneck the arrangement was meant to remove — but it is a consequence of how the team operates, not a reason the timing is wrong. Below the threshold, a template repository, a shared library with one owner or a written golden path does the job."
+  },
+  {
+    "id": "platform-teams-q6",
+    "prompt": "Which statement best captures the relationship between the paved road and the golden path as this course uses the terms?",
+    "options": [
+      {
+        "id": "a",
+        "text": "They are the same thing under two names, and the choice between them is stylistic"
+      },
+      {
+        "id": "b",
+        "text": "The road is the set of supported defaults; the path is the one tested sequence through them from nothing to production"
+      },
+      {
+        "id": "c",
+        "text": "The road is for new services and the path is the migration route for existing ones"
+      },
+      {
+        "id": "d",
+        "text": "The path is mandatory and the road is optional"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The road is the surface — pipeline, template, observability wiring, secret handling — while the path is the specific route guaranteed to work end to end, which is why a path nobody has walked from scratch this quarter is a document rather than a path. The near-miss (a) is close to how the industry often uses the two terms interchangeably, which is exactly why this course fixes a distinction: without it there is no name for the thing you are supposed to re-walk and test."
+  }
+]

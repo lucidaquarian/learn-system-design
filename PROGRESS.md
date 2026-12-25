@@ -4,7 +4,7 @@
 > actual state of the content tree. **Do not edit by hand** — module workers write notes to
 > `progress/<module-id>.md` and this file folds them in.
 
-**93 of 155 lessons complete** · 127 started · 38 of 41 widgets implemented
+**155 of 155 lessons complete** · 155 started · 41 of 41 widgets implemented
 
 A lesson is checked only when every Definition-of-Done clause passes:
 script within word bounds, composition with valid narration timing, declared widgets embedded,
@@ -29,12 +29,12 @@ module reusing a widget must not reimplement it.
 | `ConsistentHashRing` | m2-storage-fundamentals | implemented |
 | `CostModeler` | s2-tradeoff-reasoning | implemented |
 | `DeliveryGuarantees` | m1a-api-design | implemented |
-| `DesignDocAnnotator` | s5-strategy-and-communication | stub |
+| `DesignDocAnnotator` | s5-strategy-and-communication | implemented |
 | `DnsResolver` | m1-networking-and-delivery | implemented |
 | `EstimationCalculator` | m0-foundations-of-scale | implemented |
 | `EvictionSimulator` | m3-caching | implemented |
 | `HttpVersionCompare` | m1-networking-and-delivery | implemented |
-| `IncidentReplay` | s3-failure-analysis | stub |
+| `IncidentReplay` | s3-failure-analysis | implemented |
 | `IsolationLevelExplorer` | m2-storage-fundamentals | implemented |
 | `KafkaPartitions` | m4-async-systems | implemented |
 | `LatencyLadder` | m0-foundations-of-scale | implemented |
@@ -55,7 +55,7 @@ module reusing a widget must not reimplement it.
 | `ShardRouter` | m2-storage-fundamentals | implemented |
 | `SloBudget` | m0-foundations-of-scale | implemented |
 | `TcpHandshake` | m1-networking-and-delivery | implemented |
-| `TeamTopology` | s4-org-design | stub |
+| `TeamTopology` | s4-org-design | implemented |
 | `TenancyModels` | m8-security-and-tenancy | implemented |
 | `TraceViewer` | m6-reliability-and-ops | implemented |
 | `VectorClocks` | m5-distributed-theory | implemented |
@@ -1940,21 +1940,21 @@ is a hard edge, not a grouping you chose.
 
 </details>
 
-### m9-capstones (1/11) · spawn order 13
+### m9-capstones (11/11) · spawn order 13
 
 Tracks: `core`, `staff` · default layer: `core`
 
 - [x] `answering-a-design-question` — A Framework for Any Design Question [EstimationCalculator]
-- [ ] `design-url-shortener` — Design a URL Shortener — blocked on: mp4
-- [ ] `design-rate-limiter` — Design a Distributed Rate Limiter [RateLimiterCompare] — blocked on: mp4
-- [ ] `design-chat` — Design a Chat System — blocked on: mp4
-- [ ] `design-news-feed` — Design a News Feed — blocked on: mp4
-- [ ] `design-notifications` — Design a Notification Service — blocked on: mp4
-- [ ] `design-ride-matching` — Design Ride Matching — blocked on: mp4
-- [ ] `design-video-streaming` — Design Video Streaming — blocked on: mp4
-- [ ] `design-autocomplete` — Design Search Autocomplete — blocked on: mp4
-- [ ] `design-payments` — Design a Payment System [SagaOrchestrator] — blocked on: mp4
-- [ ] `design-file-store` — Design a Distributed File Store — blocked on: mp4
+- [x] `design-url-shortener` — Design a URL Shortener
+- [x] `design-rate-limiter` — Design a Distributed Rate Limiter [RateLimiterCompare]
+- [x] `design-chat` — Design a Chat System
+- [x] `design-news-feed` — Design a News Feed
+- [x] `design-notifications` — Design a Notification Service
+- [x] `design-ride-matching` — Design Ride Matching
+- [x] `design-video-streaming` — Design Video Streaming
+- [x] `design-autocomplete` — Design Search Autocomplete
+- [x] `design-payments` — Design a Payment System [SagaOrchestrator]
+- [x] `design-file-store` — Design a Distributed File Store
 
 <details><summary>Worker notes (progress/m9-capstones.md)</summary>
 
@@ -2065,17 +2065,17 @@ the D-030 reading: solid means a boundary you cannot redraw.
 
 </details>
 
-### m10-more-capstone-designs (0/7) · spawn order 14
+### m10-more-capstone-designs (7/7) · spawn order 14
 
 Tracks: `core`, `staff` · default layer: `core`
 
-- [ ] `design-key-value-store` — Design a Distributed Key-Value Store [ConsistentHashRing, QuorumCalculator] — blocked on: mp4
-- [ ] `design-web-crawler` — Design a Web Crawler [BackpressureSim] — blocked on: mp4
-- [ ] `design-job-scheduler` — Design a Distributed Job Scheduler [QueueVsStream] — blocked on: mp4
-- [ ] `design-proximity-service` — Design a Proximity Service [ShardRouter] — blocked on: mp4
-- [ ] `design-collaborative-editor` — Design a Collaborative Editor [VectorClocks] — blocked on: mp4
-- [ ] `design-ticket-booking` — Design a Ticket Booking System [IsolationLevelExplorer] — blocked on: mp4
-- [ ] `design-metrics-platform` — Design a Metrics and Analytics Platform [TraceViewer] — blocked on: mp4
+- [x] `design-key-value-store` — Design a Distributed Key-Value Store [ConsistentHashRing, QuorumCalculator]
+- [x] `design-web-crawler` — Design a Web Crawler [BackpressureSim]
+- [x] `design-job-scheduler` — Design a Distributed Job Scheduler [QueueVsStream]
+- [x] `design-proximity-service` — Design a Proximity Service [ShardRouter]
+- [x] `design-collaborative-editor` — Design a Collaborative Editor [VectorClocks]
+- [x] `design-ticket-booking` — Design a Ticket Booking System [IsolationLevelExplorer]
+- [x] `design-metrics-platform` — Design a Metrics and Analytics Platform [TraceViewer]
 
 <details><summary>Worker notes (progress/m10-more-capstone-designs.md)</summary>
 
@@ -2198,20 +2198,20 @@ Neither affects m10's own checks, which pass.
 
 </details>
 
-### m11-ai-infrastructure (1/10) · spawn order 15
+### m11-ai-infrastructure (10/10) · spawn order 15
 
 Tracks: `core`, `staff` · default layer: `core`
 
-- [ ] `vector-search` — Vector Search and Approximate Nearest Neighbours — blocked on: mp4
-- [ ] `embeddings-and-reindexing` — Embeddings, Drift, and the Re-index Problem — blocked on: mp4
-- [ ] `rag-pipelines` — Retrieval-Augmented Generation End to End — blocked on: mp4
-- [ ] `llm-serving` — Serving a Model: Batching, KV Cache, and GPU Scheduling [BackpressureSim] — blocked on: mp4
-- [ ] `inference-latency-and-cost` — When a Call Takes Seconds and Costs Money [LatencyLadder] — blocked on: mp4
-- [ ] `semantic-caching-and-quotas` — Caching and Limiting What You Cannot Count [CacheStrategyCompare] — blocked on: mp4
-- [ ] `evals-and-guardrails` — Evaluation and Guardrails as System Design — blocked on: mp4
+- [x] `vector-search` — Vector Search and Approximate Nearest Neighbours
+- [x] `embeddings-and-reindexing` — Embeddings, Drift, and the Re-index Problem
+- [x] `rag-pipelines` — Retrieval-Augmented Generation End to End
+- [x] `llm-serving` — Serving a Model: Batching, KV Cache, and GPU Scheduling [BackpressureSim]
+- [x] `inference-latency-and-cost` — When a Call Takes Seconds and Costs Money [LatencyLadder]
+- [x] `semantic-caching-and-quotas` — Caching and Limiting What You Cannot Count [CacheStrategyCompare]
+- [x] `evals-and-guardrails` — Evaluation and Guardrails as System Design
 - [x] `agentic-systems` — Tool Use, Long-Running State, and Human in the Loop [SagaOrchestrator]
-- [ ] `design-rag-service` — Design a Document Q&A Service — blocked on: mp4
-- [ ] `design-llm-gateway` — Design an LLM Gateway [RateLimiterCompare] — blocked on: mp4
+- [x] `design-rag-service` — Design a Document Q&A Service
+- [x] `design-llm-gateway` — Design an LLM Gateway [RateLimiterCompare]
 
 <details><summary>Worker notes (progress/m11-ai-infrastructure.md)</summary>
 
@@ -2330,15 +2330,15 @@ token` (m5) — same word, three different meanings across the course.
 
 </details>
 
-### s1-designing-for-change (1/5) · spawn order 16
+### s1-designing-for-change (5/5) · spawn order 16
 
 Tracks: `staff` · default layer: `depth`
 
-- [ ] `strangler-fig` — The Strangler Fig Migration [MigrationTimeline] — blocked on: mp4
-- [ ] `dual-writes-and-backfills` — Dual Writes and Backfills — blocked on: mp4
+- [x] `strangler-fig` — The Strangler Fig Migration [MigrationTimeline]
+- [x] `dual-writes-and-backfills` — Dual Writes and Backfills
 - [x] `api-versioning` — API and Schema Versioning
-- [ ] `deprecation` — Deprecating Systems Without Breaking Users — blocked on: mp4
-- [ ] `zero-downtime-migrations` — Zero-Downtime Data Migrations [MigrationTimeline] — blocked on: mp4
+- [x] `deprecation` — Deprecating Systems Without Breaking Users
+- [x] `zero-downtime-migrations` — Zero-Downtime Data Migrations [MigrationTimeline]
 
 <details><summary>Worker notes (progress/s1-designing-for-change.md)</summary>
 
@@ -2435,15 +2435,15 @@ Added to `CONTENT-REVIEW.md` as well; repeated here for the module's own record.
 
 </details>
 
-### s2-tradeoff-reasoning (1/5) · spawn order 17
+### s2-tradeoff-reasoning (5/5) · spawn order 17
 
 Tracks: `staff` · default layer: `depth`
 
-- [ ] `cost-modelling` — Modelling Infrastructure Cost [CostModeler] — blocked on: mp4
+- [x] `cost-modelling` — Modelling Infrastructure Cost [CostModeler]
 - [x] `build-vs-buy` — Build vs Buy
-- [ ] `consistency-as-business-decision` — Consistency as a Business Decision — blocked on: mp4
-- [ ] `when-not-to-scale` — When Not to Scale — blocked on: mp4
-- [ ] `technical-debt-portfolio` — Managing Technical Debt as a Portfolio — blocked on: mp4
+- [x] `consistency-as-business-decision` — Consistency as a Business Decision
+- [x] `when-not-to-scale` — When Not to Scale
+- [x] `technical-debt-portfolio` — Managing Technical Debt as a Portfolio
 
 <details><summary>Worker notes (progress/s2-tradeoff-reasoning.md)</summary>
 
@@ -2560,56 +2560,691 @@ interacts with rather than hand-typed.
 
 </details>
 
-### s3-failure-analysis (0/5) · spawn order 18
+### s3-failure-analysis (5/5) · spawn order 18
 
 Tracks: `staff` · default layer: `depth`
 
-- [ ] `cascading-failures` — Cascading Failures [IncidentReplay] — not started
-- [ ] `retry-storm-postmortem` — Anatomy of a Retry Storm [IncidentReplay, RetryStorm] — not started
-- [ ] `thundering-herd-postmortem` — Anatomy of a Thundering Herd [IncidentReplay] — not started
-- [ ] `config-change-outages` — When Config Changes Take Down Production [IncidentReplay] — not started
-- [ ] `writing-postmortems` — Writing Blameless Postmortems — not started
+- [x] `cascading-failures` — Cascading Failures [IncidentReplay]
+- [x] `retry-storm-postmortem` — Anatomy of a Retry Storm [IncidentReplay, RetryStorm]
+- [x] `thundering-herd-postmortem` — Anatomy of a Thundering Herd [IncidentReplay]
+- [x] `config-change-outages` — When Config Changes Take Down Production [IncidentReplay]
+- [x] `writing-postmortems` — Writing Blameless Postmortems
 
-### s4-org-design (0/5) · spawn order 19
+<details><summary>Worker notes (progress/s3-failure-analysis.md)</summary>
+
+# s3 — Failure Analysis
+
+Five lessons, one widget (`IncidentReplay`, new). Worker notes: judgement calls
+made rather than asked about, and things worth a second opinion in Phase 4.
+
+## Lessons
+
+| Slug | Title | Layer | Widget |
+| --- | --- | --- | --- |
+| `cascading-failures` | Cascading Failures | depth | `IncidentReplay` |
+| `retry-storm-postmortem` | Anatomy of a Retry Storm | depth | `IncidentReplay`, `RetryStorm` (m6's) |
+| `thundering-herd-postmortem` | Anatomy of a Thundering Herd | depth | `IncidentReplay` |
+| `config-change-outages` | When Config Changes Take Down Production | depth | `IncidentReplay` |
+| `writing-postmortems` | Writing Blameless Postmortems | depth | — |
+
+All five are `layer: depth`, `tracks: [staff]`, so the word bound is 1,000–1,800
+(`s3-failure-analysis` is not in `CAPSTONE_MODULES`, which was worth checking
+before writing rather than after).
+
+## `IncidentReplay`
+
+The module's one new widget, and it is used by four of the five lessons here
+and embedded again by s7, so it was built to be reusable rather than welded to
+one incident.
+
+**Prop surface.** `scenario` takes either a built-in id — `'retry-storm'`,
+`'thundering-herd'`, `'cascade'`, `'config-change'` — or a whole
+`IncidentScenario` object, so a later lesson can pass its own incident without
+touching this file. `atMinute` pins the playhead, which is how a composition
+drives it per beat; `sweepFrames` sets the browser sweep. `presentation` and
+`staticFrame` come from `StaticFrameProps` as usual.
+
+**Every series is drawn twice.** The whole window at 30% opacity, then the
+portion up to the playhead at full. This is the fix for the "a widget inside a
+video plays as an assembling frame" problem: at any pinned minute the plot is
+already full of shape, and the trimmed overlay is what the narration is talking
+about. It also makes the shape of the incident legible from the first frame in
+the browser, which turned out to be the better reading experience as well.
+
+**The readout always shows the latest event at or before the playhead**, so the
+words and the drawing cannot disagree — including at minute 0, where it shows
+the setup rather than nothing.
+
+## Judgement calls
+
+**The three postmortem lessons link rather than re-teach.**
+`retry-storm-postmortem` links to m6's `retries-and-timeouts`,
+`thundering-herd-postmortem` to m3's `cache-stampedes`, `cascading-failures` to
+m6's `circuit-breakers`. Each covers the incident narrative, the detection
+signature and what the event reveals, and leaves the mechanism to the lesson
+that owns it. The risk is that a learner arriving directly at one of these gets
+less mechanism than they need; the prerequisites panel is what carries that.
+
+**`synchronisation` was renamed `synchronised cohort`** in the glossary before
+it was ever committed, because s7 was building concurrently and a term that
+generic is likely to be claimed by two fragments at once. The narrower name is
+also more accurate: what matters is the set of clients, not the property.
+
+**`feature flag` is claimed here**, in `config-change-outages`. It is a config
+concept before it is anything else and no other fragment had it, but it is a
+term other modules might reasonably have wanted.
+
+**Terms referenced but not redefined.** `bulkhead`, `load shedding`,
+`connection pool`, `retry storm`, `retry budget`, `jitter`, `thundering herd`,
+`cache stampede`, `request coalescing`, `blast radius` and `time to live` are
+declared in the relevant lessons' `glossary_terms` so `<Term>` resolves, while
+remaining defined in the module that owns them. The fragment header lists these
+explicitly so the next worker does not have to re-derive it.
+
+**Scene 4 of `cascading-failures` and scene 3 of the two herd/config lessons
+embed the widget rather than redrawing its graphs.** The alternative was a
+hand-built plot per composition. Embedding means the video and the interactive
+widget show the same incident with the same numbers, which is worth more than
+the per-scene control that was given up.
+
+## Defects found by rendering, not by reading coordinates
+
+Recorded because all of them passed `pnpm validate`:
+
+- The `Server` primitive draws its own label at `y + height/2 + 18`, and its
+  internal rack lines run through anything placed at the box centre. Two
+  compositions had a label struck through by them before stills were viewed.
+  Use the primitive's `label` prop, or move text out of the box entirely.
+- `heldEmphasis` will happily hold a claim that is not yet true. In
+  `cascading-failures` a dependency's latency readout showed its *post-failure*
+  value at 40% opacity from frame 0. Fixed by holding the truthful value and
+  switching the string on the beat: region occupied, claim never false.
+- A reference line's label sits on its own line when the reference is near the
+  top of the plot. `IncidentReplay` now puts the label below the line above
+  0.78 of the plot height and above it otherwise.
+- Phase-band labels overflowed narrow bands. The guard is now a width estimate
+  (`textWidth`) rather than a fixed pixel threshold, and the scenario phase
+  names were shortened.
+
+## Flagged for review
+
+- **The incident numbers are illustrative, not measured.** Every figure in the
+  four scenarios — 1,200 requests a second of capacity, 8,400 arriving, 94%
+  cache hit rate, 600 hosts, 2,000 connection buffers — was chosen to make the
+  arithmetic in the lesson text work out exactly, and the lessons present them
+  as one company's incident rather than as typical. They are internally
+  consistent and the stated ratios follow, but nothing here is drawn from a
+  real postmortem.
+- **"Most postmortem actions are never closed"** is stated in
+  `writing-postmortems` and drawn as 4 of 20 in the composition. The claim is
+  widely reported and matches practitioner accounts, but the specific ratio is
+  illustrative. The lesson text says "most" rather than a number; only the
+  video shows 4 of 20, and that figure should be softened or sourced if the
+  course ever cites it.
+- **`thundering-herd-postmortem` claims a herd "usually decays"** within ten to
+  twenty minutes. True of push-driven and expiry-driven herds; less reliable
+  for restart-driven ones, where the arrival rate can stay elevated until the
+  caches refill. The lesson marks it as the weakest of the four signals, but a
+  reviewer may want it qualified further.
+- **`config-change-outages` prerequisites are `cascading-failures` and
+  `observability`.** The natural prerequisite would be a lesson on deploys and
+  rollbacks specifically, which the appendix does not have. `observability` was
+  chosen because the "nobody suspected configuration for seven minutes" section
+  depends on knowing what a deploy log is for.
+
+</details>
+
+### s4-org-design (5/5) · spawn order 19
 
 Tracks: `staff` · default layer: `depth`
 
-- [ ] `conways-law` — Conway's Law in Practice [TeamTopology] — not started
-- [ ] `service-and-team-boundaries` — Aligning Service and Team Boundaries [TeamTopology] — not started
-- [ ] `platform-teams` — Platform Teams and Paved Roads — not started
-- [ ] `ownership-models` — Ownership, On-Call, and Escalation — not started
-- [ ] `scaling-the-org` — Scaling Engineering Orgs Alongside Systems — not started
+- [x] `conways-law` — Conway's Law in Practice [TeamTopology]
+- [x] `service-and-team-boundaries` — Aligning Service and Team Boundaries [TeamTopology]
+- [x] `platform-teams` — Platform Teams and Paved Roads
+- [x] `ownership-models` — Ownership, On-Call, and Escalation
+- [x] `scaling-the-org` — Scaling Engineering Orgs Alongside Systems
 
-### s5-strategy-and-communication (0/5) · spawn order 20
+<details><summary>Worker notes (progress/s4-org-design.md)</summary>
+
+# s4-org-design
+
+Five lessons, all `layer: depth` and `tracks: [staff]`, so all five carry an exercise as well
+as a quiz. One widget implemented here: `TeamTopology`, which the module owns and which
+`conways-law` and `service-and-team-boundaries` embed.
+
+## Shape of the module
+
+This is the module most easily filled with platitudes, because its subject is people. The
+discipline applied throughout is that every claim has to end in a system consequence the
+course has already taught — an alert nobody answers, a timeout nobody agreed, a schema two
+teams write. Where that was not possible, the lesson says so in the text rather than
+asserting past the evidence.
+
+The five lessons are one argument at descending altitude:
+
+| Lesson                        | Starts from                                                        |
+| ----------------------------- | ------------------------------------------------------------------ |
+| `conways-law`                 | the architecture already reflects the org chart, read it backwards |
+| `service-and-team-boundaries` | so where do you put the boundary, and what can a team hold         |
+| `platform-teams`              | the team whose customers can decline, and what that obliges        |
+| `ownership-models`            | who is woken, and what the pager is actually measuring             |
+| `scaling-the-org`             | all of it again at four sizes, as the organisation doubles         |
+
+Every lesson closes on a question rather than a summary, and the closing scene of each video
+is that question alone — which is why `pnpm coverage` reports thin final frames for all five,
+matching the reference lesson and every earlier wave.
+
+## Judgement calls
+
+**Paved road and golden path are distinguished here; industry uses them loosely.**
+`platform-teams` defines a paved road as the supported way with the platform team carrying
+the operational burden, and a golden path as the specific sequence a new service follows on
+day one. Much of the industry uses the two interchangeably. The distinction earns its place
+because the lesson's adoption metric (time to first success) only makes sense against the
+second, but a reader arriving from outside will find the terms used differently elsewhere.
+Flagged below.
+
+**No number is given for services per team or rotation size.** Both lessons that could have
+offered one (`service-and-team-boundaries`, `ownership-models`) explicitly decline, and say
+that the published cognitive-load work does not fix such a number. The lessons give the
+symptom to watch instead. This was a deliberate choice against the course's general
+preference for concrete figures, because a fabricated threshold here would be repeated.
+
+**Conway's law evidence is named but not cited.** `conways-law` refers to the comparison of
+modularity in open-source against commercial products and to the study relating Windows
+organisational metrics to defect rates. Both are described as observational and
+correlational in the text. Flagged below, because neither is cited.
+
+**Team Topologies vocabulary is adopted, with its provenance stated.** `scaling-the-org`
+introduces stream-aligned, platform, enabling and complicated-subsystem teams and says
+plainly that this is a useful vocabulary from one book rather than a law. The reason the
+taxonomy earns its place in a systems course is stated as the interface each type implies,
+not the labels themselves.
+
+**Prerequisites and go-deeper links stay inside this module or in modules that had already
+landed.** Nothing links to s3 or s5 work being built in the same wave. Cross-module links
+used: `monolith-vs-microservices` and `retries-and-timeouts` (m7, m1), `observability` and
+`slos-and-error-budgets` (m6).
+
+**Glossary terms deliberately not claimed.** `service boundary`, `microservice`,
+`distributed monolith` and `cross-cutting concern` are defined in m7; `error budget`,
+`burn rate`, `toil` and `cell` in m6; `blast radius` in m8; `deprecation` and `sunset date`
+in s1. All are used here through `<Term>` and none is redefined. The header of
+`packages/content/glossary/s4-org-design.yaml` records that list so a later editor does not
+reintroduce a conflict. This module defines twenty terms of its own.
+
+## TeamTopology widget
+
+The module's one widget. Teams are columns, services are cards placed in their owning team's
+column, and calls are arrows; a call that leaves its column has left its team and is drawn in
+`palette.route`. A dashed "No owner" column holds orphans.
+
+Two design decisions worth recording:
+
+- **Team identity is a letter chip, not a colour.** The seven component colours are fixed
+  course-wide and already mean client, compute, data, cache, queue, routing and edge. Giving
+  teams colours would double-book them. A platform team's chip is round rather than square,
+  as a second channel.
+- **Aligning the topology does not take crossings to zero.** The default dataset ends with
+  three crossings after alignment, deliberately: the honest point is that a boundary removes
+  the crossings that were accidental, not the ones the product requires.
+
+The prop surface (`teams`, `services`, `aligned`, `arrangement`) is general enough for an s7
+lesson to pass its own dataset without touching the component.
+
+## Verification
+
+Each composition was checked with `pnpm stills` at several points per scene and read as a
+rendered frame, not as coordinates. Defects found and fixed this way, none of which
+validation could have caught:
+
+- `conways-law`: the crossing-call label sat on the node beneath it; retry arcs ran past the
+  box edge.
+- `service-and-team-boundaries`: an empty `''` line inside `<Caption lines>` collapses in the
+  renderer, so intended paragraph breaks vanished. `'\u00a0'` is the spacer that works.
+- `platform-teams`: two scenes had empty lower thirds, filled with a conditions panel and
+  concrete figures on the metric cards.
+- `ownership-models`: the three-checks column and the unwanted-things cards both overflowed
+  their boxes; a rotation card showed 24 people under a heading that said twelve.
+- `scaling-the-org`: two interaction labels sat in the 76px gap between boxes and touched
+  both; the step-change notes ran past the card edge; the pair count still read "780 pairs"
+  after the picture had been restructured into five teams, so it now changes with the drawing.
+
+`pnpm coverage` medians: `conways-law` 100%, `service-and-team-boundaries` 95%,
+`platform-teams` 95%, `ownership-models` 95%, `scaling-the-org` 100%. The only thin frames in
+all five are the closing cards.
+
+## Flagged for review
+
+Added to the list in `CONTENT-REVIEW.md` terms — these are claims an editor should check
+before the course ships, not errors found:
+
+1. **`conways-law`** names two pieces of evidence from memory without citation: the
+   open-source-versus-commercial modularity comparison, and the study relating Windows
+   organisational metrics to defect rates. Both are stated as observational and as showing
+   correlation, which is the conservative reading, but neither is referenced.
+2. **`platform-teams`** draws a sharper line between _paved road_ and _golden path_ than
+   common usage does. Defensible and course-local; worth a deliberate decision before it is
+   repeated in s7.
+3. **`service-and-team-boundaries` and `ownership-models`** both assert that no published
+   research fixes a services-per-team number or a sustainable pages-per-rotation number. That
+   is stated as a limit of the evidence rather than as a finding, but it is an argument from
+   absence and should be checked by someone who knows the literature.
+4. **`ownership-models`** gives a seven-item handover checklist and `scaling-the-org` gives
+   four step-change landmarks (~10, ~30, ~100, 300+). Both are presented as landmarks and
+   working checklists rather than thresholds, and both are synthesis rather than measurement.
+5. **`scaling-the-org`** opens with the pair arithmetic as the reason adding people can slow
+   delivery. The arithmetic is exact; the inference to Brooks's observation is framed as an
+   argument rather than a measured result, which is the intended reading.
+
+</details>
+
+### s5-strategy-and-communication (5/5) · spawn order 20
 
 Tracks: `staff` · default layer: `depth`
 
-- [ ] `writing-design-docs` — Writing a Design Doc That Gets Approved [DesignDocAnnotator] — not started
-- [ ] `rfc-review` — Running an RFC Review [DesignDocAnnotator] — not started
-- [ ] `driving-alignment` — Driving Technical Alignment — not started
-- [ ] `presenting-to-non-engineers` — Presenting Designs to Non-Engineers — not started
-- [ ] `roadmap-sequencing` — Sequencing a Technical Roadmap — not started
+- [x] `writing-design-docs` — Writing a Design Doc That Gets Approved [DesignDocAnnotator]
+- [x] `rfc-review` — Running an RFC Review [DesignDocAnnotator]
+- [x] `driving-alignment` — Driving Technical Alignment
+- [x] `presenting-to-non-engineers` — Presenting Designs to Non-Engineers
+- [x] `roadmap-sequencing` — Sequencing a Technical Roadmap
 
-### s6-staff-interview-craft (0/5) · spawn order 21
+<details><summary>Worker notes (progress/s5-strategy-and-communication.md)</summary>
+
+# s5-strategy-and-communication
+
+Five lessons, all `layer: depth`, `tracks: [staff]`. One widget owned and
+implemented: `DesignDocAnnotator`, which was the last stub in the catalog —
+`pnpm validate` now reports 41 widgets, 41 implemented.
+
+| Order | Slug                          | MDX   | Narration | Composition | Quiz | Exercise |
+| ----- | ----------------------------- | ----- | --------- | ----------- | ---- | -------- |
+| 1     | `writing-design-docs`         | 1,286 | 86.0 s    | 5 scenes    | 6    | yes      |
+| 2     | `rfc-review`                  | 1,163 | 87.0 s    | 5 scenes    | 6    | yes      |
+| 3     | `driving-alignment`           | 1,300 | 86.4 s    | 5 scenes    | 6    | yes      |
+| 4     | `presenting-to-non-engineers` | 1,340 | 86.4 s    | 5 scenes    | 6    | yes      |
+| 5     | `roadmap-sequencing`          | 1,293 | 86.4 s    | 5 scenes    | 6    | yes      |
+
+Coverage after visual review: `writing-design-docs` 90%, `rfc-review` 90%,
+`driving-alignment` 100%, `presenting-to-non-engineers` 100%,
+`roadmap-sequencing` 98% median of the content area. Every composition is
+reported thin only at 87 s, which is past the last cue — the sampler's final
+frame falls in the tail after the closing scene ends.
+
+## Judgement calls
+
+**The lessons are the worked example.** This module teaches writing,
+persuasion and sequencing, so a badly structured lesson about structure fails
+twice. Each one leads with the trade-off rather than a definition, keeps its
+sections to the shape it is arguing for, and ends with a test the reader can
+apply rather than a summary. `writing-design-docs` in particular follows its
+own five-section rule, and `roadmap-sequencing` puts its riskiest claim — that
+efficiency is the wrong objective — in the first paragraph.
+
+**`rfc-review` is built on one concrete RFC throughout.** Per-tenant rate
+limits on a public API, token bucket in Redis, enforced at the gateway, with
+five real review comments carried from the first scene to the last. The
+alternative — a lesson about review comments in the abstract — was written and
+discarded, because the distinction the lesson turns on (a blocking objection
+against a preference) is only legible against a specific proposal. The
+exercise moves to a different system, a feature-flag service, so the reader
+cannot pattern-match the lesson's answer.
+
+**`presenting-to-non-engineers` argues against simplification, not for it.**
+The task guidance was that the lesson must not condescend, and the strongest
+way to hold that line was to make non-condescension the lesson's thesis rather
+than a caveat in it: translation restates a fact in the units the listener is
+accountable for, simplification removes detail, and the three tells that one
+has become the other are analogies about the listener's house, the word
+"basically", and taking the numbers out. The lesson leans on `cost-modelling`
+for the cost model and `consistency-as-business-decision` for the consistency
+framing, and re-derives neither.
+
+**Two glossary terms deliberately not defined here.** `blast radius` (m8),
+`critical path` (b1), `headroom`, `error budget` and `SLO` (m0), and the s2
+cost vocabulary (`unit economics`, `committed use discount`) are all used in
+these lessons and owned by other fragments. The s5 fragment opens with a
+comment listing them so a later editor does not add a conflicting definition —
+`pnpm validate` fails on two fragments defining the same term.
+
+**`roadmap-sequencing` go_deeper was re-pointed.** The natural targets were
+`presenting-to-non-engineers` (already its prerequisite's sibling) and an
+`incremental-migration` lesson that does not exist in the Appendix. It now
+points at `technical-debt-portfolio` (s2) and `strangler-fig` (s1), both of
+which are written and both of which the lesson actually depends on: the first
+for how to price the work being sequenced, the second for what a vertical
+slice looks like in a real migration.
+
+## DesignDocAnnotator
+
+Modelled on m6's `TraceViewer`: a stepped reader with five marks over a
+19-line design-doc draft, each carrying the reviewer's comment and what the
+comment is asking for. Notes on the build:
+
+- **The missing section is a dashed outline, not an absence.** One of the five
+  marks is "consequences missing", and a mark that points at nothing is not a
+  teaching object. The doc therefore renders a dashed placeholder line
+  (`kind: 'absent'`) where the section should be, and that mark takes the
+  accent on the outline's stroke rather than drawing a highlight band.
+- **One highlight span, not one per line.** Per-line translucent rects
+  composited into visible seams between adjacent lines. A single rect spanning
+  the marked range fixed it.
+- **The compact layout is 560x1000, not a scaled-down wide one.** The comment
+  panel needs about 400 px of height for the longest comment and its ask;
+  stacking it under the document rather than beside it was the only layout
+  that fits without shrinking the body text below 13 px. Verified in a real
+  browser at 400 px and 860 px container widths, confirming `WidgetFrame`
+  reports `data-compact` correctly at both.
+- Every exported name is module-specific (`DESIGN_DOC_LINES`,
+  `DesignDocMark`, `DesignDocGutterMark`) because the widgets barrel
+  re-exports everything and a generic `Line` or `Mark` would collide.
+
+## Flagged for review
+
+- **The cost-of-a-nine claim is phrased conservatively.** The lesson says each
+  additional nine "typically costs several times the last", not a specific
+  multiple. The relationship is real and widely observed but the constant is
+  organisation-specific, and a figure would read as more precise than it is.
+- **`driving-alignment` uses "disagree and commit" without attribution.** The
+  phrase is widely used across the industry and the lesson treats it as common
+  vocabulary rather than as a named practice from a particular company. If the
+  course's house style prefers attributing it, this is the place to do it.
+- **The three s5 scenario exercises use invented but plausible numbers**
+  (4.2M transactions a day, 61 support tickets a month, an eleven-month vendor
+  contract). They are internally consistent and used only to make the rubric
+  gradeable; none is presented as an industry benchmark.
+- **`rfc-review` scene 1 counts 22 comments, 19 answered in the thread and 3
+  taken to a meeting.** The ratio is illustrative, not measured. The lesson's
+  prose makes the same point qualitatively, so the number can be changed
+  without touching the argument.
+- **Caption width.** Every cue in this module is capped at 78 characters after
+  one wrapped to two lines at 81. If the caption band's width or type size
+  changes, these five narration files should be re-checked rather than assumed
+  safe.
+
+</details>
+
+### s6-staff-interview-craft (5/5) · spawn order 21
 
 Tracks: `staff` · default layer: `depth`
 
-- [ ] `staff-design-round` — How the Design Round Changes at Staff Level — not started
-- [ ] `handling-ambiguity` — Handling Ambiguous Prompts — not started
-- [ ] `pushing-back-on-requirements` — Pushing Back on Requirements — not started
-- [ ] `system-you-led` — Telling the "System You Led" Story — not started
-- [ ] `manager-design-interview` — The Engineering Manager Design Interview — not started
+- [x] `staff-design-round` — How the Design Round Changes at Staff Level
+- [x] `handling-ambiguity` — Handling Ambiguous Prompts
+- [x] `pushing-back-on-requirements` — Pushing Back on Requirements
+- [x] `system-you-led` — Telling the "System You Led" Story
+- [x] `manager-design-interview` — The Engineering Manager Design Interview
 
-### s7-senior-capstones (0/8) · spawn order 22
+<details><summary>Worker notes (progress/s6-staff-interview-craft.md)</summary>
+
+# s6 — Staff Interview Craft
+
+Five lessons, all `layer: depth`, `tracks: [staff]`. No widgets are assigned to this
+module, so the effort went into the compositions and the exercises.
+
+| Lesson                         | Words | Scenes | Cues | Coverage                            | Validate |
+| ------------------------------ | ----- | ------ | ---- | ----------------------------------- | -------- |
+| `staff-design-round`           | 1,621 | 5      | 16   | median 90%, thin at 96s 99s         | pass     |
+| `handling-ambiguity`           | 1,550 | 5      | 16   | median 100%, thin at 93s 96s 99s    | pass     |
+| `pushing-back-on-requirements` | 1,723 | 6      | 16   | median 100%, nothing thin           | pass     |
+| `system-you-led`               | 1,504 | 6      | 17   | median 100%, nothing thin           | pass     |
+| `manager-design-interview`     | 1,379 | 7      | 18   | median 98%, thin at 111s 114s       | pass     |
+
+The only warning on any lesson is the advisory "not rendered" — the orchestrator renders.
+Every thin frame is inside a closing card, which is one line of type by design.
+
+## The problem this module has
+
+It is the module most exposed to generic advice in the course: "communicate clearly",
+"ask clarifying questions", "show ownership" are all true and all worthless. The rule
+applied throughout was **every claim has to be specific enough to be wrong**. In practice
+that meant each lesson carries a named prompt, a candidate move written out in the words
+a candidate would say, and a weak version quoted in full with the reason it fails.
+
+The worked prompts:
+
+- `staff-design-round` — six teams each sending their own email, SMS and push; design a
+  notification platform.
+- `handling-ambiguity` — "We're losing documents. Design something that stops it."
+- `pushing-back-on-requirements` — four nines, a 100 ms p99, and a real-time dashboard,
+  on one system.
+- `system-you-led` — the monolith-to-microservices answer, quoted and taken apart.
+- `manager-design-interview` — two engineers, twelve months, hiring to eight, build a
+  payments platform.
+
+## Judgement calls
+
+**`staff-design-round` applies m9's method rather than restating it.** The task was
+explicit about this. The lesson assumes `answering-a-design-question` and spends its
+length on what changes: the phase budget shifts (less time on the happy path, more on
+the consequences nobody asked about), ambiguity becomes the test rather than an obstacle,
+and depth is supplied on demand at three levels rather than at one fixed level. There is
+no restatement of the four-phase method anywhere in the lesson; it is linked instead.
+
+**`pushing-back-on-requirements` reaches back to s2 as instructed.** `when-not-to-scale`
+and `build-vs-buy` are the prerequisites, and the lesson is built on pricing a requirement
+before arguing with it — the four-nines-versus-three arithmetic is the s2 cost-thinking
+move pointed at a stakeholder conversation. It deliberately does not redefine `cost of a
+nine` or `stated objection`, which s5 owns.
+
+**Colour vocabulary.** These lessons have almost no system components in them — they are
+tables of moves, quoted answers, comparisons. Following the judgement the s2 worker
+recorded, comparison cards use neutral `surface` fills with an accent ring for emphasis
+rather than borrowing node colours (client blue, data purple), which carry fixed meaning.
+Semantic state colours (`ok`, `warn`, `danger`) are used as states, which is what they are
+for. The one exception is `manager-design-interview` scene 3, where the ramp segment of a
+hire's bar is `danger` and the productive segment `accent`: that is a state reading
+(negative, then contributing), not a component reading.
+
+**One object across several beats is one scene.** `pushing-back-on-requirements` scene 3
+(the latency budget) and `manager-design-interview` scene 3 (the hiring chart) are each a
+single `<Scene>` whose beats move emphasis across a diagram that is drawn complete at
+frame 0. Splitting either would have rebuilt the chart under the viewer mid-argument.
+
+**SVG whitespace.** `pushing-back-on-requirements` scene 5 originally rendered a decision
+log as padded mono strings; SVG collapses leading whitespace in `<text>`, so the columns
+did not line up. It is now two columns of separate `<text>` elements. Worth knowing for
+anyone drawing a table in a composition.
+
+## Glossary
+
+Thirteen terms, all in `packages/content/glossary/s6-staff-interview-craft.yaml`:
+
+- `staff-design-round` — depth on demand, driving the round, scoring signal, consequence budget
+- `handling-ambiguity` — scoping sentence, stated assumption, revisit condition
+- `pushing-back-on-requirements` — requirement pricing, underlying need, recorded dissent
+- `system-you-led` — ownership boundary, option not taken, inflation tell
+- `manager-design-interview` — effective capacity, ramp-up, depth boundary
+
+Terms deliberately **not** defined here, because another module owns them and `validate`
+fails on a duplicate: `counterfactual` (s3), `disagree and commit`, `cost of a nine`,
+`stated objection`, `business consequence` (all s5), `scope` (m8, in the OAuth sense —
+never used as a `<Term>` in this module even though the word appears in prose), `nines`
+(m0), `functional requirement`, `non-functional requirement`, `scope cut` (m9).
+
+## Flagged for review
+
+Everything here is illustrative and plausible rather than measured. Each is phrased
+conservatively in the lesson text, but a reviewer should decide whether the course wants
+numbers this specific at all.
+
+1. **`staff-design-round`** — the senior-versus-staff phase budget percentages. These are
+   a teaching device for "the shape of the hour changes", not an observed distribution
+   from any interview loop.
+2. **`pushing-back-on-requirements`** — "roughly twice the infrastructure" for four nines
+   over three. Directionally right, enormously system-dependent.
+3. **`pushing-back-on-requirements`** — the 15/72/23 ms latency decomposition and the
+   claim that a cross-region quorum write costs "tens of milliseconds". The decomposition
+   is invented to make the contradiction arithmetic legible; the cross-region figure is
+   sound for continental distances and wrong for same-metro multi-AZ.
+4. **`system-you-led`** — the $38k-to-$23k cost example, the 40-minutes-to-6 deploy
+   example, and the "twelve hundred orders" incident. All invented, and labelled in the
+   text as a worked example rather than a case study.
+5. **`manager-design-interview`** — the ramp curve (net negative for six to eight weeks,
+   full contribution at about three months) and the ~42 effective engineer-months figure
+   that follows from it. The lesson states the assumptions inline and says they are
+   rough, which is the honest form, but the curve itself is a widely repeated rule of
+   thumb rather than a measured one.
+6. **`manager-design-interview`** — the on-call rotation claim that three people is a
+   rotation people leave over and four is survivable. This is a judgement about humane
+   on-call, not a measurement, and it varies hugely with page volume.
+
+## Checks run
+
+- `npx tsc --noEmit -p packages/animations/tsconfig.json` — clean after every composition.
+- `npx eslint` over all five composition directories — clean.
+- `pnpm stills <slug>` for all five, sampled early in each scene as well as late, and
+  every frame inspected; several layout defects found and fixed this way (a right third
+  left empty, a label colliding with a bar segment, arrows pointing the wrong way, two
+  bands with dead space, a focus ring lit from frame 0 because a beat array began at -1).
+- `pnpm coverage <slug>` for all five — figures in the table above.
+- `pnpm validate --slug <slug>` for all five — pass, advisory "not rendered" only.
+- `pnpm gen:compositions` after each new composition.
+
+Not run, per the task: `git commit`, `git push`, `pnpm render`.
+
+</details>
+
+### s7-senior-capstones (8/8) · spawn order 22
 
 Tracks: `staff` · default layer: `depth`
 
-- [ ] `migrate-monolith-zero-downtime` — Migrate a Monolith to Services With Zero Downtime [MigrationTimeline, TeamTopology] — not started
-- [ ] `cut-infra-cost-40` — Cut Infrastructure Cost by 40% [CostModeler] — not started
-- [ ] `multi-region-payments` — Take Payments Multi-Region [MultiRegionFailover, SagaOrchestrator] — not started
-- [ ] `three-teams-ownership` — Split One System Across Three Teams [TeamTopology] — not started
-- [ ] `replace-the-cache-layer` — Replace a Cache Layer Under Load [ConsistentHashRing, MigrationTimeline] — not started
-- [ ] `incident-to-redesign` — From Incident to Redesign [IncidentReplay] — not started
-- [ ] `platform-for-50-teams` — Design a Platform for 50 Teams [TeamTopology] — not started
-- [ ] `sunset-a-legacy-system` — Sunset a Legacy System [MigrationTimeline] — not started
+- [x] `migrate-monolith-zero-downtime` — Migrate a Monolith to Services With Zero Downtime [MigrationTimeline, TeamTopology]
+- [x] `cut-infra-cost-40` — Cut Infrastructure Cost by 40% [CostModeler]
+- [x] `multi-region-payments` — Take Payments Multi-Region [MultiRegionFailover, SagaOrchestrator]
+- [x] `three-teams-ownership` — Split One System Across Three Teams [TeamTopology]
+- [x] `replace-the-cache-layer` — Replace a Cache Layer Under Load [ConsistentHashRing, MigrationTimeline]
+- [x] `incident-to-redesign` — From Incident to Redesign [IncidentReplay]
+- [x] `platform-for-50-teams` — Design a Platform for 50 Teams [TeamTopology]
+- [x] `sunset-a-legacy-system` — Sunset a Legacy System [MigrationTimeline]
+
+<details><summary>Worker notes (progress/s7-senior-capstones.md)</summary>
+
+# s7-senior-capstones
+
+Eight lessons, all `layer: depth` and `tracks: [staff]`, so all eight carry an exercise as
+well as a quiz. **No widgets implemented here.** Every widget these lessons embed is owned by
+another module: `MigrationTimeline` and `ConsistentHashRing` (m2), `CostModeler` (s2),
+`MultiRegionFailover` (m6), `SagaOrchestrator` (m5), `TeamTopology` (s4) and `IncidentReplay`
+(s3). Each was read before being embedded, and the lesson text was written to match what the
+widget actually renders rather than what would have been convenient.
+
+## Shape of the module
+
+These are the last eight lessons in the course and the only ones where the learner is handed
+a situation rather than a concept. Each starts from a brief that is already constrained —
+a budget, a date, an outage that already happened, a chief technology officer who will not
+mandate anything — and the lesson is about what those constraints rule out before any design
+is drawn.
+
+| Lesson                          | The constraint that does the work                                       |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| `migrate-monolith-zero-downtime` | no window, six engineers, and a quarter of data movement per extraction |
+| `cut-infra-cost-40`             | 40% off while 99.95% stays in the contracts                             |
+| `multi-region-payments`         | two markets require in-country instrument data                          |
+| `three-teams-ownership`         | three teams, one schema, no rewrite budget                              |
+| `replace-the-cache-layer`       | the origin cannot take a cold-cache miss storm                          |
+| `incident-to-redesign`          | fourteen agreed findings and one quarter already committed              |
+| `platform-for-50-teams`         | no mandate, so the platform competes with fifty working pipelines       |
+| `sunset-a-legacy-system`        | some users will never migrate voluntarily                               |
+
+Every lesson closes on a question rather than a summary, and each video's final scene is that
+question. Coverage medians are 93-100% with nothing thin reported, including the closing
+scenes, because each closing card carries the question plus the material from the final beat.
+
+Each lesson uses a different industry — freight brokerage, video analytics, payments, field
+service, a marketplace, retail, games, logistics — so that eight capstones in a row do not
+read as one company's year.
+
+## Judgement calls
+
+**Word bounds.** `s7-senior-capstones` is in `CAPSTONE_MODULES`, so the enforced bound is
+1,000-3,200 words rather than the depth bound. All eight land between 1,540 and 1,920 raw
+words, which counts lower after `countScriptWords` strips JSX.
+
+**Widgets with fixed content.** Three widgets cannot be parameterised to a lesson's scenario,
+and in each case the lesson names the mismatch rather than hiding it:
+
+- `SagaOrchestrator`'s steps are hard-coded to a travel booking. `multi-region-payments` says
+  so explicitly and uses it for the *shape* of a compensating sequence, pointing the reader at
+  the `stuck` ending where a compensation itself fails.
+- `MigrationTimeline`'s six phases are migration-shaped. `sunset-a-legacy-system` re-maps them
+  in prose: for a retirement the irreversible step is deleting the data, not switching the
+  service off.
+- `IncidentReplay`'s `cascade` scenario is a product page with a shared thread pool.
+  `incident-to-redesign` adopts that exact scenario as its own, so the fourteen findings the
+  lesson sorts are findings about the incident the widget replays.
+
+`TeamTopology` does take props, and `three-teams-ownership` and `platform-for-50-teams` each
+pass a scenario-specific `teams`/`services` set. In `three-teams-ownership` the arrangement
+leaves three cross-team calls after alignment rather than zero, which is the widget's own
+documented point.
+
+**Scene composition.** Every scene draws its full content at frame 0 and uses
+`heldEmphasis` to move emphasis, per D-029. Two scenes needed more than the usual care:
+
+- `three-teams-ownership`'s `MapScene` keeps all seven components in one `<Scene>` and lets
+  the chips *move* between columns on the beat, rather than cutting to a second scene with a
+  redrawn map. Cross-column calls are routed through lanes below the chips, because a call
+  line hidden behind a card is a boundary crossing the viewer cannot see, and the crossings
+  are the point of that frame.
+- `replace-the-cache-layer`'s `ShiftScene` shows both shift rules side by side from frame 0,
+  so the wrong one is visible while the right one is explained.
+
+**Numbers.** Every scenario's arithmetic is internally consistent and checked
+(`cut-infra-cost-40`'s bill sums to $1.42m and its savings to 41 points;
+`replace-the-cache-layer`'s miss stream, fill budget and warm-up window follow from the three
+stated rates). The numbers are illustrative, not measured.
+
+## Flagged for review
+
+**`Region`'s label renders in tracked-out capitals.** `packages/diagram-kit/src/primitives/Region.tsx`
+applies `.toUpperCase()` to its `label`, which conflicts with the course type rule in
+CLAUDE.md ("Sentence case for every label and heading, no tracked-out capitals").
+`multi-region-payments` worked around it locally with a plain `rect` plus `Label`. The
+primitive is frozen for module workers, so this is reported rather than fixed — but it
+affects every lesson that has used `Region` with a label, not only this module.
+
+**`brownout` is already taken, with a different meaning.** `m6-reliability-and-ops` defines it
+as deliberate partial degradation to stay inside capacity. `sunset-a-legacy-system` needed a
+word for an announced, time-boxed total shutdown used to find forgotten dependencies, and
+coined `trial shutdown`, whose glossary entry states the distinction. Worth a consistency
+check if another module later reaches for "brownout" in the retirement sense.
+
+**`platform team` is not defined in any glossary fragment.** `s4-org-design` covers platform
+teams and defines `paved road`, `escape hatch` and `enabling team`, but not the term itself.
+`platform-for-50-teams` therefore references the concept without a `<Term>` and declares
+`golden path` instead. Not claimed here, since the term belongs to s4's subject.
+
+**A colon inside a glossary value breaks the YAML for the whole repository.** Hit once while
+writing `adoption bar`; `pnpm validate` surfaces it as a raw YAML parse dump naming a line
+and column in the fragment, which is correct but hard to read. The same hazard as the
+frontmatter `summary:` field noted in earlier waves. Suggestion for whoever owns
+`scripts/validate`: catch the parse error and name the fragment and key. Not changed here.
+
+**Claims phrased conservatively, and worth a domain check:**
+
+- `multi-region-payments` says "two of the three markets require instrument data to stay
+  in-country" without naming statutes. The residency requirement is the lesson's premise, not
+  a legal claim, and it is deliberately generic.
+- `replace-the-cache-layer` asserts the *direction* of hit-rate degradation under
+  request-level traffic splitting, not a magnitude. Invented percentages were removed from
+  the scene after review, because the size of the drop depends on the access distribution.
+- `cut-infra-cost-40`'s capacity split (31% serving, 36% forecast slack, 33% one-zone
+  reserve) was corrected during review: an earlier caption claimed two of the three bands
+  were sellable, which is wrong — only the forecast slack is.
+- `incident-to-redesign` prices a bulkhead at two engineer-days and an asynchronous redesign
+  at six weeks. Both are plausible for the system described and neither is measured; they
+  exist to make the ranking argument concrete.
+
+## Checks run
+
+`pnpm validate` passes for all eight (the only warnings are "not rendered", which is expected
+— the orchestrator renders at the end). `npx tsc --noEmit` over `packages/animations` is
+clean, and `npx eslint` over all eight composition directories is clean. `pnpm coverage` was
+run per lesson: medians 93-100%, nothing thin. Stills were rendered and inspected for every
+scene of every lesson; the layout defects found that way — label collisions, text overflowing
+its box, a chart overrunning its panel, a call line hidden behind a card — were fixed before
+the lesson was considered done.
+
+</details>
 

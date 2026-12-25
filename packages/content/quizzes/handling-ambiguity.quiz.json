@@ -1,0 +1,95 @@
+[
+  {
+    "id": "ambiguity-q1",
+    "prompt": "The prompt is \"we're losing documents; design something that stops it\". Which clarifying question is worth one of your two or three, and why?",
+    "options": [
+      { "id": "a", "text": "\"How many documents do you store?\" — the volume decides the storage design" },
+      {
+        "id": "b",
+        "text": "\"Gone, or unfindable?\" — it chooses between a durability system, a search system, a conflict-resolution system and an access-control one, and nothing you can do will derive it"
+      },
+      { "id": "c", "text": "\"What database are you using today?\" — the fix has to fit the existing stack" },
+      { "id": "d", "text": "\"What is the latency target for opening a document?\" — it sets the read path budget" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A question earns its place when the answer changes the architecture and you cannot supply it yourself. \"Gone or unfindable\" picks which of four unrelated systems you are designing. Option (a) is the near miss: volume genuinely does affect the design, but it only sizes it, and a round number you propose out loud gets corrected for free — so it belongs in a stated assumption rather than in a question."
+  },
+  {
+    "id": "ambiguity-q2",
+    "prompt": "A candidate says \"I'll assume documents are a couple of hundred kilobytes on average, which means content in object storage and metadata in a database rather than everything in one store.\" What makes this stronger than simply asking for the number?",
+    "options": [
+      { "id": "a", "text": "It is faster, and speed is the main thing being scored" },
+      { "id": "b", "text": "Interviewers are not allowed to answer questions about data sizes" },
+      {
+        "id": "c",
+        "text": "The assumption arrives with the decision it produces, so it is a design move that gets corrected if wrong and ratified if close — and the choice stays the candidate's"
+      },
+      { "id": "d", "text": "It avoids revealing that the candidate does not know typical document sizes" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "An assumption stated with its consequence is correctable and is still a decision you made. Option (a) is the near miss — it is faster, and the clock matters — but speed is not the reason: a fast assumption with no consequence attached is still a guess, and the value here is that a design decision stayed on your side of the table."
+  },
+  {
+    "id": "ambiguity-q3",
+    "prompt": "In which case is \"I am treating this as out of scope\" a scope cut rather than a declined question?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The interviewer confirmed the problem is bytes going missing, and the candidate excludes search and sharing to design the write path and restore story"
+      },
+      {
+        "id": "b",
+        "text": "The interviewer confirmed the problem is bytes going missing, and the candidate excludes durability to design a better search index"
+      },
+      { "id": "c", "text": "The candidate excludes everything except the client UI" },
+      { "id": "d", "text": "The candidate says they will skip the parts they are least comfortable with" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Cut the adjacent systems, never the core mechanism. Once the problem is durability, excluding search is a judgement; excluding durability is declining the question you were asked. Option (b) is the near miss because it looks structurally identical — a named exclusion with a design behind it — and it is the one candidates actually produce, usually because the excluded part is the harder one."
+  },
+  {
+    "id": "ambiguity-q4",
+    "prompt": "Ten minutes into a durability design the interviewer says \"actually it is the sync path\". Which response demonstrates the most judgement?",
+    "options": [
+      { "id": "a", "text": "Erase the board and start again from the new premise" },
+      { "id": "b", "text": "Explain why the durability design also handles concurrent edits" },
+      {
+        "id": "c",
+        "text": "Name what survives — the storage layout, point-in-time recovery — and what changes: per-field versions and a merge rule instead of last-write-wins, plus a client-side operation log"
+      },
+      { "id": "d", "text": "Ask three more questions about the sync path before changing anything" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Moving specifically keeps the reasoning visible: the parts that were justified by something other than the wrong premise stay, and the parts that depended on it change. Option (a) is the near miss and feels like responsiveness, but scrapping an entire design on one new fact says the design never had a reason behind it; a design that is all contingent on one unverified reading was a guess presented confidently."
+  },
+  {
+    "id": "ambiguity-q5",
+    "prompt": "What is the reliable tell that a candidate has moved from scoping into stalling?",
+    "options": [
+      { "id": "a", "text": "They have asked more than three questions" },
+      { "id": "b", "text": "They are writing assumptions on the board instead of asking" },
+      {
+        "id": "c",
+        "text": "Two consecutive questions would not have changed what they draw, whichever way they were answered"
+      },
+      { "id": "d", "text": "They have not yet drawn any boxes" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Scoping stops when the answers stop moving the design; after that the clock is being spent producing material no later phase will consume. Option (a) is the near miss and is a decent rule of thumb — the budget really is about two or three — but the count is a proxy. A fourth question that redirects the whole design is worth having, and a second one that changes nothing is already the failure."
+  },
+  {
+    "id": "ambiguity-q6",
+    "prompt": "Why does a scoping sentence usually end with an explicit offer to be redirected?",
+    "options": [
+      { "id": "a", "text": "It signals humility, which interviewers score separately" },
+      { "id": "b", "text": "It transfers responsibility for the scope to the interviewer" },
+      {
+        "id": "c",
+        "text": "The person asking often has a specific thing they want probed, and this is the cheapest moment for them to say so without derailing the round"
+      },
+      { "id": "d", "text": "It gives the candidate more time to think about the design" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The offer costs a few seconds and buys a correction before you spend thirty minutes on the wrong system; it works because interviewers frequently have a mechanism they intend to examine. Option (b) is the near miss and inverts what is happening: you have already committed to a direction, so the scope is yours — the offer is a cheap exit, not a request for instructions."
+  }
+]

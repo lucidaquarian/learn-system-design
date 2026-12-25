@@ -1,0 +1,154 @@
+---
+slug: roadmap-sequencing
+title: Sequencing a Technical Roadmap
+module: s5-strategy-and-communication
+order: 5
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [driving-alignment]
+go_deeper: [technical-debt-portfolio, strangler-fig]
+video: roadmap-sequencing
+widgets: []
+quiz: roadmap-sequencing.quiz.json
+exercise: roadmap-sequencing.exercise.md
+glossary_terms: [riskiest assumption, vertical slice, stop-early plan, capacity reserve, dependency order]
+summary: 'A roadmap is an ordering, and the dependency graph fixes less of it than people think. What is left over gets ordered by what each step teaches - front-loading the belief most likely to invalidate the plan, and slicing so that stopping early still leaves something that works.'
+---
+
+The trade-off is between a sequence that is efficient if nothing changes and a
+sequence that survives being wrong. Order the work for maximum throughput —
+every dependency satisfied just in time, no wasted motion — and you have built
+a plan that only pays out if it runs to completion. Order it so that each step
+stands alone and you spend real effort on seams you would not otherwise need.
+
+The second is almost always the better trade, and the reason is not optimism
+or pessimism about your plan. It is that roadmaps get interrupted, and the
+question is what you are left holding when that happens.
+
+## What the dependency graph actually decides
+
+<Term>Dependency order</Term> is what must exist before what. It is a genuine
+constraint, and it is also smaller than it looks. On most plans of six to ten
+items, the graph forces perhaps a third of the ordering and leaves the rest
+free — and the free part is where the judgement lives.
+
+The usual failure is to treat the whole sequence as technically determined
+when much of it was settled by preference: what somebody wanted to build, what
+was discussed most recently, or what is easiest to start on a Monday. The tell
+is a plan where no two items could be swapped. Real dependency graphs are
+sparse, and a plan that claims otherwise has had an argument smuggled into it.
+
+So the first move is to write down the dependencies you can defend, see what
+is left, and recognise that the leftovers are a decision you are about to make
+on some basis. The rest of this lesson is about choosing that basis.
+
+## Front-load the thing most likely to be wrong
+
+Every plan rests on a belief it has not checked. The <Term>riskiest
+assumption</Term> is the one it depends on most and knows least about: that the
+vendor's API supports the access pattern, that the legacy schema has no rows
+violating the constraint, that the team can learn the new runtime in a month.
+
+Put it first, even when it is awkward, and especially when it is not the
+natural starting point. The reasoning is asymmetric. If the assumption holds,
+you have lost a little ordering efficiency. If it does not, you have saved
+every week that would have been spent building on top of it — and those weeks
+are the expensive ones, because by then the plan has been socialised, people
+have been hired against it, and reversing is a political act as well as a
+technical one.
+
+What makes this hard is that the riskiest assumption is usually the least
+appealing item on the list. It is the one with the vendor call, the data audit,
+the ugly measurement on production traffic. The appealing item is the one with
+the clean design and the greenfield code, which is exactly the item whose value
+is conditional on everything else being true.
+
+A useful discipline: for each item, write the sentence "this plan fails if ___
+turns out to be false". Then sort by how badly you would be hurt, times how
+little you currently know. The top of that list is week one.
+
+## Slice so that stopping early is not a loss
+
+A <Term>vertical slice</Term> goes all the way through the system and leaves
+something a person or an operator can actually use. A horizontal layer — the
+new data model, the new service skeleton, the new client library — is only
+useful once the layers above and below exist too.
+
+Horizontal layers are seductive because they are easier to estimate and feel
+like progress. They also mean that a plan interrupted at 60% has delivered
+nothing, and that is not a rare event. Reorganisations, incidents, a large
+customer, a change of strategy: something interrupts most multi-quarter plans,
+and the ones that survive the interruption are the ones already sliced into
+shippable pieces.
+
+A <Term>stop-early plan</Term> is ordered so that every step leaves the system
+in a shippable state and the sequence can be abandoned at any point without
+stranding half-finished work. Writing one costs something real — extra seams,
+temporary adapters, a dual-write you will later delete — and it is worth it,
+because the alternative is a bet that nothing will interrupt you.
+
+The test is to go down the list and ask, after each item: if we stopped here,
+what would we have? If the answer is "nothing usable" more than once, the
+slicing is wrong, not the plan.
+
+## Reserve capacity for what you cannot name
+
+Plans are written against the work that is known, which is never all the work.
+Incidents happen, a dependency arrives late, something discovered in week three
+turns out to be real.
+
+A <Term>capacity reserve</Term> is the share of the quarter deliberately left
+unallocated for that. Twenty percent is a common starting point; the number
+matters much less than its being stated rather than discovered. A plan with no
+reserve does not actually do more work — it does the same work and reports
+being behind from week two, because the unnamed work still happens and now has
+to come out of something.
+
+The reason to make the reserve explicit is that it changes what a slip means.
+With a reserve, consuming it is information: "we are three weeks into the
+buffer by mid-quarter" is a signal that arrives early enough to act on. Without
+one, the same situation shows up as the last item quietly falling off the end,
+usually in the final two weeks, when nobody can do anything about it.
+
+Stating it also makes a conversation possible that is otherwise impossible: the
+reserve is visible, so someone can propose spending it. That is a legitimate
+decision for a business to make, and it is a much better one than having the
+reserve spent invisibly.
+
+## Communicating a sequence that will change
+
+The credibility problem is real. You present a sequence, it changes in week
+six, and the next plan is believed a little less. Three habits avoid most of
+it, none of which involve being vaguer.
+
+**Attach confidence to each item, not to the plan.** "The first two are firm;
+the last three are the current best ordering and I expect one of them to move"
+is more useful and more credible than a uniform plan, and it is accurate, which
+the uniform version is not.
+
+**Say what would change the order, in advance.** "If the vendor's rate limits
+turn out to be per-account rather than per-key, items three and four swap."
+When that happens, the plan is working rather than failing, and the difference
+is entirely in whether you said it beforehand.
+
+**Re-present the same artifact rather than a new one.** A roadmap that is
+updated in place, with a visible history of what moved and why, accumulates
+credibility. A fresh deck each quarter resets it, because nobody can tell
+whether the last one worked.
+
+What people lose faith in is not plans that change. It is plans that change
+without anyone acknowledging that they have, which is a different failure and
+an avoidable one.
+
+## Putting it together
+
+The order of operations, then: write the dependencies you can defend and see
+how much of the sequence is genuinely forced. Take what is left and put the
+riskiest assumption first. Slice the rest vertically, so that stopping at any
+point leaves something that works. Hold back a fifth of the capacity and say
+that you are doing it. Present the whole thing with confidence attached per
+item and the triggers that would reorder it stated up front.
+
+None of this makes the plan more likely to be right. It makes being wrong
+cheaper, which is the only property of a roadmap you can actually control.

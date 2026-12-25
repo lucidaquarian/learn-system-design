@@ -1,0 +1,51 @@
+# Owned by the s7-senior-capstones module worker. These eight lessons are
+# scenarios rather than topics, so most of their vocabulary is already defined
+# by the module that taught it. Deliberately not claimed here, and referenced
+# instead: `strangler fig`, `facade`, `migration slice`, `decommission`
+# (s1, strangler-fig); `change data capture` (m4); `cutover`, `shadow read`
+# (m2); `sunset date`, `deprecation` (s1, deprecation); `cognitive load`,
+# `team interface`, `stream-aligned team`, `platform team`, `paved road`,
+# `golden path` (s4 and m7); `blast radius`, `blameless postmortem`,
+# `contributing factor`, `action item` (s3 and m6); `unit economics`,
+# `total cost of ownership`, `showback`, `committed use discount`,
+# `spot capacity`, `egress`, `retention tier` (s2 and m0); `saga`,
+# `idempotency key`, `double-entry ledger`, `data residency`, `write region`,
+# `active-active` (m5, m8, m6); `noisy neighbour`, `per-tenant quota` (m8).
+
+# --- migrate-monolith-zero-downtime -----------------------------------------
+point of no return: The one step in a migration that cannot be undone by changing a configuration value, because after it the old copy is no longer being kept current - usually the moment dual writes stop, which is dangerous precisely because it looks like cleanup.
+extraction pair: The two engineers who own both sides of one migration slice for its whole duration - the new service and the changes to the old system's calls into it - so that no mismatch between the two becomes a scheduling negotiation between teams.
+
+# --- cut-infra-cost-40 ------------------------------------------------------
+idle capacity: Provisioned capacity that served no request - the share of a compute bill that no invoice reports separately, because the provider charges for what was reserved rather than for what was used, and routinely the largest single line a team can actually change.
+rightsizing: Matching a resource's provisioned size to the work it actually does, rather than to the worst hour it was first sized for - the cheapest source of savings and the one most likely to be undone by the next person who rounds up.
+unit cost target: A stated ceiling on cost per unit of business - dollars per thousand requests, per tenant, per job - read monthly and treated like a service level objective, so that a bill growing with the business can be told apart from one growing on its own.
+
+# --- multi-region-payments --------------------------------------------------
+failover unit: The set of data that has to move to a new site together, because the guarantees depend on all of it agreeing - for a payments ledger, the entries, the idempotency keys, the outbox and any in-flight saga state. Splitting it is how a retry after a failover charges a customer twice.
+instrument token: An opaque reference to a payment instrument held in a regional vault, meaningless outside the vault that issued it, so that money movement can be recorded globally while card and bank details never leave the country that requires them.
+indeterminate outcome: The state of an operation whose request reached a third party but whose response never arrived - neither succeeded nor failed. It is resolved by asking the third party or by reconciliation, never by retrying or by assuming failure, both of which are silent assertions about money.
+
+# --- three-teams-ownership --------------------------------------------------
+data seam: A cut through a schema where everything on one side is written by one prospective owner and nothing on the other side has to change in the same transaction - the only kind of boundary that lets two teams deploy without coordinating, as against a module boundary, which can be redrawn in an afternoon and proves nothing.
+custodial ownership: Assigning a component that everyone uses and nobody wants to one team, together with the capacity to maintain it, so that the owner sets its direction and reviews changes while the other teams contribute. Ownership awarded without the time to exercise it is a title rather than an arrangement.
+interim owner: A team named as responsible for keeping a component running while its permanent owner is still being decided, with a date by which the question is settled - responsible for the present and explicitly not for the component's future, so that "interim" does not quietly become the answer.
+
+# --- replace-the-cache-layer ------------------------------------------------
+cache warming: Filling a new cache with the entries it will be asked for before it serves anyone, usually by replaying live reads into it and filling from the origin on a miss. The hit rate is the thing being migrated and it cannot be copied; it has to be rebuilt out of real traffic.
+fill budget: The rate at which a warming job may fill a cache, expressed in origin requests per second and set by the origin's spare capacity - its ceiling minus the misses it is already serving. Every fill is a request the origin would not otherwise have received, so a warmer that ignores the budget is a self-inflicted stampede.
+key-space shift: Moving traffic between two cache layers by hashing the key rather than sampling requests, so that each key has exactly one layer serving it at any step. Sampling requests splits each key's repeat traffic across both layers, which lowers both hit rates and sends the difference to the origin.
+
+# --- incident-to-redesign ---------------------------------------------------
+structural finding: A postmortem finding you can use to describe the next incident without naming this one's trigger - a shared pool, a synchronous call to something the request does not need, a timeout longer than the resource it holds. These are the findings that are design input; the rest are chores, worth doing and not a plan.
+recurrence risk: How likely a class of trigger is to happen again, multiplied by what it costs when it does, set against what the fix costs. Used to rank the structural findings of a postmortem. The value of the ratio is not its precision but that it forces three numbers to be said out loud, so the argument is about the numbers rather than about how frightened the room is.
+
+# --- platform-for-50-teams --------------------------------------------------
+adoption bar: The standard a platform nobody is required to use has to meet - enough better than what a team already built to repay the cost of switching, inside a quarter. Stated as a sentence it settles most later design arguments, because it makes coverage beat elegance and makes the switching cost - not the feature list - the number to attack.
+tenant incident: A failure on a shared platform that belongs to the team using it rather than to the platform - their tests failing, their quota exhausted - as against a platform incident, which is the platform's own. The line is argued at three in the morning, so it is written down in advance.
+support tier: The named, lower level of service given to teams that do not adopt a voluntary platform - what they keep, what they do themselves, and what help they can expect. The honest form of "no mandate", since a second tier that is never written down is discovered during an incident and read as punishment.
+
+# --- sunset-a-legacy-system -------------------------------------------------
+forcing function: A change that makes continuing to use the old system harder than moving off it - no new accounts, the date written into renewals, a trial shutdown, finally read-only. Each rung costs more goodwill than the one below, so they are climbed in order, and all of them rest on a date that has been moved at most once.
+trial shutdown: A deliberate, announced, time-boxed outage of a system being retired, run inside business hours and staffed like an incident, to find the dependencies that no amount of email has surfaced. Distinct from a brownout, which degrades a healthy service to stay inside capacity.
+archive obligation: What must still be kept, in what form and for how long, after a retired system is switched off - and what must be deleted. Retention periods are written against the data rather than the system that served it, so they routinely run years past the shutdown, with a running cost and an owner that the original proposal did not count.

@@ -1,0 +1,176 @@
+---
+slug: retry-storm-postmortem
+title: Anatomy of a Retry Storm
+module: s3-failure-analysis
+order: 2
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [retries-and-timeouts, cascading-failures]
+go_deeper: [writing-postmortems, rate-limiting]
+video: retry-storm-postmortem
+widgets: [IncidentReplay, RetryStorm]
+quiz: retry-storm-postmortem.quiz.json
+exercise: retry-storm-postmortem.exercise.md
+glossary_terms: [goodput, time to detect, coordinated omission, retry storm, retry budget, jitter]
+summary: 'A twenty-four minute incident read off its own graphs, minute by minute: a routine deploy, a timeout that turned every slow call into three, and ten minutes in which a fleet that was whole again could not serve a request. The useful part is the gap between what the retry policy was for and what it did, and the difference between the fix that ended the outage and the fix that stopped it happening again.'
+---
+
+import { IncidentReplay, RetryStorm } from '@course/diagram-kit';
+
+Every retry policy is a bet made in advance: that the failure will be
+transient, that one more attempt is cheap, and that the extra load will arrive
+when there is room for it. The first two are usually right. The third is wrong
+in exactly the circumstances a retry exists for, because the failure that
+triggers the retry is often the thing that removed the room.
+
+[Retries and timeouts](/learn/retries-and-timeouts) covers the mechanism —
+backoff, <Term>jitter</Term>, a <Term>retry budget</Term>. This lesson does
+something narrower and harder: it reads one incident off its own graphs, in
+order, and separates what ended the outage from what prevents the next one.
+
+## The system, before anything happened
+
+Checkout calls payments. 900 attempts a second at the busy hour; payments
+serves about 1,200 a second across its fleet. The client library retries twice
+on failure, immediately, with no backoff and no jitter — a default nobody chose
+and nobody had reason to question, because in two years it had never mattered.
+
+That ratio is the whole setup. 900 of 1,200 is comfortable. 900 with two
+retries each is 2,700, which is more than double what payments can serve. The
+system had been one bad minute away from this for two years.
+
+<IncidentReplay scenario="retry-storm" />
+
+## Minute by minute
+
+**T+6, the trigger.** A routine rolling deploy takes a third of the payments
+fleet out of rotation. This is normal; it happens twice a week. The remaining
+two thirds can serve about 800 a second, and 900 are arriving.
+
+Note how small the trigger is. Nothing failed. The deploy did exactly what it
+was designed to do, and the capacity it removed was less than a tenth of the
+day's peak-to-trough swing.
+
+**T+7, the amplification.** With arrivals slightly above capacity, queues form
+and latency rises. It crosses the client's three-second timeout. Now every call
+that would have succeeded in four seconds is instead counted as a failure and
+retried — twice, immediately. Offered load goes from 900 to 1,750 to 2,600
+within two minutes.
+
+This is the moment the incident changes character. Before it, the system was
+over capacity by about 12%. After it, offered load is rising because the system
+is failing, and the system is failing because offered load is rising. The
+graphs stop telling you about customer behaviour and start telling you about
+the system's own feedback.
+
+**T+9, detection.** The checkout error-rate alert fires. The attempt rate had
+been climbing for three minutes by then and the success rate had been falling
+for two. That gap is the <Term>time to detect</Term>, and no mitigation can
+shorten it — it is spent before anybody has the chance to act.
+
+**T+12, the point of no return.** The deploy finishes. The payments fleet is
+whole, at full capacity, and serving about one request in twenty. Offered load
+is 4,350 a second against a capacity of 1,200: three and a half times. Every
+request that times out generates two more, and those time out as well.
+
+The trigger is gone and the incident is not. This is the moment to look for in
+any amplification incident, because it is the moment after which fixing the
+original cause achieves nothing, and the moment when a team that is still
+looking for a root cause is looking in the wrong place.
+
+**T+16, the mitigation.** Somebody changes one configuration value at the edge:
+client retries to zero. Offered load falls to 2,600, then 1,500, then below
+capacity. Queues drain. The success rate recovers at T+19.
+
+**T+21, the restoration.** Retries go back on, this time behind a budget and
+with jitter.
+
+## Reading the three graphs
+
+Three series, and the relationships between them are the diagnosis.
+
+**Request rate against success rate.** The distance between them is the
+incident. If offered load is flat and success falls, the cause is inside the
+service — a shared resource, a bad deploy, a dependency. If offered load climbs
+as success falls, the system is amplifying, and the climb is a consequence
+rather than a cause. Getting this backwards is the most expensive mistake
+available in the first ten minutes: a team that reads 4,350 attempts a second
+as a traffic spike starts adding capacity, and capacity is not what is short.
+
+**Latency.** The p99 does something specific and worth recognising: it rises,
+then pins flat at exactly the client timeout and stays there. A latency graph
+that goes flat at a round number is not measuring the service any more. It is
+measuring the timeout.
+
+Two further cautions about that graph. It usually excludes everything that was
+never answered, so the requests that suffered most are the ones missing from
+the percentile — <Term>coordinated omission</Term>, and it makes a system look
+better the worse it gets. And latency says nothing about whether the answers
+were wanted: measure <Term>goodput</Term>, the rate of requests that got a
+useful answer in time for somebody to use it, and the retries drop out of the
+numerator where they belong.
+
+<RetryStorm />
+
+## The fix during, and the fix after
+
+These are different jobs and conflating them costs time in the incident and
+learning afterwards.
+
+**During**, the only question is what reduces offered load now. Turning retries
+off is crude, instant, and reversible, and it is almost always the right first
+move: it cannot make the service slower, and it takes the amplification term
+out of the loop. Shedding at the edge does the same from the other side. Fixing
+the trigger — rolling the deploy back, adding instances — is the intuitive move
+and was useless here, because the trigger had already resolved itself.
+
+The in-incident fix has one requirement that is easy to miss: it has to be
+reachable. A retry setting that lives in a client library, released on each
+team's own schedule, is not a mitigation. The reason this incident ended at
+T+16 rather than T+60 is that the value was a server-controlled configuration
+the edge honoured, which is a design decision somebody made a year earlier.
+
+**Afterwards**, the question is why 900 requests a second could become 4,350.
+Three answers, in descending order of how much they help.
+
+A <Term>retry budget</Term> caps retries as a fraction of successful traffic —
+ten percent is a common figure — so the amplification factor is bounded no
+matter what the failure rate does. It is the only one of the three that makes
+the arithmetic impossible rather than unlikely.
+
+Jitter spreads a synchronised cohort over an interval instead of concentrating
+it. Backoff alone does not do this: every client that failed at the same
+instant waits the same doubling interval and retries at the same instant again.
+Backoff moves the spike; jitter flattens it.
+
+Capacity for the retry load is the honest version of "add capacity". If the
+policy allows 3x and you do not want a budget, payments needs headroom for 3x,
+and somebody should say so in a document with a cost attached rather than
+discover it at T+12.
+
+<Callout kind="insight" title="The incident was two years old">
+Nothing about the system changed on the day. The deploy was routine, the
+traffic was ordinary, the retry default had been there since the library was
+first imported. What changed was that a small capacity reduction coincided with
+a timeout and a retry count whose product had always been larger than the
+service could take. Postmortems that ask "what changed today?" find the deploy
+and stop there.
+</Callout>
+
+## What the postmortem said
+
+The trigger was a rolling deploy. The cause was a retry policy that could
+triple offered load, in front of a service with 33% headroom. The contributing
+factors were a three-second timeout well above the p99 of a healthy call, which
+meant failures were declared slowly and expensively; an alert on error rate
+rather than on attempt rate, which cost three minutes; and a dashboard that
+showed attempts and successes on separate panels, so nobody saw the gap open.
+
+None of those is a person. All of them are decisions that were reasonable when
+they were taken and became dangerous in combination — which is what the next
+lesson, on [writing postmortems](/learn/writing-postmortems), is about.
+
+The question to carry out of this one: **what is the largest multiple of normal
+load your own clients can generate when your service starts failing, and what
+in the system makes that multiple a number rather than a hope?**

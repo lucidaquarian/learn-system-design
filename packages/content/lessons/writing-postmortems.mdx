@@ -1,0 +1,168 @@
+---
+slug: writing-postmortems
+title: Writing Blameless Postmortems
+module: s3-failure-analysis
+order: 5
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [config-change-outages, observability]
+go_deeper: [chaos-engineering, graceful-degradation]
+video: writing-postmortems
+widgets: []
+quiz: writing-postmortems.quiz.json
+exercise: writing-postmortems.exercise.md
+glossary_terms: [blameless postmortem, counterfactual, contributing factor, action item, time to detect]
+summary: 'A postmortem is read by people who were not there, months later, looking for something they can use. Blameless does not mean vague about facts — it means every correction lands on the system rather than on a person, because the system is the only thing you can change before the next incident.'
+---
+
+A postmortem that names the person who made the change is easy to write, feels
+honest, and is the last accurate one that team will produce. Once an incident
+review can end badly for an individual, the people closest to the facts have an
+interest in a tidier account, and the organisation loses the only reliable
+source it had.
+
+A postmortem that names nothing is the opposite failure, and it is more common
+than the first. "Errors occurred in the payment path" is blameless in the sense
+that it accuses nobody, and it is useless, because nothing in it can be acted
+on. Teams reach for it in good faith, having been told that blame is the enemy,
+and produce a document that costs three hours and changes nothing.
+
+A <Term>blameless postmortem</Term> is the resolution of those two: exact about
+facts, including names of systems, values, times and decisions, and blameless
+about people, meaning every correction is aimed at the system. The test is not
+whether a person is mentioned. It is whether the document, read by somebody who
+was not there, tells them something they can change.
+
+## Blameless is a question, not a prohibition
+
+The practical version of blamelessness is one question, asked of every action
+in the timeline: **why did this make sense to the person at the time, given
+what they could see?**
+
+Somebody raised a connection limit to 2,000. The blaming version stops at
+"they should have checked the fleet size". The blameless version keeps going:
+the console offered a free-text field with no stated maximum, the field was
+documented in units the engineer had reason to misread, the warning they were
+responding to was real and had been firing for two days, and nothing between
+the save button and six hundred hosts could have told them. Every one of those
+is a thing you can change. "They should have checked" is not.
+
+This is why blameless is cheaper, not just kinder. The actions it produces are
+changes to systems, which persist. The actions blame produces are changes to
+one person's future care, which do not transfer to their replacement.
+
+## The five parts
+
+**Impact, first and in the reader's units.** How many customers, for how long,
+what they could not do, and what it cost — in failed payments, dropped
+sessions, missed deliveries. Not "error rate reached 46%". Impact decides who
+reads the rest, and it is the only section most people will read.
+
+**Timeline, with sources.** When it started, when it was detected, when it was
+mitigated, when it was resolved, each with where the figure comes from. Put the
+start where the graphs say it started, not where the page fired — the gap
+between those two is <Term>time to detect</Term>, and it is often the largest
+improvable number in the whole document.
+
+**Root cause, stated as a mechanism.** Not a component and not a person: a
+sentence with a chain in it. "A connection limit of 2,000, applied to 600 hosts
+within 30 seconds, caused each to allocate more buffer memory than the instance
+had, and the supervisor killed them." Somebody who was not there should be able
+to follow the chain without asking a question.
+
+**Contributing factors.** Each <Term>contributing factor</Term> is a condition
+without which the incident would have been smaller, shorter or absent, but
+which did not by itself cause it. The missing schema. The console hosted on the
+fleet it configures. The dashboard that averaged the signal away. The runbook
+that assumed the console was reachable. Most of what is worth doing comes from
+this section, not from the root cause, because the root cause is usually a
+one-off and these are standing conditions.
+
+**Actions.** Covered below, because this is where postmortems most often fail.
+
+## Counterfactuals
+
+A <Term>counterfactual</Term> is a statement about something that did not
+happen. "The engineer should have noticed the alert." "If the canary had been
+larger, this would have been caught." "The team could have rolled back sooner."
+
+Each describes an alternative history. None of them describes the one that
+occurred, and because the alternative never happened, there is no evidence
+about it — "would have been caught" is a guess wearing the clothes of a
+finding. They are seductive because they feel like analysis and are much easier
+to write than the real thing.
+
+The repair is mechanical. Every time you write "should have", "could have" or
+"failed to", convert it into a statement about what did happen and why it made
+sense, and then into a change:
+
+> **Counterfactual:** the on-call engineer should have noticed the alert.
+>
+> **What happened:** the alert fired into a channel receiving around 200
+> notifications a day, at the same severity as nine routine ones, during a
+> deploy window when that channel is normally noisy.
+>
+> **Action:** route this alert to the pager rather than the channel, and raise
+> its severity to match its actual impact.
+
+The counterfactual form produces nothing. The converted form produces a change
+somebody can make this week, and it is also a more accurate account of what
+happened.
+
+<Callout kind="warning" title="Human error is a starting point, never a finding">
+If the conclusion of a postmortem is that somebody made a mistake, the analysis
+has stopped one step early. People make mistakes at a fairly constant rate;
+what varies between organisations is how far a mistake travels before something
+catches it. "A human error caused this" is the question — why did this system
+let that error reach production? — written as though it were the answer.
+</Callout>
+
+## Actions that close
+
+Most postmortem actions are never completed, and a review that generates
+actions nobody closes is worse than one that generates none, because it costs
+the same and teaches the team that the ritual is decorative.
+
+An <Term>action item</Term> that closes has four properties.
+
+**A named owner**, a person rather than a team. A team is not an owner. Teams
+do not feel a date.
+
+**A date**, and a realistic one. "Next quarter" is not a date.
+
+**A definition of done** that somebody else could verify. "Improve monitoring"
+cannot be closed because nobody can say when it has happened. "Alert when
+config changes touch more than 50 hosts in 5 minutes" can.
+
+**A home in the normal backlog**, tracked where the team's other work is
+tracked. An action that exists only inside a postmortem document is a sentence,
+not a change.
+
+Two further disciplines matter more than the writing. First, fewer actions:
+five real ones beat twenty aspirational ones, so rank them by how much of the
+next incident they prevent and cut the tail. Second, somebody reviews open
+postmortem actions on a schedule — monthly is enough — and either closes them,
+re-owns them, or deletes them with a reason. Deleting one honestly is a
+legitimate outcome and far better than carrying it for a year.
+
+## Write for the person who was not there
+
+The audience is not the people in the incident channel. It is an engineer
+eighteen months from now, on a different team, who has hit something that
+smells similar and has found your document. Everything that follows is a
+consequence of taking that seriously.
+
+Expand every acronym and internal name on first use. Draw the small piece of
+the system the incident touched, because the reader does not have your mental
+model of it. State the normal values beside the incident values — "3,000
+requests a second, normally 3,000; 40 healthy hosts, normally 600" — because a
+number alone tells a stranger nothing. Say what you believed at each point in
+the timeline and not only what was true, since the gap between those two is
+where most of the learning is. And put the interesting thing in the document
+rather than in the meeting, because the meeting is not what gets read in
+eighteen months.
+
+The test is simple, and worth applying before you publish: **hand it to
+somebody who was not involved, and ask them what they would change about their
+own service. If they cannot answer, the document is not finished yet.**

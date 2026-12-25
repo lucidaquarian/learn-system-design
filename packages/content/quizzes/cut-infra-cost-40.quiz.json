@@ -1,0 +1,62 @@
+[
+  {
+    "id": "cut-cost-q1",
+    "prompt": "The cloud invoice shows compute at $653,000 for the month — the single largest line. Why is that figure, on its own, close to useless as a starting point?",
+    "options": [
+      { "id": "a", "text": "It is reported a month in arrears, so it is always out of date" },
+      { "id": "b", "text": "It is grouped by the vendor's product rather than by anything a team can change, and in particular it hides the split between capacity that served requests and capacity that did not" },
+      { "id": "c", "text": "Compute is usually the cheapest line once discounts are applied" },
+      { "id": "d", "text": "Invoice figures exclude tax and so understate the real spend" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A bill becomes actionable when it is expressed as a product of inputs somebody controls — provisioned vCPU times hours, split into used and idle — and when it is attributed to a team and divided by traffic. Option (a) is the near miss and is a genuine irritation, but a month-old figure still tells you where the money is; a figure with no split and no owner does not, however fresh it is."
+  },
+  {
+    "id": "cut-cost-q2",
+    "prompt": "A finance partner proposes opening the project by committing to three years of reserved capacity for the current fleet, which would take 30% off those instances immediately. What is the objection?",
+    "options": [
+      { "id": "a", "text": "Committed pricing is always worse value than on-demand over three years" },
+      { "id": "b", "text": "Commitments require a credit check that would delay the project" },
+      { "id": "c", "text": "It locks in the current shape of the system for three years, immediately before the engineering work that will change that shape and show how much of it was never needed" },
+      { "id": "d", "text": "Reserved capacity cannot be used by autoscaling groups" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Commitments are real savings, and they belong at the end, sized to the floor of usage after the fleet has been rightsized. Taken first, they are a bet on a fleet you are about to prove is too large, and the discount is then paid for with capacity you no longer want. Option (a) is the near miss: commitments usually are good value, which is exactly why the timing is the whole argument rather than the instrument itself."
+  },
+  {
+    "id": "cut-cost-q3",
+    "prompt": "Running in three availability zones costs cross-zone traffic and a third more fleet than the load requires. Moving to two zones would save about 5% of the total bill. The availability objective is fixed at 99.95%. How should this be treated?",
+    "options": [
+      { "id": "a", "text": "Accept it: two zones still provide redundancy, and the saving is large" },
+      { "id": "b", "text": "Refuse it as a cost item — it changes how much capacity a zone loss removes and what the survivors must carry, which is a change to the availability target rather than a saving" },
+      { "id": "c", "text": "Accept it, but only if the two remaining zones are in different regions" },
+      { "id": "d", "text": "Defer it until after the commitments are purchased" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The constraint was that the availability target does not move. With three zones a zone loss removes a third of capacity; with two it removes half, and the survivor has to absorb it. That is a redesign of the failure budget being presented as a line item. Option (a) is the near miss and is how this gets approved in practice: two zones genuinely are redundant, which makes the proposal sound conservative while quietly doubling the share of capacity one failure takes."
+  },
+  {
+    "id": "cut-cost-q4",
+    "prompt": "Two proposals both save about the same amount on compute: turning autoscaling off and running a fixed, smaller fleet, or leaving autoscaling on and lowering its minimum size. Which is preferable, and why?",
+    "options": [
+      { "id": "a", "text": "The fixed fleet, because a predictable bill is easier to forecast and defend" },
+      { "id": "b", "text": "Lowering the floor, because the worst case stays bounded — the group can still scale up — while the fixed fleet converts a known saving into an unknown outage" },
+      { "id": "c", "text": "The fixed fleet, because autoscaling reacts too slowly to be useful" },
+      { "id": "d", "text": "Neither; compute savings should come only from rightsizing instance types" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "When two changes save the same money, take the one whose failure mode is bounded. A lower floor costs a slower response to the first surge of a spike; a fixed fleet has no response at all beyond its size. Option (a) is the near miss and names something real — predictability has value to finance — but it is buying a forecasting convenience with an unbounded availability risk, and the constraint says the availability target is not for sale."
+  },
+  {
+    "id": "cut-cost-q5",
+    "prompt": "Nine months after a project that took 41% off the bill, spend is back to 85% of where it started. No single decision caused it. What is the most useful structural fix?",
+    "options": [
+      { "id": "a", "text": "Run the cost project again annually" },
+      { "id": "b", "text": "Require architecture review approval for any resource above a size threshold" },
+      { "id": "c", "text": "Give each team a monthly view of its own spend beside its traffic, put one named owner on the cost model itself, and track a unit cost target the way an SLO is tracked" },
+      { "id": "d", "text": "Move the remaining workloads to a cheaper provider" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The creep is the sum of many small reasonable choices made by people who never see the figure, so the fix is to put the figure in front of them and keep a per-unit number that distinguishes growth from regression. Option (b) is the near miss and is the common instinct: a gate catches large single resources, which are not what caused this, and it adds friction to exactly the teams who would have managed their own spend if they could see it."
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "migrate-monolith-q1",
+    "prompt": "A migration plan includes an ALTER TABLE on a 40-million-row table that takes a lock for about nine minutes. The team has no maintenance window. Why does that step fail the constraint?",
+    "options": [
+      { "id": "a", "text": "Nine minutes is longer than any deploy should take" },
+      { "id": "b", "text": "While the lock is held the only way back is to wait for it, so the step has no rollback for its whole duration" },
+      { "id": "c", "text": "Locks are not permitted on tables a new service will own" },
+      { "id": "d", "text": "The step cannot be tested before it runs in production" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The constraint is about reversibility, not duration. A step is forbidden when, during it, the correct response to a problem would be to stop serving traffic. A lock gives you nothing to undo: you wait. Option (a) is the near miss and treats slowness as the defect, which it is not — a throttled backfill can run for three weeks and still be fine, because it can be paused and discarded at any moment. Slow and reversible is allowed; fast and irreversible is not."
+  },
+  {
+    "id": "migrate-monolith-q2",
+    "prompt": "Four capabilities are candidates for the first extraction: notifications (its own tables, low traffic), pricing (reads eleven shared tables), load matching (the product), and carrier onboarding (writes four tables, one of which six other capabilities read). Which goes first, and on what grounds?",
+    "options": [
+      { "id": "a", "text": "Notifications, because the first slice should be the one most likely to succeed" },
+      { "id": "b", "text": "Pricing, because it carries the most traffic and so returns the most value soonest" },
+      { "id": "c", "text": "Carrier onboarding, because it is the smallest slice that makes the monolith read a table it used to own — the mechanic every later slice depends on" },
+      { "id": "d", "text": "Load matching, because the hardest work should be done while the team is freshest" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The first slice is chosen for the unknown it resolves. Whether this monolith can give up ownership of a table and keep running is the question every later slice depends on, and onboarding is the cheapest way to answer it. Option (a) is the near miss, and it is the instinct most teams follow: a slice that cannot fail finishes sooner and leaves the real question open with a quarter less time to answer it. Pricing fails on size rather than on principle — eleven shared tables is several slices wearing one name."
+  },
+  {
+    "id": "migrate-monolith-q3",
+    "prompt": "A slice has reached the stage where reads are fully served by the new service and writes still go to both stores. An engineer notices the duplicate write path during a code review and removes it as cleanup. What has just happened?",
+    "options": [
+      { "id": "a", "text": "Nothing significant; the new store has been serving all reads for weeks" },
+      { "id": "b", "text": "The point of no return has been crossed — the old copy now goes stale, so returning to it stops being a configuration change and becomes a migration in the other direction" },
+      { "id": "c", "text": "The slice is now complete and can be reported as retired capability" },
+      { "id": "d", "text": "Write latency improves, which is the main benefit of the stage" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Up to and including the full read cutover, both copies are current, so going back is a value change. Stopping the dual write is the one step that cannot be undone that way, and its disguise is that it looks like tidying up. It belongs to a named person on a planned day. Option (a) is the near miss: reads having moved is exactly what makes the step look safe, and it is irrelevant — what matters is whether the old copy is still being kept current, not whether anyone is reading it."
+  },
+  {
+    "id": "migrate-monolith-q4",
+    "prompt": "The team is six engineers and will not grow. A manager proposes running three extractions in parallel to finish eight services in eighteen months. What is the strongest objection?",
+    "options": [
+      { "id": "a", "text": "Three services at once would exceed the monolith's connection limit" },
+      { "id": "b", "text": "Parallel extractions cannot share a facade" },
+      { "id": "c", "text": "Three pairs leaves nobody keeping the monolith deployable and on call, so the plan quietly assumes a seventh and eighth engineer" },
+      { "id": "d", "text": "Services built in parallel will have inconsistent API styles" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Headcount is a hard constraint and the plan has to be costed against it, including the people who keep the old system alive and shipping. One extraction in flight with two engineers and four on the monolith gives roughly six slices in eighteen months, and saying that number out loud at the start is the most useful thing in the plan. Option (d) is the near miss: real, worth a shared template, and not what makes the schedule fiction. Inconsistent APIs are a cost; an uncovered pager is a failure."
+  },
+  {
+    "id": "migrate-monolith-q5",
+    "prompt": "Twelve months in, three services are extracted and each has a named owning team. The monolith still serves most traffic and its on-call rota is drawn from whoever is free. What is the risk this creates?",
+    "options": [
+      { "id": "a", "text": "A broad rota reduces individual load, so it is the preferable arrangement" },
+      { "id": "b", "text": "The system carrying most of the customers has nobody accountable for keeping it deployable or for refusing changes to it, which is how the remaining slices stop moving" },
+      { "id": "c", "text": "Rotas drawn across teams violate most incident-management tools' assumptions" },
+      { "id": "d", "text": "The monolith's test suite will become slower over time" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every individual decision to move a person onto an extraction is correct, and the aggregate leaves the oldest, largest, most-used system without a name against it. The migration then stalls for organisational reasons that look technical. The fix is an owner — a person with the authority to refuse a change and the obligation to keep it deployable — for the whole migration. Option (a) is the near miss: spreading the pager does reduce per-person load, but load and accountability are different things, and a wide rota distributes the former while destroying the latter."
+  }
+]

@@ -1,0 +1,196 @@
+---
+slug: handling-ambiguity
+title: Handling Ambiguous Prompts
+module: s6-staff-interview-craft
+order: 2
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [staff-design-round, answering-a-design-question]
+go_deeper: [pushing-back-on-requirements]
+video: handling-ambiguity
+widgets: []
+quiz: handling-ambiguity.quiz.json
+exercise: handling-ambiguity.exercise.md
+glossary_terms: [scoping sentence, stated assumption, revisit condition]
+summary: "An open prompt offers two bad instincts: ask until it is specified, which costs the clock and hands the design to the person asking, or pick a reading at once and risk forty minutes on the wrong system. The resolution is an order rather than a balance - two or three questions that change the architecture, everything else supplied as a stated assumption, and one sentence that commits with its own revisit condition attached."
+---
+
+Someone says: **"We're losing documents. Design something that stops it."**
+
+That is the whole prompt. It offers two instincts and both of them are bad.
+The first is to ask until the problem is specified, which is safe, costs the
+clock, and quietly hands the design decision to the person who asked. The
+second is to pick a reading and start drawing, which is fast and risks forty
+minutes spent designing the wrong system.
+
+The trade is between information and momentum, and it does not resolve into a
+balance point. It resolves into an order: a small number of questions that
+genuinely change the shape, everything else supplied by you, and one sentence
+that commits — with the condition that would reopen it already attached.
+
+## Four systems hiding in one sentence
+
+"Losing documents" is at least four different problems.
+
+**Bytes are gone.** A write was acknowledged and the data is not there. This is
+a durability problem: replication, fsync behaviour, backup and restore,
+[disaster recovery](/learn/disaster-recovery).
+
+**The document exists and the user cannot find it.** Search, navigation,
+recently-opened lists, a folder someone renamed. This is a product and indexing
+problem, and not one byte is at risk.
+
+**A concurrent edit overwrote the content.** Two clients, one of them offline
+for a while, last-write-wins at the field level. The document is there and its
+contents are not. This is the subject of
+[collaborative editing](/learn/design-collaborative-editor), and the fix is a
+conflict model, not a backup.
+
+**The document was shared away.** An owner left, a permission changed, a
+workspace was archived; the file is intact and nobody who wants it can reach it.
+An access-control problem wearing a data-loss costume.
+
+Those are four systems with almost nothing in common. Picking one is the first
+real decision of the round, and nothing in the prompt makes it for you. That is
+not an accident or a badly written question. It is the question.
+
+## Which questions earn their place
+
+You have perhaps ninety seconds and two or three questions before the silence
+starts costing you. The test for whether a question is worth one of them:
+
+> **Ask when the answer changes the architecture and you cannot derive it.
+> Supply it yourself when it only sizes the design, or when a round number you
+> propose would be corrected if it were wrong.**
+
+For this prompt, three questions pass that test.
+
+1. **"Gone, or unfindable?"** The single highest-value question available: it
+   chooses between four systems and nothing you can do will derive it.
+2. **"One customer, or across the population?"** One customer is an
+   investigation; the population is a design. Different answers, different room.
+3. **"Does it happen at write time, or does a document that was fine last week
+   turn out to be damaged?"** This separates a durability bug from a
+   conflict-resolution bug, which look identical in a support ticket.
+
+Everything else you supply. A <Term>stated assumption</Term> is a value you
+offer out loud with its consequence attached, so that it is corrected if it is
+wrong and ratified if it is close. "I will assume documents average a couple of
+hundred kilobytes and the largest are tens of megabytes, which means the content
+goes in object storage and the metadata in a database rather than everything in
+one store." The assumption and the decision it produces travel together; that is
+what makes it a design move instead of a guess.
+
+Four more for this prompt, each stated in a clause: tens of millions of
+documents, not billions; a browser and a mobile client, both of which may be
+offline; thirty days of recoverability is enough; and the store is yours rather
+than a third party's, so you can change how it writes.
+
+<Callout kind="insight" title="A question you could have answered yourself is a decision you handed over">
+Asking "how big are the documents?" invites a number you will then build on as
+though it were a requirement. Proposing one keeps the decision yours and gets
+the correction for free. The cost of a wrong assumption stated out loud is a
+sentence; the cost of an unasked question is the whole design.
+</Callout>
+
+## The scoping sentence
+
+Then you commit, in one sentence, out loud. The <Term>scoping sentence</Term> is
+the thing that converts an open prompt into a problem with a boundary:
+
+> "I will take this as a durability and recovery problem: writes that are
+> acknowledged and then not there, across the population rather than for one
+> customer. I am going to design the write path, the replication and the restore
+> story, and treat search and sharing as out of scope. If what you actually have
+> is concurrent edits overwriting each other, say so now and I will design the
+> conflict model instead — it is a different system and I would rather build the
+> right one."
+
+That is about twenty seconds and it does four things. It names the problem. It
+says what is excluded. It commits to a direction. And it gives the person asking
+a cheap, specific way to redirect you, which they will often take, because they
+usually have something particular they want to probe and this is the moment they
+can say so without derailing you.
+
+## Saying what is out of scope
+
+From the outside, an omission and a judgement look identical. The only thing
+that distinguishes them is that you said which one it was.
+
+"Search and discovery is a real problem and I am not designing it here" costs
+four seconds and converts a gap into a choice. Nothing else you do in the round
+is that cheap. The mechanism is the same one
+[answering a design question](/learn/answering-a-design-question) describes as a
+scope cut; what changes at this level is that the cuts are expected to have
+reasons with weight behind them — a different team, a different compliance
+surface, a different product — rather than "we do not have time".
+
+The failure mode is a scope cut that removes the problem. If the answer is
+"gone" and you declare durability out of scope and design a nice search index,
+you have not scoped the question, you have declined it. Cut the adjacent
+systems. Never the core mechanism.
+
+## Committing, and changing your mind well
+
+Commitment is not the opposite of flexibility; it is what makes flexibility
+legible. When you commit, name the <Term>revisit condition</Term> in the same
+breath: the fact that would make you choose differently, and ideally how you
+would find it out.
+
+"I am taking durability. If the damaged documents turn out to be ones with two
+active editors, that is a conflict problem and the replication work does not
+help — the first thing I would look at is whether the affected set correlates
+with shared documents."
+
+Now suppose, ten minutes in, the interviewer says: "it is the sync path." You
+have three possible responses and only one of them is good.
+
+**Scrapping the drawing** reads as having had no reason for it. If the whole
+design dies on one new fact, the design was a guess.
+
+**Defending the drawing** reads as not listening, and is worse, because they
+have just handed you a constraint you missed.
+
+**The response that works** is to say what survives and what does not. "The
+storage layout and the restore path stand — I still want point-in-time recovery
+regardless. What changes is the write path: I need per-field versions and a
+merge rule instead of last-write-wins, and the client needs to keep its own
+operation log while offline. The backup work is now a second priority rather
+than the answer." You have moved, you have moved specifically, and the reasoning
+you built is still visible underneath. That is the whole signal.
+
+<Callout kind="warning" title="The tell that you are asking questions to avoid deciding">
+Watch whether each answer changes what you would draw. Once two consecutive
+questions would not have altered the design whichever way they were answered,
+you have stopped scoping and started stalling — and the clock is being spent on
+material no later phase will consume.
+</Callout>
+
+## The failure mode
+
+Which is the mode this lesson exists to name. Asking questions feels productive,
+reads as rigorous, and is the most comfortable part of the round, because
+nothing you say in it can be wrong.
+
+That is exactly the problem. Fifteen minutes of clarification produces a
+candidate who has not yet made a claim that can be assessed. The person asking
+is not learning whether you can design; they are learning that you can
+interview. And every question that could have been a stated assumption moves a
+decision from your side of the table to theirs, so the design you eventually
+produce is partly theirs and entirely unattributable to you.
+
+There is a second, quieter version: the candidate who asks well, gets good
+answers, and then designs as though the answers had not arrived. If you asked
+for the read-write ratio, the number has to show up in a decision later or the
+question was theatre.
+
+## The question to carry
+
+An ambiguous prompt is not an obstacle in front of the exercise. It is the
+exercise, and the first forty seconds are the part of the round where the most
+is decided per word.
+
+So: **what would I have to believe for this to be one specific problem, and have
+I said so out loud?** If you can answer that, you are designing. If you are
+still collecting, you are not yet in the round.

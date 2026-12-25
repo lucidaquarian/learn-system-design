@@ -1,0 +1,62 @@
+[
+  {
+    "id": "sunset-q1",
+    "prompt": "Before planning the shutdown, the team builds a usage inventory from request logs, entitlement records and billing lines. Why all three rather than the request logs alone?",
+    "options": [
+      { "id": "a", "text": "For redundancy, in case one data source has gaps" },
+      { "id": "b", "text": "Because each is wrong in a different direction: logs hide who is behind service accounts, entitlements overcount dormant accounts, and billing is the list that commands attention when removal is proposed" },
+      { "id": "c", "text": "Because regulators require evidence from multiple sources" },
+      { "id": "d", "text": "Because request logs are usually incomplete for legacy systems" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The three answer different questions — who called, who may call, who pays — and the plan needs all three, including the commercial list the account managers will quote back at you. Option (a) is the near miss and treats them as interchangeable measurements of one quantity; they are not, and reconciling them is the work, not a cross-check."
+  },
+  {
+    "id": "sunset-q2",
+    "prompt": "The inventory shows one account that made a single call in ninety days, placing it last on the volume-ranked list. What should be done with it?",
+    "options": [
+      { "id": "a", "text": "Treat it as negligible usage and migrate it last" },
+      { "id": "b", "text": "Disable the account to confirm the dependency is dead" },
+      { "id": "c", "text": "Re-rank the inventory by what breaks when the call fails, since frequency and importance are uncorrelated and often inverted in a legacy system" },
+      { "id": "d", "text": "Contact the account and ask whether they still need access" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The once-a-quarter call turned out to be the largest customer's regulatory filing, while the high-volume callers were dashboards nobody reads. The fix is not to chase this one account but to change the sort, with people who know the customers. Option (d) is the near miss and is a reasonable next step — but asked on its own it only resolves one row, and leaves the inventory still ordered by the wrong key."
+  },
+  {
+    "id": "sunset-q3",
+    "prompt": "Six weeks before the announced date, 40 accounts are still active and emails are going unanswered. What is the most effective next step, and what does it require?",
+    "options": [
+      { "id": "a", "text": "Move the date back a quarter to give the remaining accounts more time" },
+      { "id": "b", "text": "An announced trial shutdown of a couple of hours inside business hours, chosen with the customer teams and staffed like an incident" },
+      { "id": "c", "text": "Switch the system to read-only immediately, since that is reversible" },
+      { "id": "d", "text": "Escalate to the account managers of all 40 accounts" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Nothing surfaces a forgotten dependency like the system not working, and every message so far has been read by people who were not the ones using it — so the shutdown has to be announced, timed with people who know the customers, and staffed, because for someone it will be a real incident. Option (a) is the near miss and is what usually happens: moving the date once is survivable, and it teaches everyone that the next date is also negotiable."
+  },
+  {
+    "id": "sunset-q4",
+    "prompt": "Two accounts will not migrate under any circumstances. What does a good plan contain?",
+    "options": [
+      { "id": "a", "text": "A technical plan to keep a minimal version of the system running indefinitely" },
+      { "id": "b", "text": "An escalation to the accounts' executives in the final month" },
+      { "id": "c", "text": "A choice made in advance between carrying them at a defined support level and price, funding the migration on their side, and losing them — taken by someone with authority to lose revenue" },
+      { "id": "d", "text": "A contractual notice period that ends the obligation automatically" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "All three are legitimate outcomes, and the point is that one is chosen deliberately and commercially rather than discovered on the final evening by an engineer. Option (a) is the near miss and is one of the three options with its cost omitted — carrying them is real, but it means the system has not been sunset, only made smaller and quieter, and it still has an owner and a pager."
+  },
+  {
+    "id": "sunset-q5",
+    "prompt": "The service is switched off successfully. What remains, and what is the sequencing rule?",
+    "options": [
+      { "id": "a", "text": "Nothing substantive; remove the infrastructure and close the project" },
+      { "id": "b", "text": "Delete the data once the final backup has been verified, to stop paying for storage" },
+      { "id": "c", "text": "Keep the data for a deliberate interval after shutdown, then satisfy the retention and deletion obligations in a documented format that has been restored and read, with a named long-term owner for the archive" },
+      { "id": "d", "text": "Transfer the remaining data to the replacement system" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Turning a service off is reversible; deleting the data is not, so the two are separated in time, and the obligations are written against the data rather than the system — which means an owner and a running cost for years. Option (b) is the near miss and sounds disciplined: a verified backup proves the bytes copied, not that anything can still interpret them once the only application that understood the format has been deleted."
+  }
+]

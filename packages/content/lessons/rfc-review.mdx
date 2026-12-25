@@ -1,0 +1,157 @@
+---
+slug: rfc-review
+title: Running an RFC Review
+module: s5-strategy-and-communication
+order: 2
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [writing-design-docs]
+go_deeper: [driving-alignment, pushing-back-on-requirements]
+video: rfc-review
+widgets: [DesignDocAnnotator]
+quiz: rfc-review.quiz.json
+exercise: rfc-review.exercise.md
+glossary_terms:
+  [RFC, blocking objection, non-blocking comment, review record, alternative-design objection]
+summary: 'A review has two jobs that pull against each other: making the design better, and getting a decision made. Separating blocking objections from preferences, answering comments in writing before the meeting, and closing with a record of what was decided and what was deferred is what lets it do both.'
+---
+
+import { DesignDocAnnotator } from '@course/diagram-kit';
+
+A review has two jobs and they pull against each other. One is to make the
+design better, which rewards doubt, and the more doubt the better. The other is
+to get a decision made, which rewards closing, and every open thread is a
+reason not to.
+
+Lean entirely towards improvement and the <Term>RFC</Term> is still open four
+weeks later with thirty comments and no owner. Lean entirely towards approval
+and the meeting becomes theatre: everyone has read the room, the objections
+that mattered were never written down, and the design ships with its worst
+assumption unexamined because raising it would have been read as blocking.
+
+Most of what follows is machinery for holding both: structure that lets doubt
+be cheap to express and expensive to leave unresolved.
+
+## The comments are the review. The meeting is the remainder.
+
+The common failure is treating the meeting as the review. It is the most
+expensive hour in the process — six people, synchronous — and spending it on
+anything a comment thread could have handled is a waste of five of them.
+
+So the sequence is: circulate, let people comment, have the author reply to
+every comment **in writing**, and then meet about what is left. A review where
+nineteen of twenty-two comments were resolved in the document and three go to
+the meeting is a review that worked. One where all twenty-two go to the meeting
+means either the author did not reply, or the comments were not specific enough
+to be replied to.
+
+This also changes what the meeting's agenda is. It is not the document. It is
+the list of things still open, in the author's own ordering, with the most
+consequential first.
+
+## Blocking or preference
+
+Every comment is one of two things, and conflating them is what makes reviews
+drag.
+
+A <Term>blocking objection</Term> is a comment whose author is saying the
+design should not proceed as written. The test is whether they can name a
+consequence they are not willing to accept. A <Term>non-blocking comment</Term>
+is information or preference: useful, worth considering, and the author may
+decline it.
+
+Here are five comments on one real RFC — per-tenant rate limits on a public
+API, enforced in the gateway with a token bucket held in Redis.
+
+- _"Why a token bucket rather than a sliding window?"_ — preference, unless the
+  asker can say which tenant behaviour the bucket gets wrong.
+- _"Nit: `rl.tenant.burst` should be `ratelimit.tenant.burst` to match the
+  other keys."_ — non-blocking, and should take ten seconds.
+- _"This adds a Redis round trip to every request. What happens when Redis is
+  unavailable?"_ — blocking. There is a named consequence: the API's
+  availability now depends on a component it did not depend on before.
+- _"Our largest customer is running at about four times the proposed default
+  today."_ — blocking, and the most valuable comment in the set. It does not
+  dispute the design at all; it disputes a premise the design rests on.
+- _"I would build this as a sidecar rather than in the gateway."_ — neither. It
+  is a different design, which needs its own handling.
+
+Notice that two of the blocking comments are not criticisms of the author's
+work. One is a question the document should have answered and did not, and the
+other is a fact from outside the document. That is what review is for, and it
+is why the word "blocking" has to stay unembarrassing to use.
+
+<DesignDocAnnotator />
+
+## The reviewer who wants a different design
+
+The <Term>alternative-design objection</Term> is the hardest comment to handle
+well, and the usual responses are both wrong. Defending the draft turns the
+review into a contest. Capitulating turns four weeks of work into four weeks
+plus a restart, often on the judgement of whoever spoke most recently.
+
+What works is to treat it as what it is — an option that belongs in the options
+section — and to do three things quickly.
+
+**Ask what it is better at.** Not rhetorically. A sidecar really is better at
+some things: it survives a gateway deploy, and it puts the limit next to the
+service that knows its own cost. Getting that written down is worth more than
+winning the exchange.
+
+**Name the criterion the comparison turns on.** Usually there is exactly one.
+Here it is probably operational surface: a sidecar on every service against one
+enforcement point, against the blast radius of that single point. Once the
+criterion is named, the disagreement is about a thing rather than about taste.
+
+**Say who decides, and by when.** If the criterion is settled by a number
+nobody has — how often the gateway deploys, how much latency the round trip
+adds at the 99th percentile — then the decision is "measure it, decide
+Thursday", and that is a legitimate outcome of a review.
+
+What is not legitimate is leaving it unanswered and shipping, because it will
+come back as a comment on the implementation pull request, when the cost of
+acting on it is ten times higher.
+
+## Running the hour
+
+**Timebox each open item** and say the box out loud. "Ten minutes on the Redis
+dependency." When it runs out, the item is either decided or converted into an
+action with an owner and a date. Both are fine; neither is "let us keep going,
+this is important".
+
+**Someone other than the author holds the pen.** The author is arguing. They
+cannot also be recording, and a review whose decisions live only in people's
+memories has not produced anything.
+
+**Take new designs to the end, not the middle.** The alternative-design comment
+expands to fill whatever time it is given. If it arrives at minute six, note
+it, name the criterion, and schedule it — otherwise the other open items
+never get discussed and the meeting ends with nothing resolved.
+
+**Say when a decision is being made rather than a discussion had.** "We are
+deciding this now" changes how people speak. Silence means assent only if
+everybody knew that was the moment.
+
+## Closing, which is the part that gets skipped
+
+A review ends with a <Term>review record</Term> in three parts.
+
+**Decided**, with the reason. One line each. "Enforcement stays in the gateway;
+sidecar reconsidered if gateway deploy frequency goes above weekly."
+
+**Deferred**, with what would reopen it. Deferral is a real outcome and should
+not feel like failure, but "deferred" with no trigger is just "forgotten" with
+better manners.
+
+**Open**, each with one owner and one date. Not a team; a person.
+
+Then post it where the people who could not attend will see it. Half the value
+of writing it down is for the engineer who joins in six months, and the other
+half is for the reviewer who was on holiday and would otherwise raise item
+three again at the implementation review.
+
+The thing that tells you a review worked is not that everyone agreed. It is
+that the design changed — and that a reviewer who still disagrees can say
+exactly what they disagreed about, see it recorded, and get on with the work
+anyway.

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "led-q1",
+    "prompt": "A candidate offers a project that shipped on schedule, worked exactly as designed and is still running untouched. Why is this usually the wrong example?",
+    "options": [
+      { "id": "a", "text": "Interviewers prefer to hear about failures" },
+      {
+        "id": "b",
+        "text": "A project that went to plan contains no decision that could have gone the other way, so there is nothing of the candidate's judgement to examine"
+      },
+      { "id": "c", "text": "Systems that are still running cannot be discussed for confidentiality reasons" },
+      { "id": "d", "text": "It is probably too small to be interesting" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The story is being used as evidence of judgement, and judgement is only visible where a reasonable person could have chosen otherwise. Option (a) is the near miss: interviewers are not looking for failure for its own sake, they are looking for a decision with a cost, and plenty of strong examples succeeded — they just had an argument in them."
+  },
+  {
+    "id": "led-q2",
+    "prompt": "Which version of the same fact is the stronger sentence in this answer?",
+    "options": [
+      { "id": "a", "text": "\"We improved deploy times by eighty-five percent.\"" },
+      { "id": "b", "text": "\"We dramatically improved our deployment pipeline.\"" },
+      {
+        "id": "c",
+        "text": "\"Deploys went from forty minutes to six, on a pipeline we run twice a day.\""
+      },
+      { "id": "d", "text": "\"Deploy time was reduced by an order of magnitude.\"" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Both ends of the range are stated, so the claim cannot be stretched and the reader can judge whether it mattered — and the frequency says what the saving is worth. Option (a) is the near miss and is the version most candidates give: it sounds quantitative, but a percentage with no base is consistent with forty minutes to six and with four seconds to six hundred milliseconds, which are different projects."
+  },
+  {
+    "id": "led-q3",
+    "prompt": "An interviewer follows a claim about a migration with \"how did you choose the partition key?\" What is this question doing?",
+    "options": [
+      { "id": "a", "text": "Testing whether the candidate understands sharding" },
+      {
+        "id": "b",
+        "text": "Testing which side of the ownership boundary the claim came from — a decision leaves a rejected option and a reason, an inherited one leaves only a description"
+      },
+      { "id": "c", "text": "Changing the subject because the story was going badly" },
+      { "id": "d", "text": "Checking whether the candidate remembers technical details under pressure" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Interviewers rarely challenge a claim head-on; they ask about the layer underneath it, because that is where the traces of an actual decision are. Option (a) is the near miss and is partly true — the answer does reveal whether you understand sharding — but a candidate who understands sharding perfectly and did not make this choice still runs out one question later, which is the thing being detected."
+  },
+  {
+    "id": "led-q4",
+    "prompt": "Asked what went wrong, a candidate says: \"we moved too fast, because the team cared a lot about shipping.\" What is wrong with this answer?",
+    "options": [
+      { "id": "a", "text": "Moving fast is not actually a problem" },
+      { "id": "b", "text": "It blames the team rather than the candidate" },
+      {
+        "id": "c",
+        "text": "It is a strength in disguise: there is no specific failure, no cost, no account of how it was discovered and nothing that changed afterwards"
+      },
+      { "id": "d", "text": "It is too short to be credible" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A usable answer names a specific failure, what it cost, how you found out, what changed, and what is still true of you. Option (b) is the near miss and does identify something off — the sentence does spread responsibility — but the fatal problem is that no failure has been described at all, so there is nothing to attribute to anyone."
+  },
+  {
+    "id": "led-q5",
+    "prompt": "Which addition most improves this sentence: \"I decided we would feed the new service with change data capture\"?",
+    "options": [
+      { "id": "a", "text": "Naming the change data capture tool the team used" },
+      { "id": "b", "text": "Adding the throughput the pipeline sustained" },
+      {
+        "id": "c",
+        "text": "\"...rather than letting it read the old database directly, which would have been two weeks faster and kept the schema coupling we were migrating to escape\""
+      },
+      { "id": "d", "text": "Saying how long the pipeline took to build" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The option not taken, with what choosing against it cost, is what turns a description into a decision — the same project, with the judgement now visible. Option (b) is the near miss because a number does strengthen the story, but throughput here describes the mechanism working rather than the choice being made, and it is the choice the question is about."
+  },
+  {
+    "id": "led-q6",
+    "prompt": "Why is \"how did you find out?\" the most revealing part of a failure story?",
+    "options": [
+      { "id": "a", "text": "It establishes the timeline, which interviewers use to check consistency" },
+      {
+        "id": "b",
+        "text": "Whether a customer complained, an alert fired, or a quarterly review surfaced it is a direct statement about the feedback loops the candidate built"
+      },
+      { "id": "c", "text": "It shows whether the candidate was paying attention" },
+      { "id": "d", "text": "It is the hardest part to invent convincingly" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The detection path is a property of the system and the team, not of the incident, so it generalises: a candidate who found out from support has told you something about their observability and their review cadence. Option (d) is the near miss and happens to be true, but it describes a side effect for the interviewer rather than the reason the answer is informative."
+  }
+]

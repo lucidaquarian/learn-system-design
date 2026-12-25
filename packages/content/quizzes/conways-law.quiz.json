@@ -1,0 +1,146 @@
+[
+  {
+    "id": "conways-law-q1",
+    "prompt": "Two teams sit under the same director but in time zones nine hours apart and have never had a joint meeting. A third team, in another division, shares a weekly interface review with the first. Which pair is Conway's law a prediction about?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The two teams under the same director, because the org chart is what the law refers to"
+      },
+      {
+        "id": "b",
+        "text": "The first and third teams, because the law refers to who actually communicates, not to reporting lines"
+      },
+      {
+        "id": "c",
+        "text": "Neither, because the law only applies to teams inside one division"
+      },
+      {
+        "id": "d",
+        "text": "Both pairs equally, because the law makes no distinction between kinds of relationship"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Conway's statement is about the organisation's communication structure, and the org chart is only a proxy for it. The first and third teams have a real communication path, so a boundary between them is cheap to maintain; the two under the same director have none, so a design that assumes they coordinate will drift. The near-miss (a) is how the law is usually quoted, and it is the reason reorganisations that move reporting lines without moving pagers, repositories and pipelines change the chart and nothing else."
+  },
+  {
+    "id": "conways-law-q2",
+    "prompt": "You join a team and find a translation function between two services that both model an order, patched repeatedly, with no owner and no tests. Read backwards, what is the most likely organisational fact?",
+    "options": [
+      {
+        "id": "a",
+        "text": "One team is understaffed relative to its service count"
+      },
+      {
+        "id": "b",
+        "text": "Two teams could not converge on one representation, and mapping was cheaper than the negotiation"
+      },
+      {
+        "id": "c",
+        "text": "The services were split along the wrong data boundary and must be merged"
+      },
+      {
+        "id": "d",
+        "text": "The product requirements changed after the interface was designed"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Nobody writes a mapper for its own sake; it is what gets built when agreeing a single model would require a negotiation that is not available. The near-miss (c) is tempting because a bad data boundary also produces mapping, but a wrong boundary usually shows up as transactions that need both sides at once, not as a stable mapper nobody owns. The repeated patching with no owner is the organisational tell."
+  },
+  {
+    "id": "conways-law-q3",
+    "prompt": "A synchronous call crosses a boundary between two teams who have no working relationship. Which consequence follows most directly from the missing relationship rather than from the code?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The call is slower, because cross-team calls traverse more network hops"
+      },
+      {
+        "id": "b",
+        "text": "The caller's timeout is a round number rather than a value derived from the callee's latency distribution"
+      },
+      {
+        "id": "c",
+        "text": "The callee will be deployed less often, because releases need coordination"
+      },
+      {
+        "id": "d",
+        "text": "The interface will use a different serialisation format on each side"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A timeout should come from the callee's measured latency, and getting that figure requires either shared dashboards or a conversation. Without one you pick a round number, which is either below the callee's p99 — turning a slow afternoon into an outage — or high enough to hold your own threads. The near-miss (c) is plausible but points the wrong way: independent deploy is what a service boundary buys, and a team that rarely speaks to its callers often deploys more freely, not less."
+  },
+  {
+    "id": "conways-law-q4",
+    "prompt": "A principal engineer proposes a reorganisation to make the architecture match the teams. Which precondition most determines whether this works?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That the target architecture is already decided, and that pagers, pipelines and repositories move with the people"
+      },
+      {
+        "id": "b",
+        "text": "That the new teams are of roughly equal size, so load is balanced"
+      },
+      {
+        "id": "c",
+        "text": "That the reorganisation is announced before the architecture, so teams can design their own boundaries"
+      },
+      {
+        "id": "d",
+        "text": "That every team keeps at least one engineer who wrote the original system"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The inverse manoeuvre is only a manoeuvre if the destination is known: a reorganisation without a target architecture produces a different accidental one. The second half matters just as much — ownership that does not move with the people leaves the old communication structure intact. The near-miss (c) describes the common failure: teams asked to invent boundaries after being rearranged will draw them around the communication paths they already have, which is the architecture you were trying to change."
+  },
+  {
+    "id": "conways-law-q5",
+    "prompt": "You cannot reorganise, and an interface between two distant teams has caused four of the last six incidents. Which move makes the strongest case to leadership?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A design document showing the cleaner interface and the code it would delete"
+      },
+      {
+        "id": "b",
+        "text": "The incident count, the share of the quarter's error budget consumed, and the ownership and time the fix needs"
+      },
+      {
+        "id": "c",
+        "text": "A survey of engineer frustration with the current interface"
+      },
+      {
+        "id": "d",
+        "text": "A benchmark showing the latency added by the translation layer"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Leaders who will not discuss architecture will discuss incidents, budgets and dates, so the case has to be denominated in those. The near-miss (d) is a real number but usually a small one: the cost of this defect is reliability and coordination, not milliseconds, so a latency benchmark invites the reply that the current arrangement is fast enough. A design document (a) is necessary later and persuades nobody who has not already accepted that the problem is worth funding."
+  },
+  {
+    "id": "conways-law-q6",
+    "prompt": "Which statement about a translation layer between two models is consistent with this lesson?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is always a defect, because two services should agree on one representation"
+      },
+      {
+        "id": "b",
+        "text": "It is legitimate architecture when it is owned, tested and documented, and a defect when it is an unowned function accreting patches"
+      },
+      {
+        "id": "c",
+        "text": "It is acceptable only while a migration is in flight, and must be removed at cutover"
+      },
+      {
+        "id": "d",
+        "text": "It should live in a shared library so both teams can change it"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Two models that genuinely will not converge are a normal state, and an anti-corruption layer is the designed answer to it. The near-miss (c) is right about migrations and wrong as a general rule: some model differences are permanent, because the two sides answer to different domains. Option (d) makes it worse by creating exactly the artefact this module warns about — a component two teams both change and neither owns."
+  }
+]

@@ -1,0 +1,176 @@
+---
+slug: presenting-to-non-engineers
+title: Presenting Designs to Non-Engineers
+module: s5-strategy-and-communication
+order: 4
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [cost-modelling]
+go_deeper: [consistency-as-business-decision, roadmap-sequencing]
+video: presenting-to-non-engineers
+widgets: []
+quiz: presenting-to-non-engineers.quiz.json
+exercise: presenting-to-non-engineers.exercise.md
+glossary_terms: [business consequence, cost of a nine, translation layer]
+summary: 'Translating a technical constraint into a business consequence is not simplifying it. The audience is not less able; they are accountable for different things, and they need the same fact stated in the terms they can act on - which means numbers, not analogies, and a decision rather than a mechanism.'
+---
+
+The trade-off is between completeness and decidability. Everything you know
+about the system is true, and almost none of it helps the person who has to
+decide. But every detail you leave out is a decision you have quietly made on
+their behalf, and if you leave out the wrong one you have not simplified
+anything — you have misled someone who trusted you.
+
+There is no formula for which details survive. There is a discipline, and it
+starts with refusing the assumption that makes most of these conversations go
+badly.
+
+## Translation is not simplification
+
+The person across the table is not less intelligent than you. They are
+accountable for different things and hold a different set of facts. A chief
+financial officer reads numbers all day; a product director has more context on
+customers than you do. What they lack is not capacity. It is the specific
+chain that connects a queue depth to something they own.
+
+Supplying that chain is a <Term>translation layer</Term>: the same fact,
+restated in the terms the listener is accountable for. Simplification is a
+different act — it removes detail — and the two get confused constantly, which
+is where condescension comes from.
+
+Three reliable tells that a translation has turned into a simplification:
+
+- **Analogies to things in their house.** "Think of a database like a filing
+  cabinet." If the listener runs a business unit, the filing cabinet tells them
+  nothing they can act on and signals what you think of them.
+- **The word "basically".** It almost always precedes a sentence that is less
+  accurate and no clearer.
+- **Removing the numbers.** This is the most common and the most damaging.
+  Numbers are how a non-engineer evaluates anything; taking them away leaves
+  them with nothing but your confidence, which is not evidence.
+
+The useful version keeps every number and changes the units.
+
+## Lead with the consequence
+
+Engineers narrate in the order the investigation happened: cause, mechanism,
+consequence. Reverse it.
+
+Not: "the checkout service makes a synchronous call to the pricing service,
+which fans out to a currency API with a two-second timeout, and at peak the
+connection pool saturates."
+
+But: "about fourteen hundred carts a week are abandoned at the payment step.
+The cause is on our side, not the processor's. Fixing it is roughly six weeks
+of two engineers, and it is not a risky change."
+
+Four sentences: the <Term>business consequence</Term>, where the fault lies,
+what it costs to fix, and how risky the fix is. The mechanism is still true and
+still available — it belongs in the next sentence, if they ask, and many will.
+Offering it first is what loses the room.
+
+## The translations worth knowing
+
+**Latency into abandonment.** Nobody outside engineering has a view on 400
+milliseconds. Most people have a strong view on "one in forty checkouts gives
+up". Latency becomes a business fact when it is attached to the behaviour it
+causes and the step it causes it at.
+
+**Availability into minutes and money.** "Three nines" is jargon; "about eight
+hours a year, and we cannot choose when" is a fact about the business. This is
+also where the <Term>cost of a nine</Term> belongs: each additional nine
+typically costs several times the last, because it buys down a smaller and
+harder class of failure. That turns "why can't it just never go down" from an
+expression of frustration into an arithmetic question with an answer.
+
+**Consistency into what a person could see.** Not "eventually consistent" but
+"for up to ten seconds, two people looking at the same order may see different
+totals". State the window and the observer and the decision becomes theirs,
+which is where it should be — `consistency-as-business-decision` makes the full
+case for that framing.
+
+**Technical debt into the rate of future work.** "The code is messy" is an
+aesthetic complaint. "A change to pricing touches four services and takes three
+weeks; two years ago it took three days" is a trend, and trends are a language
+every executive already speaks.
+
+## Which diagram, and which never
+
+One picture, one claim, and the claim is the title of the picture.
+
+The diagram almost never worth showing is the architecture diagram. It has
+thirty boxes, it is the picture engineers use to orient themselves, and to
+anyone else it conveys only that the system is complicated — which is both
+unhelpful and the thing they already suspect.
+
+Three that do work:
+
+- **Before and after the boundary that changes.** Four boxes, not thirty, and
+  only the ones affected by the decision.
+- **A comparison with the money in it.** Two options, three rows, the number
+  that differs between them. The cost model from `cost-modelling` is this
+  picture's source, and showing its assumptions beside the result is what lets
+  someone challenge an input instead of doubting the whole thing.
+- **One number over time, with the threshold marked.** Build time, error rate,
+  cost per order. The shape of the line makes the argument.
+
+And often the right answer is no diagram. If the claim fits in a sentence, a
+picture of it is decoration.
+
+## "Why does it cost that?" and "why does it take that long?"
+
+Both are good-faith questions and both have arithmetic answers. Defensiveness
+is read, correctly, as not having one.
+
+For **cost**, show the model rather than the total: the three or four lines
+that make up most of the bill, which one is largest, and what decision moves
+it. "Sixty percent of this is egress, which is bytes leaving our network, and
+it scales with image size rather than with users" gives a non-engineer
+something they can act on — they may well have an opinion about image quality,
+and it is a legitimate one.
+
+For **time**, break the estimate into named pieces with their uncertainty
+attached. "Two weeks to build, one week to migrate the data, and then a wait
+of between two and six weeks for the vendor to enable the new endpoint — that
+last part is the range, and it is not ours to compress." A single number
+invites haggling over the number. A decomposition moves the conversation to the
+part that is actually uncertain, which is usually not the part they suspected.
+
+"It's complicated" is never an answer. If you cannot decompose the estimate,
+the honest sentence is that you cannot yet, with what you would have to do to
+be able to.
+
+## "Can you do it faster?"
+
+Nearly always yes, and the useful reply is what it costs. There are four honest
+levers and one dishonest one.
+
+**Scope.** The cheapest and most often overlooked. Ask what the date is for —
+a launch, a contract, a conference — and what the minimum is that satisfies it.
+Frequently there is a smaller thing that meets the underlying need, and
+offering it is not a concession; it is the most valuable thing an engineer does
+in that meeting.
+
+**The quality bar**, stated with its consequence. "We can skip the backfill
+and launch two weeks earlier; historical reports will be wrong for existing
+customers until we run it" is a real option that someone else is entitled to
+choose.
+
+**People**, with the coordination tax named honestly. Two more engineers on a
+six-week project rarely produces three weeks, and saying so in advance is
+cheaper than explaining it afterwards.
+
+**The parts that do not compress.** A vendor's lead time, a migration that must
+run overnight, a compliance review. These are facts about the world, and they
+should be stated as facts rather than defended.
+
+The dishonest lever is agreeing to the date while privately planning to be
+late. It buys a comfortable meeting and spends your credibility, and it is the
+reason the next estimate you give will not be believed.
+
+The test for all of this is simple and slightly uncomfortable: can the person
+you spoke to repeat your constraint to somebody else, in their own words,
+and get it right? If they can, you translated. If they come back with "the
+engineers say it's hard", you simplified, and the decision is now being made
+without the thing you knew.

@@ -1,0 +1,199 @@
+---
+slug: manager-design-interview
+title: The Engineering Manager Design Interview
+module: s6-staff-interview-craft
+order: 5
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [conways-law, scaling-the-org]
+go_deeper: [platform-teams, ownership-models]
+video: manager-design-interview
+widgets: []
+quiz: manager-design-interview.quiz.json
+exercise: manager-design-interview.exercise.md
+glossary_terms: [effective capacity, ramp-up, depth boundary]
+summary: "The prompt looks identical to the staff one and is scored on different things: not whether the design works but whether it gets built, by whom, in what order, and what happens when hiring slips. A manager who answers it as an engineer has shown they would do their report's job; one with no technical content has shown they could not tell when a report is wrong."
+---
+
+"You have two engineers and twelve months. Build us a payments platform —
+you will be hiring up to eight."
+
+The prompt is almost word for word the one a staff engineer would get, and it
+is scored on different things. That similarity is the trap, and it catches
+people in both directions.
+
+A manager who answers it as an engineer has demonstrated that they would do
+their report's job instead of their own: forty minutes of partition keys, a
+lovely design, and no answer to who builds it. A manager who answers it with no
+technical content has demonstrated that they could not tell when a report is
+wrong, which is the one thing the job cannot survive. The room between those two
+failures is narrower than it looks, and finding it is the whole exercise.
+
+## What is being scored instead
+
+The design is still required — you cannot sequence work you cannot describe —
+but it is a means. What is actually being assessed is whether this gets built.
+
+| The staff round asks        | The manager round asks                          |
+| --------------------------- | ----------------------------------------------- |
+| Does the design work?       | Does it get built, by whom, in what order?      |
+| Which mechanism, and why?   | Which boundaries, because they become teams     |
+| What breaks under load?     | What happens when hiring is three months late   |
+| What is out of scope?       | What you will buy, defer, and decline — and why |
+| How deep can you go?        | Where you go deep, and where you stay out       |
+
+The last row is the one people get wrong, and the rest of this lesson is mostly
+about it.
+
+## The team is part of the design
+
+[Conway's law](/learn/conways-law) is usually quoted backwards, as a warning
+that your architecture will come to look like your organisation. Pointed
+forwards it is a design tool: the boundaries you draw in this interview are the
+teams you will be hiring into, so draw them to be ownable.
+
+A payments platform has an obvious three-way split — a gateway with the
+provider adapters, a ledger, and payouts. It is the right technical answer and
+the wrong answer here, and the reason is arithmetic.
+
+Three services owned by eight engineers means three on-call rotations of two or
+three people. A rotation of three is one week on in every three, which people
+leave over, and a rotation of two is not a rotation. Two services and eight
+people gives two rotations of four, which is survivable. So you draw two
+boundaries now, put payouts inside the ledger service until there are twelve
+engineers, and say that you have done it — because the constraint that decided
+it is organisational, and noticing that is the thing being scored.
+
+That is the move in miniature: a technically worse split, chosen for a reason
+that is about people, and stated out loud rather than smuggled in.
+[Service and team boundaries](/learn/service-and-team-boundaries) is the fuller
+treatment.
+
+## Sequencing against the ramp
+
+Eight engineers over twelve months is not eight engineer-years. It is not
+close, and a manager who plans as though it were will be explaining a missed
+date in month nine.
+
+A new engineer is net *negative* for roughly the first six to eight weeks: they
+consume a mentor, a reviewer and an onboarding backlog. They reach something
+like full contribution around three months. The hiring itself costs the
+existing team interview time. Put rough numbers on it — and say they are rough:
+
+- Two engineers for twelve months: 24 engineer-months, minus perhaps 15% spent
+  interviewing and onboarding, so about 20.
+- Six hires landing in months 2, 3, 5, 6, 8 and 9: after two ramp months each,
+  that is 8 + 7 + 5 + 4 + 2 + 1 = 27 months of time, at maybe 80% effective
+  during the rest of the first quarter, so about 22.
+
+<Figures
+  items={[
+    { label: 'Headcount arithmetic', value: '8 x 12 = 96' },
+    { label: 'Effective engineer-months', value: 'about 42' },
+    { label: 'Available before month four', value: 'about 8' },
+  ]}
+/>
+
+So the plan is worth roughly forty engineer-months, not ninety-six, and barely
+eight of them exist before month four. That is the <Term>effective
+capacity</Term>, and it has two consequences you should state without being
+asked.
+
+**The critical path belongs to the two people you already have.** Whatever
+decision is hardest to reverse — the ledger's model, the tenancy boundary, the
+provider contract — is worked in months one to four by the engineers who are
+already there. Handing a one-way door to someone in their <Term>ramp-up</Term>
+is how you buy a decision nobody can defend.
+
+**The first hires get work that can be written down.** A provider adapter with
+a clear contract is a good first task; "design the reconciliation model" is
+not, because the person cannot yet tell when they are wrong about it.
+
+And say what happens when hiring is late, because it will be. A plan that
+assumes the hiring plan holds is a plan you have not thought about.
+
+## What you would not build
+
+The strongest single move available in this round, and the one engineers
+promoted into management use least.
+
+**Buy.** Card data handling goes to a tokenisation vendor, and what you are
+buying is not software but scope: a compliance programme removed from your
+twelve months. [Build vs buy](/learn/build-vs-buy) gives the test — is this the
+part customers choose us for? — and card storage is the clearest no in the
+system.
+
+**Defer.** The self-serve merchant dashboard is real and valuable and is not on
+the path to the first live payment. Deferred is not declined, and saying which
+one you mean matters.
+
+**Decline.** The fraud model. It is a different discipline, it needs data you
+will not have for a year, and the bought version will be better than what eight
+people build alongside everything else.
+
+Each of those costs something, and saying the cost is what separates a decision
+from an opinion: a per-transaction vendor fee, two quarters of merchants
+emailing support instead of self-serving, and a worse false-positive rate than
+a bespoke model would eventually reach.
+
+## Where to go deep, and where depth is a mistake
+
+The <Term>depth boundary</Term> is the most mis-drawn line in this interview.
+The rule that holds up: **go deep where being wrong is expensive and the error
+is invisible from the outside; stay out where the team will find out within a
+sprint.**
+
+Go deep on:
+
+- **The money invariant.** What guarantees a charge is captured exactly once,
+  how [idempotency](/learn/idempotency) keys are issued, and what the
+  reconciliation job compares to prove it. If you cannot say how the ledger
+  stays balanced, you cannot run this team.
+- **The tenancy and data boundary**, which is a one-way door and gets harder
+  every month.
+- **The compliance boundary** — precisely what touches card data, because the
+  blast radius of being wrong is the company.
+- **The consistency model of the ledger**, at the level of what a reader may see
+  and for how long.
+
+Stay out of: the web framework, the queue vendor, the retry library, the schema
+of an internal endpoint. Not because those do not matter, but because a manager
+reviewing them does something worse than being wrong — your presence makes the
+decision unarguable, and you have removed a judgement call from the person whose
+job it was.
+
+Two tells, and interviewers listen for both. A manager who cannot describe the
+money invariant is not technical enough for the role. A manager who chose the
+ORM is doing somebody else's job, and will keep doing it with eight reports.
+
+## Risk, with a tripwire on each
+
+Close by naming the three risks that would actually sink this, each with a
+threshold and a response. Not a register — three lines.
+
+1. **Hiring is late.** If fewer than three offers are accepted by month four,
+   payouts stays inside the ledger service permanently and the twelve-month
+   scope drops the merchant dashboard.
+2. **The provider integration is deeper than it looks.** If a sandbox charge is
+   not running end to end by week six, stop and re-plan with the provider's
+   own engineers rather than absorbing it.
+3. **Compliance scoping lands late.** If no scoping call is booked by month two,
+   escalate immediately — it is the only item here that cannot be compressed by
+   adding people, which is exactly why it is the one that slips.
+
+<Callout kind="insight" title="A risk without a threshold is a worry">
+"Hiring might be slow" is something everybody already knows. "Fewer than three
+accepted offers by month four, and here is what I cut" is a decision made in
+advance, by you, while it is still cheap.
+</Callout>
+
+## The question to carry
+
+Not "is this a good design?" — you need one, and it is not what is being
+examined.
+
+**Who builds this, in what order, and what happens when the hiring plan slips?**
+If your answer to the design question survives those three, you have had a
+manager's conversation. If it only survives the first, you have interviewed for
+a different job.

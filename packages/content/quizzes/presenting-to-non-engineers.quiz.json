@@ -1,0 +1,146 @@
+[
+  {
+    "id": "presenting-to-non-engineers-q1",
+    "prompt": "You have ten seconds to open a report to the chief financial officer about a checkout reliability problem. Which opening is right?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"Checkout calls the pricing service synchronously, and at peak the connection pool saturates.\""
+      },
+      {
+        "id": "b",
+        "text": "\"We have a performance problem in checkout that the team is working on.\""
+      },
+      {
+        "id": "c",
+        "text": "\"About fourteen hundred carts a week are abandoned at the payment step. The cause is on our side, and fixing it is six weeks of two engineers.\""
+      },
+      {
+        "id": "d",
+        "text": "\"Think of the checkout service like a queue at a supermarket till.\""
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Engineers narrate in the order the investigation happened — cause, mechanism, consequence — and the listener needs the reverse: the business consequence, where the fault lies, what the fix costs, and how risky it is. The mechanism is still true and belongs in the next sentence, if they ask. Option (b) is the near miss because it leads with impact rather than cause and sounds appropriately non-technical. It contains no number, so there is nothing to decide with — and taking the numbers out is the most damaging thing you can do to this audience, because numbers are how they evaluate anything."
+  },
+  {
+    "id": "presenting-to-non-engineers-q2",
+    "prompt": "What distinguishes translating a technical constraint from simplifying it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Translation uses analogies the listener already understands; simplification uses jargon"
+      },
+      {
+        "id": "b",
+        "text": "Translation restates the same fact in the units the listener is accountable for; simplification removes detail"
+      },
+      {
+        "id": "c",
+        "text": "Translation is for executives and simplification is for product managers"
+      },
+      {
+        "id": "d",
+        "text": "They are the same thing described at different levels of formality"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The listener is not less able; they are accountable for different things and hold a different set of facts. What they lack is the chain connecting a queue depth to something they own, and supplying that chain keeps every number while changing the units. Option (a) is the near miss, and analogies are the specific trap: \"a database is like a filing cabinet\" tells someone running a business unit nothing they can act on, and signals what you think of them. Reaching for one is usually a sign that the translation has not been done."
+  },
+  {
+    "id": "presenting-to-non-engineers-q3",
+    "prompt": "You are explaining to a product director why order totals can briefly differ between two views. Which framing is most useful to them?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"The order service is eventually consistent, so replicas converge asynchronously\""
+      },
+      {
+        "id": "b",
+        "text": "\"There is a small window where the data is not fully in sync, but it resolves itself\""
+      },
+      {
+        "id": "c",
+        "text": "\"For up to ten seconds, two people looking at the same order may see different totals\""
+      },
+      {
+        "id": "d",
+        "text": "\"It is a trade-off we made for performance, and the alternative would be much slower\""
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Stating the window and the observer turns a property of the system into something the listener can have a view on — and they should, because whether a ten-second divergence is acceptable depends on who sees it and in what situation, which is their expertise and not yours. Option (b) is the near miss: it avoids jargon, which feels like progress, but \"a small window\" has no number and \"resolves itself\" discourages the follow-up question. It leaves the decision with you by making it sound as though there is nothing to decide."
+  },
+  {
+    "id": "presenting-to-non-engineers-q4",
+    "prompt": "An executive asks why a change will take about nine weeks. Which answer is most likely to produce a productive conversation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"Nine weeks is our estimate, and estimates include a buffer for the unexpected\""
+      },
+      {
+        "id": "b",
+        "text": "\"Two weeks to build, one to migrate the data, then two to six weeks waiting for the vendor to enable the endpoint — that last part is the range, and it is not ours to compress\""
+      },
+      {
+        "id": "c",
+        "text": "\"It is complicated — there are a lot of moving parts in that part of the system\""
+      },
+      {
+        "id": "d",
+        "text": "\"We could do it in six if we pulled two people off the migration\""
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Decomposing the estimate into named pieces with the uncertainty attached moves the conversation to the part that is actually in doubt, which is usually not the part the listener suspected — and here it is a vendor dependency, which is a different problem with different levers. Option (d) is the near miss and is tempting because it offers a solution. Jumping to a trade-off before the shape of the estimate is shared invites a decision about staffing when the binding constraint is a lead time that more people cannot shorten."
+  },
+  {
+    "id": "presenting-to-non-engineers-q5",
+    "prompt": "You are presenting two infrastructure options to a leadership group. What should be on the slide?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The architecture diagram for each option, so the group can see what is actually being proposed"
+      },
+      {
+        "id": "b",
+        "text": "No diagram; the options can be described in prose"
+      },
+      {
+        "id": "c",
+        "text": "A comparison of the two options with the small number of rows that differ, the costs, and the assumptions behind them"
+      },
+      {
+        "id": "d",
+        "text": "A simplified architecture diagram with the detail removed"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "One picture, one claim, and the claim is the title. A comparison showing only what differs — with the cost model's assumptions beside the result — lets someone challenge an input rather than doubt the whole analysis, which is the difference between a decision and an act of faith. Option (d) is the near miss and the most common mistake: a simplified architecture diagram is still an architecture diagram. Removing boxes does not make it carry a claim; it conveys that the system is complicated, which is both unhelpful and already suspected."
+  },
+  {
+    "id": "presenting-to-non-engineers-q6",
+    "prompt": "A director asks whether a six-week project can be done in four. Which response is both honest and useful?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"No. Six weeks is what it takes, and compressing it would compromise quality\""
+      },
+      {
+        "id": "b",
+        "text": "\"Yes, we will make it work\" — then manage the schedule once the pressure is off"
+      },
+      {
+        "id": "c",
+        "text": "\"What is the four-week date for? If it is the conference, we can ship the read path by then and the write path two weeks later — or skip the backfill, which leaves historical reports wrong for existing customers until we run it\""
+      },
+      {
+        "id": "d",
+        "text": "\"Only if we add two more engineers, which would get us to roughly three weeks\""
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Nearly always the answer is yes, and the useful reply is what it costs. Asking what the date is for finds the underlying need, and scope is the cheapest and most overlooked lever; stating the quality-bar option with its consequence attached gives someone else a real choice they are entitled to make. Option (d) is the near miss: adding people is a legitimate lever, but two engineers on a six-week project almost never produces three weeks, and offering that arithmetic sets up a miss you will have to explain later. Option (b) is the dishonest lever — it buys a comfortable meeting and spends the credibility of your next estimate."
+  }
+]

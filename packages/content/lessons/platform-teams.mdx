@@ -1,0 +1,193 @@
+---
+slug: platform-teams
+title: Platform Teams and Paved Roads
+module: s4-org-design
+order: 3
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [service-and-team-boundaries, observability]
+go_deeper: [ownership-models, scaling-the-org]
+video: platform-teams
+widgets: []
+quiz: platform-teams.quiz.json
+exercise: platform-teams.exercise.md
+glossary_terms: [paved road, golden path, escape hatch, time to first success]
+summary: "A platform team is capacity taken from product work on the bet that it removes more from every other team than it consumes. The bet only pays if adoption is real, which means internal customers must be able to say no — and that single property is what separates a platform that improves from one that decays behind a mandate. This lesson covers paved road against mandate, what to measure instead of tickets closed, why the escape hatch is as necessary as the golden path, and how to tell when a platform team is premature."
+---
+
+Eight engineers on a platform team are eight engineers not shipping product.
+The bet is that they remove more than eight engineers' worth of work from the
+twelve teams around them, by absorbing the <Term>cognitive load</Term> that is
+accidental rather than intrinsic — four deploy pipelines with four conventions,
+three logging formats, everybody's own answer to secret rotation.
+
+It is often a good bet. It is also the easiest investment in an engineering
+organisation to make look successful while it is failing, because the usual
+way of rescuing poor adoption — requiring it — removes the one signal that
+would have told you the platform was not good enough.
+
+The trade-off this lesson examines is between adoption you compel and adoption
+you earn. Compelled adoption is fast, cheap and arrives immediately; earned
+adoption is slow, expensive and is the only kind that keeps the platform
+honest.
+
+## The customers can say no
+
+Treat a platform as a product and the useful consequences follow from one
+property: the internal customers have the option not to use it. That option is
+not a courtesy. It is the feedback mechanism.
+
+A product team that cannot lose its customers learns nothing from keeping them.
+If every service must use the internal queue, the fact that every service uses
+the internal queue tells you nothing about whether it is any good, and the
+platform team's roadmap starts to be set by whoever escalates loudest rather
+than by what is actually painful. Over a few years a captive platform tends to
+accumulate the features its loudest customers demanded and none of the polish
+nobody could be made to fund.
+
+In practice this means a platform team does the things product teams do:
+interviews its users, watches someone try to onboard without helping them,
+publishes what it is for and what it is not for, and treats a team choosing
+something else as a defect report rather than as a compliance problem.
+
+It also means a platform has to be *narrower* than its builders want. Every
+capability on the road is a capability the platform team now runs, pages for
+and upgrades. A platform that offers eight ways to store data has eight
+on-call surfaces and no opinion.
+
+## Paved road, not mandate
+
+A <Term>paved road</Term> is the supported set of defaults: the deploy
+pipeline, the service template, the observability wiring, the secret handling,
+the standard runtime. Its defining property is that taking it is *genuinely
+easier on the day* than not taking it — fewer steps, fewer decisions, less to
+learn, and nothing you have to go and ask someone for.
+
+A mandate is a rule that you must use it. The two are routinely confused, and
+the failure mode of a mandate without a road is specific and recognisable:
+teams comply on the surface and route around underneath. The service is
+registered with the platform and the real work happens in a hand-rolled job
+somewhere else. You get the overhead of the platform and none of the
+consistency, plus shadow infrastructure nobody is tracking.
+
+The second reason the road has to be easier is that it is how the boring
+obligations get carried. TLS between services, workload identity, secret
+rotation, audit logging, a dashboard with the service's own latency and error
+rate, an alert wired to a rotation — nobody adopts those for their own sake.
+They arrive because the default template already had them, which means the
+compliant path has to be the path of least resistance or it will not be taken.
+
+There is one legitimate use of a mandate, and its shape matters. When a
+constraint is externally imposed — a regulator, a security control, a
+contractual commitment — the mandate belongs on the *outcome*, not the tool.
+"Every service must have audit logging that satisfies this requirement" is
+enforceable, auditable and leaves room for a team with a real reason to meet it
+differently. "Every service must use platform logging version four" is a
+mandate on an implementation, and the moment the implementation is wrong for
+somebody, you are negotiating exceptions rather than meeting the requirement.
+
+<Callout kind="warning" title="A mandate is what you reach for when the road is not good enough">
+If adoption is poor and the proposed fix is to require adoption, the proposal
+is to stop measuring the problem. The honest version of that conversation names
+what is harder about the road than the alternative, and either fixes it or
+accepts that this capability is not one the platform should own yet.
+</Callout>
+
+## What to measure
+
+The metric platform teams most often report is tickets closed or requests
+handled, and it is actively misleading: it rewards a team whose product
+generates many questions. A platform that answered four hundred support
+requests last quarter may have had a very good quarter or a very bad product,
+and the number cannot tell you which.
+
+Three measures that do carry information.
+
+**Adoption, with the option to decline intact.** What share of services are on
+the paved road, and — more useful — what share of *new* services chose it. New
+services are the cleanest signal, because there is no migration cost clouding
+the decision. This number only means something where declining is genuinely
+possible; under a mandate it measures compliance, not quality.
+
+**<Term>Time to first success</Term>.** How long from an engineer starting with
+nothing to a service of theirs serving a real request in production. Measure it
+by watching someone do it, not by adding up the documented steps. It is the
+single number most predictive of whether the road gets taken, and the exercise
+of measuring it tends to find the three steps that require asking a human.
+
+**The shape of the support load.** Not how many requests, but how many are the
+same request. A question asked thirty times is a missing default, a wrong
+error message, or a documentation gap — each a product defect with a fix that
+removes the question permanently.
+
+One more worth watching, from `observability` and `slos-and-error-budgets`:
+whether teams on the road have better change-failure and recovery numbers than
+teams off it. If they do not, the road is not yet carrying its weight, and that
+is worth knowing before anyone argues about mandating it.
+
+<Callout kind="insight" title="Count repeated questions, not answered ones">
+Tickets closed rewards a confusing product. The same question asked thirty
+times is the useful number, because it names a specific defect — a default
+nobody wanted, an error message that does not say what to do, a step that is
+only in somebody's head — and fixing it retires the question rather than the
+ticket.
+</Callout>
+
+## The golden path and the escape hatch
+
+The <Term>golden path</Term> is the one documented, tested route from nothing
+to a service running in production on the road: this template, this pipeline,
+this way of getting a database, this is where your dashboard appears. It is a
+route through the paved road, and the distinction worth keeping is that the
+road is the set of defaults while the path is the specific sequence that is
+guaranteed to work end to end. If the golden path has not been walked from
+scratch this quarter, it is a document rather than a path, and the step that
+broke is usually the one requiring a human.
+
+The <Term>escape hatch</Term> is the supported way to step off part of the road
+without leaving the platform. A team with a genuine reason to run an unusual
+runtime should be able to keep the deploy pipeline, the identity, the
+observability and the alerting, and replace only the part they must. Both are
+required, and the escape hatch is the one that gets left out.
+
+Without one, the first team with a real exception rebuilds the whole stack
+around their one difference — and now there is a second platform, unowned,
+maintained by people whose job is something else. With one, the exception costs
+a day and stays inside the platform's view.
+
+Each use of the escape hatch is also a product signal. One is a legitimate
+exception; five teams escaping at the same point is a feature the road is
+missing, and it is the most reliable roadmap input a platform team has.
+
+## When a platform team is premature
+
+A platform abstracts over variation. If the variation is not there yet, the
+team will invent some to abstract over, and will pick the wrong axis, because
+the pattern that matters has not appeared.
+
+Three rough conditions, all of which should hold.
+
+**The same problem is solved differently in several places** — four or five,
+not two — and the differences are accidental rather than meaningful.
+
+**The cost is visible.** Someone can name what the duplication costs in
+onboarding time, incidents or upgrade effort. If nobody can, the platform will
+be judged on taste, which is a bad footing for a team that needs to say no.
+
+**The pattern is settled enough to abstract.** A platform built on top of a
+technology the organisation adopted last quarter will encode this quarter's
+misunderstanding of it.
+
+Below that threshold, the cheaper interventions are better than a team: a
+template repository, a shared library with one owner, a written golden path, or
+an engineer attached to a product team for a few weeks to transfer a practice.
+These are also what a platform team should keep doing afterwards, because the
+alternative failure appears next — a platform team that must be in the room for
+every change becomes exactly the bottleneck the whole arrangement was supposed
+to remove.
+
+So the question to ask before funding one, and every quarter after, is not
+whether the platform is good. It is: **if every team were free to walk away
+tomorrow, how many would — and do we know, or have we arranged things so we
+cannot find out?**

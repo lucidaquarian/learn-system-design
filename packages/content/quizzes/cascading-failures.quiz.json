@@ -1,0 +1,146 @@
+[
+  {
+    "id": "cascade-q1",
+    "prompt": "A product page serves 1,400 renders a second from a pool of 200 request threads, each render holding a thread for about 90 ms. One dependency it calls on every render goes from 90 ms to 8 seconds, returning successfully each time. Roughly what can the page serve?",
+    "options": [
+      {
+        "id": "a",
+        "text": "About 1,400 a second, since the dependency is not returning errors"
+      },
+      {
+        "id": "b",
+        "text": "About 25 a second, because 200 threads divided by 8 seconds is 25"
+      },
+      {
+        "id": "c",
+        "text": "About 700 a second, since only the renders that need that dependency are affected"
+      },
+      {
+        "id": "d",
+        "text": "About 200 a second, one per thread"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Concurrency divided by holding time gives throughput: 200 threads held for 8 seconds each is 25 completions a second. Option (c) is the near miss and is the intuition most people start with — it assumes the endpoints that do not call the dependency are unaffected. They are not, because the threads are pooled: a render that needs nothing slow still has to get a thread, and there are none free. That is the whole mechanism of a cascade."
+  },
+  {
+    "id": "cascade-q2",
+    "prompt": "Why is a dependency that is slow usually more dangerous than one that is returning errors?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Slow responses are larger, so they consume more bandwidth"
+      },
+      {
+        "id": "b",
+        "text": "An error returns immediately and frees the caller's thread, while a slow call holds the thread for the duration and raises no error anywhere"
+      },
+      {
+        "id": "c",
+        "text": "Errors are retried and slow calls are not"
+      },
+      {
+        "id": "d",
+        "text": "Slow calls bypass the load balancer's health checks"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A failure is cheap: it returns in a millisecond, the breaker counts it, and the fallback runs. Slowness holds the bounded resource and produces no error signal, so the defences built around errors never engage. Option (c) is the near miss and has it backwards — slow calls that time out are retried too, which makes the situation worse, not better; the point is that nothing *declares* the dependency failed until a timeout fires, and the timeout is often longer than the pool can survive."
+  },
+  {
+    "id": "cascade-q3",
+    "prompt": "During a cascade the on-call engineer notices that the dependency's own dashboard shows normal error rates and normal latency, while the caller's p99 is 8 seconds. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The caller's latency is mostly time spent queued for a thread or a connection, which the dependency never sees"
+      },
+      {
+        "id": "b",
+        "text": "The dependency's dashboard is sampling incorrectly"
+      },
+      {
+        "id": "c",
+        "text": "The network between them has become slow"
+      },
+      {
+        "id": "d",
+        "text": "The caller is measuring latency including client-side rendering"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A pool is a queue with a maximum, and work that cannot start sits in it. The caller's measurement includes the queueing delay; the dependency's measurement starts when the request reaches it. Option (c) is the near miss and is worth eliminating, but a network problem would usually show as raised latency on both sides and on other callers too — whereas queueing shows up only in front of the saturated resource, which is why queue depth deserves a graph of its own."
+  },
+  {
+    "id": "cascade-q4",
+    "prompt": "A service already has a circuit breaker on every outbound call. Why is a bulkhead still worth adding?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Bulkheads are faster than breakers at detecting failure"
+      },
+      {
+        "id": "b",
+        "text": "The breaker only acts after enough failures are declared, and with a long timeout the pool can be gone before the first failure is counted; a bulkhead bounds the damage whatever the breaker does"
+      },
+      {
+        "id": "c",
+        "text": "A breaker cannot be applied to calls that return successfully"
+      },
+      {
+        "id": "d",
+        "text": "Bulkheads remove the need to set timeouts"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The two answer different questions. A breaker asks whether to call at all and needs failures to count, which means a timeout short enough to declare one in time; a bulkhead caps how much of the shared resource a single dependency can ever hold, so it is effective during the window before the breaker has made up its mind. Option (c) is the near miss and contains a real point — a slow success is not a failure — but a breaker configured with a timeout treats a timed-out call as a failure, so the issue is the timing, not an inability to act."
+  },
+  {
+    "id": "cascade-q5",
+    "prompt": "The slow dependency has been fixed and is healthy again, yet the service that cascaded is still serving almost nothing. Which action is most likely to end the outage?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Add more instances of the service so there is more total capacity"
+      },
+      {
+        "id": "b",
+        "text": "Wait, since the trigger has been removed the system will drain naturally"
+      },
+      {
+        "id": "c",
+        "text": "Shed most of the arriving traffic at the edge, then restart in batches so the pools and the backlog start empty"
+      },
+      {
+        "id": "d",
+        "text": "Increase the timeout on the dependency so fewer calls are counted as failures"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "This is a metastable state: the bad state generates its own load from retries, cold caches and queued work that is already past its deadline, so it persists after the trigger is gone. The exits are subtractive — take load away, or discard the accumulated work. Option (a) is the near miss and is the common instinct, but more instances means more connections to the same database and more cold caches to fill, so adding capacity usually deepens the hole; and (b) assumes a stability the system does not have."
+  },
+  {
+    "id": "cascade-q6",
+    "prompt": "On an incident graph, the rate of requests arriving is flat throughout while the rate of requests answered collapses. What does that shape suggest?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A thundering herd, since the success rate fell sharply"
+      },
+      {
+        "id": "b",
+        "text": "A client-side retry storm, since offered load is sustained"
+      },
+      {
+        "id": "c",
+        "text": "Something internal — a shared resource the service is exhausting with the traffic it already had"
+      },
+      {
+        "id": "d",
+        "text": "A network partition between the service and its callers"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Unchanged arrivals rule out a demand-side cause: nothing about what users asked for moved, so the failure is something the service is doing to itself with the capacity it has. Option (b) is the near miss, and the way to separate the two is to look at whether offered load *rose*: in a retry storm it climbs as a consequence of the failure, often to several times its baseline, whereas here it never moved."
+  }
+]

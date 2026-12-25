@@ -1,0 +1,146 @@
+[
+  {
+    "id": "scaling-the-org-q1",
+    "prompt": "An organisation grows from 20 engineers to 40. What does the pair arithmetic actually imply for how the work must be arranged?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Communication must be formalised, so meetings and written updates replace conversations"
+      },
+      {
+        "id": "b",
+        "text": "Most pairs must not need to talk, which means the work has to be divided so coordination is unnecessary"
+      },
+      {
+        "id": "c",
+        "text": "Delivery will slow by roughly the ratio of pairs, so plans should be adjusted accordingly"
+      },
+      {
+        "id": "d",
+        "text": "A management layer is needed, because 40 people cannot be coordinated directly"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "190 pairs becoming 780 is not a prediction about delivery speed — it is the reason you cannot keep an arrangement where anyone might need to talk to anyone. The response is to divide the work so that most pairs genuinely have nothing to discuss. The near-miss (a) is what organisations reach for and it addresses the wrong thing: formalising communication makes each conversation more expensive without reducing how many are needed. Option (d) describes a reporting structure, which is orthogonal — a management layer with the same coordination demand underneath it changes nothing."
+  },
+  {
+    "id": "scaling-the-org-q2",
+    "prompt": "An enabling team was created eighteen months ago to help product teams adopt a new testing approach. It is still attached to four teams and has a backlog. What has happened?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing wrong — demand for its capability is high, which is evidence it was needed"
+      },
+      {
+        "id": "b",
+        "text": "It has become a permanent dependency: a platform team with no product and no customers who could decline"
+      },
+      {
+        "id": "c",
+        "text": "It is understaffed, and four concurrent attachments is more than an enabling team can hold"
+      },
+      {
+        "id": "d",
+        "text": "It should be reclassified as a complicated-subsystem team, since testing is now its specialism"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The detaching is what defines an enabling team; one that never leaves is doing platform work without the discipline platform work requires — no product, no adoption metric, and no customer who can choose something else. The near-miss (a) mistakes sustained demand for success: if the capability were transferring, demand would fall as teams became self-sufficient, and a backlog is evidence it is not. The fix is either to set real end dates or to convert it into a platform team with the obligations that implies."
+  },
+  {
+    "id": "scaling-the-org-q3",
+    "prompt": "A twelve-person team is splitting. Which proposed axis will increase coordination rather than reduce it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "One team owns checkout, one owns search \u2014 each with its own services and data"
+      },
+      {
+        "id": "b",
+        "text": "One team owns the web and mobile clients, one owns the services behind them"
+      },
+      {
+        "id": "c",
+        "text": "One team owns the customer-facing flow, one owns the partner integration flow"
+      },
+      {
+        "id": "d",
+        "text": "One team owns the pricing engine, one owns everything that calls it"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A layer split takes the pair that collaborates on every single feature and puts a contract, two release schedules and two managers between them — every user-visible change now needs both halves. The near-miss (d) looks similar and is not: a pricing engine is a plausible complicated subsystem with a stable interface, so most changes on either side are independent. The test for any axis is whether the two halves will need to change together, and a layer boundary guarantees that they will."
+  },
+  {
+    "id": "scaling-the-org-q4",
+    "prompt": "Two teams are split out of one but continue to share a database schema and write the same tables. What is the accurate description of the result?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A reasonable intermediate state, provided the teams agree a schema change process"
+      },
+      {
+        "id": "b",
+        "text": "A boundary that exists only by convention, which the first transaction needing both sides will expose"
+      },
+      {
+        "id": "c",
+        "text": "A distributed monolith, since the services must be deployed together"
+      },
+      {
+        "id": "d",
+        "text": "An ownership failure, because the tables now have two owning teams"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Nothing enforces the split: either team can write anything, and the moment one transaction needs both sides the separation turns out never to have existed. The near-miss (c) describes a real and related failure, and it is not quite this one — a distributed monolith is about deployment coupling, whereas this is about the absence of any enforced boundary at all, which can persist even with independent deploys. The rule that covers it is that a split is real only when the code, the data and the pager move together."
+  },
+  {
+    "id": "scaling-the-org-q5",
+    "prompt": "Which of these is the strongest candidate to centralise across an organisation, and on what grounds?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Programming language, because a single language makes engineers mobile between teams"
+      },
+      {
+        "id": "b",
+        "text": "Release cadence, because coordinated releases reduce integration risk"
+      },
+      {
+        "id": "c",
+        "text": "How a trace's correlation id propagates, because divergence there is invisible until an incident"
+      },
+      {
+        "id": "d",
+        "text": "Test strategy, because consistent quality standards matter across the whole product"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The axis is the cost of divergence, not importance: when two teams propagate correlation ids differently, nobody notices until the night someone needs to follow a request across both, and by then it cannot be reconstructed. The near-miss (a) is a real benefit and the cost of divergence lands mostly on the team that chose, which is the condition under which autonomy works — hence 'within a supported set' rather than a single mandated language. Test strategy and release cadence are the same case: their cost is local."
+  },
+  {
+    "id": "scaling-the-org-q6",
+    "prompt": "An organisation has grown from 30 to about 120 engineers in a year and reports that things that used to be easy now take weeks. Which diagnosis fits the step-change pattern?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Hiring outpaced onboarding, so productivity will recover as the new engineers become effective"
+      },
+      {
+        "id": "b",
+        "text": "Informal knowledge transfer stopped working, and conventions that were never made into defaults are now unenforced"
+      },
+      {
+        "id": "c",
+        "text": "The teams have grown past the point where a single rotation can cover all services"
+      },
+      {
+        "id": "d",
+        "text": "Too many services were created during growth, and the architecture needs consolidating"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Past about a hundred people nobody knows everyone, so the mechanism that used to spread practice — someone telling someone — stops reaching, and anything that was a convention rather than a default silently stops being true. The near-miss (a) is the comforting reading and predicts recovery without intervention, which is exactly what does not happen: the organisation is relying on something that stopped working, and waiting does not restore it. The work is to replace what stopped being free with something explicit, typically defaults on a paved road."
+  }
+]

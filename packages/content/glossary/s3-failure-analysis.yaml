@@ -1,0 +1,37 @@
+# Owned by the s3-failure-analysis module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# Deliberately not claimed here, because an earlier module already defines them
+# and these lessons reference rather than redefine: `circuit breaker`,
+# `bulkhead`, `load shedding`, `retry storm`, `retry budget`, `jitter`,
+# `exponential backoff`, `brownout`, `graceful degradation` and `blast radius`
+# (m6, reliability-and-ops), `thundering herd`, `cache stampede` and
+# `request coalescing` (m3, caching), `connection pool` and `queueing delay`
+# (b0/m1), `deploy` and `rolling deploy` (m7), `time to live` (m3).
+
+# --- cascading-failures -----------------------------------------------------
+cascading failure: A failure that spreads from the component that had the fault to components that did not, through a bounded resource they hold in common - most often one shared pool of threads or connections, held for longer by a dependency that became slow rather than unavailable.
+metastable failure: An overloaded state a system stays in after its trigger has been repaired, because the bad state generates enough extra work of its own - retries, cold caches, a queued backlog - to keep itself fed. It is left by taking load away or discarding the backlog, never by waiting.
+work amplification: The extra work a failure creates beyond the work that was originally asked for - a retried call, a cache entry refetched because the cache emptied, a queued request computed after the caller gave up - which is what makes an incident outlast its cause.
+
+# --- retry-storm-postmortem -------------------------------------------------
+goodput: The rate of requests that actually received a useful answer, as distinct from the rate that arrived or the rate that was processed. Work spent on requests whose callers have already given up raises throughput and not goodput.
+time to detect: The interval between the first moment a system was behaving badly and the first moment a person knew, measured from the graphs afterwards rather than from the alert - it is the part of an incident that mitigation cannot shorten.
+coordinated omission: Undercounting latency by measuring only the requests a loaded system managed to answer, so the slowest requests - the ones that timed out or were never sent because the client was blocked - are absent from the percentile that gets reported.
+
+# --- thundering-herd-postmortem ---------------------------------------------
+synchronised cohort: A set of independent clients that come to act at the same instant rather than spread over time, because something shared put them on one schedule - a single expiry time, a fleet restart, a cron minute, a push send. The cause of a thundering herd, and almost always created by a change that looked like a simplification.
+herd signature: The shape a synchronised arrival leaves in the metrics - a near-vertical rise in request rate with an unchanged mix of callers, against the gradual, mix-shifting climb of organic growth - which is what distinguishes it from a busy afternoon.
+
+# --- config-change-outages --------------------------------------------------
+feature flag: A named switch read at runtime that turns a code path on or off without a deploy, used to separate releasing code from enabling behaviour - and, because it is read at runtime, a change to one is a production change with none of a deploy's ceremony.
+dynamic configuration: Values a running system reads without being redeployed - limits, flags, routing rules, allow-lists - which change the behaviour of a binary as surely as editing it, and usually reach every host within seconds.
+config canary: 'A staged rollout for a configuration value: applied to a small, representative share of hosts first, held there long enough for the metrics that matter to move, and promoted only after they have not.'
+rollback path: The sequence a system actually depends on to undo a change - the console, the store it writes to, the hosts that serve it - which must be checked for anything the change can itself break, because a change that disables its own undo converts a one-second mistake into an outage.
+
+# --- writing-postmortems ----------------------------------------------------
+blameless postmortem: A written account of an incident that asks why each action made sense to the person taking it, given what they could see at the time, and places every correction on the system rather than on a person. It is blameless about people and exact about facts.
+counterfactual: A statement about something that did not happen - "the engineer should have noticed the alert" - which describes an alternative history rather than the one that occurred, and so carries no information anybody can act on.
+contributing factor: A condition without which the incident would have been smaller, shorter or absent, but which did not by itself cause it - a missing alert, an ambiguous runbook, a dashboard that aggregated away the signal. Most of the useful findings in a postmortem are these rather than the trigger.
+action item: A correction with a named owner, a date and a definition of done, recorded where the team's other work is tracked rather than only in the document - because an action item that lives only in a postmortem is a sentence, not a change.

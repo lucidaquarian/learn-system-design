@@ -1,0 +1,146 @@
+[
+  {
+    "id": "service-and-team-boundaries-q1",
+    "prompt": "A reviewer asks you to justify a proposed service boundary. Which answer shows the boundary is real rather than decorative?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The two sides are separately deployable and run in different containers"
+      },
+      {
+        "id": "b",
+        "text": "You can name the contract across it and the rotation that is paged when it breaks, in one sentence"
+      },
+      {
+        "id": "c",
+        "text": "The two sides have no shared code and no shared library dependencies"
+      },
+      {
+        "id": "d",
+        "text": "The boundary follows the data: neither side writes the other's tables"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A boundary is a contract plus a rotation; without the contract, callers read the implementation and depend on things you never promised, and without the rotation it moves work rather than ownership. The near-miss (d) is a genuine and necessary test — it is the data guide from the lesson on monoliths and microservices — but a boundary can be correctly placed with respect to data and still have nobody accountable for it, which is the failure this lesson is about. Separate deployment (a) is a consequence of a boundary, not evidence that one is maintained."
+  },
+  {
+    "id": "service-and-team-boundaries-q2",
+    "prompt": "A team of seven already owns three services and is asked to take on a fourth, small one. The team lead says they have capacity because the new service is only two thousand lines. What is wrong with that reasoning?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing, as long as the new service's traffic is low relative to the others"
+      },
+      {
+        "id": "b",
+        "text": "Most of the per-service cost — pager, dependency upgrades, audits, on-call knowledge — is nearly fixed regardless of size"
+      },
+      {
+        "id": "c",
+        "text": "Seven is above the recommended maximum team size, so the team should be split first"
+      },
+      {
+        "id": "d",
+        "text": "Small services should always be merged into a larger one rather than owned separately"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Counting services tracks a team's load better than counting lines, because the overhead that actually consumes attention barely scales with size. A team at its limit will absorb the fourth by quietly dropping one of the others, and it drops the quietest. The near-miss (d) is too strong: merging is sometimes right, but only when every change touches both sides and the interface has no independent callers — size alone does not establish that."
+  },
+  {
+    "id": "service-and-team-boundaries-q3",
+    "prompt": "A service is changed by three teams and owned by none of them. A colleague argues this is healthy because it avoids a bottleneck. What does the lesson say happens instead?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Throughput improves, but code quality degrades because standards differ between teams"
+      },
+      {
+        "id": "b",
+        "text": "It reaches the same end state as an unowned service: an alert nobody is obliged to investigate"
+      },
+      {
+        "id": "c",
+        "text": "The service becomes the fastest-moving part of the system, at the cost of more incidents"
+      },
+      {
+        "id": "d",
+        "text": "One of the three teams will naturally become the owner over time"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Shared ownership and no ownership are the same failure reached by different routes — diffusion rather than vacuum — and both end with nobody accountable for the page. The near-miss (a) describes a real secondary effect but misses the mechanism: changes actually get smaller and more timid, because every one is a three-way conversation and nobody refactors when the cost lands on them and the benefit is diffuse. Shared ownership of code is workable; shared ownership of a production service is an unresolved question about who decides."
+  },
+  {
+    "id": "service-and-team-boundaries-q4",
+    "prompt": "A team proposes splitting one service in two: checkout ships twice a day and chargeback reporting twice a quarter, and the team has become two groups. Which check should come before the split?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Whether the two halves have similar traffic, so neither new service is trivially small"
+      },
+      {
+        "id": "b",
+        "text": "Whether the two halves must write shared rows in one transaction, which would replace a local transaction with a distributed one"
+      },
+      {
+        "id": "c",
+        "text": "Whether the team has enough engineers to form two full teams after the split"
+      },
+      {
+        "id": "d",
+        "text": "Whether the service is above the size at which a split is usually worth it"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The team signal says the informal split has already happened, but the data test decides whether the boundary can be drawn there at all — a split that forces a distributed transaction buys coordination you did not need. The near-miss (c) matters for staffing and is not a precondition: a split can move the code, the data and the pager without immediately creating two whole teams. Size (d) is the weakest signal of the four; two reasons to change on two rhythms is the real one."
+  },
+  {
+    "id": "service-and-team-boundaries-q5",
+    "prompt": "Two internal services are called by teams at different distances: one by a team in your own group with a weekly review, one by a team you have never spoken to. How strict should each interface be?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Both as strict as a public API, because internal callers deserve the same stability"
+      },
+      {
+        "id": "b",
+        "text": "Both relaxed, because they are internal and a breaking change can be fixed by a deploy"
+      },
+      {
+        "id": "c",
+        "text": "Moderately strict for the nearby team; for the distant team, everything the relationship will not carry — version, error contract, long notice, contract tests in both pipelines"
+      },
+      {
+        "id": "d",
+        "text": "Strictness should be set by how important the service is, so the higher-traffic caller gets the stricter interface"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Strictness should match the distance between the teams, because the mechanisms are substitutes for a conversation that is not available. The near-miss (d) is the most common real-world mistake: importance feels like the right axis, but a critical service called by one team you talk to daily needs far less ceremony than a minor one called by a team that will never read your announcement. Making every internal interface public-grade (a) taxes teams that could have settled a change in a chat message."
+  },
+  {
+    "id": "service-and-team-boundaries-q6",
+    "prompt": "You inherit an orphan service and cannot determine which team is the natural owner. What does the lesson recommend?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Leave it unowned until an owner can be determined, to avoid assigning work unfairly"
+      },
+      {
+        "id": "b",
+        "text": "Assign it to the team with the most spare capacity and make the assignment permanent"
+      },
+      {
+        "id": "c",
+        "text": "Pick an owner even though the choice is imperfect, transfer what the owner needs, and review the choice in two quarters"
+      },
+      {
+        "id": "d",
+        "text": "Route its alerts to a cross-team rotation until a natural owner emerges"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "An arbitrary owner beats none, because the alert now reaches someone who can act, and a review point stops a provisional choice hardening into a wrong permanent one. The near-miss (d) is exactly the arrangement that produced the orphan's symptoms in the first place: a rotation that did not write the service acknowledges and closes its alerts. Waiting (a) is the status quo, which is what is already failing."
+  }
+]

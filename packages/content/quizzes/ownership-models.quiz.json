@@ -1,0 +1,146 @@
+[
+  {
+    "id": "ownership-models-q1",
+    "prompt": "What does putting the pager on the team that wrote the service buy, in the lesson's terms?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Faster incident resolution, because the people who know the code are already awake"
+      },
+      {
+        "id": "b",
+        "text": "A closed feedback loop: operational decisions become expensive to the people making them"
+      },
+      {
+        "id": "c",
+        "text": "Lower cost, because no separate operations headcount is needed"
+      },
+      {
+        "id": "d",
+        "text": "Better runbooks, because teams document their own systems more accurately"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The argument is about incentives: the engineer who set three retries with no backoff is the one it wakes, which is the only reliable pressure against decisions that generate pages. The near-miss (a) is a real effect and not the reason — a central rotation with good runbooks can also resolve quickly — and it says nothing about why the next retry policy will be better. Cost (c) runs the other way: a rotation per team is the expensive arrangement, not the cheap one."
+  },
+  {
+    "id": "ownership-models-q2",
+    "prompt": "An organisation moves all out-of-hours paging to a central operations team. What second-order effect should you expect over two years?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Operational standards diverge, because each product team writes its own runbooks"
+      },
+      {
+        "id": "b",
+        "text": "Unowned systems migrate to the operations team, because it is the only group with a rotation"
+      },
+      {
+        "id": "c",
+        "text": "Incident count falls, because responders become specialists at being woken"
+      },
+      {
+        "id": "d",
+        "text": "Product teams write more tests, because they cannot fix problems at night"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A central rotation becomes the organisation's orphanage: anything without an owner ends up there, because it is the only group that answers at night. The near-miss (a) describes the opposite arrangement — divergent runbooks are a cost of you-build-it-you-run-it, and consistency is what a central function actually buys. The other predictable effect is that product teams stop feeling the cost of choices that generate pages, so those choices get worse."
+  },
+  {
+    "id": "ownership-models-q3",
+    "prompt": "A rotation of twelve receives forty pages a month, about half of which resolve themselves before anyone looks. A manager proposes adding four more people. What is the problem with that?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sixteen is too many for one rotation to maintain consistent practice"
+      },
+      {
+        "id": "b",
+        "text": "It spreads the damage rather than reducing it, and trains everyone to acknowledge without reading"
+      },
+      {
+        "id": "c",
+        "text": "The new members will not have runbook knowledge, so resolution time will rise"
+      },
+      {
+        "id": "d",
+        "text": "Headcount on a rotation should be set by service count, not by page volume"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The rotation hurts because of what it receives, so enlarging it makes each person's share quieter and the system no better — and the self-resolving pages actively teach people that acknowledging without investigating is safe. The near-miss (c) is a real onboarding cost but a temporary one; it would be worth paying if more people were the fix. The number to reduce is pages that led to no action, and the instrument for deciding whether a page is justified is whether the error budget is burning fast enough to matter."
+  },
+  {
+    "id": "ownership-models-q4",
+    "prompt": "Checkout is failing. The path crosses four services owned by three teams. Who should the alert page?",
+    "options": [
+      {
+        "id": "a",
+        "text": "All three owning teams, so whichever one is at fault is already engaged"
+      },
+      {
+        "id": "b",
+        "text": "The central triage rotation, which can determine the fault and wake the right team"
+      },
+      {
+        "id": "c",
+        "text": "The team that owns the path's entry point, whose job on that page is to localise the fault and escalate"
+      },
+      {
+        "id": "d",
+        "text": "Whichever team's service most recently deployed, since that is the likeliest cause"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A path needs an owner just as a service does, and the entry-point team is the one positioned to localise the fault — which is fair only if they can see the whole path, which is what distributed tracing is for. The near-miss (a) is the instinct and is the shared-ownership failure: three teams paged means each assumes one of the others has it. Option (d) is a reasonable diagnostic heuristic and a poor routing rule, since it is wrong whenever the cause is load or a dependency rather than a deploy."
+  },
+  {
+    "id": "ownership-models-q5",
+    "prompt": "Which of these best indicates that a system handover actually succeeded?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The handover meeting covered every item on the checklist and both teams signed off"
+      },
+      {
+        "id": "b",
+        "text": "The new team resolved the next real incident without calling the old team"
+      },
+      {
+        "id": "c",
+        "text": "The documentation was updated and the wiki page lists the new owner"
+      },
+      {
+        "id": "d",
+        "text": "Alert routing was changed and the new team acknowledged the first page within the target time"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Everything else is an input; resolving an incident unaided is the only output that demonstrates the knowledge transferred rather than the pager. The near-miss (d) is closer than it looks and still insufficient — acknowledging a page is not the same as acting on it, and an acknowledged page followed by a call to the previous owner is exactly the failure the test is designed to catch. This is also why the overlap period should be long enough to contain a real incident."
+  },
+  {
+    "id": "ownership-models-q6",
+    "prompt": "A shared library is imported by every service and owned by no team. Which arrangement does the lesson rank highest, and why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Rotating stewardship, because it distributes the burden fairly across teams"
+      },
+      {
+        "id": "b",
+        "text": "Assign it to its largest consumer with reserved capacity, because it is the only option that builds durable expertise"
+      },
+      {
+        "id": "c",
+        "text": "Give it to the platform team, because shared components are what a platform exists for"
+      },
+      {
+        "id": "d",
+        "text": "Leave it collectively maintained but require two reviewers from different teams on every change"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Expertise is the thing that decays when nobody holds something for long, and the largest consumer has the strongest standing incentive to keep it working. The reserved capacity is not decoration: ownership of an unwanted thing funded by goodwill lasts until the owning team's first busy quarter. The near-miss (a) is a legitimate second choice for something genuinely low-change, and it degrades into an orphan the first time a handover is skipped — which is why it depends on the full handover checklist every time."
+  }
+]

@@ -1,0 +1,42 @@
+# Owned by the s5-strategy-and-communication module worker. Terms shared with
+# other modules belong in _core.yaml instead; validate-content fails on two
+# fragments defining the same term differently.
+#
+# Terms this module uses but does not own, and must not redefine:
+#   critical path (b1-reading-a-diagram), headroom, error budget, service level
+#   objective (m0-foundations-of-scale), blast radius (m8-security-and-tenancy),
+#   unit economics, cost per request, total cost of ownership, staleness budget,
+#   user-visible anomaly, technical debt (s2-tradeoff-reasoning).
+
+# --- writing-design-docs -----------------------------------------------------
+design doc: A written proposal that states a decision, the options it was chosen over, and what it will cost - circulated so that the people who could object get the chance to before the work starts rather than after.
+one-way door decision: A choice that is expensive to reverse because other systems or teams will build on it - a storage engine, a public API shape, a shared data model - and which therefore earns a longer document and a slower review than one you could undo in a day.
+pre-read: A document sent out before the meeting with a comment deadline and a stated purpose for the meeting itself, which is what turns an hour of reading aloud into an hour of resolving the disagreements that are left.
+decision log: A short record kept after a design is agreed - what was decided, which options lost and why, who agreed, and the date - so that the question "why does it work this way" has an answer six months later that nobody has to reconstruct.
+strawman option: An alternative listed in a document only so that it can be dismissed, which reads as a decision already made and invites the expensive kind of review comment - a reviewer re-opening an option the author believed was closed.
+
+# --- rfc-review --------------------------------------------------------------
+RFC: A proposal circulated for comment before it is built, named for the practice the internet standards process made ordinary; here it is interchangeable with a design doc, and what matters is that comment is invited while the design can still change.
+blocking objection: A comment whose author is saying the design should not proceed as written, as distinct from a preference - the test being whether the objector can name a consequence they are not willing to accept, rather than a choice they would have made differently.
+non-blocking comment: A comment offered as information or preference, which the author may act on or decline, and which is recorded as answered rather than resolved - keeping the two apart is most of what makes a review finish.
+review record: What is written down at the end of a review - what was decided, what was explicitly deferred, what is still open, and who owns each - without which the same objections return at the next review.
+alternative-design objection: A reviewer proposing a different design entirely rather than commenting on this one, which is legitimate but belongs at the top of the document's options section and is answered by comparing the two on a stated criterion, not by defending the draft.
+
+# --- driving-alignment -------------------------------------------------------
+alignment: A state in which everyone affected knows what was decided, why, and what it means for their own work, and nobody is still arguing - which is weaker than agreement and is what decisions actually require.
+disagree and commit: Stating an objection on the record, accepting the decision that was made against it, and then executing without relitigating - which only works if the objection was genuinely heard and is only honest if the person who commits does not quietly withhold effort.
+stated objection: The reason a person gives for opposing a proposal, which is frequently not the reason they actually hold - the real one being about ownership, timing, workload or a past commitment - and which is why arguing harder against the stated objection rarely moves anyone.
+pre-socialisation: Taking a proposal to the people most likely to object before the meeting, one at a time, so that their objection shapes the document instead of ambushing it - the cheapest form of which is simply asking what they would want changed.
+decision owner: The single named person accountable for a decision being made and recorded by a date, which is different from the person who makes it and is the role whose absence leaves a question open for a quarter.
+
+# --- presenting-to-non-engineers ---------------------------------------------
+business consequence: The same fact restated in the terms the listener is accountable for - a checkout timeout as abandoned carts, a six-week lead time as a launch date, a replication lag as a figure in a report being wrong for ten seconds.
+cost of a nine: The rough multiple it takes to go from one availability target to the next - each additional nine typically costs several times the last, because it buys down a smaller and harder class of failure - which is what turns "why not just make it never go down" into an arithmetic question.
+translation layer: The practice of stating a technical constraint and its consequence in one sentence, so that a non-engineer is given the decision rather than the mechanism and can accept or reject it on grounds they actually own.
+
+# --- roadmap-sequencing ------------------------------------------------------
+riskiest assumption: The belief the plan depends on most and knows least about, which is the thing worth testing first because every later step is wasted if it turns out to be wrong.
+vertical slice: A step that goes all the way through the system and leaves something a user or an operator can actually use, as against a horizontal layer that is only useful once the layers above and below it exist too.
+stop-early plan: A sequence ordered so that every step leaves the system in a shippable state and the plan can be abandoned at any point without stranding half-finished work - which is what makes a roadmap survive a change in priorities.
+capacity reserve: Capacity deliberately left unallocated in a plan for the work nobody can yet name - incidents, dependencies that arrive late, the thing discovered in week three - stated as a share of the quarter rather than found by slipping the last item.
+dependency order: The ordering a plan is forced into by what must exist before what, which is the smaller of the two constraints on sequence; everything the dependency graph leaves free is ordered by risk and by what each step teaches.

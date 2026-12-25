@@ -1,0 +1,62 @@
+[
+  {
+    "id": "three-teams-q1",
+    "prompt": "A director asks for three teams to be able to work without blocking each other, with no rewrite budget. An engineer proposes splitting the application into three services that continue to share the existing database. What does that achieve?",
+    "options": [
+      { "id": "a", "text": "Full independence: each team now deploys on its own schedule" },
+      { "id": "b", "text": "It removes the visible coupling in the code while leaving the schedule coupling intact, because a schema change still has to be agreed by all three" },
+      { "id": "c", "text": "Nothing at all; the system is unchanged" },
+      { "id": "d", "text": "It improves performance by allowing each service to scale separately" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Independent deployment is decided by the data, not by the number of processes. Three services on one schema still coordinate on every migration and can still break each other at a distance, with the added cost of network calls and three pipelines. Option (d) is the near miss and is true — separate scaling is a real benefit — but it was not what was asked for, and buying it with a distributed monolith is an expensive way to get it."
+  },
+  {
+    "id": "three-teams-q2",
+    "prompt": "While mapping the database, the team finds that a single transaction writes rows in tables that two different prospective teams would own, in order to keep a quoted price equal to the charged price. What does this indicate?",
+    "options": [
+      { "id": "a", "text": "That a distributed transaction will be needed between the two teams' services" },
+      { "id": "b", "text": "That the invariant should be relaxed so the tables can be separated" },
+      { "id": "c", "text": "That the boundary is in the wrong place, or one of the two teams is not a real team — the invariant is showing where the seam actually is" },
+      { "id": "d", "text": "That both teams should be given write access to both tables" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "An invariant that has to hold across a proposed boundary is the strongest available evidence that the boundary is wrong, and it is cheap to act on while the split is still a diagram. Option (a) is the near miss and is the usual escape: a distributed transaction makes a bad cut work, at the price of coordination on the write path for ever, which is the exact cost the split was supposed to remove."
+  },
+  {
+    "id": "three-teams-q3",
+    "prompt": "After the boundary is redrawn, the ownership map still shows three calls that cross a team boundary, down from four. A manager asks why it is not zero. What is the correct answer?",
+    "options": [
+      { "id": "a", "text": "It should be zero; the remaining three indicate the split is incomplete" },
+      { "id": "b", "text": "Zero crossings would mean the three groups never call each other, which would mean they are not three teams working on one product — the remaining crossings are the interfaces to design deliberately" },
+      { "id": "c", "text": "Crossings cannot be eliminated because of the shared database" },
+      { "id": "d", "text": "The number is an artefact of the diagram and has no meaning" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The goal is to make the interfaces few, visible and owned, not absent. A target of zero drives teams either back into one group or into duplicating each other's data to avoid a call. Option (a) is the near miss and is a common reading of these diagrams: fewer crossings is better up to a point, and past that point the pressure produces shadow copies of other teams' data, which are crossings that no longer appear on the map."
+  },
+  {
+    "id": "three-teams-q4",
+    "prompt": "The build pipeline, the auth middleware and a batch scheduler from 2013 are used by all three teams and wanted by none. The proposal is to declare them collectively owned. What goes wrong, and what is the better arrangement at forty engineers?",
+    "options": [
+      { "id": "a", "text": "Nothing goes wrong; collective ownership spreads knowledge across all three teams" },
+      { "id": "b", "text": "Collective ownership means nobody is accountable, so these components are touched only during incidents; give each to one team with stated capacity, and let the others contribute under that team's review" },
+      { "id": "c", "text": "Create a platform team to own all three, which is the standard answer at any size" },
+      { "id": "d", "text": "Delete them and let each team build its own" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The test is whether you can name the person who would be woken up. Custodial ownership passes it, and the stated capacity is the half that makes it real rather than a title. Option (c) is the near miss and is right later: a platform team at forty engineers takes people from three groups already at minimum size and produces a fourth team with no product, which is why this arrangement usually arrives at around a hundred and fifty."
+  },
+  {
+    "id": "three-teams-q5",
+    "prompt": "The final ownership map will take about five months to become true. What should be published on day one?",
+    "options": [
+      { "id": "a", "text": "The final map, so that everyone knows where things are heading" },
+      { "id": "b", "text": "Nothing, until the map is accurate" },
+      { "id": "c", "text": "The map, plus an interim owner and a settle-by date for every component whose permanent owner is not yet real, reviewed regularly and allowed only to shrink" },
+      { "id": "d", "text": "A rota covering all unassigned components, shared across the three teams" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Naming the uncertainty is what keeps it bounded: an interim owner is responsible for keeping something running but not for its future, and the date is what stops interim becoming permanent. Option (a) is the near miss and is what most reorganisations do — publishing an aspirational map as though it were current means people discover one component at a time which parts of it are fiction, usually during an incident."
+  }
+]

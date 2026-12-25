@@ -1,0 +1,179 @@
+---
+slug: service-and-team-boundaries
+title: Aligning Service and Team Boundaries
+module: s4-org-design
+order: 2
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [conways-law, monolith-vs-microservices]
+go_deeper: [ownership-models, scaling-the-org]
+video: service-and-team-boundaries
+widgets: [TeamTopology]
+quiz: service-and-team-boundaries.quiz.json
+exercise: service-and-team-boundaries.exercise.md
+glossary_terms: [cognitive load, team interface, orphan service, collective ownership]
+summary: "A service boundary that a team cannot staff is a boundary that will not hold. This lesson treats a boundary as a contract plus a rotation rather than a line on a diagram, uses cognitive load as the sizing constraint on what one team can own, works through the two ownership pathologies that look opposite and fail the same way, and gives the tests for splitting a service that has outgrown its team and for merging two that never needed separating."
+---
+
+import { TeamTopology } from '@course/diagram-kit';
+
+The lesson on `monolith-vs-microservices` gives two guides for where a service
+boundary goes: follow the data, and follow the teams. The first is a technical
+test with a clear answer — if two capabilities must update the same rows in one
+transaction, the boundary between them is wrong. The second sounds softer and
+is not. It is a staffing question with an arithmetic answer, and getting it
+wrong produces specific, diagnosable failures rather than vague friction.
+
+The trade-off in this lesson is between a boundary drawn where the data says
+and a boundary drawn where the people are. When those agree, nothing in this
+lesson matters. When they disagree you have to choose which to move, and the
+choice is usually constrained — you can rewrite a service in a quarter and you
+cannot hire a team in one.
+
+## A boundary is a contract plus a rotation
+
+A service boundary that exists only as a line on an architecture diagram is not
+a boundary. In practice it is two artefacts, and a boundary missing either one
+behaves as though it is not there.
+
+**A contract**: the interface, its versioning policy, which errors are
+retryable, and what the caller may assume about latency and availability.
+Without it, callers read the implementation and depend on things you did not
+promise, and the boundary stops constraining anyone.
+
+**A rotation**: a named group of people who are paged when it breaks and can
+decide what happens next. Without that, a boundary moves work rather than
+ownership. The requests still arrive; what is missing is anyone obliged to care
+that they failed.
+
+This gives a practical test that is harder to fool than a diagram review. For
+each boundary, name the contract and name the rotation. If you cannot do both
+in one sentence, the boundary is decorative, whatever the deployment topology
+says.
+
+## Cognitive load is the sizing constraint
+
+The limit on what a team can own is not machines or lines of code. It is how
+much a group of five to nine people can hold in their heads well enough to
+change something on a Tuesday and be confident about Thursday. <Term>Cognitive
+load</Term> is the useful name for it, and three things consume it:
+
+**Intrinsic** — the knowledge the domain genuinely requires. Payments means
+settlement, chargebacks, scheme rules; none of that is removable.
+
+**Extraneous** — everything accidental. Four deploy pipelines with four
+conventions, a bespoke local environment, three logging formats. This is the
+part a platform team exists to absorb, which is the subject of the next lesson.
+
+**Germane** — the effort of learning the thing you are trying to learn, which
+is the only one you want more of.
+
+Two consequences follow. A team at its limit cannot absorb another service
+without dropping one, and it will drop the quietest one, which is the one you
+will hear about during an incident. And adding a service to a team's plate is a
+real cost even when the service is small: the pager, the dependency upgrades,
+the quarterly audit and the on-call knowledge are nearly fixed per service.
+Counting services tells you more about a team's load than counting lines.
+
+The honest caveat: there is no measured limit here, no number of services per
+team that research supports. What is observable, and worth watching, is the
+symptom — a team that can no longer say what one of its services does.
+
+<TeamTopology />
+
+## Two pathologies that look opposite
+
+The two most common ownership defects look like mirror images and fail in the
+same way.
+
+**The service nobody owns.** An <Term>orphan service</Term> usually began as
+somebody's useful side project, or was left behind when a team was dissolved.
+Its alerts route to a rotation that did not write it, so they are acknowledged
+and closed. Its dependencies go unpatched. Nobody can say what it is supposed
+to do, so nobody can say whether it is doing it. The first real incident costs
+days, not hours, because diagnosis starts from reading the code.
+
+**The service three teams own.** <Term>Collective ownership</Term> sounds
+healthier and produces the same outcome by a different route. Every change
+needs a three-way conversation, so changes get smaller and more timid. Nobody
+refactors, because the cost lands on you and the benefit is diffuse. The
+on-call rotation is either three rotations that each know a third of it, or one
+rotation whose members did not write the part that broke. Shared ownership of
+code is fine; shared ownership of a *production service* is an unresolved
+question about who decides.
+
+The fix for both is the same and is unpopular: one owning team, named, with the
+pager. For the shared service, the other teams become callers with a contract.
+For the orphan, pick an owner even if the choice is imperfect — an arbitrary
+owner beats none, because an alert now reaches someone who can act — and review
+it in two quarters.
+
+<Callout kind="warning" title="Shared ownership and no ownership are the same failure">
+Both end with an alert that nobody is obliged to investigate. One gets there
+through a vacuum and the other through diffusion, and the remedy for both is a
+single name against the service.
+</Callout>
+
+## Splitting, and merging
+
+**Splitting a service that outgrew its team.** The signal is not size. It is
+that one service has two reasons to change, with two different rhythms —
+checkout is released twice a day and chargeback reporting twice a quarter — and
+that the team has become two groups who rarely review each other's work. The
+informal split has already happened; the service and the rotation have not
+caught up.
+
+Before splitting, check the data. If the two halves share a table that both
+must write in one transaction, splitting them creates a distributed transaction
+to replace a local one, and you have bought coordination you did not need.
+Where the split survives that test, it moves three things together: the code,
+the data it owns, and the pager.
+
+**Merging two services that never needed separating.** The signal is that every
+change touches both, every release has to be coordinated, and the interface
+between them has no independent callers. That is one capability with a network
+hop in the middle: the cost of a service boundary with none of the benefit.
+Merging is unglamorous and often correct — particularly when a team inherited
+two services that were split to match an organisation that no longer exists.
+
+Both operations are easier to justify with a number than an argument. Deploys
+blocked waiting on another team, incidents whose diagnosis crossed the
+boundary, and the share of changes that touched both sides are all countable
+from the tools you already run.
+
+## Designing an interface for the relationship
+
+The last point is the least obvious. An interface should be designed for the
+team relationship it crosses, not only for the call pattern.
+
+Inside one team, an interface can be a function call with a convention and a
+conversation. The cost of changing it is a pull request and a chat message.
+Across a boundary to a team you work with weekly — a shared review, a chat
+channel that gets answered — the interface can be moderately strict: a versioned
+schema, a deprecation period measured in weeks, breaking changes negotiated.
+
+Across a boundary to a team you rarely speak to, or to an external consumer,
+the interface has to carry everything the relationship will not: an explicit
+version, an error contract, a long deprecation window, contract tests running
+in both pipelines, and no reliance on anyone reading an announcement. The
+`api-versioning` and `deprecation` lessons describe those mechanisms; this is
+the question of when to pay for them.
+
+The symmetrical idea is the <Term>team interface</Term>: what a team publishes
+about itself. Which services it owns, how to ask it for something, what it has
+committed to, and when it is on call. A team without one becomes a bottleneck
+the moment anybody needs something from it, because every request starts by
+finding the right person.
+
+<Callout kind="insight" title="Strictness should match distance, not importance">
+The common mistake is to make every internal interface as strict as a public
+API, which taxes teams that could have resolved a change in a chat message. The
+opposite mistake is cheaper to make and costlier to carry: treating a boundary
+to a team you never speak to as though a conversation were available.
+</Callout>
+
+So the question to ask of any boundary on a diagram is not whether it is in the
+right place architecturally. It is: **which team owns each side, when did they
+last speak, and does the interface between them assume more contact than they
+actually have?**

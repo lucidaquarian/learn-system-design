@@ -1,0 +1,178 @@
+---
+slug: scaling-the-org
+title: Scaling Engineering Orgs Alongside Systems
+module: s4-org-design
+order: 5
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [conways-law, service-and-team-boundaries]
+go_deeper: [platform-teams, ownership-models]
+video: scaling-the-org
+widgets: []
+quiz: scaling-the-org.quiz.json
+exercise: scaling-the-org.exercise.md
+glossary_terms: [coordination cost, stream-aligned team, enabling team, complicated-subsystem team]
+summary: "Headcount doubles and the number of pairs who could need to talk roughly quadruples, so past a certain size most pairs must not need to talk at all — and deciding which ones do is an architecture decision wearing an org chart. This lesson covers the four kinds of team and what each implies about interfaces, the split axes that produce coordination instead of removing it, which decisions are worth centralising, and what actually breaks at each step change in size."
+---
+
+Ten engineers have forty-five possible pairs. Twenty have a hundred and ninety.
+Forty have seven hundred and eighty. Headcount doubles and the pairs roughly
+quadruple, which is the arithmetic behind the observation that adding people to
+a late project makes it later — the new person's output has to exceed the
+coordination they create, and coordination is growing on the square.
+
+That arithmetic forces a choice, and it is the trade-off this lesson examines.
+You can keep an organisation where everybody can talk to everybody, which is
+genuinely the fastest arrangement and caps you at roughly one team. Or you
+accept that most pairs will never talk, and then you must *choose* which pairs
+do — because by Conway's law the ones who talk are where your interfaces will
+be, whether you designed them or not.
+
+The second option is not free. Designing coordination away costs interface
+work, contracts, versioning and a boundary you will live with for years.
+Paying for coordination instead costs meetings that scale quadratically. There
+is no third option; what varies is how deliberately you pick.
+
+## Four kinds of team
+
+The vocabulary from *Team Topologies* is worth adopting, not because it is a
+law but because it names four distinct relationships and makes the
+misclassified ones visible.
+
+A <Term>stream-aligned team</Term> owns a flow of work end to end for one slice
+of the business — checkout, search, partner onboarding. Most teams should be
+this, and every other type exists to make these ones faster.
+
+A platform team provides the paved road, which the previous lesson covered.
+
+An <Term>enabling team</Term> attaches to a stream-aligned team for a few weeks
+to transfer a capability — how to test this way, how to run this database — and
+then leaves. The leaving is the definition. An enabling team that never
+detaches has become a permanent dependency, and specifically a platform team
+with no product and no customers who could decline.
+
+A <Term>complicated-subsystem team</Term> owns a part that genuinely requires
+specialist knowledge: a video codec, a pricing engine, a risk model. The test
+is whether a capable stream-aligned team would need months rather than weeks to
+be competent in it. This type is legitimate and heavily over-claimed, because
+every team believes its own subsystem is complicated.
+
+The reason the taxonomy earns its place is that each type implies a different
+interface. A stream-aligned team consumes a platform *as a service*, with no
+conversation in the normal case. It collaborates with an enabling team closely,
+for a stated period. It consumes a complicated subsystem as a service too, but
+with a deeper contract, because it cannot diagnose what is inside.
+
+Which leaves the case that is not on the list: two stream-aligned teams in
+sustained collaboration. That is sometimes the right answer for a quarter while
+something new is being built. If it is still true after two quarters, the
+boundary between them is in the wrong place — and the previous lessons describe
+both the splitting and the merging that fix it.
+
+## Splitting a team, and the axes that go wrong
+
+The signals that a team should split are the ones from
+`service-and-team-boundaries`, now visible in the people rather than the code:
+the stand-up has become two conversations, the team has two reasons to change
+on two rhythms, and nobody can describe one of the services the team owns.
+
+What matters far more than *whether* to split is *along which axis*, because a
+wrong axis does not reduce coordination — it converts it from a conversation
+inside a team into an interface between teams, which is much more expensive.
+
+**Splitting by layer.** Frontend team and backend team. Every user-visible
+feature now needs both, so every feature is a negotiation and a release
+coordination. The architecture obligingly grows a boundary between the layers
+that nobody designed, usually a general-purpose endpoint that serves every
+screen badly.
+
+**Splitting by project.** Teams formed around initiatives dissolve when the
+initiative ships, and their services become the orphans of the previous
+lesson — alerts routed to a rotation that did not write them. If a team's name
+is a project name, write down now who owns its services afterwards.
+
+**Splitting without moving the data.** Two teams, one schema, both writing the
+same tables. The boundary is a convention, and one transaction that needs both
+sides reveals that there was never a boundary at all.
+
+The rule that survives all three: a split is real only when the code, the data
+and the pager move together. If any one of them stays behind, you have created
+an interface without creating an owner.
+
+<Callout kind="warning" title="A split along the wrong axis adds coordination">
+The point of dividing an organisation is that most pairs no longer need to
+talk. A layer split guarantees the opposite: it takes the pair that works
+together most often and puts a contract, a release schedule and two managers
+between them.
+</Callout>
+
+## What to centralise, and what to leave alone
+
+The instinct is to centralise important decisions. The more useful axis is the
+cost of divergence: how expensive it is, across the whole organisation, for
+teams to answer the same question differently — and how long it takes anyone to
+notice.
+
+Worth centralising, because divergence there is expensive and nearly invisible
+until an incident: identity and authentication, how a trace's correlation id
+propagates, log and metric conventions, secret handling, how services are named
+and found, the incident process, and data classification. Each of these is a
+decision whose cost lands on somebody other than the team that made it.
+
+Worth leaving to teams: internal architecture, test strategy, release cadence,
+how work is tracked, and language within a supported set — because the cost of
+divergence lands almost entirely on the team that chose, which is the condition
+under which autonomy works.
+
+There is a compact way to state the whole rule: **centralise the interfaces
+between teams; decentralise what is inside one.** That is the organisational
+face of the strictness rule from `service-and-team-boundaries` — the further
+apart two teams are, the more the interface between them has to carry.
+
+Two conditions make a standard work rather than irritate. It arrives as a
+default on a paved road, not as a rule in a document, for the reasons the
+platform lesson gives. And the list is short, written down, and has a named
+owner who can be argued with — a standard nobody can appeal is one teams will
+route around rather than contest.
+
+## What breaks at each step change
+
+These are landmarks rather than thresholds, and the symptom matters more than
+the headcount. What is reliable is the *order*: each stage breaks something the
+previous stage got for free.
+
+**Around ten, one team.** Everybody knows everything; coordination is free and
+no structure helps. The real limits are the single rotation and how many
+systems only one person understands.
+
+**Around thirty, three or four teams.** The shared repository and shared
+database stop being free: a change to a table affects people who were not in
+the conversation. This is where the first genuine Conway boundary appears, and
+the cheap interventions are an ownership record and one forum where interface
+changes are decided.
+
+**Around a hundred.** Nobody knows everyone, so informal knowledge transfer
+stops working and conventions have to become defaults — which is where platform
+investment typically starts paying for itself, and where the first unowned
+services appear, usually from a dissolved project team.
+
+**Beyond a few hundred.** Teams appear whose customers are entirely internal, a
+second level of structure arrives, and the first interfaces between
+organisations rather than teams need the full contract treatment: versioning, a
+written error contract, and a deprecation policy, because the teams on either
+side will genuinely never speak.
+
+<Callout kind="insight" title="Each stage removes something that used to be free">
+Thirty engineers lose the free shared database. A hundred lose free knowledge
+transfer. A few hundred lose the possibility of a conversation at all. The work
+at each step is to replace what stopped being free with something explicit —
+and the organisations that struggle are usually the ones still relying on
+something that stopped working two stages ago.
+</Callout>
+
+The capacity for coordination is the scarce resource, not headcount, so the
+question to carry into planning is not how many people you need. It is:
+**which pairs of teams must talk weekly for next quarter's roadmap to land, and
+is that list growing faster than the organisation is?** If it is, the next hire
+will make things slower, and the fix is a boundary rather than a process.

@@ -1,0 +1,165 @@
+---
+slug: config-change-outages
+title: When Config Changes Take Down Production
+module: s3-failure-analysis
+order: 4
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [cascading-failures, observability]
+go_deeper: [writing-postmortems, chaos-engineering]
+video: config-change-outages
+widgets: [IncidentReplay]
+quiz: config-change-outages.quiz.json
+exercise: config-change-outages.exercise.md
+glossary_terms: [dynamic configuration, config canary, rollback path, feature flag, blast radius]
+summary: 'Configuration changes production as surely as code does, reaches every host in seconds rather than over a staged rollout, and carries almost none of the ceremony a deploy carries. The worst version of this failure is the one that breaks the path you would use to undo it — a one-second change that takes fifteen minutes to reverse because the console that serves the undo runs on the fleet it just killed.'
+---
+
+import { IncidentReplay } from '@course/diagram-kit';
+
+The whole point of <Term>dynamic configuration</Term> is that it is faster than
+a deploy. A limit can be raised while the incident is happening. A
+<Term>feature flag</Term> can be turned off without waiting for a build. That
+speed is genuinely valuable — several of the mitigations in this module are
+config changes, and they worked because they took effect in seconds.
+
+The trade is that the same property removes every control a deploy has. A
+binary release goes through review, a build, a test suite, a staging
+environment, a canary and a gradual rollout, and it is in a deploy log that
+somebody is watching. A configuration change is a value in a form, applied
+everywhere within one polling interval.
+
+So configuration is code — it changes what the running system does — deployed
+with none of code's safeguards, at a speed code never has. That is the whole
+subject.
+
+## The usual shapes
+
+Four kinds of value account for most of these incidents, and they fail
+differently enough to be worth naming separately.
+
+**A limit.** Connection counts, memory ceilings, pool sizes, rate limits,
+timeouts. These fail by arithmetic: a value that is fine on one host multiplies
+across the fleet, or allocates more than the machine has. They are the most
+common shape and the easiest to validate mechanically, because a limit has a
+range.
+
+**A feature flag.** Fails by reaching a code path that has not run under
+production load, or has not run at all. The flag is correct; the code behind it
+is what is untested. Flags also accumulate: a system with four hundred of them
+has a combination space nobody has ever evaluated.
+
+**A routing rule.** Load balancer weights, service discovery entries, DNS
+records, allow-lists. These fail by sending traffic somewhere that cannot take
+it, or nowhere at all. DNS deserves its own caution: its propagation is
+governed by cached lifetimes, so a bad record is slow to reach everybody and
+slow to leave.
+
+**A certificate or a key.** Fails on a schedule rather than on a change, which
+makes it the one shape that breaks while nobody is touching anything. It is
+also the shape most likely to break the very channel you would use to fix it.
+
+## The incident
+
+A connection limit was raised from 200 to 2,000, in a web console, to clear a
+warning seen on one noisy host.
+
+<IncidentReplay scenario="config-change" />
+
+Six hundred hosts polled for configuration within thirty seconds, allocated
+2,000 connection buffers each, exhausted memory, and were killed by their
+supervisors. Served traffic fell from 3,000 a second to under a hundred within
+four minutes.
+
+Three things about the timeline are worth more than the mechanism.
+
+**Nobody suspected configuration for seven minutes.** The responders looked at
+the binary, which had not changed for nine days, and at traffic, which was
+ordinary. Config changes are not in the deploy log, do not appear on the
+release dashboard, and are not what "what changed?" means to most people.
+
+**The rollback did not work.** The console that serves configuration ran on the
+same fleet the change had just killed. There was nothing left to serve the
+undo. This is the specific failure this lesson exists for: a change that
+disables its own reversal converts a one-second mistake into however long it
+takes to find another way in.
+
+**The eventual fix was a manual write.** Somebody wrote the old value straight
+into the key-value store by hand, past the console, because the console could
+not run. That worked, and it is also an unreviewed, unlogged, unvalidated write
+to production configuration performed under pressure — which is a second
+incident waiting to happen and belongs in the actions list.
+
+## Treat it like a deploy, because it is one
+
+Everything a binary rollout has, a configuration rollout should have. Not
+because configuration is as dangerous as code, but because it is dangerous in
+the same way and arrives faster.
+
+**Validate against a schema before it is stored.** A limit has a type, a range
+and a unit. `2000` should have been rejected at the point of entry against a
+declared maximum, and a schema is the cheapest control on this list by a wide
+margin — it catches the most common shape of failure before anything has been
+applied.
+
+**Give it a <Term>config canary</Term>.** Apply to a small, representative
+share of hosts, hold it there long enough for the metrics that matter to move,
+and promote only if they have not. This is the control that would have stopped
+the incident above: twelve hosts dying is a signal, six hundred is an outage.
+Representative matters — canarying only on the smallest instance type tells you
+nothing about memory limits.
+
+**Make the rollout gradual and observable.** Which hosts have which version of
+the configuration, visible, with the rollout pausable. A change that reaches
+100% of the fleet within one polling interval has no point at which a human can
+intervene.
+
+**Put it in the same log as deploys.** One timeline that shows binary releases
+and configuration changes together, because "what changed?" is the first
+question in every incident and the answer is useless if it only covers half the
+things that change.
+
+**Test it where the code is tested.** Configuration that is only exercised in
+production is untested configuration. Load the real production values into the
+test suite so that a value which cannot be parsed, or which violates an
+invariant, fails in CI.
+
+<Callout kind="insight" title="The review is the control you cannot buy">
+Schema validation, canaries and gradual rollout are all mechanisms, and all of
+them can be added to an existing system in a sprint. The part that is harder is
+cultural: a configuration change needs a second pair of eyes in proportion to
+its <Term>blast radius</Term>, and the whole appeal of configuration is that it
+feels too small to need one. A change that affects every host should be as
+difficult to make as a deploy that affects every host.
+</Callout>
+
+## Protecting the path back
+
+The <Term>rollback path</Term> — the console, the store it writes to, the
+agents that poll it, the network between them — is the thing that must keep
+working when everything else has stopped. Four properties make it survivable.
+
+**It does not run on what it controls.** Configuration serving should not
+depend on the fleet whose configuration it serves. In the incident it did, and
+that is the single change that would have shortened a fifteen-minute recovery
+to about thirty seconds.
+
+**Clients keep the last good value.** An agent that cannot reach the
+configuration service should continue with the value it already has, not fail
+and not fall back to a compiled-in default that may be twenty versions old.
+Fail static, and say loudly that it is doing so.
+
+**Reversal is a stored artefact, not a re-entered value.** The previous
+configuration should be a thing you promote, in one action, rather than a value
+somebody retypes from memory at three in the morning. Every configuration
+version should be numbered and addressable.
+
+**Somebody has tried it.** A rollback path that has never been exercised is a
+hypothesis. Rehearse it: pick a quiet afternoon, roll a real value back through
+the real mechanism, and time it.
+
+So the question this lesson leaves you with: **for the last configuration
+change your team made, how many hosts did it reach, how long after it was saved
+did it reach them, and if it had been wrong — would the way you undo it still
+have been working?**

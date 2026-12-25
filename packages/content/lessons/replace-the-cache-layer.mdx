@@ -1,0 +1,203 @@
+---
+slug: replace-the-cache-layer
+title: Replace a Cache Layer Under Load
+module: s7-senior-capstones
+order: 5
+layer: depth
+tracks: [staff]
+duration_minutes: 14
+prerequisites: [consistent-hashing, cache-stampedes]
+go_deeper: [rebalancing-at-scale, cache-invalidation]
+widgets: [ConsistentHashRing, MigrationTimeline]
+video: replace-the-cache-layer
+quiz: replace-the-cache-layer.quiz.json
+exercise: replace-the-cache-layer.exercise.md
+glossary_terms: [cache warming, fill budget, key-space shift, hash ring, virtual node]
+summary: 'A 24-node cache sits between 180,000 requests a second and an origin that can serve 9,000. Replacing it is a migration where the thing being migrated is not data but a hit rate, and where the obvious rollout plan — shift a percentage of requests at a time — is the one that causes the outage it was meant to prevent.'
+---
+
+import { ConsistentHashRing, MigrationTimeline } from '@course/diagram-kit';
+
+A marketplace serves product pages from a 24-node self-managed cache. It handles
+180,000 reads a second at a 97.4% hit rate, which leaves about 4,700 requests a
+second reaching the product service behind it. That service can serve 9,000 a
+second before its database starts queueing.
+
+Write those three numbers next to each other, because they are the whole brief.
+The cache is not an optimisation in front of the origin; it is the only reason
+the origin survives. A cold cache would present 180,000 requests a second to
+something sized for 9,000 — twenty times its capacity. Even a drop to a 90% hit
+rate doubles the origin's load and is an incident.
+
+So this is a migration whose payload is not data. It is a *hit rate*, and a hit
+rate cannot be copied. It has to be rebuilt by serving real traffic, which means
+the new layer is useless on the day it is provisioned and the entire plan is
+about the hours in between.
+
+## Why it is being replaced
+
+The existing cluster picks a node with `hash(key) % 24`. That is the cheapest
+possible routing rule and it has one property that has shaped three years of
+operational decisions: changing the node count remaps nearly every key.
+
+<ConsistentHashRing />
+
+Set the ring to one position per node and add a node; the remap figure jumps to
+most of the key space. Raise the replicas to a hundred or more
+<Term>virtual node</Term>s per physical node and the same change moves roughly
+one node's share. That difference is the reason the cluster has not been resized
+since it was built, why a failed node is an incident rather than a shrug, and
+why nobody has upgraded the server version.
+
+The replacement is a managed cluster with a proper <Term>hash ring</Term>. The
+case for it is not latency — the old cluster is fast. It is that the new one can
+be changed.
+
+## You cannot copy a hit rate
+
+There are three ways to put entries into the new layer before it serves anyone,
+and only one of them is reliable.
+
+**Copy the old layer's contents.** Fastest, if both ends speak a format you can
+dump and load. It is rarely available across cache implementations, and it
+copies the old layer's mistakes — stale entries, wrong TTLs, keys written by a
+version of the code that no longer exists.
+
+**Precompute the most popular keys from access logs.** Useful, cheap, and
+incomplete. It fills the head of the distribution and leaves the tail, and the
+tail is where the misses that hurt actually come from.
+
+**Replay live reads into the new layer.** Every read served by the old layer is
+also issued against the new one; on a miss, the new layer fills from the origin.
+This is <Term>cache warming</Term> done properly, because the thing it warms is
+by construction the real working set, in the real proportions, including the
+tail.
+
+The third one is right, and it comes with the constraint that defines the whole
+exercise. Every fill is an origin request that would not otherwise have
+happened, so the warming rate is capped by what the origin has spare.
+
+Here that budget is about 4,300 requests a second — 9,000 of capacity minus the
+4,700 of genuine misses — and prudence says use two thirds of it. At 3,000 fills
+a second, a 12-million-key working set is warm in a bit over an hour. That
+number is the plan's schedule, and it is set by the origin, not by the cache.
+
+<Callout kind="insight" title="The fill budget is the origin's spare capacity, and nothing else">
+Every control in this migration — warming rate, shift step size, rollback speed
+— exists to keep origin load under its ceiling. Write the <Term>fill
+budget</Term> down as a number of requests per second before anything else is
+decided, and make the warming job obey it as a rate limit rather than as a
+guideline. A warmer that runs flat out is a self-inflicted stampede with a
+change ticket attached.
+</Callout>
+
+## Running both and comparing
+
+While warming runs, the new layer is serving nobody. That is the moment to find
+out whether it would serve the same answers, and the comparison is cheap because
+the traffic is already being duplicated.
+
+Compare three things, in this order.
+
+**Equality of values.** Serialise the old and new responses for the same key and
+compare bytes. This is where you find that the new client library encodes dates
+differently, that one layer compresses above 1 KB and the other above 4, and
+that a struct gained a field whose default differs between versions. These are
+not exotic; they are the normal findings, and each one would have been a
+customer-visible bug discovered at 50% traffic.
+
+**Hit rate on the same key stream.** The new layer's hit rate must approach the
+old one's *on identical traffic*. If it plateaus below, the usual cause is a key
+namespace difference or a TTL set from a different configuration source, and
+both are easy to fix before the cutover and horrible to diagnose after it.
+
+**Behaviour on a miss.** Both layers should coalesce concurrent misses for the
+same key. If the old one does and the new one does not, the first popular
+expiry after the cutover is a stampede at the origin.
+
+Invalidations go to both layers from the first moment of warming. That is a dual
+write, and the sequence that follows is the standard one.
+
+<MigrationTimeline />
+
+Five of those six phases are reversible by changing a value, and the sixth is
+not. Here the irreversible step is turning off invalidation to the old layer:
+from that moment the old layer is serving entries that may be stale, so going
+back is no longer a rollback but an outage with a different shape. It is also
+the step most likely to be done quietly as cleanup, three weeks after everyone
+stopped paying attention.
+
+## The shift that looks safe and is not
+
+Now the part that gets this wrong in production.
+
+The instinct is to move traffic by percentage: send 1% of requests to the new
+layer, then 5%, then 25%. It is how every other rollout works. For a cache it is
+the one plan guaranteed to cause the problem the migration was designed to
+avoid.
+
+Sending a random 25% of *requests* to the new layer means both layers now see a
+sampled stream. Each layer's hit rate drops, because the repeat requests that
+produce a hit are now split between them. The old layer loses a quarter of its
+reinforcement and the new layer only ever sees a quarter of each key's traffic,
+so neither is warm for the key in front of it. The misses from both land on the
+same origin, and the migration generates the load spike it existed to prevent.
+
+The correct unit is the key, not the request. A
+<Term>key-space shift</Term> routes by a hash of the key: the first step moves
+1% of the *key space* to the new layer, and every request for those keys goes to
+the new layer, every time. Each key has exactly one home, both layers stay warm
+for what they own, and the aggregate hit rate does not move. The step size
+controls how much of the working set is cold at once, which is precisely the
+risk you are rationing.
+
+Five steps — 1%, 5%, 25%, 50%, 100% of the key space — with a soak at each. The
+rollback at every step is the same one value, and the step is reverted if origin
+load crosses a pre-agreed line. Say that line in advance, as a number: origin
+requests per second above 7,000, or origin p99 above its objective, for two
+minutes. A threshold argued about during the event is a threshold that does not
+exist.
+
+<Callout kind="warning" title="A shift step is cheap to reverse and expensive to repeat">
+Reverting a step sends those keys back to a layer that is still warm for them,
+so it costs nothing. Redoing it costs the fills again. This asymmetry is why the
+abort threshold should be set conservatively: a false alarm costs an hour, and a
+late abort costs the origin.
+</Callout>
+
+## Who is on the call
+
+A cache cutover has an unusual ownership shape: the team doing the work is not
+the team that suffers if it goes wrong.
+
+The caching team owns both layers, the warmer, the comparison job and the shift
+control. The product service team owns the origin, which is where every failure
+mode in this plan lands. If only the first team is on the call, the symptoms
+appear on a dashboard nobody is watching, and the first signal is a customer
+complaint.
+
+So three arrangements, agreed in writing before the first step.
+
+**Both teams are on the call for every step**, for the whole soak, not just the
+moment of the change. The origin team is watching its own numbers against the
+threshold.
+
+**One named shift owner per step, with the authority to roll back alone.** No
+escalation, no consensus. The whole value of a reversible step is spent if
+reverting it requires a meeting.
+
+**The handover between steps is explicit.** Steps spread across days and time
+zones; each one starts with the current state, the previous step's numbers, and
+the threshold, read aloud or written in the channel. The failure mode here is
+mundane — the next owner does not know that the 25% step was already soaking
+with a slightly elevated miss rate — and it is how an abort gets missed.
+
+When it is finished, one thing remains and it is the part everyone skips: the
+old cluster is still running, still receiving invalidations, and still costing
+money. Give its decommission a date and an owner on the day the last step lands,
+because a cache nobody reads is a cache nobody notices until it is
+accidentally read.
+
+So before the first node is provisioned: **what is the origin's spare capacity
+in requests per second, what fraction of the key space does one step move, and
+who may press the rollback without asking?**

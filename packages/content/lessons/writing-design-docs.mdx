@@ -1,0 +1,157 @@
+---
+slug: writing-design-docs
+title: Writing a Design Doc That Gets Approved
+module: s5-strategy-and-communication
+order: 1
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [answering-a-design-question]
+go_deeper: [rfc-review, driving-alignment]
+video: writing-design-docs
+widgets: [DesignDocAnnotator]
+quiz: writing-design-docs.quiz.json
+exercise: writing-design-docs.exercise.md
+glossary_terms: [design doc, one-way door decision, pre-read, decision log, strawman option]
+summary: 'A design doc fails in two opposite directions: too complete to be read, or short enough to read and missing the one thing a reviewer needed. What resolves that is knowing who must be convinced and of what, then leading with the decision and putting the alternatives where they can be argued with.'
+---
+
+import { DesignDocAnnotator } from '@course/diagram-kit';
+
+A <Term>design doc</Term> fails in one of two directions, and the two look
+nothing alike. The first contains everything — every constraint, every option,
+every number — and is therefore read by nobody past the second page, so it is
+approved on trust, or quietly not approved at all. The second is short enough
+that everyone reads it, and leaves out the one thing a particular reviewer
+needed in order to say yes.
+
+There is no general resolution. What resolves it in a specific case is knowing
+who has to be convinced and of what, which is why audience comes before
+structure, and why two documents proposing the same system can correctly be
+different lengths.
+
+## Decide who has to be convinced
+
+Write down the names. Not a mailing list: four or five people, each with the
+thing they are being asked to accept.
+
+Most design docs have three kinds of reader. The **peers who could block it**
+want the alternatives taken seriously, because their objection is usually that
+you picked the wrong one. The **people who will operate it** want the
+consequences — what pages, what new failure mode, what they inherit. The
+**approver accountable for the money or the risk** wants the decision, its
+cost, and what happens if it turns out to be wrong.
+
+A document aimed at all three without distinguishing them tends to be written
+for the first and to lose the other two by the middle. The fix is cheap: a short
+section near the top that says what each group is being asked for. "Platform is
+being asked to accept a new queue in their on-call rotation. Finance is being
+asked for eleven thousand dollars a month."
+
+If you cannot name the people whose objection would stop this, you are not
+ready to write. You are hoping the document will find them for you, and it will
+— in week three, from someone who had no idea it existed.
+
+## Lead with the decision
+
+Put it in the first three lines. One sentence saying what you propose to do,
+one saying what it costs, and one naming the consequence you most want argued
+with.
+
+The instinct to build to it is strong, because it mirrors how the work
+happened: you investigated, you weighed, you concluded. But a reader is not
+repeating your investigation. They are deciding whether to spend an hour on
+yours, and they decide that from the top of the page. A reviewer who reaches
+the proposal on page two has already formed a view from the background section
+and is now reading to confirm it.
+
+Leading with the decision also exposes how reversible it is, which changes how
+much scrutiny the document deserves. A <Term>one-way door decision</Term> — a
+storage engine, a public API shape, a data model other teams will build on —
+earns a long document and a slow review, because undoing it means a migration.
+A two-way door does not: if the answer is "we can change this in an afternoon",
+say so in the first paragraph and watch the review get shorter. Spending three
+weeks aligning on a decision you could reverse in a day is its own failure, and
+it is one the document can prevent by being honest about which kind it is.
+
+## Five sections, and what each is for
+
+**Problem**, with a number in it. Not "the cron job is slow" but "the 95th
+percentile send delay is now eleven minutes against a two-minute target, and it
+crossed in March". Every later judgement is checked against this number. A
+problem stated without one gets a solution sized by taste.
+
+**Constraints**, separated into the ones you were given and the ones you chose.
+"We must stay on Postgres" is a very different claim depending on whether it
+came from a platform policy or from your own preference, and reviewers who
+cannot tell will argue with the wrong one.
+
+**Options**, at least two of them real.
+
+**Decision**, which is a restatement of the opening, now that the reader has
+what they need to evaluate it.
+
+**Consequences** — what gets worse. This is the section most often missing, and
+the one that makes a document credible. A design with no stated cost has not
+been examined long enough to approve.
+
+## Options are where the document earns its approval
+
+The common failure is the <Term>strawman option</Term>: an alternative listed
+so that it can be dismissed in half a line. It reads exactly like what it is —
+a decision already made, wearing the costume of a comparison — and it invites
+the most expensive kind of review comment, which is a reviewer re-opening an
+option you thought you had closed.
+
+State each option at its strongest. Write the version its advocate would write,
+including what it is genuinely better at, and then give the specific reason it
+loses. "A hosted sender is operationally free and we would stop owning retry
+logic entirely; at our volume it costs about four times what running it
+ourselves does, and the break-even is around two million sends a month" is an
+argument someone can contest, by disputing the volume or the price. "Too
+expensive" is not; it is an assertion, and the only available response is to ask
+the question you should have answered.
+
+Record the options you rejected before writing, too — the ones that did not
+survive your own first hour. A reviewer who proposes one of them and is told
+"yes, here is why that does not work" is answered. One who proposes it into
+silence has to be answered in the meeting instead.
+
+<DesignDocAnnotator />
+
+## Length, diagrams, and what reviewers actually read
+
+Most reviewers read the first page, the diagram, the options table, and the
+consequences. Many read nothing else unless something in those four sends them
+looking. This is not laziness; it is a correct allocation of attention by
+someone with four documents in their queue.
+
+So write those four parts as if they were the whole document, and put the
+detail below them for the two people who will actually check it. A long
+appendix costs nothing. A long introduction costs you the review.
+
+One diagram, usually. The one worth drawing shows the boundary that is
+changing: what is on each side of it afterwards, and which calls cross it. A
+diagram of the whole system, which is the one most often pasted in, tells a
+reviewer nothing they did not know and buries the three boxes that are new.
+
+And circulate it as a <Term>pre-read</Term> with a deadline, not as an
+invitation. "Comments by Thursday; we meet Friday to resolve what is still
+open" gets a document read. Attaching it to a meeting invitation gets it read in
+the first five minutes of the meeting, which is how a one-hour review becomes
+three.
+
+## The test, and what survives the document
+
+A design doc has done its job when a reviewer can disagree with it precisely:
+not "I am not sure about this" but "I think your assumption about write volume
+is off by an order of magnitude, and if I am right the queue is unnecessary".
+That sentence is only available to someone who could find the assumption, see
+what rested on it, and tell what would change if it were wrong.
+
+What survives afterwards is smaller than the document and more useful: a
+<Term>decision log</Term> entry recording what was decided, the options that
+lost and why, who agreed, and the date. Six months later nobody will reread
+eleven pages, but someone will ask why the system works this way — and the
+honest answer, written down at the time, is what stops the question being
+reopened from scratch every time a new engineer meets the design.

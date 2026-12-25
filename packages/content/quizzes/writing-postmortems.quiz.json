@@ -1,0 +1,146 @@
+[
+  {
+    "id": "postmortem-q1",
+    "prompt": "A postmortem concludes: \"Errors occurred in the payment path during the affected window.\" It accuses nobody. Why is it not a blameless postmortem?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is blameless; it simply needs more detail added later"
+      },
+      {
+        "id": "b",
+        "text": "Blameless means every correction lands on the system, which requires being exact about facts; a document with no facts in it cannot produce a correction at all"
+      },
+      {
+        "id": "c",
+        "text": "It should name the engineer so the timeline is complete"
+      },
+      {
+        "id": "d",
+        "text": "Postmortems must always include a severity rating"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Blameless is about where corrections land, not about how little the document says. Option (a) is the near miss and is how this failure usually survives review — \"we will add detail later\" — but the three hours have already been spent, and a document that produced no change is not an unfinished good one, it is a different failure from the blaming version."
+  },
+  {
+    "id": "postmortem-q2",
+    "prompt": "Which of these is a root cause statement a reader who was not present could actually use?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The configuration service was the root cause"
+      },
+      {
+        "id": "b",
+        "text": "Human error during a routine configuration change"
+      },
+      {
+        "id": "c",
+        "text": "A connection limit of 2,000, applied to 600 hosts within 30 seconds, caused each host to allocate more buffer memory than the instance had, and the supervisor killed them"
+      },
+      {
+        "id": "d",
+        "text": "Insufficient testing of the configuration change"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A root cause is a mechanism: a chain the reader can follow end to end without asking a question. Option (d) is the near miss and is the most common substitute — it sounds like a finding and names a real gap, but it describes an absent control rather than what happened, so the reader still cannot tell what broke or whether their own service would break the same way."
+  },
+  {
+    "id": "postmortem-q3",
+    "prompt": "A draft says: \"If the canary had been larger, this would have been caught.\" What is wrong with it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing; it correctly identifies a missing control"
+      },
+      {
+        "id": "b",
+        "text": "It assigns blame to whoever sized the canary"
+      },
+      {
+        "id": "c",
+        "text": "It is a counterfactual: the larger canary never ran, so there is no evidence it would have caught anything — it is a guess written in the form of a finding"
+      },
+      {
+        "id": "d",
+        "text": "It uses the passive voice"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A statement about an alternative history has nothing behind it, which is precisely why counterfactuals are easier to write than analysis. Option (a) is the near miss, and worth taking seriously: enlarging the canary may well be the right action. But it should be written as one — with a stated cohort and a reason — rather than smuggled in as a claim about an incident that did not happen."
+  },
+  {
+    "id": "postmortem-q4",
+    "prompt": "You replace \"the on-call engineer should have noticed the alert\" with something useful. Which replacement does the work?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"The on-call engineer did not notice the alert.\""
+      },
+      {
+        "id": "b",
+        "text": "\"Alert fatigue contributed to the delay in detection.\""
+      },
+      {
+        "id": "c",
+        "text": "\"The alert fired into a channel receiving about 200 notifications a day at the same severity as nine routine ones. Action: route it to the pager and raise its severity.\""
+      },
+      {
+        "id": "d",
+        "text": "\"On-call responsiveness should be reviewed.\""
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The conversion has two halves: what actually happened and why it made sense, then the change that follows from it. Option (b) is the near miss — it names a real phenomenon and is blameless in tone — but \"alert fatigue\" is a label rather than an observation, and no one can act on a label. The numbers are what make the action obvious."
+  },
+  {
+    "id": "postmortem-q5",
+    "prompt": "Which action item from a postmortem is most likely to actually be completed?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Improve monitoring of the configuration system — Platform team — Q3"
+      },
+      {
+        "id": "b",
+        "text": "Alert when a config change touches more than 50 hosts in 5 minutes — Priya — 14 March — tracked in the team backlog"
+      },
+      {
+        "id": "c",
+        "text": "Investigate whether canaries should be larger — Platform team — ongoing"
+      },
+      {
+        "id": "d",
+        "text": "Ensure configuration changes are reviewed before they are applied — all engineers"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "It has a person, a date, a definition of done somebody else could verify, and a home where the team's other work lives. Option (a) is the near miss and has the shape of a good action — it has an owner and a timeframe — but a team is not an owner, a quarter is not a date, and \"improve monitoring\" can never be marked done, so there is no moment at which anyone must act."
+  },
+  {
+    "id": "postmortem-q6",
+    "prompt": "Why does writing \"error rate reached 46%, p99 climbed to 8s\" as the impact section fail the document's actual audience?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Percentages and percentiles are not rigorous enough for a postmortem"
+      },
+      {
+        "id": "b",
+        "text": "The audience is somebody who was not there and has no sense of normal for this service, so the figures need the customer-visible consequence and the normal value beside them"
+      },
+      {
+        "id": "c",
+        "text": "Impact should always be expressed in monetary terms"
+      },
+      {
+        "id": "d",
+        "text": "Latency figures belong in the timeline rather than in the impact section"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A number alone tells a stranger nothing: 46% is alarming or routine depending on a baseline they do not have, and neither figure says what a customer could not do. Option (c) is the near miss — a cost figure does help the people deciding what to fund — but the engineer reading this in eighteen months needs failed payments and the normal value, which money alone does not give them."
+  }
+]

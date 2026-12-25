@@ -1,0 +1,89 @@
+[
+  {
+    "id": "emdi-q1",
+    "prompt": "A candidate for an engineering manager role spends most of a design round on partition keys, replication lag and index choice, and produces a design that would work. Why does this usually score badly?",
+    "options": [
+      { "id": "a", "text": "The technical content is wrong for the role; managers should not discuss internals" },
+      { "id": "b", "text": "They have demonstrated they would do their report's job and have not answered who builds it, in what order, or what happens when hiring slips" },
+      { "id": "c", "text": "Design rounds for managers are shorter, so there is no time for that detail" },
+      { "id": "d", "text": "Partition keys are not relevant to a payments platform" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The design is a means in this round, and the questions it is a means to went unanswered. Option (a) is the near miss and is the mistake candidates overcorrect into: technical content is required — a manager who cannot describe the money invariant fails for the opposite reason — the problem is which technical content and how much of the hour it took."
+  },
+  {
+    "id": "emdi-q2",
+    "prompt": "A payments platform splits cleanly into a gateway, a ledger and payouts, and the team will be eight engineers. What is the strongest answer?",
+    "options": [
+      { "id": "a", "text": "Build all three services; the split is technically correct and the team is large enough" },
+      { "id": "b", "text": "Build one service, because three on-call rotations is too many for a new team" },
+      {
+        "id": "c",
+        "text": "Draw two boundaries, keep payouts inside the ledger until there are twelve engineers, and say that the rotation arithmetic is the reason"
+      },
+      { "id": "d", "text": "Decide the split later, once the team has actually been hired" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Three services and eight people is three rotations of two or three, which is one week on in every three and the thing people resign over; two rotations of four is survivable, and saying that the constraint is organisational is the move being scored. Option (a) is the near miss: it is the right technical split, which is exactly why it is tempting, but the boundaries you draw become the teams you have to staff."
+  },
+  {
+    "id": "emdi-q3",
+    "prompt": "Two engineers today, six more hired across the year. Why is \"eight engineers for twelve months\" the wrong basis for a plan?",
+    "options": [
+      { "id": "a", "text": "Attrition will take some of them before the year is out" },
+      {
+        "id": "b",
+        "text": "Each hire is net negative while ramping and arrives part-way through, and the existing team spends time interviewing — so the plan is worth roughly forty engineer-months, not ninety-six"
+      },
+      { "id": "c", "text": "Twelve-month plans are too long to estimate at all" },
+      { "id": "d", "text": "New engineers are less productive than experienced ones for the whole first year" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Late arrival, a ramp that costs a mentor as well as the new person, and the interviewing load together cut the figure by more than half, which changes what can be promised. Option (d) is the near miss and overstates it: contribution is roughly full at about three months, and claiming a year-long deficit would be both wrong and insulting to the people you hired."
+  },
+  {
+    "id": "emdi-q4",
+    "prompt": "Given that effective capacity, which work belongs to the two engineers already on the team in months one to four?",
+    "options": [
+      { "id": "a", "text": "The highest-volume work, since they are the only people available" },
+      { "id": "b", "text": "Onboarding material and interview loops, so the hires land smoothly" },
+      {
+        "id": "c",
+        "text": "The decisions that are hardest to reverse — the ledger's model, the tenancy boundary, the provider contract"
+      },
+      { "id": "d", "text": "A prototype that the hires will later rewrite properly" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "One-way doors are worked by the people who can tell when they are wrong about them, and nobody in their first eight weeks can. Option (b) is the near miss because that work is real and does fall to them, but it is a tax on the plan rather than the plan: if it displaces the irreversible decisions, you have handed a one-way door to someone still ramping."
+  },
+  {
+    "id": "emdi-q5",
+    "prompt": "Which of these is the clearest case for buying rather than building, and what are you actually buying?",
+    "options": [
+      { "id": "a", "text": "The ledger, because correct double-entry accounting is hard to get right" },
+      { "id": "b", "text": "The merchant dashboard, because front-end work is slow" },
+      {
+        "id": "c",
+        "text": "Card data handling, and what you are buying is scope — a compliance programme removed from the twelve months"
+      },
+      { "id": "d", "text": "The provider adapters, because every provider has an SDK already" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Card storage is not what customers choose you for, and the purchase removes an entire compliance workstream rather than just some code. Option (a) is the near miss and is the trap: the ledger is hard, but it is the part the business is, so buying it buys away the thing you are being funded to own."
+  },
+  {
+    "id": "emdi-q6",
+    "prompt": "A manager says \"I reviewed the team's choice of queue vendor and asked them to switch.\" What is the problem, beyond whether the new vendor is better?",
+    "options": [
+      { "id": "a", "text": "Queue vendors are an architectural decision that needs a written proposal" },
+      { "id": "b", "text": "The manager cannot know the team's workload well enough to judge" },
+      {
+        "id": "c",
+        "text": "It is a reversible decision the team would have corrected within a sprint, and the manager's involvement made it unarguable"
+      },
+      { "id": "d", "text": "It should have been escalated to the platform team instead" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The cost is not a wrong answer, it is a judgement call removed from the person whose job it was, and an opinion that can no longer be argued with because of who holds it. Option (b) is the near miss and is sometimes true, but a manager who does know the workload better still should not spend their authority here — the test is reversibility and how fast the error surfaces, not who is better informed."
+  }
+]

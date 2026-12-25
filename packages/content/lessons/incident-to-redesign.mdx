@@ -1,0 +1,179 @@
+---
+slug: incident-to-redesign
+title: From Incident to Redesign
+module: s7-senior-capstones
+order: 6
+layer: depth
+tracks: [staff]
+duration_minutes: 13
+prerequisites: [writing-postmortems, cascading-failures]
+go_deeper: [roadmap-sequencing, slos-and-error-budgets]
+widgets: [IncidentReplay]
+video: incident-to-redesign
+quiz: incident-to-redesign.quiz.json
+exercise: incident-to-redesign.exercise.md
+glossary_terms: [recurrence risk, structural finding, bulkhead, load shedding]
+summary: 'A postmortem produces findings. A design needs a plan, and the two are not the same document. Sorting fourteen findings into what must change, what would merely be nice, and what only embarrassed us — then sequencing and funding the first group.'
+---
+
+import { IncidentReplay } from '@course/diagram-kit';
+
+The product page was down for forty-seven minutes. The postmortem is written,
+it is blameless, it is accurate, and it contains fourteen findings. Nobody
+disagrees with any of them.
+
+That document is now the input to a different and much harder piece of work. A
+postmortem explains what happened. It does not say what to build, in what
+order, or at whose expense — and a list of fourteen agreed findings is, in
+practice, a list that produces two quick fixes and twelve stale tickets.
+
+## What the graphs actually said
+
+<IncidentReplay scenario="cascade" />
+
+Step through the window. A product page with two hundred request threads calls
+recommendations on every render. Recommendations slows from 40 ms to eight
+seconds. Threads that were returning in a tenth of a second now hold for eight,
+the pool empties, and the product page stops serving anything at all — including
+the ninety per cent of renders that never needed recommendations.
+
+Notice what the mitigation did. The served line does not rise because anyone
+made the system faster. It rises when the edge sheds eighty per cent of
+requests, pushing the *offered* line down until it fits beneath what the system
+could still do. That is worth sitting with: the thing that ended the outage was
+refusing work, and nothing in the design made that cheap to do.
+
+## Three bins, not fourteen tickets
+
+Sort every finding into one of three bins, and sort them in a room with the
+whole list visible, because the bin a finding goes in is a judgement and it is
+better argued once than relitigated per ticket.
+
+**Structural.** The shape of the system makes this class of failure possible. A
+<Term>structural finding</Term> is one where you can describe the next incident
+without naming this one's trigger. Here: one thread pool shared by every
+dependency; a synchronous call on the render path to something the page does not
+need; a timeout longer than the pool's patience. Any of those three, left
+alone, will produce the same outage with a different dependency in the lead role.
+
+**Operational.** The system behaved as designed and we were slow. It took
+twenty-three minutes to identify the cause because the alert fired on the
+symptom — page availability — and there was no per-dependency saturation signal
+to look at. Nobody could see which dependency had taken the pool.
+
+**Embarrassing.** The runbook linked to a dashboard that was deleted in March.
+The status page was not updated for twenty minutes. Someone joined the call from
+a phone in a car park. These are real and they are not causal, and they are the
+findings most likely to be fixed first, because they are cheap and because they
+are the ones everybody felt.
+
+<Callout kind="insight" title="The test for the first bin">
+A finding belongs in the structural bin if changing it would have prevented the
+outage, materially shortened it, or will cause a different one. If a finding
+fails all three, it is a chore. Chores are worth doing and they are not design
+input, and the way a redesign dies is by arriving as a backlog in which both
+kinds are the same size.
+</Callout>
+
+The uncomfortable one is the middle bin. Operational findings are genuine, they
+are usually cheap, and they are also the easiest place to spend a whole quarter
+without changing the probability of anything. A new dashboard does not make the
+pool bigger. It makes the next forty-seven minutes shorter, which is worth
+exactly as much as the arithmetic says it is and no more.
+
+## Sequencing against the next occurrence
+
+Rank the structural bin by <Term>recurrence risk</Term>: how likely the trigger
+class is to recur, multiplied by what it costs when it does, divided by what the
+fix costs. The point of the ratio is not precision. It is that three numbers
+have to be said out loud, and the argument that follows is about the numbers
+rather than about how frightened anybody is.
+
+For this incident the structural bin produces three candidate designs, and they
+are on three different clocks.
+
+**A per-dependency <Term>bulkhead</Term> and a timeout shorter than the pool's
+patience.** Two days. Recommendations can still break, and when it does it
+exhausts its own two hundred-thread allowance of twenty and nothing else. This
+removes the class of failure, not just the instance.
+
+**Make recommendations asynchronous — render the page, fill the panel after.**
+Six weeks, touching a front end owned by another team. Better design, because
+the page no longer depends on a service it does not need, and the dependency is
+gone rather than contained.
+
+**Replace the thread-per-request server model.** A quarter at least. It is
+probably the right long-term direction and it cannot be justified by this
+incident, and saying so is what keeps the first two credible.
+
+Do the first this week. Schedule the second. Write down explicitly that the
+first is a containment and not the answer, because a quick fix that works is the
+most effective argument against the real one ever being funded.
+
+Then add the cheapest operational finding that the structural work does not
+cover: a saturation signal per dependency, and an alert on *it* rather than on
+the page. Two days. It will not prevent anything. It converts the next
+twenty-three minutes of diagnosis into about two.
+
+And make <Term>load shedding</Term> a control the system has rather than
+something done to it from outside. The outage ended when the edge refused
+traffic; that capability existed, it was used manually, and no design document
+mentions it. Something used in every serious incident and owned by nobody is
+itself a structural finding.
+
+## Arguing for it against the feature roadmap
+
+The next meeting has a product manager in it with a quarter already committed.
+The argument that loses is safety versus features, because it asks the room to
+weigh a feeling against a plan.
+
+Convert the work into the room's own units. The outage was forty-seven minutes
+in the business day: orders not placed, credits owed, and a number the finance
+team can give you to one significant figure. Say how often this class has
+occurred — twice in eighteen months, counting the one in May that was called
+something else. Price the fix in engineer-days. Two days against a recurring
+five-figure event is not a debate.
+
+Three things that make the argument land.
+
+**Name the class, not the incident.** "A slow dependency takes the whole page
+down" is a thing that can happen again next month with a different dependency.
+"The recommendations outage" is a thing that already happened and is therefore,
+emotionally, over.
+
+**Attach the work to the roadmap, not beside it.** If the quarter's features
+add two more calls to the render path, the bulkhead is not competing with that
+work, it is a precondition for it. A precondition gets scheduled. A competing
+priority gets deferred.
+
+**Be willing to lose.** If the expected annual cost is genuinely smaller than
+the fix, say so and drop it. A team that wins every one of these arguments is a
+team whose numbers have stopped being evidence.
+
+## Who owns what afterwards
+
+A redesign creates new things to own, and this is the step that gets skipped
+because it appears in no diagram.
+
+The bulkhead configuration — the per-dependency limits — is a tuning surface
+that is wrong the moment traffic shifts. The shedding control is a lever with a
+threshold. The saturation dashboard is an artefact that rots. Each of those
+needs a team and a review cadence, or in a year the limits are from last year's
+traffic and the dashboard links to something deleted in March, which is exactly
+the finding the postmortem already made about the runbook.
+
+There is also the fairness problem. Recommendations slowed down, and almost all
+of the remedial work lands on the product page team, because containment is the
+caller's job. That is correct engineering and it is a real cost borne by a team
+that did not cause the problem. Say it out loud in the planning, because the
+alternative is that it is noticed later and read as blame arriving late.
+
+Finally, every action item gets a named person and a date on the day the
+postmortem is approved. Not a team — a person. An action item owned by a team
+is owned by nobody, and the reason to insist on this is visible in the document
+you already have: the stale runbook link was an action item from a previous
+incident.
+
+So, a week after the page comes back: **which findings describe the next
+incident rather than this one, what does the cheapest fix for that class cost in
+days, and who is named against each of the things the redesign creates?**

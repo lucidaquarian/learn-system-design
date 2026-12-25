@@ -1,0 +1,62 @@
+[
+  {
+    "id": "platform-50-q1",
+    "prompt": "The chief technology officer says there will be no mandate: teams move if the platform is better. What does that change?",
+    "options": [
+      { "id": "a", "text": "The rollout plan, which now needs marketing and internal advocacy" },
+      { "id": "b", "text": "The design: the platform competes fifty times over with something that exists, works, and is understood, so every gap is a team that never arrives and a second system you support forever" },
+      { "id": "c", "text": "The timeline, since voluntary adoption is slower than a mandated migration" },
+      { "id": "d", "text": "Nothing substantive; good platforms are adopted either way" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With a mandate you can ship something 60% ready and let the schedule carry the rest; without one, the uncovered cases are permanent. That makes day-one scope harder rather than softer. Option (a) is the near miss and is how the sentence is usually heard — advocacy matters, but treating it as a rollout problem leaves the 20% of awkward services uncovered, and those services are exactly who decides."
+  },
+  {
+    "id": "platform-50-q2",
+    "prompt": "Two proposals for version one: (A) deployment, environment promotion and secrets; (B) the same, plus a standard runtime and a standard observability stack, as one integrated path. Which is stronger under a voluntary adoption model, and why?",
+    "options": [
+      { "id": "a", "text": "B, because an integrated path is a cleaner design and gives teams more value per migration" },
+      { "id": "b", "text": "B, because teams will have to adopt the runtime eventually anyway" },
+      { "id": "c", "text": "A, because each capability has to be adoptable and revertible on its own; if the platform only works when you take all of it, the bar applies to the whole thing at once and nothing clears it" },
+      { "id": "d", "text": "A, because observability is the responsibility of the consuming team" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Separability is a design requirement under voluntary adoption, even where it costs a cleaner internal architecture — a team must be able to take the deploy path and keep its own metrics. Option (a) is the near miss and is genuinely the better engineering in isolation: the integrated path is nicer, and it raises the switching cost from an afternoon to a quarter, which is the cost that decides whether anyone shows up."
+  },
+  {
+    "id": "platform-50-q3",
+    "prompt": "One team's monorepo fans out to 400 jobs on every merge, on a shared build farm with 500 slots. What is the right way to think about this?",
+    "options": [
+      { "id": "a", "text": "As a capacity problem, solved by buying more build capacity" },
+      { "id": "b", "text": "As a multi-tenancy problem: the platform needs per-tenant quotas, fair queueing rather than first-come-first-served, and a published capacity model so a team can tell whose fault a slow build is" },
+      { "id": "c", "text": "As a problem for the offending team to fix in their pipeline configuration" },
+      { "id": "d", "text": "As an argument for giving each team its own isolated build infrastructure" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Fifty teams on shared capacity is a multi-tenant system and needs the controls one normally designs for tenants. Option (a) is the near miss and is the common first move: more capacity raises the threshold at which starvation happens without removing it, and it is the answer a platform team reaches for repeatedly until the budget runs out."
+  },
+  {
+    "id": "platform-50-q4",
+    "prompt": "Six months in, adoption is at nine teams. Which allocation of effort is right?",
+    "options": [
+      { "id": "a", "text": "Spread effort evenly across all forty-one remaining teams to maximise reach" },
+      { "id": "b", "text": "Concentrate on the largest teams, since they bring the most services" },
+      { "id": "c", "text": "New services default to the platform, the few teams in real pain get hands-on migration help, and teams with working pipelines are left alone" },
+      { "id": "d", "text": "Pause adoption work and build the missing features first" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The three cohorts need three different treatments: new services are nearly free adoption, teams in pain become the peer references that do your persuading, and chasing a team with a working pipeline spends credibility on a migration that was never urgent. Option (b) is the near miss and is defensible on service counts, but size does not predict willingness, and a large team with a pipeline it likes is the most expensive possible first customer."
+  },
+  {
+    "id": "platform-50-q5",
+    "prompt": "The platform becomes the only route to production access and audit evidence. How should this be described?",
+    "options": [
+      { "id": "a", "text": "As a natural consequence of the platform maturing" },
+      { "id": "b", "text": "As a forcing function that preserves the voluntary model, since nobody is being ordered to migrate" },
+      { "id": "c", "text": "As a mandate under a different name — which may still be right, but calling it a choice costs the trust that made the voluntary approach work" },
+      { "id": "d", "text": "As a compliance requirement, which is outside the adoption discussion" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Teams can see the difference between a choice and a choice with one option, and being told otherwise is what converts goodwill into cynicism. The decision may be correct; the description has to be honest. Option (b) is the near miss and is exactly the framing such changes are usually given internally — technically nobody is ordered, and in practice every team must move, which is what a mandate is."
+  }
+]

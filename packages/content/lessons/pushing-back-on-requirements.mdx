@@ -1,0 +1,215 @@
+---
+slug: pushing-back-on-requirements
+title: Pushing Back on Requirements
+module: s6-staff-interview-craft
+order: 3
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [when-not-to-scale, build-vs-buy]
+go_deeper: [cost-modelling, writing-design-docs]
+video: pushing-back-on-requirements
+widgets: []
+quiz: pushing-back-on-requirements.quiz.json
+exercise: pushing-back-on-requirements.exercise.md
+glossary_terms: [requirement pricing, underlying need, recorded dissent]
+summary: "Requirements arrive as givens, and three different things hide behind that word: one that is merely expensive, one that contradicts another requirement, and one that nobody needs. Each wants a different move, and all three start the same way - price it before you argue with it, because a number is a contribution and an objection is a position."
+---
+
+A requirement arrives as a given. "Four nines." "Strictly ordered." "Real
+time." And you think it is wrong.
+
+Both available instincts cost you something real. Accepting it buys a system
+that is more expensive than it needs to be, every day, for as long as it runs —
+and nobody will ever connect that cost back to this moment. Refusing it costs
+you the room: you become the engineer who argues, and the next requirement
+arrives without you in the conversation.
+
+The way out is not a balance between agreeing and disagreeing. It is to change
+what the argument is about. An argument about whether a requirement is right has
+no evidence in it and nobody can win it. An argument about what a requirement
+costs is arithmetic, and the person who brought the arithmetic is the most
+useful person in the room.
+
+## Three things wearing the same word
+
+**Expensive and coherent.** "The platform must be available 99.99% of the
+time." Nothing is wrong with it. It has a price, and whoever asked may not know
+what the price is.
+
+**Contradictory.** "Every event is strictly ordered globally" alongside "writes
+are accepted in all three regions and acknowledged in under a hundred
+milliseconds." Neither is unreasonable. Together they do not exist.
+
+**Unnecessary.** "The revenue dashboard must be real time," where what actually
+happens is that one analyst reconciles yesterday's figures at nine each morning.
+
+Telling them apart takes one question, asked of yourself before you say
+anything: *what breaks if this is not met?* The expensive one has a real answer
+— a contract, a customer, a regulator. The contradictory one has an answer that
+collides with another requirement on the same list. The unnecessary one has an
+answer about somebody's confidence rather than about the system, which is a real
+problem and almost never the one the requirement describes.
+
+## Price it before you argue with it
+
+<Term>Requirement pricing</Term> is stating what a requirement costs in money,
+latency, operational burden and velocity, *before* taking a position on it. It
+is the single highest-leverage move in this lesson, because it converts your
+opinion into the other person's decision.
+
+Four nines is 52 minutes of unavailability a year. Three nines is 8.8 hours. The
+difference is not a rounding adjustment; it is a different system. The
+52-minute budget has to absorb deploys, a dependency's bad afternoon, a
+certificate nobody renewed and the cloud provider's own incidents, so it buys:
+every stateful component duplicated across failure domains, a failover that is
+tested rather than documented, [multi-region](/learn/multi-region) read and
+write paths, and the on-call depth to run all of it. In rough terms that is
+double the infrastructure and a standing operational cost that does not go away.
+
+The second price tag is the one people forget, and
+[when not to scale](/learn/when-not-to-scale) is the whole lesson on it:
+distribution is paid in velocity, by everyone, every day, whether or not the
+headroom was ever needed. A requirement that adds a region adds a tax on every
+future change.
+
+So the sentence is not "four nines is overkill". It is:
+
+> "Four nines is 52 minutes a year including deploys, which means two regions
+> active, every stateful component duplicated, and a failover we test monthly —
+> roughly double the infrastructure and a permanent operational cost. Three
+> nines is 8.8 hours and a single region with a restore we have actually
+> practised. Which are we buying?"
+
+You have not objected. You have priced it and handed the decision back, and if
+the answer is four nines you now have a budget rather than a grievance.
+
+<Callout kind="insight" title="A number is a contribution; an objection is a position">
+The same content lands completely differently depending on which one you lead
+with. Lead with the price and the other person gets to decide, which is what
+they wanted. Lead with the objection and they have to overrule you to continue,
+which is not.
+</Callout>
+
+## A contradiction is worth more than an objection
+
+The second kind needs a different move, because there is nothing to price:
+whatever the budget, both halves cannot hold.
+
+Global ordering means every write agrees on its position relative to every
+other, which requires agreement among replicas — and a quorum that spans
+regions pays at least one cross-region round trip per write. On common
+inter-region paths that is tens of milliseconds, and across continents more.
+Stack a client's own latency on top and the hundred-millisecond
+acknowledgement is gone at the tail, which is where availability budgets are
+actually measured. The relevant machinery is in
+[quorums](/learn/quorums) and [clocks and ordering](/learn/clocks-and-ordering);
+the point here is that this is arithmetic, not taste.
+
+Say it as arithmetic:
+
+> "These two are not both available. Global ordering needs cross-region
+> agreement on every write, and that is more than the hundred-millisecond
+> budget on its own. If ordering only has to hold per account, both work — and
+> per account is what almost every system that says 'ordered' actually means.
+> Which half do we keep?"
+
+The weak version is "that is not possible." It is correct and it is useless,
+because the other person hears a refusal rather than a choice. Giving them the
+two coherent systems they could have instead is the entire difference, and it
+takes one extra sentence.
+
+## Find the need under the requirement
+
+The third kind is the most common and the most rewarding, because it usually
+ends with the other person getting more of what they wanted for a tenth of the
+cost.
+
+A requirement is a solution somebody already chose. The <Term>underlying
+need</Term> is the outcome they chose it for, and it is frequently met by
+something much cheaper. The question that surfaces it: *what would you do
+differently if this number were five minutes newer?*
+
+For the real-time revenue dashboard, the answer is nothing. What the analyst
+actually needs is to not reconcile against a figure that then moves. An hourly
+batch with a visible "as of 09:00, final" marker meets that completely — and the
+marker, not the freshness, is the whole answer. The complaint was never latency.
+It was not knowing whether the number was finished.
+
+This is the same test [build vs buy](/learn/build-vs-buy) applies to
+components, pointed one level up at the requirement: is this the part customers
+choose us for? A real-time pipeline for an analyst who reads a number once a day
+is undifferentiated work bought at a premium, and it will carry an on-call
+rotation for the rest of its life.
+
+The failure here is finding a cheaper thing that does not meet the need. If the
+dashboard also drives an automated spend cap that has to stop a campaign within
+minutes, the hourly batch is not a cheaper alternative, it is a different and
+worse system. Confirm the need before you offer the substitute.
+
+## Doing this without becoming the difficult one
+
+Three rules, and the third is the one people break.
+
+**Price it before you name it.** Covered above, and it is most of the work.
+
+**Offer the alternative in the same breath.** "Instead of X, Y gets you most of
+it for a fifth" turns a veto into a choice between two things you built. People
+rarely resent being given options; they resent being told no by someone whose
+job is to say how.
+
+**Accept the answer in one sentence, and stop.** The failure mode is arguing
+twice. The second time the content is identical and the signal is completely
+different: the first pass reads as diligence, the second as an inability to be
+overruled. In a forty-five minute round, two minutes on a requirement is
+proportionate; six is a candidate who has decided to win something.
+
+In an interview there is one extra wrinkle: the person who set the requirement
+is the person scoring you. The move is the same conversion
+[the framework](/learn/answering-a-design-question) describes for disagreeing
+about a design, lifted one level — turn a disagreement about an option into a
+question about a criterion, and then turn a disagreement about a requirement
+into a question about which requirement holds. "If strict ordering is the
+requirement then a single writer is right and we lose the regional write path.
+Which should I treat as fixed?" settles it in one exchange, and whichever answer
+comes back, you are now designing against something agreed instead of something
+assumed.
+
+## Accepting one you disagree with
+
+Sometimes you should take it, and knowing when is as much of the skill as the
+pushing back.
+
+Take it when it is a constraint rather than a choice: a regulator, a signed
+contract, a decision made two levels up that has already been paid for. Take it
+when the cost is bounded and you have stated it, because a known bounded cost is
+a trade and not a mistake. Take it when the clock is worth more than the
+difference. And take it when you are not confident enough to be the person who
+stops the thing.
+
+Then write it down. A <Term>recorded dissent</Term> is three lines, in the
+design doc's decision log — see
+[writing a design doc](/learn/writing-design-docs) — saying what was decided,
+what it costs, and what would change the answer. "We are taking 99.99%. It costs
+roughly double the infrastructure and a second on-call rotation. If the enterprise
+contract that requires it does not renew in March, revisit."
+
+That record is what makes the acceptance honest rather than quiet. It lets the
+decision be revisited on evidence in a year instead of relitigated from memory,
+and it means the person who inherits the system knows the cost was chosen rather
+than accidental. In an interview, say it out loud — "I would take it, and I
+would write down what we are paying for it and what would change my mind" —
+because it shows the disagreement was about engineering rather than about
+winning.
+
+The one thing not to do is accept it in the room and reopen it in the document.
+That is not a record, it is a second argument with a longer lead time.
+
+## The question to carry
+
+Not "is this requirement right?", which you cannot settle, and not "can I get
+out of it?", which is not your job.
+
+**What does this cost, and what is the cheapest thing that meets the need behind
+it?** Bring the answer to both and you will win most of these without ever
+having an argument.

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "replace-cache-q1",
+    "prompt": "A cache serves 180,000 reads a second at a 97.4% hit rate, in front of an origin that can serve 9,000 a second. What does that arithmetic make the cache?",
+    "options": [
+      { "id": "a", "text": "A latency optimisation that can be removed if the origin is scaled up a little" },
+      { "id": "b", "text": "A capacity dependency: the origin is sized for the miss stream, so the cache's hit rate is load-bearing and a drop to 90% is an incident" },
+      { "id": "c", "text": "A redundancy layer, since the origin can serve the traffic more slowly if the cache fails" },
+      { "id": "d", "text": "An availability risk that should be removed before anything else is changed" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "At 97.4%, 4,700 requests a second reach an origin with a 9,000 ceiling; at 90% it is 18,000, which is twice the ceiling. The hit rate is a capacity input, not a performance nicety. Option (c) is the near miss and is the comfortable version of the same sentence — degrading gracefully assumes the origin can absorb the load at all, and twenty times capacity is not slow, it is down."
+  },
+  {
+    "id": "replace-cache-q2",
+    "prompt": "The team plans to warm the new layer by replaying live reads into it, filling from the origin on a miss, and wants it warm as fast as possible. What sets the warming rate?",
+    "options": [
+      { "id": "a", "text": "The new cluster's write throughput" },
+      { "id": "b", "text": "The number of keys in the working set divided by the acceptable window" },
+      { "id": "c", "text": "The origin's spare capacity — its ceiling minus the misses it already serves — enforced as a rate limit on the warmer" },
+      { "id": "d", "text": "The network bandwidth between the warmer and the new cluster" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Every fill is an origin request that would not otherwise exist, so the origin's headroom is the budget and the warmer must obey it as a limit rather than a target. Option (b) is the near miss and is how the schedule is usually set — it reverses the dependency, deriving a rate from a deadline and discovering during the run that the rate exceeds what the origin can absorb."
+  },
+  {
+    "id": "replace-cache-q3",
+    "prompt": "The rollout plan is to send 1% of requests to the new layer, then 5%, then 25%, as with any other service migration. Why is this the wrong unit for a cache?",
+    "options": [
+      { "id": "a", "text": "Because the steps are too large, and a cache needs finer increments" },
+      { "id": "b", "text": "Because sampling requests splits each key's repeat traffic between both layers, so neither stays warm for the key in front of it and the extra misses from both land on the same origin" },
+      { "id": "c", "text": "Because percentage routing cannot be reverted quickly" },
+      { "id": "d", "text": "Because the new layer has to receive all traffic to measure its hit rate accurately" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A hit depends on the same key having been requested before at the same place, so a random split destroys the thing being measured and produces the load spike the migration existed to prevent. Route on a hash of the key instead: one key, one home. Option (a) is the near miss and is the usual first fix — smaller percentage steps reduce the size of the problem without changing its kind, because even 1% of requests sampled at random still splits the hottest keys."
+  },
+  {
+    "id": "replace-cache-q4",
+    "prompt": "During the parallel-run comparison, the new layer's hit rate plateaus at 71% on exactly the same key stream that the old layer serves at 97.4%. What is the most likely cause, and when is it cheapest to find?",
+    "options": [
+      { "id": "a", "text": "The new cluster is undersized; add nodes and re-measure" },
+      { "id": "b", "text": "A key namespace or TTL difference — trivial to fix during the comparison, and very hard to diagnose once live traffic depends on it" },
+      { "id": "c", "text": "The warming job has not finished; nothing can be concluded yet" },
+      { "id": "d", "text": "Normal variation between implementations; proceed with the shift" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Identical traffic producing different hit rates points at the keys or their lifetimes, not at capacity: a prefix the new client adds, or a TTL read from a different configuration source. Option (c) is the near miss and is a reasonable thing to check first, but a plateau is exactly what distinguishes a configuration fault from an unfinished warm-up — a warming curve climbs, and this one has stopped."
+  },
+  {
+    "id": "replace-cache-q5",
+    "prompt": "The caching team runs the cutover; the origin belongs to the product service team. What follows from that split?",
+    "options": [
+      { "id": "a", "text": "The caching team should own the rollback decision alone, since it is their change" },
+      { "id": "b", "text": "The product service team should run the migration instead, since the risk is theirs" },
+      { "id": "c", "text": "Both teams are on the call for every step and its soak, with a named shift owner who may revert alone against a pre-agreed numeric threshold" },
+      { "id": "d", "text": "An incident commander should be appointed for the duration of the migration" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Every failure mode in this plan appears on the origin's dashboards, so the team that owns the origin has to be watching, and the right to revert must sit with one person so that a reversible step stays cheap to reverse. Option (a) is the near miss and is the default arrangement: it keeps the decision with the people making the change, who are also the people least likely to see the damage first."
+  }
+]

@@ -1,0 +1,39 @@
+# Owned by the s6-staff-interview-craft module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# Terms this module uses but does not own, and must not redefine:
+#   functional requirement, non-functional requirement, scope cut,
+#   read-write ratio, bottleneck (m9-capstones), total cost of ownership,
+#   undifferentiated heavy lifting, vendor lock-in, exit cost, premature
+#   distribution, boring technology, scale ceiling (s2-tradeoff-reasoning),
+#   strangler fig, facade, migration slice, decommission (s1-designing-for-change),
+#   service level objective, error budget (m0-foundations-of-scale),
+#   blast radius (m8-security-and-tenancy), scope (m8, in the OAuth sense).
+# Those are referenced in the prose and linked, never redefined here.
+
+# --- staff-design-round ------------------------------------------------------
+depth on demand: The expectation that any box a candidate draws can be opened three levels down on the interviewer's choice rather than the candidate's own, which makes a component you cannot take two levels into one you should either not have drawn or should name out loud as borrowed.
+driving the round: Having said, at every point in a design interview, what the next stretch of time is for, so that the interviewer's questions probe a direction you chose instead of setting the agenda themselves.
+scoring signal: "What an interviewer is actually recording behind a rubric line - did the candidate choose the problem, did a cost arrive unasked, did new information move part of the design without collapsing it - as distinct from the topics they managed to cover."
+consequence budget: The share of a design round spent on what the design costs the organisation that receives it rather than on whether it works - who operates it, what it replaces, and what is deliberately not being built.
+
+# --- handling-ambiguity ------------------------------------------------------
+scoping sentence: The one sentence that converts an open prompt into a problem with a boundary - which reading you are taking, what is excluded, and an explicit offer to be redirected - said early enough that the rest of the round builds on it.
+stated assumption: A value you supply out loud with the decision it produces attached, rather than asking for it, so that it is corrected if it is wrong and ratified if it is close while the design choice stays yours.
+revisit condition: The fact that would make you choose differently, named at the moment you commit to a direction, so that changing your mind later reads as the reasoning working rather than as the plan collapsing.
+
+# --- pushing-back-on-requirements --------------------------------------------
+requirement pricing: "Stating what a requirement costs - in money, latency, operational burden and velocity - before taking any position on whether it is right, which turns your opinion into somebody else's decision and leaves you with a budget rather than a grievance."
+underlying need: The outcome a requirement was chosen to achieve, as distinct from the requirement itself; surfacing it is what lets you offer something cheaper that still meets it, and a substitute offered before the need is confirmed is a different and worse system rather than a saving.
+recorded dissent: A short entry in a decision log for a requirement you accepted and disagreed with - what was chosen, what it costs, and what would change the answer - so the decision can be revisited on evidence rather than relitigated from memory.
+
+# --- system-you-led ----------------------------------------------------------
+ownership boundary: The line between the decisions a person made and the work their team did, which a story has to draw explicitly because the word "we" hides it in both directions - claiming other people's choices, and making your own unattributable.
+option not taken: The alternative a reasonable colleague preferred at the time, named alongside the choice that was made; without it a story describes a project rather than a decision, because nothing in it could have gone the other way.
+inflation tell: "A sign that a figure in a story has been stretched: a percentage with no base, a peak reported as a norm, or a pronoun covering a decision and an outcome at once."
+
+# --- manager-design-interview ------------------------------------------------
+effective capacity: "The engineering time a hiring plan actually delivers, once late arrival, ramp-up and the interviewing load are taken out of headcount multiplied by months; for a team growing from two to eight across a year it is typically under half the headcount arithmetic."
+ramp-up: The period after a new engineer joins during which they consume more of the team's capacity than they add - a mentor, a reviewer, an onboarding backlog - roughly six to eight weeks before they are net positive and about three months before they are at full contribution.
+depth boundary: "The line between the decisions a manager must personally understand - the irreversible ones, and the ones whose errors stay invisible - and the reversible ones a team will correct within a sprint, where a manager's review removes a judgement call from its owner rather than improving it."
