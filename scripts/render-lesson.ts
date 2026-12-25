@@ -9,7 +9,7 @@
  * The Remotion bundle is built once and reused across slugs, which is what
  * makes a full 118-lesson render tractable.
  */
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { bundle } from '@remotion/bundler';
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
@@ -41,15 +41,112 @@ function newestMtime(dir: string, depth = 8): number {
   return newest;
 }
 
+/** Modification time of one file, or 0 when it is not there. */
+function fileMtime(path: string): number {
+  return existsSync(path) ? statSync(path).mtimeMs : 0;
+}
+
+const DIAGRAM_KIT_SRC = join(DIAGRAM_KIT_DIR, 'src');
+const WIDGETS_DIR = join(DIAGRAM_KIT_SRC, 'widgets');
+
+/**
+ * The diagram-kit code every composition is built from, whatever it draws:
+ * the theme, the animation helpers, the geometry, the primitives and the
+ * barrel file.
+ *
+ * `widgets/` is deliberately not here — see widgetMtimeFor. `__tests__/`
+ * never reaches a bundle, so a test edit is not a reason to re-render.
+ */
+function diagramKitCoreMtime(): number {
+  return Math.max(
+    newestMtime(join(DIAGRAM_KIT_SRC, 'theme')),
+    newestMtime(join(DIAGRAM_KIT_SRC, 'anim')),
+    newestMtime(join(DIAGRAM_KIT_SRC, 'lib')),
+    newestMtime(join(DIAGRAM_KIT_SRC, 'primitives')),
+    fileMtime(join(DIAGRAM_KIT_SRC, 'index.ts')),
+  );
+}
+
+/** Exported name -> the widget file that defines it. Built once per run. */
+let widgetExports: Map<string, string> | undefined;
+function widgetExportIndex(): Map<string, string> {
+  if (widgetExports) return widgetExports;
+  const index = new Map<string, string>();
+  if (existsSync(WIDGETS_DIR)) {
+    for (const entry of readdirSync(WIDGETS_DIR)) {
+      if (!entry.endsWith('.ts') && !entry.endsWith('.tsx')) continue;
+      const path = join(WIDGETS_DIR, entry);
+      for (const match of readFileSync(path, 'utf8').matchAll(
+        /export (?:const|function|class) (\w+)/g,
+      )) {
+        index.set(match[1] as string, path);
+      }
+    }
+  }
+  widgetExports = index;
+  return index;
+}
+
+/**
+ * Newest mtime among the widget files this composition actually reaches.
+ *
+ * Twenty-six of the compositions import a widget: they render it in
+ * presentation mode, or read its data constants, so that the video and the
+ * interactive widget on the page cannot drift apart — `consistent-hashing`
+ * and its ring both say 1.94x because they share the source. Those videos do
+ * depend on that widget's code.
+ *
+ * The other hundred do not, and watching all of `widgets/` for them meant one
+ * new widget re-rendered all 127 videos: building CostModeler in the wave-3
+ * fan-out cost a four-hour render for a file that 126 of them never load.
+ *
+ * Imports this cannot parse fall back to the whole directory. A needless
+ * re-render costs minutes; a stale video that reports itself current is a
+ * defect that ships.
+ */
+function widgetMtimeFor(slug: string): number {
+  const entry = join(COMPOSITIONS_DIR, slug, 'index.tsx');
+  if (!existsSync(entry)) return newestMtime(WIDGETS_DIR);
+
+  const source = readFileSync(entry, 'utf8');
+  const blocks = [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*'@course\/diagram-kit'/g)];
+  if (blocks.length === 0) {
+    // Imports diagram-kit some other way (namespace, deep path): stay safe.
+    return source.includes('@course/diagram-kit') ? newestMtime(WIDGETS_DIR) : 0;
+  }
+
+  const index = widgetExportIndex();
+  const reached = new Set<string>();
+  for (const block of blocks) {
+    for (const specifier of (block[1] as string).split(',')) {
+      const name = specifier.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]?.trim();
+      const file = name ? index.get(name) : undefined;
+      if (file) reached.add(file);
+    }
+  }
+  if (reached.size === 0) return 0;
+
+  // Every widget is drawn inside the shared widget chrome.
+  reached.add(join(WIDGETS_DIR, 'WidgetFrame.tsx'));
+  return Math.max(...[...reached].map(fileMtime));
+}
+
 /**
  * True when the rendered MP4 and poster are newer than everything they are
- * derived from: the composition itself, the shared animation shell, and
- * diagram-kit.
+ * derived from: the composition itself, the shared animation shell, the
+ * diagram-kit core, and whichever widgets this composition actually imports.
  *
  * Without this, a change to any shared visual file re-renders every lesson on
  * every gate run — correct, but it means a rebase or a docs commit pays a full
  * re-render for output that is already current. At 141 lessons that is hours
  * per run rather than seconds.
+ *
+ * Note this narrows the *filter*, not the candidate list. `--changed` still
+ * treats any diagram-kit edit as invalidating everything (sharedVisualsChanged
+ * in lib/git.ts) and offers all 127 compositions here; it has to, because a
+ * widget lives outside every composition directory and so maps to no slug of
+ * its own. This function is what then declines to re-render the ones that
+ * never load it.
  */
 function renderIsFresh(slug: string): boolean {
   const video = join(VIDEO_OUT_DIR, `${slug}.mp4`);
@@ -60,7 +157,8 @@ function renderIsFresh(slug: string): boolean {
   const newestSource = Math.max(
     newestMtime(join(COMPOSITIONS_DIR, slug)),
     newestMtime(join(ANIMATIONS_DIR, 'src', 'lib')),
-    newestMtime(join(DIAGRAM_KIT_DIR, 'src')),
+    diagramKitCoreMtime(),
+    widgetMtimeFor(slug),
   );
   return rendered > newestSource;
 }
