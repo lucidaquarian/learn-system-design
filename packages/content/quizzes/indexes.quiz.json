@@ -1,0 +1,92 @@
+[
+  {
+    "id": "indexes-q1",
+    "prompt": "A table has six indexes. What is the most accurate description of what that costs?",
+    "options": [
+      { "id": "a", "text": "Nothing on writes; indexes are rebuilt during maintenance windows" },
+      {
+        "id": "b",
+        "text": "Every insert writes seven structures, and every update to an indexed column writes the index for that column too"
+      },
+      { "id": "c", "text": "Reads get slower because the planner has more options to consider" },
+      {
+        "id": "d",
+        "text": "Only disk space; the write path is unaffected because indexes are updated asynchronously"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An index is a second structure that must be kept correct, so it is updated inside the same write as the row — six indexes make one insert into seven writes, plus the space each one occupies. Option (c) is the near miss: planning cost does rise slightly with more candidate indexes, but it is measured in microseconds against a write cost measured in page writes. Nothing here is asynchronous: an index that lagged the table would return rows that no longer match."
+  },
+  {
+    "id": "indexes-q2",
+    "prompt": "Why is a range scan cheap in a B-tree?",
+    "options": [
+      { "id": "a", "text": "The tree is rebalanced on every read so the range ends up adjacent" },
+      {
+        "id": "b",
+        "text": "Leaf pages hold keys in sorted order and are linked to their neighbours, so the scan seeks once and then walks sideways"
+      },
+      { "id": "c", "text": "Ranges are answered from a separate range index maintained alongside" },
+      { "id": "d", "text": "The whole tree fits in memory, so no seeks are involved" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The data is already in the order the range wants, and the leaves are chained, so after the initial descent the scan is sequential reads with no further tree traversal. Option (d) is the near miss and is sometimes true — the upper levels of a hot B-tree usually are cached — but it is not what makes ranges cheap; an LSM tree can also be fully cached and still has to merge across its files for a range."
+  },
+  {
+    "id": "indexes-q3",
+    "prompt": "An LSM-tree store advertises very high write throughput. What is the cost that this figure hides?",
+    "options": [
+      { "id": "a", "text": "Writes are not durable until the next flush" },
+      {
+        "id": "b",
+        "text": "Compaction rewrites the same data several times as it moves down the levels, consuming disk bandwidth in the background"
+      },
+      { "id": "c", "text": "Point reads must scan every file from the beginning" },
+      { "id": "d", "text": "Keys must be inserted in sorted order" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The append is genuinely cheap at the moment it happens; the bytes are then rewritten each time compaction merges their file into a larger one, which is write amplification, and it arrives as background I/O that can collide with a traffic peak. Option (a) is the near miss: the write also goes to a sequential log before it is acknowledged, so it survives a crash — the durability is not deferred, the merging work is. Point reads do not scan files from the beginning; each file is sorted and carries a probabilistic filter."
+  },
+  {
+    "id": "indexes-q4",
+    "prompt": "A table has a composite index on `(tenant_id, created_at)`. Which query can it serve efficiently?",
+    "options": [
+      { "id": "a", "text": "`WHERE created_at > '2024-03-01'` across all tenants" },
+      { "id": "b", "text": "`WHERE tenant_id = 8 ORDER BY created_at DESC LIMIT 20`" },
+      { "id": "c", "text": "`WHERE created_at = '2024-03-09' AND status = 'open'`" },
+      { "id": "d", "text": "`ORDER BY created_at` with no filter" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The index is sorted by tenant and then by time within each tenant, so one tenant's rows are contiguous and already in time order: the query is a seek plus twenty sequential entries, with no sort step at all. Options (a), (c) and (d) all start at `created_at`, which is the second column — those rows are scattered through every tenant's section, so the index cannot narrow the search. That is the leftmost prefix rule, and it is why column order is a design decision rather than a style preference."
+  },
+  {
+    "id": "indexes-q5",
+    "prompt": "What does it mean for an index to be 'covering' for a query?",
+    "options": [
+      { "id": "a", "text": "It indexes every column in the table" },
+      {
+        "id": "b",
+        "text": "It contains every column the query needs, so the query is answered from the index without reading the table rows"
+      },
+      { "id": "c", "text": "It covers every row, including those added since the last vacuum" },
+      { "id": "d", "text": "It is used by every query against that table" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "If the filter columns and the selected columns are all present in the index, the engine can answer from the index alone — an index-only scan — and skip the random lookups back into the table, which are usually the larger cost. Option (a) is the near miss: an index on every column would indeed cover almost any query, and would also be close to a second copy of the table, which is why covering indexes are chosen per query rather than built exhaustively."
+  },
+  {
+    "id": "indexes-q6",
+    "prompt": "A workload ingests 50,000 events per second and reads them back one key at a time. Which index structure fits better, and why?",
+    "options": [
+      { "id": "a", "text": "B-tree, because point lookups are its strength" },
+      {
+        "id": "b",
+        "text": "LSM tree, because writes are sequential appends and a per-file filter keeps point reads to roughly one file"
+      },
+      { "id": "c", "text": "B-tree, because LSM trees cannot do point lookups" },
+      { "id": "d", "text": "Either; the structures perform identically on point lookups" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This workload is write-dominated with the one read shape an LSM handles well: a filter per file turns a lookup that could touch every file into one that usually touches one. Option (a) is the near miss — a B-tree's point lookup is excellent, and predictable, which is exactly why it is the right answer for a read-heavy workload — but here it would be paying a random page write fifty thousand times a second to get that. Change the read to a large range scan and the answer flips back."
+  }
+]

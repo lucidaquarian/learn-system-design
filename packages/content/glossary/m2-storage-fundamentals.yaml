@@ -8,3 +8,43 @@ rebalancing: Moving data between servers so that each holds a fair share after t
 hotspot: A single key or narrow key range receiving far more traffic than the rest, which sharding alone cannot spread out.
 partition key: The field whose value decides which shard a row is stored on.
 shard: One horizontal slice of a dataset, held by one server or replica set.
+document store: A database that holds self-describing records, usually JSON-shaped, where two records in the same collection need not share a set of fields.
+wide-column store: A database that addresses rows by a partition key plus a clustering key that fixes their order within the partition, with sparse columns and cheap writes.
+key-value store: A database that stores an opaque value under a key and offers little more than get, put and delete, because it never looks inside the value.
+denormalisation: Storing a copy of data alongside the records that need it, so a read does not have to combine two places, at the cost of keeping the copies in step on every write.
+polyglot persistence: Running more than one kind of database, each serving the access pattern it fits best.
+index: A second data structure kept alongside a table, holding indexed values in sorted order so that finding a row is a search rather than a scan of every row.
+B-tree: A balanced tree of disk pages holding keys in sorted order, with linked leaves, updated in place.
+LSM tree: A log-structured merge tree, in which writes are appended to an in-memory table and a log, flushed to immutable sorted files, and merged by compaction later.
+compaction: The background work an LSM tree does to merge its sorted files, drop overwritten and deleted keys, and keep the number of files bounded.
+write amplification: The ratio of bytes actually written to storage to the bytes the application asked to write.
+composite index: An index on more than one column, sorted by the first column and then by the next within equal values of it.
+covering index: An index that contains every column a given query needs, so the query can be answered without reading the table rows.
+leader-based replication: An arrangement in which one node accepts all writes and ships an ordered log of its changes to the other copies, which apply them in the same order.
+replication lag: How far behind the leader a replica is, measured in time or in log position.
+synchronous replication: Replication in which the leader waits for one or more replicas to confirm a write before telling the client it succeeded.
+asynchronous replication: Replication in which the leader tells the client a write succeeded as soon as it is durable locally, and sends it to the replicas afterwards.
+failover: Promoting a replica to leader after the leader becomes unavailable, and redirecting clients to it.
+read-your-writes: The guarantee that a client which has just written a value will see at least that value on its next read.
+sharding: Splitting one dataset across several machines so that each holds a slice of it, usually to raise write throughput or to hold more data than one machine can.
+range partitioning: Assigning each shard a contiguous span of partition-key values.
+hash partitioning: Assigning a row to a shard by hashing its partition key, which spreads neighbouring keys deliberately.
+scatter-gather: A query sent to every shard and merged afterwards, because it cannot be narrowed to one.
+skew: An uneven spread across shards, of rows or of traffic, which are two different distributions.
+transaction: A group of reads and writes the database treats as one unit, which either commits as a whole or leaves no trace.
+atomicity: The guarantee that a transaction's writes all take effect or none do, whatever happens partway through.
+isolation level: The specific set of concurrent interleavings a database promises will not happen, bought with contention.
+dirty read: Reading another transaction's uncommitted write, which may still be rolled back.
+phantom read: Running the same query twice in one transaction and matching a different set of rows, because a row was inserted or removed in between.
+lost update: Two transactions reading the same value, each computing a new one from it, and one of the two writes being silently overwritten.
+write skew: Two transactions reading the same state, each writing a different row that is safe on its own, and together breaking an invariant both had checked.
+optimistic concurrency control: Taking no lock, and instead checking at commit time that nothing you read has changed, retrying if it has.
+pessimistic concurrency control: Taking a lock before reading, so that anyone else contending for the same rows waits.
+shadow read: Sending a sample of live read traffic to a second system, comparing the answers, and serving only the original one.
+cutover: The step that moves live traffic from the old system to the new one, usually a range or a percentage at a time.
+reconciliation: Classifying each mismatch found during verification as a write-path defect, a copy defect or a race, before fixing any of them.
+logical partition: A unit of partitioning chosen independently of the machine count, so that growing the fleet moves whole partitions instead of re-keying rows.
+bloom filter: A bit array plus several hash functions that answers set membership with either a certain no or a probable yes, storing none of the keys themselves.
+false positive rate: The share of queries for absent items that a probabilistic structure wrongly reports as present, set by how much memory it is given per item.
+counting bloom filter: A Bloom filter whose bits are replaced by small counters, which permits removal at roughly three to four times the memory.
+hyperloglog: A sketch that estimates how many distinct items have been seen, in a kilobyte or two, with a few per cent of error at any cardinality.

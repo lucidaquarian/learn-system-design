@@ -1,0 +1,74 @@
+[
+  {
+    "id": "dns-q1",
+    "prompt": "A recursive resolver with an empty cache is asked for `shop.example.com`. What does the root server send back?",
+    "options": [
+      { "id": "a", "text": "The IPv4 address of shop.example.com" },
+      { "id": "b", "text": "A referral naming the servers responsible for .com" },
+      { "id": "c", "text": "The address of example.com's authoritative name servers" },
+      { "id": "d", "text": "Nothing — the root forwards the query to the .com servers itself" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The root knows who runs each top-level domain and nothing below that, so it answers with a referral to the .com name servers. Option (c) is the near miss and is one step too far down: that referral comes from the .com servers, not from the root, and getting the two confused is what makes people think resolution is two hops rather than three. Option (d) describes forwarding, which is not what happens — the chain is referrals, and the resolver does every bit of the walking itself."
+  },
+  {
+    "id": "dns-q2",
+    "prompt": "You lower a record's TTL from 86,400 seconds to 60 seconds at 09:00, and change the record's value at 09:30. Roughly when can you be confident that caches have stopped handing out the old address?",
+    "options": [
+      { "id": "a", "text": "By about 09:31, because the TTL is now 60 seconds" },
+      { "id": "b", "text": "Immediately, because changing the record invalidates the caches holding it" },
+      { "id": "c", "text": "Possibly not until the following day, because a resolver that cached the record before 09:00 may hold it for a full 86,400 seconds" },
+      { "id": "d", "text": "By about 09:35, allowing five minutes for the change to propagate between name servers" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Lowering a TTL only affects answers handed out after the change. A resolver that cached the record at 08:00 under the day-long TTL keeps it until roughly 08:00 the next day, and nothing you do reaches into it. That is why the TTL has to be lowered at least one old TTL before the cutover. Option (a) is the tempting answer and is exactly the mistake: it assumes the new TTL applies retroactively to copies already handed out. Option (b) is wrong because DNS has no invalidation channel at all — caches expire, they are never told."
+  },
+  {
+    "id": "dns-q3",
+    "prompt": "Why can you not put a CNAME on the bare domain `example.com`?",
+    "options": [
+      { "id": "a", "text": "Because CNAME records are only valid for subdomains by specification" },
+      { "id": "b", "text": "Because a name carrying a CNAME may carry no other records, and the zone apex must carry NS records" },
+      { "id": "c", "text": "Because the apex must resolve to an IPv4 address and a CNAME returns a name" },
+      { "id": "d", "text": "Because CNAME chains would be infinite at the apex" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The constraint is about coexistence, not about depth: a CNAME is the only record allowed at its name, and the apex is obliged to carry NS records (and usually MX as well), so the two cannot share it. Option (c) is the near miss — it sounds right because the apex does end up answering with an address, but names resolve through CNAMEs perfectly well everywhere else in the zone, so returning a name is not the problem. Provider-specific ALIAS or ANAME records work around this by resolving the target on the authoritative server and returning address records."
+  },
+  {
+    "id": "dns-q4",
+    "prompt": "A service uses DNS-based failover with a 300-second TTL. The primary site fails at 14:00 and the health check marks it down within 10 seconds. What is the earliest you should expect essentially all traffic to have moved?",
+    "options": [
+      { "id": "a", "text": "14:00:10, when the health check fires" },
+      { "id": "b", "text": "Around 14:05, because resolvers holding the old answer keep it for up to the TTL" },
+      { "id": "c", "text": "14:00:10 for new users and never for existing ones" },
+      { "id": "d", "text": "Around 14:01, because most resolvers re-query far more often than the TTL" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The policy changes the moment the health check fires, but the answers already in caches do not, so the move completes roughly one TTL later. This is the floor on DNS failover time and it is why DNS is coarse routing. Option (a) is the near miss: the health check really does act in ten seconds, but what it changes is what the authoritative server will say next, not what every resolver is already saying. Option (d) is the opposite error — resolvers generally honour the TTL rather than re-querying early, and some clamp very short TTLs upward instead."
+  },
+  {
+    "id": "dns-q5",
+    "prompt": "A team uses latency-based DNS routing. Users in one country are consistently sent to a distant region. Everything is healthy. What is the most likely cause?",
+    "options": [
+      { "id": "a", "text": "The TTL is too long, so the users are stuck on a stale answer" },
+      { "id": "b", "text": "The users are on a public resolver located elsewhere, and the policy is measuring the resolver's position rather than theirs" },
+      { "id": "c", "text": "The authoritative servers in their region are overloaded and shedding queries" },
+      { "id": "d", "text": "Their ISP is caching the A record for the wrong name" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The authoritative server sees the query arrive from a resolver, not from the user, so any geographic or latency policy is really answering the question \"where is this resolver?\" A user on a public resolver that answers from another country gets that country's answer. An extension exists that passes part of the client's network along with the query to narrow the gap, and support for it is uneven. Option (a) is the near miss: a long TTL does make a wrong answer persist, but it cannot explain a consistently wrong answer being handed out fresh every time."
+  },
+  {
+    "id": "dns-q6",
+    "prompt": "Every server, balancer and database in your system is healthy and passing checks, but your only DNS provider is unreachable. What does a new user experience?",
+    "options": [
+      { "id": "a", "text": "Slower page loads, because resolution falls back to a secondary path" },
+      { "id": "b", "text": "Nothing unusual, because the address is already known to their browser" },
+      { "id": "c", "text": "A complete failure to connect, because the name cannot be turned into an address" },
+      { "id": "d", "text": "Errors only on first visit, after which the site works normally" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A healthy server behind an unresolvable name is unreachable: there is no address to connect to. This is why running two independent DNS providers, with both sets of NS records published, is the standard mitigation. Option (b) is true only for someone whose cache still holds a valid answer — which is why such an outage looks patchy and why returning visitors may report nothing wrong while new ones cannot connect at all. Option (d) inverts that: a first visit is precisely the case with nothing cached."
+  }
+]

@@ -1,0 +1,123 @@
+---
+slug: latency-numbers
+title: Latency Numbers Every Engineer Should Know
+module: m0-foundations-of-scale
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [thinking-in-scale]
+go_deeper: [data-locality, observability]
+video: latency-numbers
+widgets: [LatencyLadder]
+quiz: latency-numbers.quiz.json
+exercise: latency-numbers.exercise.md
+glossary_terms: [percentile, round trip time, tail latency, latency, order of magnitude]
+summary: A handful of latency figures, held to one significant figure, will reject more bad designs in ten seconds than a week of profiling will fix. This lesson builds the ladder from a cache reference to a cross-continent round trip, shows how to divide a page budget by it, explains the one rung that no engineering can improve because it is set by the speed of light, and ends on the percentile that actually describes what a user experiences.
+---
+
+import { LatencyLadder } from '@course/diagram-kit';
+
+Someone proposes a change in review: the list page should fetch each row's
+pricing from the pricing service, which lives in the other region.
+
+You do not need to prototype it. Forty rows, one cross-continent
+<Term>round trip time</Term> each at roughly 150 milliseconds, is six seconds.
+The page budget is one second. The design is dead, and the whole analysis took
+ten seconds and no code.
+
+That is what these numbers are for. They are not trivia. They are the arithmetic
+that rejects a design before it is built.
+
+## The ladder
+
+<LatencyLadder />
+
+Five rungs, and the gaps between them matter more than the values.
+
+A level-one cache reference is about a nanosecond — call it the unit. Main
+memory is about a hundred of those: still inside the box, but a hundredfold
+step. A random read from an SSD is in the region of a hundred microseconds,
+another thousandfold. A round trip to another machine in the same datacentre is
+roughly half a millisecond. A round trip across the world is about 150
+milliseconds.
+
+From the first rung to the last is eight <Term>order of magnitude</Term> steps.
+It is almost impossible to hold that range in your head as numbers, which is why
+the useful trick is to stretch it: if a cache reference took one second, main
+memory would take a minute and a half, an SSD read would take a day, and a
+cross-continent round trip would take nearly five years.
+
+## Why the exact figures do not matter
+
+Every number above is rounded hard, and deliberately. SSD latency has improved
+by an order of magnitude in a decade; memory latency has barely moved; network
+round trips inside a datacentre depend on the datacentre. Quote these to four
+significant figures and you will be wrong, and you will be wrong again next year.
+
+The ratios are what survive. Memory is roughly a hundred times a cache
+reference. Leaving the machine costs roughly a thousand times a memory access.
+Leaving the continent costs hundreds of times leaving the machine. Those
+relationships have held through every hardware generation, because they come
+from physical distance and interface boundaries rather than from a product.
+
+<Callout kind="insight" title="The number to hold onto">
+Memorise the gaps, not the values. A design question is almost always "does this
+cross a boundary, and how many times", and the gaps answer it.
+</Callout>
+
+## Dividing a budget by the ladder
+
+Give a page one hundred milliseconds of server time and the ladder tells you
+what you can spend it on. One cross-continent round trip is already over. Two
+hundred same-datacentre round trips fit, so a handful of internal service calls
+is fine and a per-row call in a loop is not. A thousand SSD reads fit, so an
+index lookup is free and a full scan of a large table is not.
+
+The useful habit is to count boundary crossings per request rather than to
+reason about code. Ten calls to a service in the same datacentre is five
+milliseconds of unavoidable network time. The same ten calls to another
+continent is a second and a half, and no amount of optimisation inside either
+service changes it.
+
+## The rung nobody can improve
+
+Light travels about 300,000 kilometres per second in a vacuum, and roughly
+200,000 in optical fibre. New York to London is about 5,600 kilometres, so a
+round trip is 11,200 kilometres, which takes about 56 milliseconds. Real
+measured round trips on that path are nearer 70 to 80 milliseconds, because
+fibre does not run in straight lines and every switch adds a little.
+
+What matters is the floor. No protocol, no hardware, no money removes those 56
+milliseconds. Engineering can close the gap between 80 and 56; it cannot go
+below 56. So when a requirement says a user in Sydney must see a response in 50
+milliseconds, the only designs that satisfy it put something near Sydney. That
+is the entire argument for read replicas near users, for edge caching, and for
+regional deployment — they are not performance tuning, they are the only
+remaining move once distance has been accounted for.
+
+## The number a user actually experiences
+
+Averages hide the thing users complain about. The figure worth tracking is a
+high <Term>percentile</Term>: p99 is the latency that ninety-nine per cent of
+requests beat.
+
+It matters more than it looks, because of a multiplication most people miss.
+Suppose rendering a page makes 100 independent backend calls, and each call has
+a one per cent chance of landing in its own slow tail. The chance that all 100
+are fast is 0.99 to the power of 100, which is about 37 per cent. So roughly two
+pages in three contain at least one slow call — and the page cannot finish until
+its slowest call does.
+
+<Term>Tail latency</Term> at the component level becomes typical latency at the
+page level, and it gets worse as a system is split into more services. This is
+why a service with a beautiful average and an ugly p99 is a problem, and why
+reducing fan-out is often a bigger win than making each call faster.
+
+## What to carry away
+
+Hold five numbers to one significant figure, hold the gaps between them more
+firmly than the numbers, and get into the habit of counting boundary crossings
+before writing code. Then ask the question that the ladder exists to answer:
+
+**how many times does this request leave the machine, and how far does it go?**

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "cache-tiers-q1",
+    "prompt": "A product page is cached at the CDN for 600 seconds and at the gateway behind it for 300. What is the worst-case age of the data a user can be served?",
+    "options": [
+      {
+        "id": "a",
+        "text": "600 seconds, the longest of the two"
+      },
+      {
+        "id": "b",
+        "text": "Close to 890 seconds, because the CDN can refill from a gateway copy that is already nearly 300 seconds old and then hold it for a further 600"
+      },
+      {
+        "id": "c",
+        "text": "300 seconds, because the gateway expires first"
+      },
+      {
+        "id": "d",
+        "text": "900 seconds, the exact sum"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each tier's expiry measures the age of its own copy, not the age of the data, so chaining tiers chains the ages. The CDN entry that expires at t=290 revalidates against a gateway copy computed at t=0 and still fresh, then marks those same bytes fresh for another 600 seconds. Option (a) is the intuitive answer and is what makes this failure surprising in production; the exact sum in option (d) overstates it slightly, because the refill happens when the outer entry expires rather than at the last possible instant."
+  },
+  {
+    "id": "cache-tiers-q2",
+    "prompt": "Why are JavaScript bundles served under names like `app.3f9ac1.js` with a one-year expiry, while the HTML that references them is cached for seconds or not at all?",
+    "options": [
+      {
+        "id": "a",
+        "text": "HTML compresses poorly, so caching it saves little"
+      },
+      {
+        "id": "b",
+        "text": "The browser cache cannot be purged, so assets are made immutable by putting their content hash in the URL \u2014 and something must still be short-lived to tell the browser the new names"
+      },
+      {
+        "id": "c",
+        "text": "Browsers refuse to cache HTML for long periods"
+      },
+      {
+        "id": "d",
+        "text": "HTML changes more often than JavaScript does"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "There is no purge API for a browser, so anything cached there is cached until it expires. Fingerprinting converts that from a correctness problem into a naming one: new content gets a new URL, and the old entry becomes unreachable rather than wrong. The asymmetry is deliberate \u2014 one short-lived document pointing at a stack of immutable ones. Option (d) describes a symptom rather than a cause: the HTML changes on each deploy precisely because the names in it changed."
+  },
+  {
+    "id": "cache-tiers-q3",
+    "prompt": "Which property makes a gateway or CDN cache different in kind from an application cache, rather than just further out?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is faster, because it is written in C"
+      },
+      {
+        "id": "b",
+        "text": "It keys on the URL and nominated headers rather than on keys you construct, so anything that varies per user must either not be cached there or be keyed with great care"
+      },
+      {
+        "id": "c",
+        "text": "It cannot be invalidated"
+      },
+      {
+        "id": "d",
+        "text": "It stores only static files"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An application cache lets you build the key, so a per-user value simply includes the user in the key. An HTTP cache keys on the request as it arrives, which means a response that varies by cookie or header is one misconfiguration away from being served to the wrong person \u2014 the most damaging cache bug there is. Option (c) is wrong but close to a real difference: these tiers *can* be purged, but only through an API call to another system that may fail or take time to propagate."
+  },
+  {
+    "id": "cache-tiers-q4",
+    "prompt": "A 400 ms database query is making a page slow for users in the same region as your servers. Which tier is the wrong place to fix it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The application cache"
+      },
+      {
+        "id": "b",
+        "text": "The CDN, because what it removes is the network round trip, which is not where the time is going"
+      },
+      {
+        "id": "c",
+        "text": "The database buffer pool"
+      },
+      {
+        "id": "d",
+        "text": "The gateway cache"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A CDN's whole value is removing distance; for users already close to your servers there is little distance to remove, and the 400 ms of query work remains. The application cache, the gateway and more buffer-pool memory all attack the actual cost. Option (d) is the interesting near miss: a gateway cache *would* help here, because it serves the whole response without the query running \u2014 but only for responses that do not vary per user, which is the constraint that usually sends the fix to the application cache instead."
+  },
+  {
+    "id": "cache-tiers-q5",
+    "prompt": "A user reports stale data. The first useful diagnostic step is to:",
+    "options": [
+      {
+        "id": "a",
+        "text": "Purge every tier and see if the report goes away"
+      },
+      {
+        "id": "b",
+        "text": "Request the same URL at each hop, from the outside in, and find the first hop that returns correct data"
+      },
+      {
+        "id": "c",
+        "text": "Restart the application cache"
+      },
+      {
+        "id": "d",
+        "text": "Check whether the database row is correct"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The first hop that answers correctly sits immediately in front of the stale copy, which locates the problem in a handful of requests rather than by elimination. Cache and age headers make the answer visible without even that: an age of 412 rules out every tier behind the one reporting it. Option (d) is a reasonable check and is worth doing \u2014 if every hop including a direct query is stale, this was never a cache problem \u2014 but starting there tells you nothing about which of four copies is wrong."
+  },
+  {
+    "id": "cache-tiers-q6",
+    "prompt": "Which claim about the database buffer pool is correct?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It needs its own invalidation strategy, like any other cache"
+      },
+      {
+        "id": "b",
+        "text": "It is never stale, because the storage engine invalidates a page as part of the write that changed it \u2014 which makes adding memory to the database one of the cheapest caching wins available"
+      },
+      {
+        "id": "c",
+        "text": "It caches query results, so identical queries skip execution"
+      },
+      {
+        "id": "d",
+        "text": "It is shared between services, like Redis"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The buffer pool caches pages inside the system that owns the writes, so correctness is structural rather than something you maintain \u2014 and because it needs no new component, no new failure mode and no invalidation code, it is often the first thing to try. Option (c) describes a query result cache, which is a different mechanism with different (and much harder) invalidation rules; the buffer pool caches storage pages, so a query still runs, it just does not touch the disk."
+  }
+]

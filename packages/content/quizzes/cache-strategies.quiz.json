@@ -1,0 +1,146 @@
+[
+  {
+    "id": "cache-strategies-q1",
+    "prompt": "A service acknowledges a write as soon as the cache holds it and flushes to the origin every two seconds. The cache node is terminated by the orchestrator mid-flush. What has happened?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Readers will see a stale value until the entry expires"
+      },
+      {
+        "id": "b",
+        "text": "Up to two seconds of acknowledged writes no longer exist anywhere, and nothing in the system knows they are missing"
+      },
+      {
+        "id": "c",
+        "text": "The writes are replayed from the origin's write-ahead log on the next read"
+      },
+      {
+        "id": "d",
+        "text": "Nothing: the application retries any write it did not see acknowledged"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "That is write-back, and it is the only one of the five that can lose data rather than merely be stale. The caller was told the write succeeded while only the cache held it, so there is no copy to recover and no record that one is missing. Option (a) is the right answer for the other four strategies and the wrong class of failure for this one: staleness means a wrong value is being served, while this means a correct value has ceased to exist. The origin never saw the write, so it cannot be in the origin's log, and the application cannot retry a write it was told had succeeded."
+  },
+  {
+    "id": "cache-strategies-q2",
+    "prompt": "Under cache-aside, a reader misses and fetches v1 from the origin. Before it stores anything, a writer updates the origin to v2 and deletes the cache key. The reader then completes its store. What is in the cache?",
+    "options": [
+      {
+        "id": "a",
+        "text": "v2, because the writer's delete removed the entry and the reader's store was rejected"
+      },
+      {
+        "id": "b",
+        "text": "Nothing, because the delete happened after the read"
+      },
+      {
+        "id": "c",
+        "text": "v1, with no pending invalidation behind it, until the entry expires"
+      },
+      {
+        "id": "d",
+        "text": "v1 briefly, then v2, because the writer's delete is applied asynchronously"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The writer deleted an entry that was not there yet, so the delete did nothing, and the reader's store then installed a value it had fetched before the write. The cache now holds v1 and no further event is coming to correct it, which is why a time to live matters even when you invalidate explicitly. Option (a) assumes a store can be rejected for being stale, but a plain cache has no way to know the ordering \u2014 making it know is exactly what versioned keys and compare-and-set are for. The delete is not deferred, it simply arrived at an empty slot."
+  },
+  {
+    "id": "cache-strategies-q3",
+    "prompt": "Why does cache-aside conventionally *delete* the key on a write rather than updating it with the new value?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Deleting is faster than writing in every cache implementation"
+      },
+      {
+        "id": "b",
+        "text": "An update writes a value derived from the writer's view, which may not match what the origin ends up holding; a delete makes the next reader take the value from the source of truth"
+      },
+      {
+        "id": "c",
+        "text": "Caches do not support updating an existing key in place"
+      },
+      {
+        "id": "d",
+        "text": "It keeps the cache smaller, improving the hit rate"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Writing the value you *think* you stored bakes the writer's assumptions into the cache: triggers, defaults, concurrent writers and partial failures can all leave the origin holding something else. Deleting narrows the window of disagreement to one repopulating read and keeps the origin authoritative. The near-miss is (d): deleting does keep the cache smaller, and that is a real secondary effect, but it costs hit rate rather than improving it \u2014 the next read of that key is now guaranteed to miss. Caches certainly can update in place, which is exactly what write-through does."
+  },
+  {
+    "id": "cache-strategies-q4",
+    "prompt": "Your cache cluster becomes unreachable for five minutes. Which strategy leaves the application with no path to the data at all?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Cache-aside, because every lookup throws"
+      },
+      {
+        "id": "b",
+        "text": "Read-through, because the application has no code path to the origin \u2014 the cache was the one that knew how to fetch"
+      },
+      {
+        "id": "c",
+        "text": "Write-around, because writes bypass the cache"
+      },
+      {
+        "id": "d",
+        "text": "All of them equally: without a cache there is no way to serve a read"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Read-through concentrates the origin access inside the cache, which is its main benefit and its main exposure: when the cache is gone, so is the loader. Cache-aside looks like the same failure at first glance and is not \u2014 the lookup fails, the code falls through to the origin it already talks to, and the system degrades to its pre-cache speed. That fall-through is the single biggest reason cache-aside remains the default. The caveat worth keeping is that falling through only helps while the origin can still carry the full load."
+  },
+  {
+    "id": "cache-strategies-q5",
+    "prompt": "An audit log service writes 50,000 records a second. Records are read back only when somebody opens an investigation, perhaps a few hundred times a day. Which placement fits?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Write-through, so every record is warm in case it is read"
+      },
+      {
+        "id": "b",
+        "text": "Write-back, to absorb the write rate"
+      },
+      {
+        "id": "c",
+        "text": "Write-around: write the origin only, and let reads populate the cache on demand"
+      },
+      {
+        "id": "d",
+        "text": "Cache-aside with a long time to live on every written record"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Caching a write that nobody reads is not neutral: it evicts something that somebody does. At 50,000 writes a second against a few hundred reads a day, write-through would flush the entire useful working set out of the cache continuously. Option (b) is the tempting one because write-back is genuinely the tool for high write rates, but it earns that by *coalescing repeated writes to the same key*, and audit records are all distinct \u2014 there is nothing to collapse, and you would take the risk of losing acknowledged writes in a system whose whole purpose is to remember."
+  },
+  {
+    "id": "cache-strategies-q6",
+    "prompt": "Which pairing best describes write-through's trade?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Lower write latency in exchange for a risk of losing writes"
+      },
+      {
+        "id": "b",
+        "text": "Higher write latency and a cache that fills with data that may never be read, in exchange for never serving a value the origin has not accepted"
+      },
+      {
+        "id": "c",
+        "text": "Lower read latency in exchange for a more complicated read path"
+      },
+      {
+        "id": "d",
+        "text": "No trade: it is strictly better than cache-aside"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every write pays for both hops before the caller is told anything, and every written key is cached whether or not it will ever be read back. What you buy is a cache that is never ahead of the origin and a just-written key that is already warm. Option (a) is write-*back*, and confusing the two is the single most common mix-up in this material: write-through waits for both, write-back waits for neither. Note that write-through still performs two writes, so it has to decide what to do when the second one fails."
+  }
+]

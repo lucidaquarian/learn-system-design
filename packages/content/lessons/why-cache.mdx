@@ -1,0 +1,143 @@
+---
+slug: why-cache
+title: Why Caching Works
+module: m3-caching
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 8
+prerequisites: [add-a-cache]
+go_deeper: [cache-strategies, cache-tiers]
+video: why-cache
+widgets: []
+quiz: why-cache.quiz.json
+exercise: why-cache.exercise.md
+glossary_terms: [locality, working set, origin, miss penalty, hit rate]
+summary: "A cache is a bet that the next request will ask for something a recent request already asked for. This lesson works out when that bet pays: why real traffic concentrates on a small part of the data, the arithmetic that decides what hit rate a cache needs to earn its place, what a cache actually costs in memory, correctness and failure modes, and the three situations where the honest answer is not to cache at all."
+---
+
+The previous time you added a cache, it worked: the typical request halved and
+the database went from 500 queries a second to 20. This lesson is about why,
+because "it worked" generalises badly. The same change, made to a different
+workload, makes the system slower, less correct and harder to operate — and the
+difference between those two outcomes is arithmetic you can do before writing any
+code.
+
+## There is something to cache because traffic is lopsided
+
+A cache is only useful if requests repeat. If every request asked for a
+different thing, storing answers would be pure overhead.
+
+Real traffic is not like that. It has <Term>locality</Term>, in two forms.
+*Temporal* locality is the same item being asked for again soon: a link that
+just got posted somewhere is about to be fetched thousands of times. *Spatial*
+locality is neighbouring items being asked for together: the row you just read
+and the twenty rows beside it on the same page.
+
+The usual shape is a steep popularity curve, often modelled as a Zipf
+distribution: the second most popular item gets about half the requests of the
+first, the tenth about a tenth, and so on. That model has a convenient property.
+If popularity follows Zipf with an exponent near 1, the share of requests served
+by the most popular `k` items out of `n` is roughly `ln(k) / ln(n)`. For a
+million items, the top ten thousand — one percent of the data — take about
+two thirds of the requests.
+
+Treat that as a shape, not a measurement; the exponent varies by workload and
+some workloads are not Zipfian at all. But the shape is why caching works in
+practice. You do not need to hold the data. You need to hold the hot end of it.
+
+## The arithmetic that decides it
+
+Give the cache lookup a cost `c` and the origin a cost `o`, and let `h` be the
+<Term>hit rate</Term>. Every request pays for the lookup. The misses pay for the
+origin on top:
+
+```
+with a cache:     c + (1 - h) * o
+without a cache:  o
+```
+
+So a cache improves average latency exactly when `c < h * o` — when the hit rate
+exceeds the ratio of lookup cost to origin cost. With a 1 ms cache in front of a
+30 ms query, break-even is a hit rate of about 3%.
+
+That number surprises people, and it is worth being precise about what it means.
+It is the point at which the cache stops *hurting* average latency, not the point
+at which it is worth having. Below it you have made the system slower for
+nothing, which is the outcome nobody checks for. Above it you have an
+improvement that still has to pay for memory, staleness and an extra moving
+part.
+
+The second effect is usually the bigger one. The share of traffic still reaching
+the origin is `1 - h`, so a 90% hit rate does not make the database 10% happier —
+it removes nine tenths of its read load. That is what lets a single Postgres
+instance sit behind a service it could never have served directly, and it is
+generally the reason the cache is there.
+
+<Callout kind="insight" title="Two different break-evens">
+For latency, a cache earns its place at a hit rate of roughly `c / o` — often a
+few percent. For *load relief*, what matters is `1 - h`, so the difference
+between 90% and 99% is a tenfold difference in origin traffic. Know which of the
+two you are buying before you tune anything.
+</Callout>
+
+## Hit rate is a property of the workload, not of the cache
+
+You cannot configure a hit rate. It falls out of three things: how lopsided the
+popularity curve is, how big the cache is relative to the
+<Term>working set</Term> — the keys actually requested within some window — and
+how long entries are allowed to live.
+
+The working set is the one people get wrong. If it fits in the cache, the hit
+rate approaches the share of requests that are repeats. If it is twice the cache,
+entries are evicted and then immediately wanted again, and you can end up paying
+for a cache that mostly misses. Between those two states the curve is steep, which
+is why doubling cache memory sometimes changes nothing and sometimes changes
+everything.
+
+A low hit rate is a diagnosis, not a verdict. The common causes are keys too
+specific to repeat, expiry shorter than the gap between requests for the same
+key, and a working set that does not fit.
+
+## What a cache actually costs
+
+**Memory.** Caches are fast because they are in memory, and memory costs
+substantially more per byte than the disk the <Term>origin</Term> uses. Caching
+is therefore an argument about which bytes deserve the expensive storage, which
+is the same argument as "how big is the hot end".
+
+**A second copy of the truth.** The moment a value is cached, the system holds
+two answers to the same question and they can disagree. Every invalidation
+strategy in the next three lessons exists to bound that disagreement, and none of
+them eliminates it.
+
+**A new failure mode.** A cache that is merely an optimisation degrades to
+"slower" when it fails. A cache the origin cannot survive without degrades to
+"down", and the transition between those two states happens quietly, as traffic
+grows, with no code change to mark it.
+
+**A miss that costs more than no cache at all.** The <Term>miss penalty</Term> is
+the lookup you paid for and the store you did afterwards. It is small per
+request, but it is paid by every miss, which at a poor hit rate is most of them.
+
+## When not to cache
+
+Three situations where the answer is no.
+
+**The hit rate will be low.** Unique keys, a long flat tail, or a working set far
+larger than any cache you will pay for. A search engine's query log has a hot
+head worth caching; a per-user audit export does not.
+
+**The origin is already cheap.** If `o` is a 1 ms primary-key lookup, a 0.5 ms
+cache lookup has to hit half the time just to break even, and you have taken on
+staleness to save microseconds.
+
+**Correctness cannot tolerate staleness.** Account balances, permission checks,
+inventory counts at the moment of sale, and anything a court might ask about. The
+right move is not a shorter expiry — that is just a smaller window of being
+wrong — but a different design: cache the expensive, immutable parts and read the
+mutable part fresh.
+
+The question to carry into the rest of this module is not "should we add a
+cache". It is: **what fraction of requests will repeat, how stale may the answer
+be, and what happens to the origin on the day the cache is empty?**

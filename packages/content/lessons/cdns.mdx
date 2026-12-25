@@ -1,0 +1,139 @@
+---
+slug: cdns
+title: "CDNs and Edge Delivery"
+module: m1-networking-and-delivery
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [dns, tcp-and-tls]
+go_deeper: [api-gateways]
+video: cdns
+widgets: [CdnMap]
+quiz: cdns.quiz.json
+exercise: cdns.exercise.md
+glossary_terms: [content delivery network, point of presence, edge cache, cache purge, surrogate key, edge compute]
+summary: A CDN does not make your server faster. It moves a copy of the answer close to the person asking, so the round trip is to their city rather than to your region — which only pays if the copy is there when they ask.
+---
+
+import { CdnMap } from '@course/diagram-kit';
+
+A user in Singapore loads a page served from Virginia. The server handles the
+request in 6 ms. The user waits roughly a second.
+
+Nothing is wrong with the server. The round trip is about 230 ms, the page needs
+a handshake and then several dependent fetches, and four round trips at 230 ms
+is 920 ms before anything useful is on screen. You cannot optimise your way out
+of the speed of light. You can only stop crossing the ocean so many times.
+
+## Moving the answer, not the server
+
+A <Term>content delivery network</Term> is a fleet of caching servers in many
+cities. Each location is a <Term>point of presence</Term>, and a user's requests
+are directed to a nearby one — usually by anycast, sometimes by DNS.
+
+When the point of presence already holds the object, it answers from there. The
+<Term>edge cache</Term> is 8 ms away instead of 230, and the handshakes that
+would each have cost 230 ms now cost 8. For a user far from your origin this is
+not a small improvement; it is most of their page load.
+
+When it does not hold the object, it fetches from your origin and then answers —
+so a miss costs the short hop *plus* the long one, which is slightly worse than
+having no CDN at all. That is the whole economics of the thing: a CDN is
+worthwhile in proportion to its hit rate, and a badly configured one can be
+slower than none.
+
+<CdnMap />
+
+## Push, pull, and which you want
+
+A pull CDN is the default everywhere. You change nothing: on a miss, the edge
+fetches from your origin, caches the response according to its headers, and
+serves it from then on. The first user in each city pays the miss; everyone
+after them does not.
+
+A push CDN has you upload objects to the network ahead of demand. Nobody pays a
+cold miss, which matters for a large file with a known release moment — a game
+patch, a video drop — where a million simultaneous first requests would otherwise
+all reach your origin at once. The cost is that you now own the distribution
+step and the storage of things nobody asked for.
+
+Pull unless you have a specific reason. The reason is usually a predictable
+spike on a large object.
+
+## Cache keys, TTLs, and the hard part
+
+The edge stores a response under a key. By default the key is roughly the URL,
+and everything you want to vary the response on has to be in that key or in an
+explicit `Vary` header. Get this wrong in either direction and it hurts: too
+coarse a key serves one user's personalised page to another, and too fine a key
+means every request is a miss, because no two keys ever match.
+
+`Cache-Control` on the response tells the edge how long it may serve the object
+and what browsers may do with it. `s-maxage` applies to shared caches
+specifically, so you can let the edge hold something for an hour while telling
+browsers not to keep it at all. `stale-while-revalidate` lets the edge serve a
+slightly stale copy immediately and refresh in the background, which converts a
+user-visible miss into a background fetch.
+
+And then there is purging, which is the hard part.
+
+A <Term>cache purge</Term> is the instruction to drop an object before its TTL
+expires. It is hard for a reason that is structural rather than a product
+weakness: a CDN is hundreds of locations, so a purge is a distributed operation
+that must reach all of them, and it is a cache invalidation problem, which means
+knowing every key affected by a change. Change a product's price and you must
+know which pages, fragments and API responses included it.
+
+Two techniques make this bearable. A <Term>surrogate key</Term> — a tag attached
+to a response at the edge — lets you purge by meaning rather than by URL: tag
+everything mentioning product 884, then purge that tag. And versioned URLs
+sidestep purging altogether: name the file `app.7f21a9.js`, cache it for a year,
+and deploy a new name rather than invalidating the old one. Use versioned URLs
+for anything you control the naming of, and surrogate keys for the rest.
+
+<Callout kind="insight" title="The number to hold onto">
+Design so that you rarely need to purge. A versioned URL never needs
+invalidating, and a short TTL with `stale-while-revalidate` makes staleness
+bounded and invisible. Purging is the escape hatch, not the plan.
+</Callout>
+
+## What should and should not go through it
+
+Static assets — scripts, stylesheets, images, fonts, downloads — are the easy
+yes. They are identical for everyone and often versioned already.
+
+Public, non-personalised HTML is a yes with care: a marketing page or a product
+listing can be cached at the edge with a short TTL and revalidation, which is
+often the largest single win available to a content site.
+
+Personalised responses are a qualified no. You can cache them if the thing that
+personalises them is in the cache key, but a key that includes a user id gives
+you a cache of one entry per user, which is a very expensive way to store
+nothing useful. The usual pattern is to cache the shared shell and fetch the
+personal part separately.
+
+Anything with a `Set-Cookie`, anything authenticated, and anything whose
+response depends on state that changes per request should not be cached without
+a deliberate decision. The classic outage in this area is a response with a
+session cookie cached at the edge and then served to thousands of other people.
+
+Even for things you cannot cache, routing through the CDN often still pays. The
+user's TLS handshake terminates at the edge, 8 ms away rather than 230, and the
+long leg to your origin runs over a connection the CDN already has open. The
+handshake saving alone can be worth more than the caching for a dynamic API.
+
+## Edge compute, briefly
+
+Most networks will now run small amounts of your code at the point of presence:
+rewrite a request, check a token, choose a variant for an experiment, add
+headers, redirect by country.
+
+It is a good fit for decisions that depend only on the request and need to
+happen before the long leg. It is a poor fit for anything needing your database,
+because the edge is far from it — you would be moving the computation away from
+the data and paying the long round trip anyway, with worse tooling.
+
+When somebody says "put it behind a CDN", the question to ask is not whether it
+will be faster. It is: **what fraction of these requests can be answered from
+the edge, and what happens to the ones that cannot?**

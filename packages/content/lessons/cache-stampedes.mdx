@@ -1,0 +1,141 @@
+---
+slug: cache-stampedes
+title: Stampedes, Thundering Herds, and Request Coalescing
+module: m3-caching
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [cache-invalidation]
+go_deeper: [cache-tiers, graceful-degradation]
+video: cache-stampedes
+widgets: [CacheStampede]
+quiz: cache-stampedes.quiz.json
+exercise: cache-stampedes.exercise.md
+glossary_terms: [cache stampede, thundering herd, request coalescing, stale-while-revalidate, negative caching]
+summary: "A cached entry that 10,000 requests a second depend on expires, and for the next half second every one of those requests goes to the origin. This lesson measures that spike, separates the two things the mitigations fix — origin load and reader latency, which are not the same problem — and works through coalescing, jittered expiry, refresh-ahead and serving stale, ending on the case none of them covers: a cache that starts empty."
+---
+
+import { CacheStampede } from '@course/diagram-kit';
+
+One key. Ten thousand requests a second want it. It is cached, so the origin
+sees none of them, and the dashboard is flat.
+
+Then the entry expires.
+
+The next request misses and goes to the origin, which takes 500 milliseconds.
+During those 500 milliseconds another 5,000 requests arrive, miss, and each go
+to the origin too — because nothing in cache-aside says otherwise. The origin,
+which was handling two requests a second, is handed 5,000 in half a second.
+
+That is a <Term>cache stampede</Term>, and the expiry that caused it was a
+number somebody typed once.
+
+## Two problems, not one
+
+Watch the four mitigations on the same traffic:
+
+<CacheStampede />
+
+The readouts matter more than the shape. **Origin fetches** and **requests that
+waited** are different numbers, and the mitigations fix different ones. Confusing
+them is why teams add coalescing, see the database recover, and are surprised
+that the latency graph has not moved.
+
+## Coalescing: one fetch, everyone waits on it
+
+<Term>request coalescing</Term> — also called single-flight — gives each key a
+lock. The first request to miss takes the lock and goes to the origin. The
+others find the lock held and wait for the result instead of fetching it
+themselves. One fetch, one store, and everyone gets the answer.
+
+In the simulation it takes origin fetches from 400 to 16 while leaving the
+number of requests that waited unchanged at 400. That is the honest trade:
+coalescing protects the origin completely and protects reader latency not at all.
+Every one of those readers still waits the full origin latency, because the
+answer genuinely does not exist yet.
+
+The implementation details that bite:
+
+- The lock must be **per key**, or one slow key blocks every other key.
+- It must **time out**. A holder that dies without storing anything leaves every
+  subsequent request waiting for a result that is never coming, which converts a
+  latency spike into an outage.
+- Within one process a mutex or a shared future is enough. Across many
+  processes, each one does its own coalescing, so a fleet of 50 instances makes
+  50 origin requests rather than one — usually fine, and worth knowing before
+  you claim the number is one.
+
+## Jitter: stop the keys expiring together
+
+The simulation has eight hot keys, and they all expire at the same instant —
+because they were all written at the same instant, by the same deploy or the
+same warm-up loop, with the same expiry. Everything that is loaded together
+expires together. That is a <Term>thundering herd</Term>: not many requests for
+one key, but many keys coming due at once.
+
+The fix is to add a random spread to every expiry: 60 seconds becomes a random
+value between 60 and 90, chosen per entry. The total work is identical — the
+simulation still shows 400 fetches — but the peak falls, and the peak is what
+breaks things.
+
+Jitter and coalescing are orthogonal, and you want both. Coalescing collapses
+the duplicates for one key; jitter spreads the keys apart. Together the spike
+becomes a ripple.
+
+## Refresh ahead, and serving stale
+
+The remaining problem is that readers still wait. Both answers to that involve
+decoupling the refresh from the request that noticed.
+
+**Refresh ahead** recomputes before expiry — at, say, 90% of the time to live —
+in the background, while the existing value continues to be served. Nothing ever
+observes an absent entry, so nothing ever waits. The cost is that you refresh
+entries nobody was going to ask for again, which is wasted origin work on cold
+keys, so it is worth doing for a known-hot set rather than for everything.
+
+**<Term>stale-while-revalidate</Term>** does the same thing lazily. The entry
+carries two ages: a freshness window and a longer staleness window. Inside the
+first, serve it. Between the two, serve it *and* kick off a background refresh.
+Past the second, actually block. The name comes from the HTTP header that
+implements it, and the same idea is in most cache libraries.
+
+Both make the same trade: a reader may get a value a few seconds older than
+necessary, and in exchange no reader waits on the origin. Given how little
+anyone notices three-second-old data, and how much everyone notices a 500 ms
+page, that trade is usually one-sided.
+
+<Callout kind="insight" title="Which number are you fixing?">
+Coalescing and jitter lower origin load. Refresh-ahead and stale-while-revalidate
+lower reader latency. A stampede is both problems at once, and the mitigations
+are not interchangeable.
+</Callout>
+
+One more mitigation is almost free and often missing: <Term>negative
+caching</Term>. If a key does not exist in the origin, cache that fact briefly.
+Otherwise every request for a missing item — and a scraper will find them —
+becomes an origin query that returns nothing and is never cached, which is a
+stampede you cannot see in the hit rate.
+
+## The worst case is an empty cache
+
+Every mitigation above assumes there is something in the cache to protect. On a
+cold start there is not.
+
+A restarted cache, a failed node whose keys rehash elsewhere, a region failover,
+a deploy that changes the key format: in each case the hit rate goes to zero at
+once, and the origin is offered 100% of the read traffic — which, if the cache
+has been doing its job, is a load the origin has never handled and was never
+sized for. Coalescing helps a great deal here, since a cold cache means huge
+numbers of duplicate misses. It will not save an origin that is twenty times too
+small.
+
+What actually works is some combination of three things. **Warm the cache before
+it takes traffic** — replay a key list, or let a new node fill from a peer
+rather than from the origin. **Bring it into traffic gradually**, so the origin
+sees a ramp instead of a step. And **have a bound** on concurrent origin
+requests, so that when the ramp is wrong the origin queues and sheds rather than
+falling over, which is the subject of its own lesson later on.
+
+The question to carry out of this one: for your hottest key, what happens in the
+500 milliseconds after it disappears?

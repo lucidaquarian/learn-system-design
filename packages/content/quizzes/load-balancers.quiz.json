@@ -1,0 +1,74 @@
+[
+  {
+    "id": "load-balancers-q1",
+    "prompt": "You need to route `/api/*` to one pool and `/static/*` to another, on an HTTPS site. Which balancer can do it?",
+    "options": [
+      { "id": "a", "text": "Either, since both see the destination port" },
+      { "id": "b", "text": "Only a layer 7 balancer, because the path is inside the encrypted request and only L7 terminates TLS and reads it" },
+      { "id": "c", "text": "Only a layer 4 balancer, because routing decisions belong at the transport layer" },
+      { "id": "d", "text": "Either, provided the two pools are on different ports" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An L4 balancer sees addresses and ports; the path is inside the HTTP request, which under HTTPS is encrypted. Reading it means terminating TLS, which is what makes it an L7 decision. Option (d) is the interesting near miss: if clients could be made to use different ports per path you would not need path routing at all, but clients request URLs, not ports, so the split has to happen after someone has read the URL."
+  },
+  {
+    "id": "load-balancers-q2",
+    "prompt": "Three identical instances sit behind a round-robin balancer. Request counts are within 1% of each other, but processor use is 20%, 22% and 81%. What is the most likely explanation?",
+    "options": [
+      { "id": "a", "text": "The balancer is misconfigured and the counts are wrong" },
+      { "id": "b", "text": "Requests differ greatly in cost, and round robin distributes count rather than work" },
+      { "id": "c", "text": "The hot instance has a slower processor" },
+      { "id": "d", "text": "Sticky sessions are pinning all traffic to one instance" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Round robin assumes requests are interchangeable. When they are not, even counts produce uneven work, and the counts are evidence that the balancer is doing exactly what it was told. Option (d) is the near miss and would produce the same processor reading — but it would also skew the counts, which are even here, so the evidence rules it out. Least connections is the usual fix, because an instance that has become busy stops being handed new requests."
+  },
+  {
+    "id": "load-balancers-q3",
+    "prompt": "What does connection draining do during a deploy?",
+    "options": [
+      { "id": "a", "text": "Closes idle connections to free memory before the new version starts" },
+      { "id": "b", "text": "Stops sending an instance new requests while letting the ones it is already handling finish, up to a timeout" },
+      { "id": "c", "text": "Moves in-flight requests to another instance so none are lost" },
+      { "id": "d", "text": "Pauses all traffic to the pool until the deploy completes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Draining is about the requests already in progress: new ones go elsewhere, existing ones are allowed to complete, and only then is the instance replaced. Option (c) is the near miss and describes something the balancer cannot generally do — an in-flight request has state on that instance and cannot be handed over midway, which is exactly why the instance has to be allowed to finish it."
+  },
+  {
+    "id": "load-balancers-q4",
+    "prompt": "A team enables sticky sessions so their stateful application works behind a balancer. What have they also just done?",
+    "options": [
+      { "id": "a", "text": "Improved cache hit rates with no meaningful downside" },
+      { "id": "b", "text": "Made each instance a single point of failure for the users pinned to it, and made draining and autoscaling lossy" },
+      { "id": "c", "text": "Reduced the number of instances needed" },
+      { "id": "d", "text": "Removed the need for health checks" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Pinning works, and the cost is that a restart, a deploy or a failure now takes those users' sessions with it, while autoscaling cannot add or remove capacity cleanly. Option (a) is the near miss: the cache-locality benefit is real and is the honest reason to hash a client to an instance — the difference is that losing a cache entry costs a slow request, whereas losing a session costs the user their login. The fix is to move the state to a shared store or a signed token."
+  },
+  {
+    "id": "load-balancers-q5",
+    "prompt": "Your health check endpoint returns 200 from a static handler without touching anything else. What class of failure does it miss?",
+    "options": [
+      { "id": "a", "text": "A process that has crashed" },
+      { "id": "b", "text": "An instance whose process is running but whose database connections are exhausted, so every real request fails" },
+      { "id": "c", "text": "A machine that has lost network connectivity" },
+      { "id": "d", "text": "An instance that is overloaded and refusing connections" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A static 200 proves the process is accepting connections and can serve one trivial handler. Everything the real request path depends on is untested, so an instance that cannot reach its database stays in the pool and fails every user request. Option (d) is the near miss: refused connections do fail the check, because the check cannot connect either. The counter-argument to deeper checks is that a shared dependency failing would remove the whole fleet at once, so the usual answer is a shallow check for routing and a deeper one for alerting."
+  },
+  {
+    "id": "load-balancers-q6",
+    "prompt": "Two load balancers sit behind a name with a 300-second TTL. One balancer fails. How fast does traffic move?",
+    "options": [
+      { "id": "a", "text": "Within seconds, because the second balancer takes over the address" },
+      { "id": "b", "text": "Bounded below by the TTL, because resolvers keep handing out the failed balancer's address until their cached answer expires" },
+      { "id": "c", "text": "Immediately, because clients retry and get the other address" },
+      { "id": "d", "text": "Never, without manual intervention" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "DNS-based failover cannot act faster than the cached answers expire, so the TTL is the floor on recovery time. Option (a) is the near miss and is the right answer for anycast, where both locations announce the same address and the network reroutes without any client-side cache being involved — which is why knowing which mechanism your provider uses tells you your worst-case recovery time."
+  }
+]

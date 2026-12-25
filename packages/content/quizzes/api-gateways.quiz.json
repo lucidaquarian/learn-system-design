@@ -1,0 +1,74 @@
+[
+  {
+    "id": "api-gateways-q1",
+    "prompt": "What problem does a plain reverse proxy solve before any gateway features are added?",
+    "options": [
+      { "id": "a", "text": "It caches responses so services receive less traffic" },
+      { "id": "b", "text": "Clients hold one address instead of many, so services can be moved, split or renamed without a client release" },
+      { "id": "c", "text": "It authenticates users so services do not have to" },
+      { "id": "d", "text": "It balances load across instances of one service" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Indirection is the whole of the plain case: one address, with the mapping to services changeable at any time. Option (c) is the near miss — authentication is the most valuable thing a gateway adds on top, and is usually worth adding as soon as there is a second service, but it is a gateway feature, not what makes a reverse proxy useful. The plain version matters most where clients cannot be updated on demand, such as a shipped mobile app."
+  },
+  {
+    "id": "api-gateways-q2",
+    "prompt": "Why can a per-client rate limit only be enforced honestly at the gateway?",
+    "options": [
+      { "id": "a", "text": "Because services are too slow to count requests" },
+      { "id": "b", "text": "Because the gateway is the only component that sees all of a client's traffic across every service, so it is the only place a total exists" },
+      { "id": "c", "text": "Because rate limiting requires TLS termination" },
+      { "id": "d", "text": "Because only the gateway knows the client's identity" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A limit enforced inside one service sees only that service's share, so a client can exceed any system-wide quota by spreading requests across services and still pass every local check. Option (d) is the near miss and is nearly right in a system where the gateway validates tokens — but services can know the identity too, once it is passed inward; what they cannot know is the total."
+  },
+  {
+    "id": "api-gateways-q3",
+    "prompt": "Which concern belongs in the service rather than the gateway, and why?",
+    "options": [
+      { "id": "a", "text": "TLS termination, because certificates change often" },
+      { "id": "b", "text": "Authorisation — whether this user may act on this particular object — because only the service knows what its objects are" },
+      { "id": "c", "text": "Request correlation ids, because each service formats them differently" },
+      { "id": "d", "text": "Routing, because each service knows its own paths" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Authentication has one answer for the whole system, so the gateway can give it; authorisation has a different answer per object, so the service must. Option (d) is the near miss and contains a genuine point — teams should own their routes — but ownership of the declaration is not the same as where routing executes: the gateway still does the routing, it just should not be the only team allowed to change it. A gateway that knows your domain model has become a distributed monolith."
+  },
+  {
+    "id": "api-gateways-q4",
+    "prompt": "A platform team reviews every gateway change, and each new service route needs one. What is the most likely consequence?",
+    "options": [
+      { "id": "a", "text": "Higher latency on every request" },
+      { "id": "b", "text": "Every service team's delivery speed becomes bounded by one team's review queue, usually reported as being blocked on platform rather than as an architectural problem" },
+      { "id": "c", "text": "More gateway outages" },
+      { "id": "d", "text": "Nothing significant; routes change rarely" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The gateway becomes a coordination point, and the cost appears as delivery friction rather than as a technical failure, which is why it is usually tolerated far too long. Option (c) is the near miss — a busy change queue does correlate with risky batched changes — but the direct and reliable effect is the queue itself. The fix is organisational: let teams declare routes with their service so the gateway executes configuration rather than hosting it."
+  },
+  {
+    "id": "api-gateways-q5",
+    "prompt": "Over several years, a gateway accumulates response transformations and per-client special cases. What has gone wrong?",
+    "options": [
+      { "id": "a", "text": "Nothing; this is what a gateway is for" },
+      { "id": "b", "text": "Business logic has moved into a component nobody owns or can locate it in, so the gateway can no longer be replaced or reasoned about" },
+      { "id": "c", "text": "The gateway is now too slow" },
+      { "id": "d", "text": "The services have become too thin" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each addition is locally reasonable — the gateway is the one place that sees everything — and the aggregate is domain logic in declarative configuration that is hard to test and harder to attribute. Option (a) is the near miss: request shaping genuinely is a gateway responsibility, and a backend-for-frontend exists to do exactly that. The line is whether the transformation is about the shape of the request or about what your business means."
+  },
+  {
+    "id": "api-gateways-q6",
+    "prompt": "Your gateway is healthy but every service behind it is reporting elevated errors. A colleague suggests the gateway is fine, so it cannot be the cause. What should you check?",
+    "options": [
+      { "id": "a", "text": "Nothing; a healthy gateway rules itself out" },
+      { "id": "b", "text": "Whether the gateway is at its own capacity ceiling — it sees every request, so it saturates before any single service does, and its health check may not reflect that" },
+      { "id": "c", "text": "Whether the services need more instances" },
+      { "id": "d", "text": "Whether DNS is returning the wrong address" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The gateway carries the sum of all traffic, so it reaches its limit before any individual service reaches its own — and a health check that returns 200 under load says nothing about queueing or connection exhaustion. Option (c) is the near miss and is what the symptom looks like from the services' side, which is exactly why this is worth checking first: adding service instances will not help if the constraint is in front of them."
+  }
+]

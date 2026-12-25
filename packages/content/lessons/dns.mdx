@@ -1,0 +1,140 @@
+---
+slug: dns
+title: "DNS: How Names Become Addresses"
+module: m1-networking-and-delivery
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [networks-and-addresses]
+go_deeper: [cdns]
+video: dns
+widgets: [DnsResolver]
+quiz: dns.quiz.json
+exercise: dns.exercise.md
+glossary_terms: [recursive resolver, authoritative name server, time to live, a record, cname, zone apex, anycast]
+summary: A name is turned into an address by a chain of four questions, and then that answer is cached by everyone who touched it. The chain explains what DNS can route; the caching explains why a change is never instant and why DNS is the dependency nobody draws.
+---
+
+import { DnsResolver } from '@course/diagram-kit';
+
+You cut over to a new load balancer at two in the morning. The record now points
+at the new address, and within a minute the new balancer is serving traffic.
+So is the old one. Forty minutes later a thin stream of requests is still
+arriving at an address you wanted to switch off, and nothing is misconfigured.
+
+You are watching caches expire. Understanding why takes two things: the chain of
+questions that produces an answer, and the fact that every cache along it keeps
+that answer for a duration you chose earlier.
+
+## Four questions, not one
+
+Your machine does almost none of this work. It asks one question — what address
+serves `shop.example.com`? — of a <Term>recursive resolver</Term>, which is
+whatever address came down with your DHCP lease, or a public one, or your
+employer's. The resolver does the walking.
+
+If it knows nothing, it asks three questions in sequence. It asks a root server
+who serves `.com`, and gets back a referral: not the answer, but the names of
+the servers that handle `.com`. It asks one of those who serves `example.com`,
+and gets another referral, to `example.com`'s own name servers. It asks one of
+those for `shop.example.com`, and that server — the
+<Term>authoritative name server</Term>, the one holding the zone file somebody
+edits — returns the address.
+
+Three round trips to servers that are nowhere near you, plus the one to the
+resolver. That is the cold path, and it is why the first request to an unvisited
+domain feels slower than the second.
+
+<DnsResolver />
+
+Two details are worth keeping. The chain is referrals, not forwarding: each
+server tells the resolver where to ask next rather than asking on its behalf.
+And the root is not one machine. A small fixed set of root server addresses is
+announced from many physical locations at once using <Term>anycast</Term>, so
+"the root" is whichever instance is closest to the resolver asking.
+
+## The records you will actually touch
+
+An <Term>A record</Term> maps a name to an IPv4 address, and `AAAA` does the
+same for IPv6. Those are the leaves of the tree.
+
+A <Term>CNAME</Term> maps a name to another name, which is how you point
+`shop.example.com` at `d1x9.cloudfront.net` and let somebody else manage the
+addresses behind it. It comes with a rule that bites everybody once: a name with
+a CNAME cannot carry any other record. That rule makes a CNAME impossible at the
+<Term>zone apex</Term> — the bare `example.com` — because the apex must carry
+`NS` records, and in practice an `MX` record too.
+
+Which is why providers invented something to fill the gap. Call it ALIAS, ANAME
+or an alias record depending on whose console you are in: the authoritative
+server resolves the target itself and returns the resulting address records, so
+the answer on the wire is an `A` record and the apex rule is never broken. It is
+not a standard record type, it does not work across providers, and you will
+still need it the first time marketing asks why the bare domain does not work.
+
+## Why a change is not instant
+
+Every answer carries a <Term>time to live</Term>, usually written TTL: how long
+whoever receives it may keep it. The resolver caches it, your operating system may cache it, and your browser
+almost certainly does.
+
+So a record is not changed when you save it. It is changed when the last cache
+holding the old value lets it go, and that can be a full TTL after the edit.
+Worse, the TTL is a request, not a rule. Some resolvers clamp very low TTLs
+upward, and some clients ignore them entirely and hold a resolved address for
+the life of the process — a long-running service that resolved a hostname at
+startup may never look again.
+
+The practical consequence is a scheduling one. If you intend to move a record on
+Thursday, you lower its TTL on Wednesday, at least one old TTL in advance, so
+that the caches have let go of the long value before you need the short one. A
+day-long TTL lowered an hour before the cutover buys you nothing at all.
+
+## Steering traffic with a name
+
+Because a resolver asks you the question every TTL, the answer can change, and
+that makes DNS a routing tool as well as a directory. Health-checked records
+stop handing out the address of a failed site. Geographic and latency-based
+policies hand different users different addresses. Weighted records send a few
+percent of users to a new stack.
+
+The caveats all come from the same two facts. The TTL is the floor on your
+reaction time — nobody fails over faster than their cached answers expire. And
+the resolver's location is not the user's location: steering by where the
+question came from puts a user on a public resolver in another country onto the
+wrong continent's servers. There is an extension that passes part of the
+client's network along with the query to narrow that gap, and support for it is
+uneven.
+
+So DNS is coarse routing: good for sending a region's traffic to a region's
+entry point, bad for anything that must react in seconds. Fine-grained decisions
+belong to the load balancer behind the name, and fast failover belongs to
+anycast, where the address does not change at all and the network reroutes
+underneath it.
+
+<Callout kind="insight" title="The number to hold onto">
+Your DNS failover time is at least the TTL of the record you are failing over.
+Everything else in the plan is subordinate to that number.
+</Callout>
+
+## The dependency nobody draws
+
+Architecture diagrams show clients, balancers, services and databases. They
+rarely show DNS, and DNS sits in front of all of it.
+
+If your authoritative name servers cannot be reached, every one of those healthy
+boxes is unreachable too, because nobody can turn your name into an address.
+This is not hypothetical: a large attack on a managed DNS provider in 2016 took
+a long list of well-known sites offline without touching any of their own
+infrastructure.
+
+The mitigations are unglamorous and cheap. Use two independent DNS providers
+with both sets of `NS` records published, so losing one leaves the other
+answering. Lock the domain at the registrar and put the renewal somewhere a
+person will see it. And know your own TTLs, because during an incident they
+decide how fast any change you make can possibly take effect.
+
+When you draw a system, the question to ask is not only what happens when a
+server dies. It is: **who answers when somebody asks for this name, and what
+happens when they cannot?**

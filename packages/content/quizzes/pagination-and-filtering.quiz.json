@@ -1,0 +1,101 @@
+[
+  {
+    "id": "pagination-and-filtering-q1",
+    "prompt": "`SELECT * FROM orders ORDER BY created_at DESC LIMIT 20 OFFSET 299980` is slow even though `created_at` is indexed. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The index is not used for ORDER BY, so the query sorts the whole table"
+      },
+      {
+        "id": "b",
+        "text": "The database must still produce the 299,980 rows before the offset, in order, and discard every one"
+      },
+      { "id": "c", "text": "LIMIT is applied before OFFSET, so the engine reads the table twice" },
+      { "id": "d", "text": "Returning 20 rows from deep in a table requires a full table lock" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An index lets the engine produce rows in order; it does not let it count to 299,981 without walking there, so the cost of a page is linear in its offset. Option (a) is the tempting answer because sorting is the usual explanation for a slow ORDER BY — but here the index genuinely does supply the order, and the query is still slow, which is exactly what makes offset pagination surprising."
+  },
+  {
+    "id": "pagination-and-filtering-q2",
+    "prompt": "A keyset-paginated endpoint sorts by `created_at DESC` alone. Rows occasionally go missing or appear twice, but only sometimes. What is the most likely cause?",
+    "options": [
+      { "id": "a", "text": "Clock skew between the application servers writing the rows" },
+      {
+        "id": "b",
+        "text": "`created_at` is not unique, so rows sharing a timestamp fall on either side of a page boundary unpredictably"
+      },
+      { "id": "c", "text": "The index on `created_at` needs rebuilding" },
+      { "id": "d", "text": "The page size is too large for the index to be used" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A cursor says \"everything after this position\"; if several rows share the position, the database has no defined way to say which of them the caller has already seen. Adding the primary key as a tiebreaker — ordering and comparing on `(created_at, id)` — makes the position unique and the problem disappears. Option (a) can make duplicate timestamps more likely, but it is a cause of the collision rather than the reason the collision breaks pagination; the same bug appears on a single machine."
+  },
+  {
+    "id": "pagination-and-filtering-q3",
+    "prompt": "Why should a pagination cursor be an opaque token rather than, say, the last row's id in plain text?",
+    "options": [
+      { "id": "a", "text": "Opaque tokens are smaller, which matters over slow links" },
+      {
+        "id": "b",
+        "text": "Anything the caller can read is something they will depend on, so a visible format fixes your implementation in place"
+      },
+      { "id": "c", "text": "The HTTP specification forbids identifiers in query parameters" },
+      { "id": "d", "text": "An opaque token lets the server skip validating it" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The moment callers can see that a cursor is a row id, some of them will construct one, and you can no longer change the sort key or add a tiebreaker without breaking them. Opacity — reinforced by signing — keeps the encoding yours to change. Option (d) inverts the point: an opaque token needs *more* validation, including a version and a fingerprint of the filters it was issued under, because a caller may still replay the wrong one."
+  },
+  {
+    "id": "pagination-and-filtering-q4",
+    "prompt": "A nightly export walks a busy table with offset pagination. The customer reports that a few orders appear twice and a few never appear. What explains both symptoms?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Rows inserted and deleted above the current offset shift every later row, so a boundary row is re-read or skipped"
+      },
+      { "id": "b", "text": "The export is running two workers that overlap on page numbers" },
+      {
+        "id": "c",
+        "text": "The database is returning rows in a non-deterministic order because no index exists"
+      },
+      {
+        "id": "d",
+        "text": "Replication lag means the export reads a follower that is behind the leader"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Offset counts rows, so an insert above the offset pushes everything down one — the last row of the previous page becomes the first row of the next — and a delete pulls everything up, skipping one. One mechanism produces both symptoms, which is the clue. Option (d) is the plausible near miss: a lagging follower can certainly hide recent rows, but it would not cause a row to be returned twice in one consistent walk."
+  },
+  {
+    "id": "pagination-and-filtering-q5",
+    "prompt": "Which sort key is the worst choice for paginating a list that is being written to?",
+    "options": [
+      { "id": "a", "text": "`created_at` with the primary key as a tiebreaker" },
+      { "id": "b", "text": "A monotonically increasing primary key" },
+      {
+        "id": "c",
+        "text": "`updated_at`, because a row moves in the ordering whenever it is touched"
+      },
+      { "id": "d", "text": "A ULID assigned at insert time" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A cursor names a position in the sort order, so a sort key that changes moves rows past the cursor — a row edited during a walk can be read twice or missed entirely, and the busier the table the worse it gets. The near miss is that `updated_at` is exactly the right key for a *sync* API, where seeing changed rows again is the point; the difference is whether the consumer applies what it reads idempotently, which a plain export does not."
+  },
+  {
+    "id": "pagination-and-filtering-q6",
+    "prompt": "An API lets callers filter on any column and set any page size. What is the most important problem with this?",
+    "options": [
+      { "id": "a", "text": "Callers will be confused by too many options" },
+      {
+        "id": "b",
+        "text": "The cost of a request is set by your data rather than by the caller's parameters, so one ordinary script can do unbounded work"
+      },
+      { "id": "c", "text": "Unindexed filters return incorrect results" },
+      { "id": "d", "text": "Large page sizes break HTTP caching" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Publishing a filter you cannot serve from an index is a promise to scan, and publishing an unbounded page size is a promise to serialise however much the account happens to hold — neither needs ill intent to become an outage, just a backfill script. Option (c) is wrong in a useful way: an unindexed filter returns perfectly correct results, which is why the problem is invisible in testing and only appears on your largest account."
+  }
+]

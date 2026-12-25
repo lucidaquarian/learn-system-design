@@ -57,7 +57,7 @@ These were the claims in this module I was not fully confident of. Nothing here 
 wrong; each is either a figure that depends on an environment, or a number invented to make a
 lesson concrete. **All five have since been closed**; `CONTENT-REVIEW.md` records the verdict on
 each. The substantive change: when this note was written the illustrative nature of the figures was
-recorded *only here and in a source comment*, nowhere the reader could see it. Both lessons now say
+recorded _only here and in a source comment_, nowhere the reader could see it. Both lessons now say
 so in their own prose. The text is kept rather than deleted so the reasoning stays auditable.
 
 **Every performance figure in `add-a-cache` and `watch-it-fall-over` is an illustrative run, not

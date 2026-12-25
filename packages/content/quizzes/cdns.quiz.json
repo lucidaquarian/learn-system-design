@@ -1,0 +1,74 @@
+[
+  {
+    "id": "cdns-q1",
+    "prompt": "Your CDN is deployed and configured, but the hit rate at the edge is 3%. What is the effect on users far from your origin, compared with having no CDN at all?",
+    "options": [
+      { "id": "a", "text": "Roughly the same, since misses pass straight through" },
+      { "id": "b", "text": "Slightly worse, because almost every request now pays the short hop to the edge and then the long one to the origin" },
+      { "id": "c", "text": "Much better, because the CDN still terminates the connection nearby" },
+      { "id": "d", "text": "Much worse, because the edge adds a full round trip per asset" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A miss costs the hop to the edge plus the fetch from the origin, so at a near-zero hit rate the network is overhead. Option (c) is the near miss and contains a real effect — terminating TLS at the edge genuinely saves handshake round trips, and for a dynamic API that alone can justify routing through a CDN — but it does not rescue a cache configured so badly that it never serves a stored object. Hit rate, not presence, is the number that decides whether caching was worth it."
+  },
+  {
+    "id": "cdns-q2",
+    "prompt": "A team adds a tracking parameter to every link, so URLs look like `/p/884?utm_source=email&ts=1699023311`. What happens at the edge?",
+    "options": [
+      { "id": "a", "text": "Nothing; query strings are ignored by default" },
+      { "id": "b", "text": "The hit rate collapses, because the default cache key includes the query string, so nearly every request produces a key that has never been seen" },
+      { "id": "c", "text": "Users are served each other's personalised pages" },
+      { "id": "d", "text": "The origin is protected more effectively, because each URL is cached separately" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A unique timestamp per link makes the key unique per visit, so the cache stores a great many entries and matches almost none of them. Option (c) is the opposite failure and the other way to get a key wrong: a key too coarse — for example omitting the thing that personalises a response — serves one user's page to another. Both look like a working cache from outside, which is why hit rate and key shape are worth measuring directly."
+  },
+  {
+    "id": "cdns-q3",
+    "prompt": "Why is purging genuinely harder than it sounds, rather than just a gap in a particular vendor's product?",
+    "options": [
+      { "id": "a", "text": "CDNs charge per purge, so it is a cost problem" },
+      { "id": "b", "text": "It has to reach every location holding the object, and you must know every key a change affected — a distributed operation and a cache invalidation problem at the same time" },
+      { "id": "c", "text": "The TTL cannot be shortened once set" },
+      { "id": "d", "text": "Browsers cache independently, so the edge is irrelevant" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Both halves are structural. Hundreds of points of presence must all be told, and before that you must know which keys a change touched — change a price and you need every page, fragment and API response that included it. Option (d) names something true and relevant: browser caches are separate, which is why `s-maxage` exists to give shared caches a different lifetime from browsers. But it is not what makes purging hard, and it does not go away with a different vendor."
+  },
+  {
+    "id": "cdns-q4",
+    "prompt": "You control the naming of your JavaScript bundles. What is the better strategy than purging them on each deploy?",
+    "options": [
+      { "id": "a", "text": "A one-minute TTL, so a deploy propagates quickly" },
+      { "id": "b", "text": "A content hash in the filename and a one-year TTL, so a deploy publishes a new name and the old entry never needs invalidating" },
+      { "id": "c", "text": "Disable caching for scripts and cache only images" },
+      { "id": "d", "text": "Purge the whole site on every deploy" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A versioned URL makes the object immutable, so there is nothing to invalidate: the new deploy references a new name and the edge treats it as a new object. Option (a) is the near miss and does work, but it throws away the caching you wanted — every edge re-fetches every minute forever, to solve a problem that occurs only at deploy time. Surrogate keys are for the responses whose names you do not control, such as pages that embed changing data."
+  },
+  {
+    "id": "cdns-q5",
+    "prompt": "Which of these is the classic CDN outage, and what causes it?",
+    "options": [
+      { "id": "a", "text": "A response carrying Set-Cookie is cached at the edge and served to thousands of other people" },
+      { "id": "b", "text": "The origin runs out of disk because the CDN mirrors everything back to it" },
+      { "id": "c", "text": "The edge serves a stale version of a static asset for a few minutes" },
+      { "id": "d", "text": "Anycast routes a user to a distant point of presence" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A session cookie in a cached response hands one person's session to everyone who gets that cache entry — a privacy incident caused by a cache key that did not account for what made the response personal. Option (c) is the near miss and is a real annoyance, but it is bounded, self-correcting and usually invisible; the cookie case is unbounded and does not fix itself. Anything with `Set-Cookie` should not be cached without a deliberate decision."
+  },
+  {
+    "id": "cdns-q6",
+    "prompt": "Which workload is a poor fit for edge compute?",
+    "options": [
+      { "id": "a", "text": "Redirecting users by country" },
+      { "id": "b", "text": "Checking a signed token before the request travels to the origin" },
+      { "id": "c", "text": "Joining three tables in your primary database to render a dashboard" },
+      { "id": "d", "text": "Choosing which variant of a page an experiment should serve" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The edge is close to the user and far from your data, so anything needing the database pays the long round trip anyway and does so with worse tooling — you have moved the computation away from the data. Option (b) is the near miss and is a good fit for the opposite reason: validating a signature needs only the request and a key, so rejecting a bad token at the edge saves the whole trip to the origin."
+  }
+]

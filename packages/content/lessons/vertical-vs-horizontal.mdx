@@ -1,0 +1,120 @@
+---
+slug: vertical-vs-horizontal
+title: Scaling Up vs Scaling Out
+module: m0-foundations-of-scale
+order: 7
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [watch-it-fall-over, thinking-in-scale]
+go_deeper: [stateless-services, autoscaling, when-not-to-scale]
+video: vertical-vs-horizontal
+widgets: [AutoscalerSim]
+quiz: vertical-vs-horizontal.quiz.json
+exercise: vertical-vs-horizontal.exercise.md
+glossary_terms: [vertical scaling, horizontal scaling, headroom, throughput]
+summary: The system fell over and there are two directions out of it - a bigger machine, or more of them. One is a dropdown and a restart with a ceiling at the end of it; the other has no ceiling and demands statelessness, partitioning and coordination before it works at all. This lesson prices both honestly, including the complexity that never goes away, and argues for the order most teams get backwards.
+---
+
+import { AutoscalerSim } from '@course/diagram-kit';
+
+Your system fell over. There are two directions out of it: get a bigger
+machine, or get more machines.
+
+They are not the same kind of decision. One is a dropdown and a restart. The
+other is a change to how the system is built, and once made it does not get
+unmade.
+
+## What a bigger machine buys
+
+<Term>Vertical scaling</Term> is meeting more load by making one machine
+bigger. More cores, more memory, faster disk, more network.
+
+What it buys is enormous and routinely underrated: it changes no code. There is
+no session state to relocate, no partitioning key to choose, no coordination to
+get right, no new failure modes to learn. A team can do it on a Tuesday
+afternoon and spend the time it saved on something that matters.
+
+It has two limits. The first is the ceiling: there is a largest machine you can
+buy, and once you are on it there is nowhere further to go. The second is
+subtler and arrives much earlier. Doubling a machine rarely doubles
+<Term>throughput</Term>. Memory bandwidth is shared, locks contend harder with
+more threads, and any part of the work that cannot run in parallel sets a limit
+you cannot buy past. Price climbs faster than capacity at the top of the range
+too, so the last doubling is both the most expensive and the least effective.
+
+## What more machines demand
+
+<Term>Horizontal scaling</Term> has no ceiling in principle. In practice it
+charges admission, and the price is three things.
+
+**Statelessness.** If a request can land on any instance, nothing that matters
+can live in the memory of one of them. Sessions, uploads in progress, in-memory
+caches, scheduled work that assumed it was the only one running — each has to
+move somewhere shared or be designed away.
+
+**Partitioning.** Compute is easy to add; data is not. At some point the data
+has to be split by a key, and that key choice determines which queries stay
+cheap and which become a scatter across every partition.
+
+**Coordination.** Someone has to know which instances exist, which are healthy,
+which owns what, and who leads. That is a load balancer, health checks, service
+discovery, and often a consensus system — every one of which is a component
+that can fail, and several of which are shared by the whole fleet.
+
+<Callout kind="warning" title="Worth stating plainly">
+The complexity of going horizontal is permanent. The load that justified it may
+not be.
+</Callout>
+
+## The two cost curves
+
+Draw them and the decision gets easier.
+
+Vertical cost starts near zero and rises gently, then turns sharply upward near
+the top of the machine range and stops dead at the ceiling. Horizontal cost
+starts with a large fixed step — the work to become stateless, the partitioning
+decision, the coordination machinery — and then runs nearly flat, because the
+tenth instance costs about what the second did.
+
+Two curves that cross. Below the crossing point, vertical is cheaper and
+simpler. Above it, vertical is impossible at any price. The engineering question
+is not which curve is better; it is where your load is relative to the crossing,
+and how fast it is moving.
+
+<AutoscalerSim />
+
+The simulation shows the part a diagram cannot. A bigger machine holds a fixed
+ceiling: under it, everything is served, and demand above it is simply dropped.
+A fleet follows the demand curve in steps, but only after it notices, and a
+new instance takes minutes to become useful. Try the spike pattern with an
+eight-minute warm-up and watch the fleet arrive after the spike is over — a
+fleet that reacts too slowly is a bigger machine with extra steps.
+
+## Why up first is usually right
+
+Most systems never reach the ceiling. The largest instances available today
+serve traffic that would have been a famous engineering problem fifteen years
+ago, and the overwhelming majority of services run at a fraction of one.
+
+Scaling up also buys the right thing: time. If load is growing and you take the
+bigger machine now, you get months of <Term>headroom</Term> in which to do the
+horizontal work deliberately — choose the partitioning key carefully, move
+state out properly, test the failure modes — rather than at two in the morning
+with the service down.
+
+So the order that works is: make the work cheaper, then make the machine
+bigger, then make the machines plural. Teams that skip to the third step build
+distributed systems to serve load one server could have handled, and then
+maintain them for years.
+
+The exception is when you need horizontal for a reason that is not capacity at
+all. A single machine is a single point of failure whatever its size, so if the
+availability target requires surviving the loss of one machine, you are going
+horizontal regardless of load — and that is a perfectly good reason, as long as
+everyone knows that is the reason.
+
+Before you order the bigger machine or the second one, ask the question that
+precedes both:
+
+**is this load real work, or work the system is doing to itself?**

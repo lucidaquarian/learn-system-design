@@ -1,0 +1,146 @@
+[
+  {
+    "id": "cache-invalidation-q1",
+    "prompt": "Why is cache invalidation described as hard, when deleting a key is a single call?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because delete operations are slow on large caches"
+      },
+      {
+        "id": "b",
+        "text": "Because the mapping from a changed piece of data to the set of cache keys that depended on it exists only in the code that built those keys, and grows every time somebody adds a cached view"
+      },
+      {
+        "id": "c",
+        "text": "Because caches do not guarantee that a delete is durable"
+      },
+      {
+        "id": "d",
+        "text": "Because deleting a key lowers the hit rate"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A price change can invalidate the product record, a category listing, a search result, a rendered fragment and a featured block \u2014 five keys across three caches, with no list of them anywhere but in somebody's head. Option (c) is a genuine and related problem: an invalidation issued from application code is fire-and-forget, which is why an expiry belongs behind it. But a delete that is reliably delivered to a key you forgot to think of still leaves stale data, which is why the dependency graph is the harder half."
+  },
+  {
+    "id": "cache-invalidation-q2",
+    "prompt": "A team changes its write path from \"delete the cache key, then write the origin\" to \"write the origin, then delete the cache key\". What does the new ordering fix?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It removes the race between readers and writers entirely"
+      },
+      {
+        "id": "b",
+        "text": "It prevents a reader from repopulating the cache with the pre-write value during the gap, which would leave a freshly stored stale entry with its full expiry ahead of it"
+      },
+      {
+        "id": "c",
+        "text": "It makes the delete retryable"
+      },
+      {
+        "id": "d",
+        "text": "It avoids a cache miss on the key that was just written"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With delete-first, the window between the delete and the commit is exactly the window in which a reader can miss, read the old value and cache it \u2014 and that entry is then stale for a full expiry rather than for milliseconds. Writing first makes the window the few milliseconds between commit and delete instead. Option (a) overstates it: the ordering does not close the harder race, where a reader that read v1 *before* the write stores it *after* the delete, which is why an expiry remains the backstop."
+  },
+  {
+    "id": "cache-invalidation-q3",
+    "prompt": "What is the practical argument for keeping a time to live even on keys you invalidate explicitly on every write?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It improves the hit rate by keeping the cache full"
+      },
+      {
+        "id": "b",
+        "text": "Explicit invalidation is a message to another system that can fail silently, while expiry is a property of the entry and needs nothing delivered"
+      },
+      {
+        "id": "c",
+        "text": "Caches require every key to have an expiry"
+      },
+      {
+        "id": "d",
+        "text": "It ensures entries are evicted before the cache runs out of memory"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The delete can fail because the cache was briefly unreachable, the process died between the two statements, or the key was never on the list. None of those failures announce themselves, and nothing retries them. An expiry bounds the damage of every one of them without needing to know which happened. Option (d) confuses expiry with eviction: running out of memory is handled by the eviction policy, and a cache with spare memory still expires entries."
+  },
+  {
+    "id": "cache-invalidation-q4",
+    "prompt": "A front-end build emits `app.3f9ac1.js`, where the suffix is a hash of the file's contents, and serves it with a one-year expiry. What has this bought?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Faster downloads, because hashed filenames compress better"
+      },
+      {
+        "id": "b",
+        "text": "Deploys never need to invalidate anything: new content produces a new name, so the old entry is not stale, it is simply never requested again"
+      },
+      {
+        "id": "c",
+        "text": "The browser revalidates the file on every page load, which keeps it fresh"
+      },
+      {
+        "id": "d",
+        "text": "The CDN can serve the file without contacting the origin, which it could not do otherwise"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This is a versioned key taken to its logical end: the identity of the content is in the key, so there is no entry that can be wrong, and every cache on the path \u2014 browser, CDN, proxy \u2014 can hold it as long as it likes. The cost is that something must still tell the browser the new name, which is why the HTML that references it is the one document that cannot be cached for a year. Option (c) describes the opposite strategy, revalidation, which is what fingerprinting lets you stop doing."
+  },
+  {
+    "id": "cache-invalidation-q5",
+    "prompt": "A user edits their display name and the change does not appear for 60 seconds, because their profile is cached with a 60-second expiry. Other users also see the old name for up to 60 seconds. Which half of that is the serious problem?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Other users seeing the old name, because it affects more people"
+      },
+      {
+        "id": "b",
+        "text": "The user not seeing their own change, because a write that appears not to have happened reads as a bug rather than as staleness"
+      },
+      {
+        "id": "c",
+        "text": "Neither: 60 seconds is within any reasonable staleness budget"
+      },
+      {
+        "id": "d",
+        "text": "Both equally, since it is the same stale entry"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Staleness that nobody can detect is invisible; a value you changed yourself and that has reverted is a defect report, and often a second edit that makes the problem worse. The usual fix is narrow \u2014 route a user's own reads past the cache for a few seconds after their write, or key the cache per user \u2014 which costs almost nothing because one user's reads are a tiny share of the traffic. Option (a) counts people rather than detectability: the other users have no way to know the name ever changed."
+  },
+  {
+    "id": "cache-invalidation-q6",
+    "prompt": "A multi-tenant application needs to invalidate every cached entry belonging to one tenant after a bulk import, but it cannot enumerate that tenant's keys. What approach solves this without scanning the cache?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Flush the entire cache, accepting the cold period"
+      },
+      {
+        "id": "b",
+        "text": "Include a per-tenant generation counter in every key for that tenant, and increment the counter"
+      },
+      {
+        "id": "c",
+        "text": "Shorten the time to live on every key to one second"
+      },
+      {
+        "id": "d",
+        "text": "Maintain a list of every key written, so it can be iterated later"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Putting a generation number into the key means a single increment makes every existing key for that tenant unreachable at once, and the orphaned entries age out under the eviction policy rather than needing to be found. Option (a) works and is the blunt version of the same idea, but it discards every other tenant's working set as well. Option (d) is the obvious engineering answer and is a trap: the key list is itself state that must be written transactionally with the cache, kept bounded, and recovered after a crash."
+  }
+]

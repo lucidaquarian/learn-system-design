@@ -1,0 +1,95 @@
+[
+  {
+    "id": "sharding-q1",
+    "prompt": "A database is at its write throughput ceiling. Which change addresses the problem?",
+    "options": [
+      { "id": "a", "text": "Add more read replicas, so the leader has spare capacity" },
+      {
+        "id": "b",
+        "text": "Split the dataset across several shards, each accepting writes for its own slice"
+      },
+      { "id": "c", "text": "Increase the replication factor" },
+      { "id": "d", "text": "Switch replication from asynchronous to synchronous" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Only sharding increases the number of machines that accept writes; every form of replication still funnels writes through one node per dataset. Option (a) is the near miss and does help a little — moving read work off the leader frees some resources — but the write ceiling has not moved, and teams routinely spend a quarter discovering this. Synchronous replication makes writes slower, not faster."
+  },
+  {
+    "id": "sharding-q2",
+    "prompt": "A table of events is range-partitioned on `created_at`. What goes wrong?",
+    "options": [
+      { "id": "a", "text": "Queries for a date range have to visit every shard" },
+      {
+        "id": "b",
+        "text": "Every new write lands on the shard holding the newest range, so one machine takes all the write load"
+      },
+      { "id": "c", "text": "Rows cannot be deleted without rebalancing" },
+      { "id": "d", "text": "The partition key cannot be a timestamp" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Time only moves forward, so a range partition on a timestamp means the newest shard is the only shard being written to, while the others hold cold history. You have a one-machine write path with extra machines attached. Option (a) is the opposite of true and is what range partitioning is good at — date-range queries are exactly the case it serves in one hop, which is why this key is tempting in the first place."
+  },
+  {
+    "id": "sharding-q3",
+    "prompt": "What does hash partitioning cost you compared with range partitioning?",
+    "options": [
+      { "id": "a", "text": "Even distribution of rows across shards" },
+      {
+        "id": "b",
+        "text": "Ordering: adjacent keys land on different shards, so a range query must ask every shard"
+      },
+      { "id": "c", "text": "The ability to replicate each shard" },
+      { "id": "d", "text": "Point lookups, which now require a scan" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Hashing deliberately destroys the relationship between neighbouring keys — that is how it achieves an even spread — and the casualty is any query defined by a range of key values. Option (d) is the near miss worth being clear about: a point lookup is still a single hop, because you can hash the key you are looking for. It is only ranges that scatter."
+  },
+  {
+    "id": "sharding-q4",
+    "prompt": "A query fans out to 30 shards, each of which responds in 10 ms at the median and 200 ms at its p99. What should you expect of the overall query's latency?",
+    "options": [
+      { "id": "a", "text": "About 10 ms, since the shards work in parallel" },
+      { "id": "b", "text": "About 300 ms, since 30 shards each take 10 ms" },
+      {
+        "id": "c",
+        "text": "Much worse than 10 ms, because the query waits for the slowest of 30 responses and with 30 draws a p99 outlier is likely on most queries"
+      },
+      { "id": "d", "text": "Exactly 200 ms, the p99 of a single shard" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The query finishes when the last shard answers, so its latency is the maximum of 30 samples, not the average: with 30 independent draws, the chance that at least one lands in its slowest 1% is about 26%, and the tail of the fan-out tracks the tail of the individual shard. Option (a) is the near miss and is the intuition most people start with — parallelism does mean the work overlaps, but it does not mean you get the median. Option (b) describes serial execution, which is not what happens."
+  },
+  {
+    "id": "sharding-q5",
+    "prompt": "A sharded system hashes on `tenant_id` and the rows are spread evenly, but one shard is at 90% CPU while the others are at 15%. What is the most likely cause?",
+    "options": [
+      { "id": "a", "text": "The hash function is poorly distributed and should be replaced" },
+      {
+        "id": "b",
+        "text": "One tenant generates far more requests than the others, and its key maps to that one shard"
+      },
+      { "id": "c", "text": "That shard has fallen behind on replication" },
+      { "id": "d", "text": "Shards are not being rebalanced often enough" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Row counts being even rules out a distribution problem with the hash; what is uneven is traffic, and a single hot key always resolves to a single shard no matter how the key space is divided. Option (a) is the near miss and is where teams usually look first — but a better hash moves the hot key to a different single shard, which is not an improvement. The fix is to stop the hot key being one key: a bucket suffix, a cache in front of it, or a dedicated shard."
+  },
+  {
+    "id": "sharding-q6",
+    "prompt": "Why is enforcing a unique email address hard in a sharded system partitioned by `user_id`?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Email addresses are case-insensitive, which the database cannot model"
+      },
+      {
+        "id": "b",
+        "text": "Two users with the same email can land on different shards, and no single shard can see both to reject the second"
+      },
+      { "id": "c", "text": "Unique constraints are not supported once a table is partitioned" },
+      { "id": "d", "text": "The hash function may produce the same shard for different emails" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A uniqueness constraint needs one place that sees every candidate value, and sharding by user id means the email values are scattered. The usual answers are a separate table partitioned *by email* that acts as a claim, or an external uniqueness service — both of which make registration a cross-shard operation. Option (c) is the near miss: each shard will happily enforce uniqueness locally, which is exactly what makes the bug subtle, because the constraint appears to exist and does not hold globally."
+  }
+]

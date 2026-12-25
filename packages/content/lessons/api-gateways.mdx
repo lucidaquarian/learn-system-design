@@ -1,0 +1,151 @@
+---
+slug: api-gateways
+title: Reverse Proxies and API Gateways
+module: m1-networking-and-delivery
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [load-balancers]
+go_deeper: [websockets-and-streaming]
+video: api-gateways
+widgets: [RequestLifecycle]
+quiz: api-gateways.quiz.json
+exercise: api-gateways.exercise.md
+glossary_terms: [reverse proxy, api gateway, cross-cutting concern, rate limiting, backend for frontend]
+summary: A reverse proxy gives many services one address. A gateway is that proxy with the concerns every service shares moved into it — which is a genuinely good trade until it becomes the thing every team must change to ship anything.
+---
+
+import { RequestLifecycle } from '@course/diagram-kit';
+
+You have eight services. The mobile app needs four of them. So does the web
+front end, and the partner integration, and the internal admin tool.
+
+If every client has to know eight addresses, then every address change is a
+coordinated release across every client, including the mobile one you cannot
+force anybody to update. And every service has to implement authentication, and
+get it right, eight times.
+
+## One address in front of many
+
+A <Term>reverse proxy</Term> is a server that accepts requests on behalf of
+others. Clients connect to it; it decides which service should handle each
+request and forwards it, then returns the response as if it had produced it
+itself.
+
+That one move buys several things at once. Clients hold one address, so services
+can be moved, split or renamed without a client release. TLS terminates in one
+place, so certificates live in one place. Services can sit on a private network
+with nothing exposed directly. And a request can be routed by path, host or
+header to whichever service owns it.
+
+Nothing in that list is about features. A plain reverse proxy — nginx, Envoy,
+HAProxy — is doing address translation and connection management, and that is
+already most of the value.
+
+<RequestLifecycle />
+
+## What a gateway adds
+
+An <Term>api gateway</Term> is a reverse proxy that also handles the work every
+service behind it would otherwise do for itself:
+
+**Authentication.** Validate the token once, at the edge, and pass the verified
+identity inward as a header. Eight services stop implementing token validation
+and start trusting a field.
+
+**Rate limiting.** <Term>Rate limiting</Term> at the gateway can see all of a
+client's traffic across all services, which is the only place a per-client quota
+can be enforced honestly. A limit inside one service only ever sees its own
+share.
+
+**Routing and versioning.** `/v1/orders` to the old service and `/v2/orders` to
+the new one, during a migration no client needs to know about.
+
+**Request shaping.** Add a correlation id, strip internal headers, convert
+between protocols, or combine several internal calls into one response for a
+client that would otherwise make four.
+
+That last one has a name when it goes far enough. A <Term>backend for
+frontend</Term> is a gateway built for one kind of client — one for mobile, one
+for web — each shaping responses for what that client actually needs, rather
+than a single gateway trying to satisfy both.
+
+## Where the shared concerns should live
+
+The honest version of this trade-off has real costs on both sides, and the
+gateway is not automatically the answer.
+
+Put a <Term>cross-cutting concern</Term> in the gateway and it is implemented
+once, consistently, and is hard for a team to forget. A new service is
+authenticated and rate limited on the day it is deployed, because the gateway
+does not know or care that it is new. Changing the policy is one change.
+
+The costs come in three shapes. Logic in the gateway is further from the service
+that depends on it, so a developer debugging an authorisation failure is reading
+a configuration they do not own. Gateway configuration tends to be declarative
+and awkward to test, so it accumulates rules nobody wants to touch. And it makes
+the gateway a coordination point: every team changing routing or policy queues
+behind the same component and the same review.
+
+Put it in each service and you get the opposite. The logic sits beside the code
+it protects and is testable with the rest of it. Teams move independently. And
+eight implementations drift — seven handle a malformed token one way and the
+eighth does something worse, which is where incidents come from.
+
+The usual resolution is not a compromise but a split by kind. Authentication,
+TLS, rate limiting, request identifiers and routing belong at the gateway:
+uniform across services, security-relevant, and bad to get subtly different.
+Authorisation — what this particular user may do to this particular object —
+belongs in the service, because only the service knows what its objects are.
+A gateway that knows your domain model has become a distributed monolith with an
+awkward deployment story.
+
+<Callout kind="insight" title="The number to hold onto">
+Authentication is "is this a valid user?" — one answer for the whole system, so
+the gateway can give it. Authorisation is "may this user do this?" — a different
+answer per object, so the service must.
+</Callout>
+
+## The cost of being in the path
+
+Everything passes through it, which means two risks that are easy to state and
+easy to under-plan.
+
+The first is availability. If the gateway is down, everything is down, including
+the services that are perfectly healthy. The mitigations are the ones from the
+previous lesson: more than one instance, something above them that moves traffic
+when one fails, and health checks that reflect reality. The gateway is also a
+capacity ceiling — it sees every request, so it saturates before any single
+service does.
+
+The second is slower and more corrosive. The gateway becomes a deployment
+bottleneck. Every new route is a gateway change. If that change needs a
+different team's review, every service team's velocity is now bounded by one
+team's queue, and you will hear about it as "we're blocked on platform" long
+before anybody calls it an architectural problem. The fix is organisational more
+than technical: let teams own their own routes, declared with their service and
+deployed with it, so the gateway executes configuration rather than hosting it.
+
+There is also a failure mode worth naming because it is so common. Teams start
+adding small pieces of logic to the gateway — a response transformation here, a
+special case for one client there — because it is the one place that sees
+everything. Years later the gateway contains business rules nobody can locate,
+and it cannot be replaced because nobody knows what it does. Routing, identity,
+limits and shaping; not decisions about your domain.
+
+## Start with the proxy
+
+Most systems that need a gateway did not need one on the first day. One address,
+TLS, and routing solves the real problem — services that move and clients that
+cannot be made to care. Authentication at the edge is the next step, and it is
+worth taking as soon as there is a second service.
+
+Everything after that should be added because something specific forced it. A
+gateway grown that way is a thin, boring, well-understood component. A gateway
+chosen as a product on day one tends to arrive with forty features, of which you
+will configure six and inherit the operational weight of all forty.
+
+When someone proposes putting something in the gateway, the question to ask is:
+**would every service want this, and could the gateway be replaced without
+anybody noticing?**

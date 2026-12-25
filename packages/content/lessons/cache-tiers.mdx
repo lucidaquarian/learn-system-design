@@ -1,0 +1,155 @@
+---
+slug: cache-tiers
+title: Browser, CDN, App, and DB Cache Tiers
+module: m3-caching
+order: 6
+layer: depth
+tracks: [core, staff]
+duration_minutes: 12
+prerequisites: [cache-invalidation]
+go_deeper: [cdns, consistency-models]
+video: cache-tiers
+widgets: []
+quiz: cache-tiers.quiz.json
+exercise: cache-tiers.exercise.md
+glossary_terms: [cache tier, cache key, time to live, stale read, origin]
+summary: "The same object is usually cached four or five times over between the database page cache and the user's browser, and each copy was added by a different team for a different reason. This lesson treats the stack as one system: what each tier is good at, why moving a cache closer to the user buys latency and costs control, why the browser tier cannot be reached at all, and how to find which tier served a stale response."
+---
+
+Every cache you add moves a copy of some data closer to whoever asked for it.
+That is the whole trade, and it runs in one direction: **the closer a copy sits
+to the user, the faster it is served and the less control you have over it.**
+
+A row in the database's buffer pool is microseconds from the query planner and
+is discarded the moment the row changes. The same value in the user's browser is
+zero milliseconds away and will be there until it expires, whatever you do. In
+between sit three or four more copies, each one a point on that line.
+
+Most systems do not choose a point on the line. They accumulate several, over
+years, added by different teams for different reasons, and then nobody can say
+how old a given response is.
+
+## The stack
+
+Reading outward from the data:
+
+**The database buffer cache.** Pages the storage engine keeps in memory rather
+than reading from disk. You do not manage it, you cannot serve from it directly,
+and it is never stale — the engine invalidates a page as part of the write that
+changed it. Its only knob is memory, and giving the database more memory is
+often the cheapest cache you will ever add.
+
+**The application cache.** Redis or Memcached, holding whatever you decided to
+put there: query results, objects, rendered fragments. This is the tier you
+control completely — your keys, your expiries, your invalidation. It is also
+the only tier that can be shared by every one of your services, which makes it
+the natural place for anything expensive to compute and cheap to look up.
+
+**The gateway or reverse-proxy cache.** Nginx, Varnish, Envoy, or the cache
+built into your API gateway, holding whole HTTP responses in front of the
+application. It is fast because a hit never enters your code at all, and it is
+blunt for the same reason: it keys on the URL and whatever headers you nominate,
+so anything that varies per user either must not be cached here or must be keyed
+carefully enough to never cross users. Getting the <Term>cache key</Term> wrong
+at this tier is how one customer is served another customer's page, and it is
+the single most damaging cache bug there is.
+
+**The CDN.** The same idea as the gateway, moved to a few hundred locations
+around the world. It removes the round trip to your region entirely, which for a
+user 200 ms away is more than any amount of work you could save on the server.
+It is also run by someone else, which matters when you need something purged
+in a hurry.
+
+**The browser.** `Cache-Control` on a response, honoured by a program on a
+machine you do not administer.
+
+<Callout kind="insight" title="Four copies, four clocks">
+A product page can live in the buffer pool, Redis, Varnish, a CDN and a browser
+at the same time, with a 60-second expiry in Redis, 300 at the gateway, 600 at
+the CDN and 86,400 in the browser. Those numbers were chosen by four people who
+never met. The worst case a user can observe is not the longest of them — it is
+closer to their sum, because each tier can refill from a stale copy held by the
+tier behind it.
+</Callout>
+
+## Why the sum, and not the maximum
+
+This is the part that surprises people, so it is worth being precise.
+
+Suppose the CDN has a 600-second expiry and the gateway behind it has 300. At
+t=0 everything is fresh. At t=290 the CDN's copy expires and it revalidates
+against the gateway — whose copy is 290 seconds old and still fresh, so the
+gateway serves it. The CDN now holds a value that was already 290 seconds old
+and marks it fresh for another 600. A user can be served that value at t=880,
+and it was computed at t=0.
+
+Each tier's expiry measures the age of *its own copy*, not the age of the data.
+Chain them and the ages add. The only way to bound the total is to make the
+expiries decrease as you move outward — short at the edge, longer in the
+middle — or to revalidate against the <Term>origin</Term> rather than the next
+tier in, which gives up most of what a multi-tier stack was for.
+
+## Invalidation through the stack
+
+Each tier has a different invalidation story, and they get worse as you go out.
+
+The application cache you delete from directly. The gateway and the CDN both
+offer a purge API, which is a network call to another system that can fail,
+rate-limit, or take 30 seconds to propagate to every location. Plan for purge to
+be eventually consistent and bound the damage with an expiry behind it.
+
+The browser offers nothing. There is no purge API, no connection to it, and no
+way to find out what it is holding. An asset cached for a year in a browser is
+cached for a year. This single fact is why static assets are fingerprinted —
+`app.3f9ac1.js` rather than `app.js` — so that a new build produces a new URL
+and the old entry becomes unreachable rather than wrong. The entry is still
+there; nothing will ever ask for it again.
+
+That technique generalises: anything you cannot invalidate, you must version.
+And it leaves exactly one document that cannot be versioned, because something
+has to tell the browser the new names — the HTML. Cache that for a year and your
+deploy never reaches anyone. Most teams end up with a stack of
+immutable-and-cached-forever assets referenced by one short-lived document, and
+that asymmetry is the design, not an oversight.
+
+## Choosing where a cache goes
+
+Three questions settle most placement decisions.
+
+**Who is it shared with?** A per-user value cached at a shared tier is a
+correctness problem waiting for a key collision; a value identical for everyone
+is wasted if it is cached per user. Put a cache where the audience for the entry
+matches the audience of the tier.
+
+**How bad is a <Term>stale read</Term> here?** Account balances and permissions
+belong close in, where you can invalidate them. Product descriptions and avatars
+belong far out, where they are fast.
+
+**What is actually slow?** A 400 ms database query is not improved by a CDN; a
+user 200 ms away is not helped by a faster query. Measure where the time goes
+before adding a tier. Caching something that was already fast adds a staleness
+risk and buys nothing.
+
+## Finding which tier served a stale response
+
+When somebody reports old data, the first job is not to fix it but to locate it,
+and guessing is slow. The tiers will tell you if you ask them.
+
+Start at the outside and work in. CDNs and most gateways return a hit-or-miss
+header, an age, and often a node identifier — `Age: 412` says the response has
+been sitting somewhere for seven minutes, which rules out everything behind it.
+Request the same URL bypassing the CDN, then bypassing the gateway, and watch
+where the answer changes: the first hop that returns correct data is the hop in
+front of the stale copy. If every hop is stale right down to a direct database
+query, the data really is wrong and this was never a cache problem.
+
+Two habits make that investigation minutes rather than hours. **Propagate an age
+or a version**: include the source record's updated timestamp in the body, so a
+stale response carries evidence of its own age. And **keep the hit-or-miss and
+age headers on in production**, including from your own gateway, so the first
+request a responder makes already answers which tier served it.
+
+The question to ask of your own stack: for one specific object, how many copies
+exist, what expiry does each carry, and what is the longest a user can see an
+old one? Most teams do not know. The exercise for this lesson is working it out
+for a system that does not want to tell you.

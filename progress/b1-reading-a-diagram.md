@@ -105,7 +105,7 @@ introduces; `Arrow` has a `dashed` prop with no documented meaning.
 
 **Correction, and the outcome.** The claim that "no caller anywhere in the repository uses it" was
 wrong when written — there are fourteen, across nine compositions, added by the same commit as this
-note. The course did *not* adopt "dashed arrow = asynchronous": `DECISIONS.md` D-030 settles that a
+note. The course did _not_ adopt "dashed arrow = asynchronous": `DECISIONS.md` D-030 settles that a
 dashed line carries no meaning at all, because dashed-for-async fits one of those fourteen sites and
 is argued against by name in this very lesson, which justifies the teal queue box on the grounds
 that async is "drawn as its own box rather than as a style of line". `Arrow`'s doc comment now says

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "latency-numbers-q1",
+    "prompt": "Which costs more time: a thousand main-memory references, or one round trip to another machine in the same datacentre?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The thousand memory references, by a wide margin"
+      },
+      {
+        "id": "b",
+        "text": "The single datacentre round trip, by roughly five times"
+      },
+      {
+        "id": "c",
+        "text": "They are within a few percent of each other"
+      },
+      {
+        "id": "d",
+        "text": "It depends entirely on the memory controller"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A thousand memory references at about 100 ns each is about 100 microseconds. One same-datacentre round trip is around 500 microseconds, so the single network hop costs roughly five times the thousand memory accesses. Option (c) is the near miss and it is the intuition worth correcting: the two are close enough to be on neighbouring rungs, which makes it tempting to call them equal, but the gap is still the thing that decides whether you batch a call or make it in a loop. Memory controller differences (d) move the figure by a factor well under the gap."
+  },
+  {
+    "id": "latency-numbers-q2",
+    "prompt": "A requirement says users in Sydney must receive a response within 50 ms, and the only datacentre is in Virginia. What does the ladder tell you?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is achievable with enough optimisation, because 50 ms is a long time for a server"
+      },
+      {
+        "id": "b",
+        "text": "It is achievable if the response is small enough to fit in one packet"
+      },
+      {
+        "id": "c",
+        "text": "It is impossible from Virginia at any cost, so the only designs that satisfy it put something near Sydney"
+      },
+      {
+        "id": "d",
+        "text": "It is impossible today but becomes possible with HTTP/3, which removes a round trip"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Sydney to Virginia is roughly 16,000 km, so one round trip through fibre at about 200,000 km/s is already over 160 ms. No protocol, hardware or budget goes below the distance. Option (d) is the plausible one and it is wrong in an instructive way: removing a round trip is a real saving and a real technique, but it saves a multiple of the floor, not the floor itself. Server-side optimisation (a) is optimising a term that is not the problem."
+  },
+  {
+    "id": "latency-numbers-q3",
+    "prompt": "A page makes 100 independent backend calls. Each call has a 1% chance of landing in its own slow tail. Roughly what share of page loads contain at least one slow call?",
+    "options": [
+      {
+        "id": "a",
+        "text": "About 1%, because that is the chance per call"
+      },
+      {
+        "id": "b",
+        "text": "About 10%"
+      },
+      {
+        "id": "c",
+        "text": "About 63%"
+      },
+      {
+        "id": "d",
+        "text": "100%, because with 100 calls one is always in the slowest 1%"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The chance all 100 are fast is 0.99 to the power of 100, about 37%, so about 63% of pages contain at least one. Option (a) is the mistake this question exists to catch: the per-call probability is 1%, but the page waits on all of them, so the probabilities compound. Option (d) confuses an expected value of one with a guarantee of one — it is close to right in spirit, and about a third of pages genuinely have none."
+  },
+  {
+    "id": "latency-numbers-q4",
+    "prompt": "Why does this lesson insist on rounding every figure to one significant figure?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because precise figures are hard to remember, and approximate ones are close enough for most work"
+      },
+      {
+        "id": "b",
+        "text": "Because the absolute figures change with every hardware generation while the ratios between them do not, and it is the ratios that decide designs"
+      },
+      {
+        "id": "c",
+        "text": "Because latency cannot be measured precisely in production"
+      },
+      {
+        "id": "d",
+        "text": "Because benchmarks are vendor-specific and therefore untrustworthy"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "SSD latency has improved by about an order of magnitude in a decade; memory latency has barely moved. A memorised exact figure goes stale, but \"leaving the machine costs about a thousand memory accesses\" has survived every generation, because it comes from distance and interface boundaries. Option (a) is the near miss and it gets the convenience right and the reason wrong — rounding is not a concession to memory, it is the correct precision for the decision being made."
+  },
+  {
+    "id": "latency-numbers-q5",
+    "prompt": "You have 100 ms of server time for a page. Which of these fits comfortably within it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "One round trip to a service on another continent"
+      },
+      {
+        "id": "b",
+        "text": "Around 200 round trips to services in the same datacentre"
+      },
+      {
+        "id": "c",
+        "text": "A full scan of a 50 GB table from SSD"
+      },
+      {
+        "id": "d",
+        "text": "Nothing; 100 ms is below the floor for any real page"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "At roughly 0.5 ms per same-datacentre round trip, 100 ms buys about 200 of them, so a handful of internal service calls is free and a call per row is not. Option (a) is the tempting one because 150 ms sounds like the same ballpark as 100 ms — it is not, it is already over the entire budget before any work is done. A 50 GB scan (c) is many orders of magnitude out, and plenty of pages serve comfortably inside 100 ms (d)."
+  },
+  {
+    "id": "latency-numbers-q6",
+    "prompt": "A service has an excellent mean latency and a poor p99. Your page calls it 30 times to render. What is the most useful first move?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing: the mean is good, so most calls are fast and the page will be fast"
+      },
+      {
+        "id": "b",
+        "text": "Reduce the number of calls the page makes, then attack the tail"
+      },
+      {
+        "id": "c",
+        "text": "Raise the timeout so the slow calls succeed rather than fail"
+      },
+      {
+        "id": "d",
+        "text": "Switch the calls to a faster serialisation format"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With 30 calls the page waits on the slowest of 30 draws, so the tail is what the user experiences and the fan-out is the multiplier making it visible. Cutting the number of calls shrinks the exponent, which usually beats shaving milliseconds off each one. Option (c) is the near miss and it is actively harmful here: a longer timeout converts a fast failure into a slow page, which is the thing being complained about. Serialisation (d) optimises the mean, which was never the problem."
+  }
+]

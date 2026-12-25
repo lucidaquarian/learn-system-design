@@ -1,0 +1,145 @@
+---
+slug: webhooks-and-callbacks
+title: Webhooks and Outbound Integration
+module: m1a-api-design
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [api-design-principles]
+go_deeper: [idempotency]
+video: webhooks-and-callbacks
+widgets: [DeliveryGuarantees]
+quiz: webhooks-and-callbacks.quiz.json
+exercise: webhooks-and-callbacks.exercise.md
+glossary_terms: [webhook, webhook signature]
+summary: 'A webhook turns your service into a client of nine thousand servers you have never seen. That inversion decides everything else: why delivery must be queued, why at-least-once is the only guarantee on offer, why payloads are signed, and why order is not something you can promise.'
+---
+
+import { DeliveryGuarantees } from '@course/diagram-kit';
+
+You ship <Term>webhook</Term>s. Nine thousand customers register a URL, and
+your service starts making HTTP requests to addresses you have never seen.
+
+One of them is a laptop behind a tunnel that is open on weekdays. One returns
+`200 OK` and does nothing with the body. One takes forty seconds to answer.
+Several share a hosting provider that rate-limits you. None of them can be
+deployed by you, debugged by you, or paged when they break — and all of their
+failures now arrive in your system as queue depth.
+
+That inversion is the lesson. Everything below follows from it.
+
+## Delivery is a background job, not a side effect
+
+The tempting implementation sends the webhook inside the request that caused
+it. Do not: a forty-second receiver becomes a forty-second checkout, and a
+receiver that is down becomes an order that fails to place.
+
+Write the event to durable storage in the same transaction as the thing it
+describes, and deliver it from a worker. From there, three properties matter.
+
+**Isolation per endpoint.** One slow receiver must not consume the workers that
+every other customer's deliveries need. Partition by endpoint, bound the
+in-flight deliveries per endpoint, and let one customer's backlog be one
+customer's problem.
+
+**A short timeout.** Five to ten seconds. A receiver that needs longer should
+acknowledge and work asynchronously, which is worth saying in your
+documentation because many will not think of it.
+
+**A way to give up, and a way back.** After a long run of failures — a day,
+say — stop delivering, mark the endpoint disabled, and tell the customer by
+some channel that is not the one that is broken. Retrying a dead URL for a
+month is a slow outage you are inflicting on yourself.
+
+## Retries, and the duplicate you are going to send
+
+Receivers fail transiently, so you retry with exponential backoff and jitter —
+without jitter, a receiver that failed under load gets every retry back
+simultaneously. A typical schedule doubles from seconds to hours and gives up
+after a day or two.
+
+Now the awkward part. A receiver can apply the event and then fail to tell you,
+because the acknowledgement is lost in the network, or the process dies after
+committing. From where you stand, that is indistinguishable from the event
+never arriving, so you retry, and it is applied twice.
+
+<DeliveryGuarantees />
+
+There is no configuration that avoids this. At-most-once means dropping
+events; at-least-once means duplicates. The third column is not a third
+guarantee but the second plus a receiver that remembers, so what you actually
+owe receivers is the thing that lets them remember: **a stable event id,
+identical across every retry of the same event**, documented loudly, with the
+instruction to record it and discard anything they have already applied.
+
+## Signing, so the receiver knows it is you
+
+Your webhook URL is reachable by anyone who learns it. A <Term>webhook
+signature</Term> lets the receiver tell your request from someone else's:
+
+```
+X-Signature: t=1740914652,v1=5d2e...c81f
+```
+
+Compute an HMAC over the timestamp joined to the **raw request body**, using a
+secret shared with that endpoint, and send both. The receiver recomputes it and
+compares.
+
+Four details that are usually what goes wrong:
+
+- **Sign the bytes you send, not the object.** A receiver that parses the JSON
+  and re-serialises it before verifying will fail on key order and whitespace.
+  Say "the raw body" in the documentation and mean it.
+- **Include the timestamp in the signed material**, and have receivers reject
+  anything older than a few minutes. Without it, a captured request can be
+  replayed for ever.
+- **Compare in constant time.** A naive string comparison leaks the correct
+  prefix one byte at a time.
+- **Allow two valid secrets at once**, so a customer can rotate without a
+  window where everything fails.
+
+Signing authenticates the sender. It is not authorisation: the receiver still
+has to check that the event is about an account they own.
+
+## Order is not something you can promise
+
+Deliveries run concurrently and retries reorder them, so `subscription.updated`
+can arrive before `subscription.created`. Any receiver that assumes order will
+eventually corrupt its own state, and most of them do assume it.
+
+The answer is not to serialise your delivery fleet. It is to make order
+unnecessary:
+
+- Put a **monotonic version or sequence number per subject** in the payload, and
+  tell receivers to ignore an event whose version is not newer than what they
+  hold. A wall-clock timestamp is a weaker version of this and is subject to
+  skew, but it is much better than nothing.
+- Or send **thin events** — "invoice 41 changed" rather than the invoice — and
+  let the receiver fetch the current state. An out-of-order thin event causes a
+  redundant fetch rather than a stale write.
+
+Say plainly in your documentation that order is not guaranteed. The receivers
+who read it will build correctly, and the ones who do not at least cannot say
+they were promised.
+
+## When to hand out polling instead
+
+Webhooks are a bad fit when the receiver cannot accept inbound connections,
+wants to control its own rate, or is processing millions of events a day where
+per-event HTTP is simply the wrong shape. They also cost you a delivery fleet
+with its own queues, retries, dashboards and on-call.
+
+A cursor-based change feed — `GET /events?after=<cursor>` — inverts all of
+that. The receiver pulls at its own pace, replays by rewinding the cursor, and
+needs no public endpoint and no signature verification. The cost is latency and
+polling traffic.
+
+Mature APIs offer both, and are explicit about which is authoritative: the
+webhook is a hint that something changed, and the change feed is the record you
+can always reconcile against. That combination is also the only honest answer
+to "I think I missed an event", which you will be asked.
+
+The question to carry out: **what does a receiver do when it gets this event
+twice, out of order, a day late?** If the answer is anything other than "the
+right thing", the design is not finished.

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "vertical-vs-horizontal-q1",
+    "prompt": "A team moves a service from a 4-core machine to a 16-core machine and measures a 1.7x improvement in throughput rather than 4x. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The benchmark is wrong; four times the cores gives four times the throughput"
+      },
+      {
+        "id": "b",
+        "text": "Shared memory bandwidth, lock contention and the portion of the work that cannot run in parallel all limit the return on extra cores"
+      },
+      {
+        "id": "c",
+        "text": "The new machine is throttled by the cloud provider"
+      },
+      {
+        "id": "d",
+        "text": "The service needs to be restarted to pick up the new core count"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Doubling a machine rarely doubles throughput: the parts of the work that serialise do not get faster, and threads contend harder on shared resources as their number grows. Option (c) describes a real phenomenon and is the near miss - it is worth checking - but a sub-linear return is the expected behaviour of vertical scaling rather than a symptom of something broken, which is why it needs to be in the estimate before the machine is bought."
+  },
+  {
+    "id": "vertical-vs-horizontal-q2",
+    "prompt": "Which of these is a prerequisite for horizontal scaling rather than a consequence of it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A load balancer in front of the instances"
+      },
+      {
+        "id": "b",
+        "text": "Instances holding no session state that a request depends on"
+      },
+      {
+        "id": "c",
+        "text": "A larger monitoring bill"
+      },
+      {
+        "id": "d",
+        "text": "More total CPU available to the service"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "If a request can land on any instance, nothing that matters can live in one instance's memory, so statelessness has to be true before the second instance helps at all. Option (a) is the near miss: a load balancer is certainly needed, but it is machinery you add as part of going horizontal rather than a property the code must already have - you can buy a load balancer in an afternoon and you cannot buy statelessness."
+  },
+  {
+    "id": "vertical-vs-horizontal-q3",
+    "prompt": "What shape do the two cost curves have, as this lesson describes them?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Both rise linearly; horizontal is simply steeper"
+      },
+      {
+        "id": "b",
+        "text": "Vertical starts low and rises gently, then climbs steeply and stops at a ceiling; horizontal starts with a large fixed step and then runs nearly flat"
+      },
+      {
+        "id": "c",
+        "text": "Vertical is flat until the ceiling, where it becomes infinite; horizontal is linear from zero"
+      },
+      {
+        "id": "d",
+        "text": "Horizontal is always cheaper, which is why large systems are built that way"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The up-front cost of horizontal scaling is the engineering - statelessness, a partitioning key, coordination - and once paid, the tenth instance costs about what the second did. Option (c) is the near miss and gets the ceiling right while missing that vertical cost climbs well before it, since price per unit of capacity rises at the top of the machine range. That early climb is part of why the curves cross before the ceiling is reached."
+  },
+  {
+    "id": "vertical-vs-horizontal-q4",
+    "prompt": "A service sees an unpredictable traffic spike that arrives in about a minute. New instances take eight minutes to become useful. What does the lesson's simulation show?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The fleet absorbs the spike, because autoscaling is designed for exactly this case"
+      },
+      {
+        "id": "b",
+        "text": "The fleet arrives after the spike has passed, so for the duration of the spike it behaves like a fixed-capacity system that has been under-provisioned"
+      },
+      {
+        "id": "c",
+        "text": "The fleet drops requests at the same rate a fixed machine would, making the two strategies equivalent in all cases"
+      },
+      {
+        "id": "d",
+        "text": "Warm-up time does not affect autoscaling, only the cost"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Autoscaling reacts to load it has already failed to serve, and a reaction that takes eight minutes cannot help a spike that lasts twelve: a fleet that reacts too slowly is a bigger machine with extra steps. Option (c) overstates it - on a gradual ramp the fleet tracks demand well, which is exactly the case autoscaling suits - so the lesson is about matching the strategy to the shape of the load rather than declaring one strategy better."
+  },
+  {
+    "id": "vertical-vs-horizontal-q5",
+    "prompt": "A service comfortably handles its load on one machine at 30% utilisation, but the availability target requires surviving the loss of any single machine. What follows?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Stay vertical: the machine has ample headroom, so there is no reason to add instances"
+      },
+      {
+        "id": "b",
+        "text": "Go horizontal, because a single machine is a single point of failure at any size and availability is the reason here, not capacity"
+      },
+      {
+        "id": "c",
+        "text": "Go horizontal and partition the data, since horizontal scaling requires partitioning"
+      },
+      {
+        "id": "d",
+        "text": "Buy a larger machine so there is more headroom when load grows"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Capacity is not the only reason to run more than one instance: no machine size makes a single machine survive its own loss, so an availability target can require horizontal regardless of load. Option (c) is the near miss - it draws a real requirement from the wrong premise, since two stateless instances serving the same database need no partitioning at all, and partitioning is forced by data volume rather than by instance count."
+  },
+  {
+    "id": "vertical-vs-horizontal-q6",
+    "prompt": "Why does this lesson argue for scaling up before scaling out, when horizontal scaling is where large systems end up?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because vertical scaling is always cheaper in total cost of ownership"
+      },
+      {
+        "id": "b",
+        "text": "Because most systems never reach the ceiling, and a bigger machine buys the time to do the horizontal work deliberately rather than during an outage"
+      },
+      {
+        "id": "c",
+        "text": "Because distributed systems are too unreliable to be a first choice"
+      },
+      {
+        "id": "d",
+        "text": "Because cloud providers price large instances below the equivalent fleet"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The complexity of going horizontal is permanent while the load that justified it may not be, and a service that is still well inside one machine's range pays that cost for nothing. Buying headroom converts an emergency into a planned project. Option (a) is the near miss: vertical is cheaper below the crossing point and distinctly more expensive above it, which is precisely why the curves and not a blanket rule decide the question."
+  }
+]

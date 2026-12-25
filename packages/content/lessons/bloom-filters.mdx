@@ -1,0 +1,145 @@
+---
+slug: bloom-filters
+title: Bloom Filters and Probabilistic Structures
+module: m2-storage-fundamentals
+order: 8
+layer: core
+tracks: [core, staff]
+duration_minutes: 8
+prerequisites: [indexes]
+go_deeper: [design-key-value-store]
+video: bloom-filters
+widgets: []
+quiz: bloom-filters.quiz.json
+exercise: bloom-filters.exercise.md
+glossary_terms: [bloom filter, false positive rate, counting bloom filter, hyperloglog]
+summary: A Bloom filter answers "have I seen this key?" with either "definitely not" or "maybe", in about ten bits per key regardless of how large the keys are. The asymmetry is what makes it usable, because it is only ever wrong in the direction of extra work.
+---
+
+An LSM tree with seven levels has seven places a key could be. A read for a
+key that does not exist has to check all seven before it can say so — seven
+file lookups to answer no, which is the most expensive possible way to learn
+nothing.
+
+A <Term>Bloom filter</Term> in front of each file turns almost all of those
+into zero.
+
+## The structure
+
+A bit array of _m_ bits, all starting at zero, and _k_ independent hash
+functions.
+
+To add a key, hash it _k_ ways, treat each result as a position in the array,
+and set those bits to one. To ask whether a key is present, hash it the same
+_k_ ways and look at those _k_ bits. If any one of them is zero, the key was
+definitely never added. If all _k_ are one, the key is *probably* present.
+
+That is the whole structure. There is no stored key anywhere in it, which is
+why a 200-byte URL costs exactly as much as a four-byte integer.
+
+## The asymmetry is the point
+
+**There are no false negatives.** If a key was added, its _k_ bits were set,
+and nothing ever clears a bit, so a lookup for it cannot come back negative.
+
+**There are false positives.** Your key's _k_ bits may all have been set by
+other keys that happened to hash there. The filter then says "maybe" about
+something it has never seen.
+
+This one-sidedness is what makes the structure usable. "Maybe" means _go and
+do the real lookup_, so a false positive costs one unnecessary expensive
+operation and nothing else. The answer your system returns is never wrong —
+only, occasionally, more expensive than it needed to be.
+
+That means a Bloom filter can be dropped in front of almost any expensive
+lookup without a correctness argument, which is a rare property.
+
+<Callout kind="insight" title="The question to ask before using one">
+What does a false positive cost here? If the answer is "one extra lookup", the
+filter is close to free. If the answer is "a wrong result", you need a
+different structure.
+</Callout>
+
+## Sizing one
+
+The two figures worth memorising.
+
+About **ten bits per key** gives roughly a **1% <Term>false positive
+rate</Term>**. And each additional five bits per key divides that rate by ten:
+fifteen bits gives about 0.1%, twenty bits about 0.01%.
+
+Ten bits per key means a filter for a hundred million keys fits in about 120
+megabytes — for a set whose keys, stored literally, would be gigabytes. That
+is the trade the structure exists to make.
+
+The number of hash functions has an optimum too, at roughly 0.7 times the bits
+per key: about seven at ten bits. Too few and the bits are not spread enough;
+too many and the array fills faster than the extra checks are worth. Most
+implementations choose _k_ for you from the target rate, and most of them
+derive all _k_ hashes from two real ones, because the mathematics works out
+the same and hashing is the expensive part.
+
+## What happens when it fills up
+
+A Bloom filter cannot be resized and cannot have anything removed.
+
+If you insert more keys than you sized for, the array saturates. The
+false-positive rate climbs past your target, and in the limit every bit is one
+and every query answers "maybe" — at which point the filter is doing nothing
+except adding a hash and a memory read to every lookup. It never returns a
+wrong answer; it simply stops being worth its space.
+
+Deletion is impossible for the same reason the structure is small: you cannot
+clear a bit, because you have no way to know whether another key is relying on
+it. A <Term>counting Bloom filter</Term> replaces each bit with a small
+counter, which permits removal at roughly three to four times the memory.
+
+The usual way out is to avoid the problem. Build one filter per **immutable**
+unit of data — in an LSM tree, one per SSTable — and _n_ is known exactly when
+the file is written, the filter is sized correctly by construction, and it is
+discarded along with the file at compaction. No resizing, no deletion, no
+drift.
+
+## Where they actually sit
+
+**LSM-tree reads**, the case we opened with. One filter per file, held in
+memory, so a point lookup touches only the files that might contain the key.
+
+**Cache admission.** Keep a filter of keys seen at least once and refuse to
+cache an object on its first appearance. A great deal of cache space is
+otherwise spent on objects that are requested exactly once.
+
+**Deduplication at scale.** "Have I crawled this URL?", "have I already
+processed this event id?" — for billions of items, where storing the set is
+the problem rather than querying it.
+
+**Avoiding network round trips.** Two replicas comparing what they hold can
+exchange filters instead of key lists, and fetch only for the entries that
+might be missing.
+
+The shape is the same every time: the filter stands in front of something
+expensive, and the price of being wrong is exactly one unnecessary trip to
+that expensive thing.
+
+## The neighbours
+
+Three more structures with the same bargain — bounded memory, bounded and
+quantified error.
+
+<Term>HyperLogLog</Term> answers "how many distinct items have I seen?" in
+about one and a half kilobytes, with a couple of per cent of error, for any
+cardinality. Unique-visitor counts are the standard use.
+
+A count-min sketch gives approximate frequencies, which is how you find the
+hot keys from the sharding lesson without storing a counter per key.
+
+A cuckoo filter does what a Bloom filter does, supports deletion, and is often
+smaller at low false-positive rates — worth knowing exists before you reach
+for the counting variant.
+
+## What to ask
+
+Before adding any of these: **what does being wrong cost, and in which
+direction can it be wrong?** Every structure here is cheap because it has
+chosen a direction to be wrong in. If that direction is not acceptable for
+your use, no amount of extra memory will fix it.

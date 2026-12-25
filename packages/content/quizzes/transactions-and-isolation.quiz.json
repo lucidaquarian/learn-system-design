@@ -1,0 +1,83 @@
+[
+  {
+    "id": "txn-q1",
+    "prompt": "Which ACID property governs what one transaction can observe of another running at the same time?",
+    "options": [
+      { "id": "a", "text": "Atomicity" },
+      { "id": "b", "text": "Consistency" },
+      { "id": "c", "text": "Isolation" },
+      { "id": "d", "text": "Durability" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Isolation is the only one of the four that is about concurrency; it is also the only one that ships as an adjustable setting. Option (a) is the near miss, because atomicity sounds like it should mean 'nobody sees a half-done transaction' — but atomicity is about aborts: it guarantees that a transaction's writes all take effect or none do, which is a statement about rollback, not about what a concurrent reader sees mid-flight."
+  },
+  {
+    "id": "txn-q2",
+    "prompt": "Transaction 1 reads a balance of 100. Transaction 2 sets it to 50 and commits. Transaction 1 reads the balance again and sees 50. What is this?",
+    "options": [
+      { "id": "a", "text": "A dirty read" },
+      { "id": "b", "text": "A non-repeatable read" },
+      { "id": "c", "text": "A phantom read" },
+      { "id": "d", "text": "A lost update" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The same row read twice in one transaction gave two values, which is the definition of a non-repeatable read, and it is permitted at read committed. Option (a) is the near miss and is ruled out by one word: transaction 2 *committed*. A dirty read is reading a value that was never committed and may be rolled back — here the 50 is real, it just arrived mid-transaction."
+  },
+  {
+    "id": "txn-q3",
+    "prompt": "Two transactions each read an on-call count of 2, each decide it is safe for their own doctor to go off call, and each update a different row. Both commit and nobody is on call. Which anomaly is this, and which level prevents it?",
+    "options": [
+      { "id": "a", "text": "Lost update; prevented at repeatable read" },
+      { "id": "b", "text": "Write skew; prevented only at serializable" },
+      { "id": "c", "text": "Dirty read; prevented at read committed" },
+      { "id": "d", "text": "Phantom read; prevented by a unique index" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This is write skew: the two transactions wrote different rows, so nothing conflicts at the row level and snapshot-based repeatable read sees no reason to abort either one. Option (a) is the near miss worth separating: a lost update is two transactions writing the *same* row, which snapshot isolation does detect. Write skew is specifically the case where the premise they both read is invalidated by a write neither of them made to a row the other touched."
+  },
+  {
+    "id": "txn-q4",
+    "prompt": "Why is serializable isolation expensive?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The conflict detection algorithm is computationally costly per transaction"
+      },
+      { "id": "b", "text": "It forces every transaction to be written to disk before committing" },
+      {
+        "id": "c",
+        "text": "It permits less concurrency: transactions either wait on each other's locks or get aborted and retried"
+      },
+      { "id": "d", "text": "It requires a second copy of the database" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The cost is throughput, not CPU: serializable buys its guarantee by refusing interleavings, which means either blocking (two-phase locking) or aborting at commit (serializable snapshot isolation), and both reduce how much work can proceed in parallel. Option (a) is the near miss — conflict tracking does have overhead, but it is small next to the contention, and a system with no contention runs serializable at close to full speed."
+  },
+  {
+    "id": "txn-q5",
+    "prompt": "A service does `SELECT count FROM counters` then `UPDATE counters SET count = <value + 1>` in a read-committed transaction. Under concurrency, increments go missing. Which fix removes the problem most directly?",
+    "options": [
+      { "id": "a", "text": "Wrap the two statements in a transaction" },
+      { "id": "b", "text": "Replace both statements with `UPDATE counters SET count = count + 1`" },
+      { "id": "c", "text": "Retry the transaction on failure" },
+      { "id": "d", "text": "Add an index on the counter's primary key" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The lost update exists because the value makes a round trip through application memory, where it goes stale; computing the new value inside the database removes the window entirely and needs no locking or retry logic. Option (a) is the near miss and is what most people reach for — but the statements are already in a transaction, and read committed happily permits two transactions to read the same value and both write back the same increment. `SELECT ... FOR UPDATE` would also work, at the cost of serialising every increment."
+  },
+  {
+    "id": "txn-q6",
+    "prompt": "What is the practical difference between optimistic and pessimistic concurrency control?",
+    "options": [
+      { "id": "a", "text": "Optimistic is faster in all cases because it never blocks" },
+      {
+        "id": "b",
+        "text": "Pessimistic locks up front so contenders wait; optimistic detects conflict at commit and fails, so the caller must be able to retry"
+      },
+      { "id": "c", "text": "Optimistic works only at serializable isolation" },
+      { "id": "d", "text": "Pessimistic requires a version column on every row" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The trade is where the cost lands: pessimistic pays in waiting and risks deadlock but a waiting transaction eventually succeeds, while optimistic pays in failed transactions and demands that retrying is safe — which rules it out for anything with side effects before commit. Option (a) is the near miss: optimistic wins under low contention, but under heavy contention on the same row it degrades badly, because most transactions do all their work and then throw it away."
+  }
+]

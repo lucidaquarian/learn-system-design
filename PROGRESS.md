@@ -4,7 +4,7 @@
 > actual state of the content tree. **Do not edit by hand** — module workers write notes to
 > `progress/<module-id>.md` and this file folds them in.
 
-**14 of 155 lessons complete** · 14 started · 2 of 41 widgets implemented
+**45 of 155 lessons complete** · 45 started · 20 of 41 widgets implemented
 
 A lesson is checked only when every Definition-of-Done clause passes:
 script within word bounds, composition with valid narration timing, declared widgets embedded,
@@ -18,28 +18,28 @@ module reusing a widget must not reimplement it.
 
 | Widget | Owning module | State |
 | --- | --- | --- |
-| `AutoscalerSim` | m0-foundations-of-scale | stub |
-| `BTreeVsLsm` | m2-storage-fundamentals | stub |
+| `AutoscalerSim` | m0-foundations-of-scale | implemented |
+| `BTreeVsLsm` | m2-storage-fundamentals | implemented |
 | `BackpressureSim` | m4-async-systems | stub |
-| `CacheStampede` | m3-caching | stub |
-| `CacheStrategyCompare` | m3-caching | stub |
+| `CacheStampede` | m3-caching | implemented |
+| `CacheStrategyCompare` | m3-caching | implemented |
 | `CapTriangle` | m5-distributed-theory | stub |
-| `CdnMap` | m1-networking-and-delivery | stub |
+| `CdnMap` | m1-networking-and-delivery | implemented |
 | `CircuitBreaker` | m6-reliability-and-ops | stub |
 | `ConsistentHashRing` | m2-storage-fundamentals | implemented |
 | `CostModeler` | s2-tradeoff-reasoning | stub |
-| `DeliveryGuarantees` | m1a-api-design | stub |
+| `DeliveryGuarantees` | m1a-api-design | implemented |
 | `DesignDocAnnotator` | s5-strategy-and-communication | stub |
-| `DnsResolver` | m1-networking-and-delivery | stub |
-| `EstimationCalculator` | m0-foundations-of-scale | stub |
-| `EvictionSimulator` | m3-caching | stub |
-| `HttpVersionCompare` | m1-networking-and-delivery | stub |
+| `DnsResolver` | m1-networking-and-delivery | implemented |
+| `EstimationCalculator` | m0-foundations-of-scale | implemented |
+| `EvictionSimulator` | m3-caching | implemented |
+| `HttpVersionCompare` | m1-networking-and-delivery | implemented |
 | `IncidentReplay` | s3-failure-analysis | stub |
-| `IsolationLevelExplorer` | m2-storage-fundamentals | stub |
+| `IsolationLevelExplorer` | m2-storage-fundamentals | implemented |
 | `KafkaPartitions` | m4-async-systems | stub |
-| `LatencyLadder` | m0-foundations-of-scale | stub |
-| `LoadBalancerRouter` | m1-networking-and-delivery | stub |
-| `MigrationTimeline` | m2-storage-fundamentals | stub |
+| `LatencyLadder` | m0-foundations-of-scale | implemented |
+| `LoadBalancerRouter` | m1-networking-and-delivery | implemented |
+| `MigrationTimeline` | m2-storage-fundamentals | implemented |
 | `MonolithVsServices` | m7-scaling-compute | stub |
 | `MultiRegionFailover` | m6-reliability-and-ops | stub |
 | `OAuthFlow` | m8-security-and-tenancy | stub |
@@ -48,13 +48,13 @@ module reusing a widget must not reimplement it.
 | `QuorumCalculator` | m5-distributed-theory | stub |
 | `RaftElection` | m5-distributed-theory | stub |
 | `RateLimiterCompare` | m6-reliability-and-ops | stub |
-| `ReplicationLag` | m2-storage-fundamentals | stub |
+| `ReplicationLag` | m2-storage-fundamentals | implemented |
 | `RequestLifecycle` | b0-how-software-runs | implemented |
 | `RetryStorm` | m6-reliability-and-ops | stub |
 | `SagaOrchestrator` | m5-distributed-theory | stub |
-| `ShardRouter` | m2-storage-fundamentals | stub |
-| `SloBudget` | m0-foundations-of-scale | stub |
-| `TcpHandshake` | m1-networking-and-delivery | stub |
+| `ShardRouter` | m2-storage-fundamentals | implemented |
+| `SloBudget` | m0-foundations-of-scale | implemented |
+| `TcpHandshake` | m1-networking-and-delivery | implemented |
 | `TeamTopology` | s4-org-design | stub |
 | `TenancyModels` | m8-security-and-tenancy | stub |
 | `TraceViewer` | m6-reliability-and-ops | stub |
@@ -337,7 +337,7 @@ introduces; `Arrow` has a `dashed` prop with no documented meaning.
 
 **Correction, and the outcome.** The claim that "no caller anywhere in the repository uses it" was
 wrong when written — there are fourteen, across nine compositions, added by the same commit as this
-note. The course did *not* adopt "dashed arrow = asynchronous": `DECISIONS.md` D-030 settles that a
+note. The course did _not_ adopt "dashed arrow = asynchronous": `DECISIONS.md` D-030 settles that a
 dashed line carries no meaning at all, because dashed-for-async fits one of those fourteen sites and
 is argued against by name in this very lesson, which justifies the teal queue box on the grounds
 that async is "drawn as its own box rather than as a style of line". `Arrow`'s doc comment now says
@@ -456,7 +456,7 @@ These were the claims in this module I was not fully confident of. Nothing here 
 wrong; each is either a figure that depends on an environment, or a number invented to make a
 lesson concrete. **All five have since been closed**; `CONTENT-REVIEW.md` records the verdict on
 each. The substantive change: when this note was written the illustrative nature of the figures was
-recorded *only here and in a source comment*, nowhere the reader could see it. Both lessons now say
+recorded _only here and in a source comment_, nowhere the reader could see it. Both lessons now say
 so in their own prose. The text is kept rather than deleted so the reasoning stays auditable.
 
 **Every performance figure in `add-a-cache` and `watch-it-fall-over` is an illustrative run, not
@@ -518,62 +518,668 @@ point (a cache moves the median far more than the tail) survives either way.
 
 </details>
 
-### m0-foundations-of-scale (0/7) · spawn order 3
+### m0-foundations-of-scale (7/7) · spawn order 3
 
 Tracks: `core`, `staff` · default layer: `core`
 
-- [ ] `thinking-in-scale` — Thinking in Orders of Magnitude — not started
-- [ ] `latency-numbers` — Latency Numbers Every Engineer Should Know [LatencyLadder] — not started
-- [ ] `back-of-envelope` — Back-of-Envelope Estimation [EstimationCalculator] — not started
-- [ ] `request-lifecycle` — The Life of a Request [RequestLifecycle] — not started
-- [ ] `availability-and-nines` — Availability, Nines, and What They Cost [SloBudget] — not started
-- [ ] `single-points-of-failure` — Finding the Single Point of Failure [RequestLifecycle] — not started
-- [ ] `vertical-vs-horizontal` — Scaling Up vs Scaling Out [AutoscalerSim] — not started
+- [x] `thinking-in-scale` — Thinking in Orders of Magnitude
+- [x] `latency-numbers` — Latency Numbers Every Engineer Should Know [LatencyLadder]
+- [x] `back-of-envelope` — Back-of-Envelope Estimation [EstimationCalculator]
+- [x] `request-lifecycle` — The Life of a Request [RequestLifecycle]
+- [x] `availability-and-nines` — Availability, Nines, and What They Cost [SloBudget]
+- [x] `single-points-of-failure` — Finding the Single Point of Failure [RequestLifecycle]
+- [x] `vertical-vs-horizontal` — Scaling Up vs Scaling Out [AutoscalerSim]
 
-### m1-networking-and-delivery (0/7) · spawn order 4
+<details><summary>Worker notes (progress/m0-foundations-of-scale.md)</summary>
+
+# m0-foundations-of-scale — worker notes
+
+Seven lessons, four widgets. Scripts, narration, compositions, quizzes and
+exercises are written and `pnpm validate --slug <slug>` passes for all seven.
+Videos are not rendered here; the orchestrator renders at the end.
+
+## Lessons
+
+| Slug                       | Words | Scenes | Widget                    |
+| -------------------------- | ----- | ------ | ------------------------- |
+| `thinking-in-scale`        | 981   | 5      | none                      |
+| `latency-numbers`          | 908   | 5      | `LatencyLadder`           |
+| `back-of-envelope`         | 925   | 5      | `EstimationCalculator`    |
+| `request-lifecycle`        | 940   | 5      | `RequestLifecycle` (b0's) |
+| `availability-and-nines`   | 805   | 5      | `SloBudget`               |
+| `single-points-of-failure` | 809   | 6      | `RequestLifecycle` (b0's) |
+| `vertical-vs-horizontal`   | 833   | 6      | `AutoscalerSim`           |
+
+Every lesson is on `core` + `staff`, so all seven have an exercise with five
+rubric criteria. Every quiz has six questions.
+
+## Widgets implemented here
+
+`LatencyLadder`, `EstimationCalculator`, `SloBudget`, `AutoscalerSim`. All four
+read their props directly in `presentation` and seed interactive state from the
+same props, so a composition can drive beats per frame without depending on how
+Remotion treats `useState` across a seek. `latency-numbers`,
+`back-of-envelope`, `availability-and-nines` and `vertical-vs-horizontal` each
+embed their own widget in the video as well as in the MDX.
+
+`RequestLifecycle` belongs to b0 and was not touched. The two lessons that
+declare it embed it in the MDX only; their video scenes are built from
+primitives, because the widget has no presentation prop for its cache-hit state
+and so cannot be beat-driven from a composition.
+
+## Judgement calls
+
+- **Peak-to-average ratio.** The lesson gives "around three times the average"
+  as a starting point for a consumer product with one daily peak, and tells the
+  reader to derive it from the busiest hour's share when real traffic exists.
+  It is a rule of thumb presented as one.
+- **Index overhead.** Stated as "tens of per cent of the table per secondary
+  index" rather than a single figure, which varies far too much to quote.
+- **SSD random read at 100 µs** and **cross-continent round trip at 150 ms**
+  are the conventional ladder figures. The lesson says explicitly that the
+  ratios are the content and the absolute values move.
+- **New York to London at about 56 ms** is computed from 5,600 km each way at
+  200,000 km/s. The lesson states the measured figure is 70-80 ms and that the
+  computed number is a floor, not a prediction.
+- **Four nines at 52 minutes.** 525,600 × 0.0001 = 52.56. The lesson, the
+  narration and the composition all say 52; `SloBudget` shows 52.6 rounded by
+  its own formatter.
+- **`AutoscalerSim` figures** (150 req/s an instance, a 900 req/s ceiling, a
+  3- or 8-minute warm-up) are illustrative and chosen so the spike case lands
+  on the right side of the warm-up. The lesson's prose uses the same numbers.
+- **Glossary terms deliberately not claimed**, because later modules own the
+  lessons that teach them: `error budget` and `service level objective` (m6
+  `slos-and-error-budgets`), `blast radius` (m6 `cell-based-architecture`),
+  `autoscaling` (m7 `autoscaling`), `RPO`/`RTO` (m6 `disaster-recovery`),
+  `stateless` (b2 `add-a-database`). `availability` and `durability` were
+  already defined in `_core` and `b0` and are reused, not redefined.
+
+## Coverage
+
+Measured with `pnpm coverage` over all seven before the last round of layout
+fixes: medians 70-88 per cent of the content area, against 68 per cent for the
+approved reference lesson `consistent-hashing`. The only thin frames are the
+closing card of each lesson (84-93 s), which is a deliberately sparse
+full-frame question and matches the reference lesson's own shape.
+
+## Flagged for review
+
+- **`RequestLifecycle` (b0's widget) states that "the database is the largest
+  single hop" on a cache miss.** With its own figures — DNS 20 ms, TCP+TLS
+  60 ms, balancer 2 ms, app 8 ms, cache 1 ms, database 30 ms — TCP+TLS is the
+  largest. The claim is true only of a warm connection, which the widget does
+  not say. It is in
+  `packages/diagram-kit/src/widgets/RequestLifecycle.tsx`, owned by
+  b0-how-software-runs, so it was left alone; `request-lifecycle` was written
+  so its prose does not repeat the error, and makes the warm-versus-cold
+  distinction explicitly.
+- **`Region` renders its label through `.toUpperCase()`.** The course type
+  rules say sentence case and no tracked-out capitals; the primitive is frozen
+  and course-wide, so this is an observation rather than a defect of this
+  module. `single-points-of-failure` uses three nested `Region`s and so shows
+  `REGION`, `ZONE`, `RACK`.
+- **Nine `go_deeper` targets are still unwritten** and surface as validation
+  warnings: `when-not-to-scale`, `data-locality`, `observability`,
+  `cost-modelling`, `answering-a-design-question`, `slos-and-error-budgets`,
+  `multi-region`, `disaster-recovery`, `cell-based-architecture`,
+  `failure-detection`, `stateless-services`, `autoscaling`. They belong to
+  other modules and should resolve once those land.
+
+</details>
+
+### m1-networking-and-delivery (7/7) · spawn order 4
 
 Tracks: `core`, `staff` · default layer: `core`
 
-- [ ] `dns` — DNS: How Names Become Addresses [DnsResolver] — not started
-- [ ] `tcp-and-tls` — TCP, UDP, and TLS Handshakes [TcpHandshake] — not started
-- [ ] `http-versions` — HTTP/1.1 vs 2 vs 3 [HttpVersionCompare] — not started
-- [ ] `load-balancers` — Load Balancers: L4 vs L7 [LoadBalancerRouter] — not started
-- [ ] `cdns` — CDNs and Edge Delivery [CdnMap] — not started
-- [ ] `api-gateways` — Reverse Proxies and API Gateways — not started
-- [ ] `websockets-and-streaming` — WebSockets, SSE, and Long Polling _(depth)_ — not started
+- [x] `dns` — DNS: How Names Become Addresses [DnsResolver]
+- [x] `tcp-and-tls` — TCP, UDP, and TLS Handshakes [TcpHandshake]
+- [x] `http-versions` — HTTP/1.1 vs 2 vs 3 [HttpVersionCompare]
+- [x] `load-balancers` — Load Balancers: L4 vs L7 [LoadBalancerRouter]
+- [x] `cdns` — CDNs and Edge Delivery [CdnMap]
+- [x] `api-gateways` — Reverse Proxies and API Gateways
+- [x] `websockets-and-streaming` — WebSockets, SSE, and Long Polling _(depth)_
 
-### m1a-api-design (0/4) · spawn order 5
+<details><summary>Worker notes (progress/m1-networking-and-delivery.md)</summary>
+
+# m1 — Networking and Delivery
+
+Worker notes. Seven lessons, five widgets. All seven built end to end.
+
+## The spine
+
+Every lesson in this module is about the same quantity: **round trips, and what
+is being held open between them.** Each lesson ends on a question rather than a
+summary, and the questions stack:
+
+| Lesson                     | The question it ends on                                             |
+| -------------------------- | ------------------------------------------------------------------- |
+| `dns`                      | Who answers for this name, and how long does the wrong answer last? |
+| `tcp-and-tls`              | How many round trips before the first useful byte?                  |
+| `http-versions`            | What is actually serial here?                                       |
+| `load-balancers`           | What can it see when it decides, and who takes over when it stops?  |
+| `cdns`                     | What fraction can the edge answer, and what happens to the rest?    |
+| `api-gateways`             | Would every service want this, and could the gateway be replaced?   |
+| `websockets-and-streaming` | How often does it change, who sends, what if a client misses some?  |
+
+`dns` establishes TTL as a commitment; `load-balancers` collects on it (DNS
+failover is bounded by the TTL you chose); `cdns` collects again (lifetimes and
+purging); `websockets-and-streaming` undoes the draining story from
+`load-balancers` on purpose, because a held connection has nothing to finish.
+
+## Status
+
+| Lesson                     | Words | Narration        | Scenes | Coverage (median) | Validate |
+| -------------------------- | ----- | ---------------- | ------ | ----------------- | -------- |
+| `dns`                      | 1,078 | 93.0 s, 15 cues  | 5      | 68%               | pass     |
+| `tcp-and-tls`              | 970   | 96.5 s, 15 cues  | 5      | 68%               | pass     |
+| `http-versions`            | 905   | 91.0 s, 14 cues  | 5      | 73%               | pass     |
+| `load-balancers`           | 1,055 | 89.5 s, 14 cues  | 5      | 60%               | pass     |
+| `cdns`                     | 1,100 | 91.0 s, 14 cues  | 6      | 80%               | pass     |
+| `api-gateways`             | 1,105 | 91.0 s, 14 cues  | 5      | 90%               | pass     |
+| `websockets-and-streaming` | 1,356 | 106.0 s, 16 cues | 7      | 80%               | pass     |
+
+Every lesson's only remaining validate warning is `not rendered` — the
+orchestrator renders at the end of the phase, and this worker was told not to
+run `pnpm render`.
+
+Thin frames reported by `pnpm coverage` are the closing card in every case
+(87 s / 90 s / 93 s, or 84 s–90 s), which is a single question held on a clear
+frame and is meant to be sparse. `websockets-and-streaming` reports nothing
+thin at all.
+
+Quizzes are 6 questions each (the Definition of Done asks for 5; 6 leaves room
+for one to be cut in review). All seven lessons are on the staff track, so all
+seven have an exercise with exactly 5 criteria.
+
+## Widgets
+
+All five implemented, replacing the catalog stubs.
+
+| Widget               | Lesson                                    | Notes                                                                                                                                                                        |
+| -------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DnsResolver`        | `dns`                                     | Cold/warm toggle, per-hop ms, round-trip total.                                                                                                                              |
+| `TcpHandshake`       | `tcp-and-tls`, `websockets-and-streaming` | Five modes (udp/tcp/tls/resumed/quic) and an `initialMode` prop so a composition can fix the mode in `presentation`.                                                         |
+| `HttpVersionCompare` | `http-versions`                           | Takes `variant: 'versions' \| 'api-styles'`. m1a's `api-styles` lesson passes `variant="api-styles"` and implements nothing — see D-note below.                              |
+| `LoadBalancerRouter` | `load-balancers`                          | Three algorithms plus a fail-an-instance toggle. Requests are deliberately uneven in cost; on equal-cost requests all three algorithms agree and the widget teaches nothing. |
+| `CdnMap`             | `cdns`                                    | No CDN / edge hit / edge miss. Arrow length is the latency, so the argument is readable without reading the numbers.                                                         |
+
+## Local decisions
+
+- **The `tcp-and-tls` composition does not drive the `TcpHandshake` widget.**
+  Driving a widget's frame from a composition either pops (the widget's clock is
+  already past the draw) or leaves a scene assembling itself for several
+  seconds, which is the defect D-029 names. The composition has a bespoke
+  ladder; the widget is embedded in the MDX, which is what validation and the
+  learner both want.
+- **`HttpVersionCompare` carries a `variant` prop** rather than being two
+  widgets, so that m1a's API-styles lesson reuses it unchanged. Its second mode
+  set (`rest-naive` / `rest-expand` / `graphql`) is already written.
+- **Glossary ownership deferred to the earlier module in spawn order.**
+  `round trip time` was dropped after validate reported a conflicting definition
+  in `m0-foundations-of-scale.yaml`; `time to live` was left to m3-caching and
+  the `dns` prose changed to `<Term>time to live</Term>, usually written TTL`.
+  The fragment header lists every term deliberately not claimed.
+- **`api-gateways` declares `RequestLifecycle`** rather than a new widget. The
+  appendix assigns it none, and the reverse-proxy section is exactly what that
+  existing widget draws. Nothing was reimplemented.
+- **Numbers in narration are kept vaguer than numbers on screen.** The
+  `http-versions` narration says "many small files" where the waterfall shows
+  eight, so a later change to the diagram cannot make the voice wrong.
+
+## Breakages found that were not mine
+
+- `packages/content/lessons/why-cache.mdx` (m3-caching) had an unquoted YAML
+  `summary:` containing `": "`, which failed the whole of `pnpm validate` with a
+  parse error. Not touched; it was fixed by its own worker during this run.
+- `packages/diagram-kit/src/widgets/index.ts` briefly failed to typecheck with
+  `TS2308: Module './EvictionSimulator' has already exported a member named
+'simulate'` — `AutoscalerSim.tsx` (m0) and `EvictionSimulator.tsx` (m3) both
+  exported a top-level `simulate`. Not touched; resolved by another worker. The
+  repo typechecks clean now.
+- `packages/animations/src/compositions/thinking-in-scale/index.tsx` (m0) has an
+  unused `FONT` import and is the only `pnpm lint` error in the repo as this
+  module finishes. Left alone — it is another module's file.
+
+## Worth knowing for the next composition in any module
+
+**`Server` and `Client` have an effective minimum height of about 58.** `Server`
+draws vent lines at `-h/2 + 30 + i*11` and `Client` a bar at `-h/2 + 45`, both
+computed from the passed height rather than clipped to it, so a node shorter
+than that spills its own detail across the label underneath — it reads as a
+strikethrough through the node's name. This produced a defect in three of my
+scenes and in one widget before it was spotted on the frames; it is invisible in
+the code. Either use `height >= 58`, or pass no `label` and draw the name
+yourself beside the box (`api-gateways` scene 1 does this to fit eight services
+in one column).
+
+## Flagged for review
+
+Listed for `CONTENT-REVIEW.md`; all are phrased conservatively in the scripts.
+
+1. **Latency figures are representative, not measured.** Singapore-to-Virginia
+   at 230 ms, Lisbon at 95 ms, São Paulo at 130 ms, and the 8–12 ms edge
+   figures in `cdns`; 90 ms per round trip in `tcp-and-tls`. The ratios carry
+   the argument, and the lessons say so, but no figure is sourced.
+2. **`cdns`: "the first user in each city pays the miss."** True for a simple
+   pull configuration; many networks have a tiered or shielded topology where a
+   regional parent absorbs it. The lesson does not mention tiering at all.
+3. **`http-versions`: "six connections per origin" for HTTP/1.1** is the common
+   browser default, not a specification requirement.
+4. **`load-balancers`: "an instance that has become slow accumulates in-flight
+   requests, so it stops being sent new ones."** True for least-connections;
+   stated as a property of the algorithm rather than of any particular
+   implementation, some of which weight differently.
+5. **`websockets-and-streaming`: "tens of kilobytes" per held connection.**
+   Order-of-magnitude only; the real figure depends heavily on runtime and
+   buffer configuration, and the lesson leans on the aggregate rather than the
+   unit.
+6. **`api-gateways`: the authentication/authorisation split** is presented as
+   the usual resolution. It is a common and defensible position, not a universal
+   one — some systems do centralise coarse authorisation at the edge.
+7. **`dns`: cache drain order.** The video shows the browser cache releasing a
+   stale record last, as the cache furthest from the authority. That is the
+   common case, not a guarantee; OS and browser caches respect their own
+   policies and some clamp TTLs.
+
+## Verification actually run
+
+- `pnpm scaffold` for all seven slugs — pass.
+- `pnpm stills <slug> --at ...` for all seven, frames read with the image
+  viewer and defects fixed, re-rendered and re-read. Specific fixes recorded in
+  the composition comments where the geometry is load-bearing.
+- `pnpm coverage <slug>` for all seven — medians in the table above.
+- `pnpm validate --slug <slug>` for all seven — pass, one expected `not
+rendered` warning each.
+- `pnpm typecheck` — 5 of 5 tasks successful, repo-wide.
+- `pnpm lint` — clean for every file in this module.
+- `pnpm test` — 4 files, 65 tests, all passing.
+- `pnpm gen:compositions` — registry regenerated, 45 compositions.
+
+Not run, by instruction: `pnpm render`, `git commit`, `git push`.
+
+</details>
+
+### m1a-api-design (4/4) · spawn order 5
 
 Tracks: `core`, `staff` · default layer: `core`
 
-- [ ] `api-styles` — REST, RPC, and GraphQL [HttpVersionCompare] — not started
-- [ ] `api-design-principles` — Designing an API That Survives Its Callers — not started
-- [ ] `pagination-and-filtering` — Pagination, Filtering, and Large Result Sets — not started
-- [ ] `webhooks-and-callbacks` — Webhooks and Outbound Integration [DeliveryGuarantees] — not started
+- [x] `api-styles` — REST, RPC, and GraphQL [HttpVersionCompare]
+- [x] `api-design-principles` — Designing an API That Survives Its Callers
+- [x] `pagination-and-filtering` — Pagination, Filtering, and Large Result Sets
+- [x] `webhooks-and-callbacks` — Webhooks and Outbound Integration [DeliveryGuarantees]
 
-### m2-storage-fundamentals (1/8) · spawn order 6
+<details><summary>Worker notes (progress/m1a-api-design.md)</summary>
+
+# m1a-api-design
+
+Four core lessons, all on `core` and `staff`. The module sits after
+`m1-networking-and-delivery` and before storage, so it can assume HTTP, proxies
+and gateways and cannot assume databases, queues or retries as subjects in their
+own right.
+
+## Shape of the module
+
+One argument runs through all four lessons: **an API is a promise to callers you
+cannot deploy alongside**, and every rule in the module is that asymmetry
+applied to a different surface.
+
+| Lesson                     | The asymmetry shows up as                                         |
+| -------------------------- | ----------------------------------------------------------------- |
+| `api-styles`               | choosing a style by who calls it rather than by taste             |
+| `api-design-principles`    | errors, retry safety, and what you may change next year           |
+| `pagination-and-filtering` | the caller sets the parameters; your data sets the cost           |
+| `webhooks-and-callbacks`   | the inversion completed — you are now the client of 9,000 servers |
+
+Each lesson closes on a question rather than a summary, and the closing video
+scene is that question. `api-styles` hands "who is the caller, and what can they
+not change?" to `api-design-principles`; `pagination-and-filtering` hands the
+cursor-based change feed to `webhooks-and-callbacks`, which uses it as the
+answer to "how do I know I missed nothing".
+
+## Decisions local to this module
+
+**The retry/idempotency story is told twice, deliberately.**
+`api-design-principles` teaches the idempotency key from the sender's side (a
+double charge after a timeout); `webhooks-and-callbacks` teaches the same
+mechanism from the receiver's side (at-least-once delivery and a stable event
+id). They are the same idea at two ends of one wire and the second lesson says
+so, rather than pretending it is new. m4's `idempotency` and
+`delivery-guarantees` own the general treatment; this module stays on the
+API-surface instance of it.
+
+**`DeliveryGuarantees` is written compact-first.** A lesson column is about
+520px wide, so `WidgetFrame` puts the widget in its compact layout on an
+ordinary desktop page, not only on a phone — the wide layout is effectively only
+used in presentation mode. The first version's one-line rule text ran straight
+off the stage at that width. Both layouts now carry a character ceiling in a
+comment, and the rule strings are pre-split because SVG does not wrap.
+
+The widget runs one fixed scenario (message 3 applied with its acknowledgement
+lost, message 5 never delivered) across all three guarantees, so the three are
+compared on the same events rather than on three different stories. m4's
+`delivery-guarantees` lesson reuses it; nothing in it is webhook-specific.
+
+**Scene structure.** Three of the four compositions have one long scene that
+carries a diagram through several beats — the retry ladder in
+`api-design-principles` (37.6 s), the offset-versus-keyset table in
+`pagination-and-filtering` (38.1 s), and the retry ladder in
+`webhooks-and-callbacks` (27 s). In each the "after" state is drawn onto the
+"before" picture rather than cut to, per D-028.
+
+**Numbers in the videos are beat-aware.** Two scenes carried a readout that
+stated the end of the story from the first frame ("2 charges for 1 intent"
+before the retry had happened). Both now say what is true at the current beat.
+Composing at frame 0 means the _picture_ is complete, not that a counter should
+report a measurement nobody has taken yet — the same distinction D-029 records
+for `watch-it-fall-over`'s `0 /s`.
+
+## Glossary
+
+Claimed: `over-fetching`, `under-fetching`, `resolver`, `offset pagination`,
+`keyset pagination`, `page token`, `unbounded query`, `error envelope`,
+`webhook`, `webhook signature`.
+
+Deliberately **not** claimed, because a later module owns each as a lesson
+topic and a conflicting definition fails validation: `idempotency key` and
+at-least-once delivery (m4 `idempotency`, `delivery-guarantees`),
+`rate limiting` (m6), `replay attack` and `HMAC` (m8). Each is explained inline
+where it is used.
+
+## Coverage
+
+Measured with `pnpm coverage` after the compositions were revised:
+
+| Lesson                     | Median frame reach | Thin frames       |
+| -------------------------- | ------------------ | ----------------- |
+| `api-styles`               | 75%                | closing card only |
+| `api-design-principles`    | 83%                | closing card only |
+| `pagination-and-filtering` | 80%                | closing card only |
+| `webhooks-and-callbacks`   | 75%                | closing card only |
+
+`pagination-and-filtering` first measured 53%: the table scene drew a 76px bar
+in a 544px content area and left two-thirds of the frame dark. The bar was
+doubled in height and a cost-per-page chart added underneath — which the scene
+needed anyway, because "cost is linear in the offset" was a sentence in the
+narration with no picture behind it.
+
+## Things a later module should know
+
+- `pagination-and-filtering` introduces the cursor-based change feed in full,
+  including what the token encodes. m4's `change-data-capture` and any sync-API
+  material can assume it.
+- `webhooks-and-callbacks` explains at-least-once, duplicate suppression by
+  event id, and per-subject version numbers, but only as far as a webhook sender
+  needs. m4 owns the general treatment and should expect the shape to be
+  familiar.
+- `api-design-principles` states the additive-only compatibility rule and the
+  deprecation sequence (ship beside, measure, announce, remove). Any lesson on
+  schema evolution or service versioning can build on it rather than restate it.
+- `api-styles` embeds `HttpVersionCompare`, which m1 owns. It was still a
+  catalog stub when this module was built; the lesson's prose does not depend on
+  the widget's contents beyond "gRPC runs over HTTP/2 and uses one connection
+  with many streams".
+
+## Flagged for review
+
+**"Page 1 returns in 4 ms, page 500 in 90 ms, page 15,000 times out."** In
+`pagination-and-filtering` and repeated in the video's readouts. The _shape_ is
+right and is the point — cost linear in the offset — but the specific
+milliseconds are invented for a plausible table and are not measured. Nothing in
+the lesson depends on them beyond their ratio.
+
+**"Four hundred thousand orders" and "about 2% of endpoints are unreachable at
+any moment"** (the webhooks exercise) are likewise constructed figures. The 2%
+is in the right region for a large consumer webhook fleet but I have no source
+for it and it is presented as a fact about one beta rather than an industry
+figure, which is how it should stay.
+
+**"A typical schedule doubles from seconds to hours and gives up after a day or
+two."** Common practice and consistent with several public webhook APIs, but
+stated generally; it is hedged with "typical" for that reason.
+
+**The claim that a 500 for a validation failure causes retries.** True of
+default retry policies in the common HTTP client libraries and of most
+hand-rolled ones, and the lesson's argument only needs "clients treat 5xx as
+retryable", which is the documented convention. A client that retries nothing
+is unaffected, and the lesson does not say otherwise.
+
+**"96% / 1.08x"-style precision is avoided throughout.** Where a figure would
+have needed measuring, the lesson gives a ratio or a bound instead — for
+example "roughly 20,000 times the work of the first" is arithmetic from the
+offsets rather than a benchmark.
+
+</details>
+
+### m2-storage-fundamentals (8/8) · spawn order 6
 
 Tracks: `core`, `staff` · default layer: `core`
 
-- [ ] `database-families` — Relational, Document, Wide-Column, Key-Value — not started
-- [ ] `indexes` — Indexes: B-Trees and LSM Trees [BTreeVsLsm] — not started
-- [ ] `replication` — Replication: Leader/Follower, Sync/Async [ReplicationLag] — not started
-- [ ] `sharding` — Sharding and Partition Keys [ShardRouter] — not started
+- [x] `database-families` — Relational, Document, Wide-Column, Key-Value
+- [x] `indexes` — Indexes: B-Trees and LSM Trees [BTreeVsLsm]
+- [x] `replication` — Replication: Leader/Follower, Sync/Async [ReplicationLag]
+- [x] `sharding` — Sharding and Partition Keys [ShardRouter]
 - [x] `consistent-hashing` — Consistent Hashing [ConsistentHashRing]
-- [ ] `transactions-and-isolation` — Transactions and Isolation Levels [IsolationLevelExplorer] — not started
-- [ ] `rebalancing-at-scale` — Rebalancing Shards Without Downtime _(depth)_ [ConsistentHashRing, MigrationTimeline] — not started
-- [ ] `bloom-filters` — Bloom Filters and Probabilistic Structures — not started
+- [x] `transactions-and-isolation` — Transactions and Isolation Levels [IsolationLevelExplorer]
+- [x] `rebalancing-at-scale` — Rebalancing Shards Without Downtime _(depth)_ [ConsistentHashRing, MigrationTimeline]
+- [x] `bloom-filters` — Bloom Filters and Probabilistic Structures
 
-### m3-caching (0/6) · spawn order 7
+<details><summary>Worker notes (progress/m2-storage-fundamentals.md)</summary>
+
+# m2-storage-fundamentals
+
+Eight lessons. `consistent-hashing` was built as the Phase 2 reference lesson and was not
+touched by this worker; the other seven were written here, along with five widgets.
+
+## Shape of the module
+
+The module is a chain, and each lesson exists because the previous one ran out of road:
+
+| Lesson                       | Starts from                                         |
+| ---------------------------- | --------------------------------------------------- |
+| `database-families`          | four stores, one access pattern, which one          |
+| `indexes`                    | the second copy you pay for on every write          |
+| `replication`                | reads scaled; writes did not                        |
+| `sharding`                   | one machine still takes every write                 |
+| `consistent-hashing`         | adding a shard re-keys nearly everything            |
+| `transactions-and-isolation` | two requests, one invariant, both commit            |
+| `rebalancing-at-scale`       | the ring says which keys move, not how to move them |
+| `bloom-filters`              | seven file lookups to answer "no"                   |
+
+Each lesson closes on a question rather than a summary, and the closing scene of every video
+is that question on its own. That is deliberate and it is the reason every one of these
+lessons has a thin final frame in `pnpm coverage` — same as the reference lesson.
+
+`sharding` and `rebalancing-at-scale` existing clears the two link warnings that
+`consistent-hashing` was carrying: it now validates clean.
+
+## Decisions local to this module
+
+**Glossary terms deliberately not claimed.** `leader` and `follower` are almost certainly
+wanted by m5 `consensus-raft`, so `replication` defines **leader-based replication** instead
+and uses the bare words only in prose. `split brain` is left to m5 `leases-and-split-brain`
+and is explained inline where it comes up. `backfill` and `dual write` are left to s1
+`dual-writes-and-backfills`; `rebalancing-at-scale` claims **shadow read**, **cutover**,
+**reconciliation** and **logical partition** instead, which are the terms that lesson actually
+turns on. `failover` _is_ claimed here — see the flags below.
+
+**`Region` uppercases its own label.** The primitive renders `label` through `toUpperCase()`,
+which collides with the type rule against tracked-out capitals. Primitives are frozen for
+module workers, so `sharding` passes no `label` to `Region` and draws the name itself in
+sentence case. Worth fixing centrally in Phase 4, since every module that groups nodes will
+hit it.
+
+**Widget numbers are illustrative.** Every figure inside the five widgets (commit latencies,
+shard shares, false-positive rates, bits per key) is stated as illustrative in the widget's
+own caption. The one exception is the Bloom filter sizing in `bloom-filters`, which is a real
+result and is derived in the lesson text: ten bits per key for one per cent, and roughly five
+further bits per key for each additional order of magnitude.
+
+**Compact is the common case.** On a lesson page the widget column renders at about 525 px, so
+every widget is seen in its `compactRatio` layout, not its wide one. All five were checked by
+screenshotting the `[data-widget]` element from the built app, and four of them had real
+defects only visible there — captions overflowing the stage, a column header pair colliding, a
+legend row sitting on a matrix row, and arrows leaving a node's centre instead of its edge.
+Measuring the wide layout would have caught none of it.
+
+**Lane lines behind step boxes.** Both the isolation trace in the widget and the rota scene in
+`transactions-and-isolation` draw a translucent tint over a vertical time line; the line shows
+through. Both now draw an opaque rect first. Noted because it will recur anywhere a tinted box
+sits on a rule.
+
+## Checks run
+
+- `pnpm validate --slug <slug>` — all seven PASS. Remaining warnings are only unwritten
+  `go_deeper` targets owned by other modules (`analytical-storage`, `quorums`, `sagas`,
+  `zero-downtime-migrations`, `design-key-value-store`) and un-rendered video.
+- `pnpm coverage` for all seven — median 80–90% of the content area, thin only on the closing
+  card of each.
+- `pnpm stills` and visual review at 4–6 frames per lesson, including early in each scene.
+  Nine composition defects were found and fixed this way, none of which validation can see:
+  arrows terminating in empty space, labels colliding with a focus ring, a rotated label at
+  the frame edge, two matrix header rows overlapping their first data row, two overlay texts
+  drawn on top of the labels they were meant to replace, and a caption crossed by its own
+  arrows.
+- `pnpm shots` plus per-widget element screenshots from the built app, light and dark.
+- `tsc --noEmit` and `eslint` clean in `packages/animations` and `packages/diagram-kit` for
+  every file this module owns.
+
+## Flagged for review
+
+- **`failover` is claimed as a glossary term here.** m6 `multi-region` may want it for regional
+  failover, which is a different operation with the same name. If it does, the definition here
+  should be narrowed to database failover and m6 should get a separate term.
+- **Repeatable read is marked "engine" for phantom reads and lost updates**, in both the
+  widget and the video. That is accurate — PostgreSQL's snapshot-based repeatable read
+  prevents both, MySQL's InnoDB prevents phantoms through next-key locks in most but not all
+  cases, and the SQL standard permits both — but it is the one cell in the matrix that a
+  reviewer with a single database in mind may read as wrong.
+- **"Each additional five bits per key divides the false-positive rate by ten"** in
+  `bloom-filters` is rounded from 4.8 at the optimal number of hash functions. The lesson says
+  "about ten bits" and "about 0.1%" throughout; a reviewer who checks the arithmetic will get
+  9.6 and 14.4.
+- **The 26% figure in `sharding` quiz question 4** (chance that at least one of thirty
+  independent draws lands in its slowest one per cent) assumes independence between shards,
+  which real fleets violate — correlated slowdowns make it worse, not better. The explanation
+  says "about" and the direction of the error is conservative.
+- **`transactions-and-isolation` asserts that Postgres, Oracle and SQL Server default to read
+  committed and MySQL InnoDB to repeatable read.** True at the time of writing and stable for
+  many years, but it is the kind of claim that dates.
+
+</details>
+
+### m3-caching (6/6) · spawn order 7
 
 Tracks: `core`, `staff` · default layer: `core`
 
-- [ ] `why-cache` — Why Caching Works — not started
-- [ ] `cache-strategies` — Cache-Aside, Write-Through, Write-Back [CacheStrategyCompare] — not started
-- [ ] `eviction-policies` — LRU, LFU, and Friends [EvictionSimulator] — not started
-- [ ] `cache-invalidation` — Invalidation and Staleness — not started
-- [ ] `cache-stampedes` — Stampedes, Thundering Herds, and Request Coalescing [CacheStampede] — not started
-- [ ] `cache-tiers` — Browser, CDN, App, and DB Cache Tiers _(depth)_ — not started
+- [x] `why-cache` — Why Caching Works
+- [x] `cache-strategies` — Cache-Aside, Write-Through, Write-Back [CacheStrategyCompare]
+- [x] `eviction-policies` — LRU, LFU, and Friends [EvictionSimulator]
+- [x] `cache-invalidation` — Invalidation and Staleness
+- [x] `cache-stampedes` — Stampedes, Thundering Herds, and Request Coalescing [CacheStampede]
+- [x] `cache-tiers` — Browser, CDN, App, and DB Cache Tiers _(depth)_
+
+<details><summary>Worker notes (progress/m3-caching.md)</summary>
+
+# m3-caching — worker notes
+
+Six lessons, three widgets. All six have a script, narration, composition, quiz,
+and (every lesson is on the staff track) an exercise.
+
+| Lesson             | Words | Video   | Widget               | Coverage median |
+| ------------------ | ----- | ------- | -------------------- | --------------- |
+| why-cache          | 1,098 | 88.2 s  | —                    | 80%             |
+| cache-strategies   | 960   | 98.7 s  | CacheStrategyCompare | 73%             |
+| eviction-policies  | 1,112 | 92.2 s  | EvictionSimulator    | 85%             |
+| cache-invalidation | 1,022 | 94.7 s  | —                    | 78%             |
+| cache-stampedes    | 1,017 | 90.7 s  | CacheStampede        | 70%             |
+| cache-tiers        | 1,332 | 100.2 s | —                    | 83%             |
+
+Every "thin" frame reported by `pnpm coverage` is in a closing card, which
+D-029 sanctions. No content scene is thin.
+
+## Widgets
+
+All three are deterministic simulations with the arithmetic exported as pure
+functions, so the page and the video agree about every number rather than two
+drawings agreeing by eye.
+
+- **CacheStrategyCompare** — five strategies (cache-aside, read-through,
+  write-through, write-back, write-around), each traced step by step on a read
+  and on a write, with what it costs you and what it fits.
+- **EvictionSimulator** — LRU, LFU, FIFO and random over a four-slot cache and
+  two request streams. The scan stream is built so the policies actually
+  disagree: LRU 44% against LFU 56%, which is the scan-resistance point made as
+  a measurement rather than an assertion. The hot stream has LRU 53% / LFU 56% /
+  FIFO 39% / random 42%.
+- **CacheStampede** — eight hot keys at 50 requests a second, a 10-second
+  expiry and a 500 ms origin, under five mitigations. The readouts carry the
+  lesson: coalescing takes origin fetches from 400 to 16 and leaves _requests
+  that waited_ at 400, which is the distinction people get wrong. Refresh-ahead
+  is the only mode where that number is 0.
+
+The chart's vertical scale is fixed to the unmitigated peak in every mode. A
+per-mode scale would rescale a flat chart back to full height and say the
+opposite of the truth.
+
+## Judgement calls
+
+- **why-cache opens on arithmetic, not on an anecdote.** `add-a-cache` (b2)
+  already tells the story of adding one; repeating it would waste the lesson.
+  This one establishes `c + (1-h)·o` against `o`, the break-even at `h > c/o`,
+  and that hit rate is a property of the workload rather than of the cache.
+- **`cache-invalidation` does not claim the delete-after-write race can be
+  closed.** It shows the race, gives the orderings that shrink it, and keeps the
+  expiry as the backstop. Delayed double delete, CAS and change-data-capture are
+  named as narrowing it further, not as closing it.
+- **`negative caching` was moved from `cache-invalidation` to
+  `cache-stampedes`**, where it belongs: a key that does not exist is a stampede
+  the hit rate cannot show you.
+- **`cache-tiers` makes the composition of expiries the centre of the lesson.**
+  The worst case being closer to the sum than to the maximum is the one thing
+  about multi-tier caching that reliably surprises people, so it gets its own
+  scene with the arithmetic drawn out (computed at t=0, served at t=880).
+- **The m3 glossary fragment does not redefine `cache-aside`, `hit rate` or
+  `stale read`**, which `b2-first-system.yaml` already owns.
+
+## Flagged for review
+
+Claims that are correct as stated but are shapes rather than measurements, or
+that rest on a source worth a second opinion:
+
+1. **why-cache** — the Zipf model `ln(k)/ln(n)` giving "the top 1% of a million
+   keys ≈ 67% of requests" is offered as the shape of real traffic, not as a
+   measurement of any particular system. The exponent is assumed to be 1.
+2. **why-cache** — "memory costs substantially more per byte than disk" is
+   deliberately unquantified; any ratio would date.
+3. **eviction-policies** — Redis samples five keys by default
+   (`maxmemory-samples 5`). Worth confirming against a current release.
+4. **eviction-policies** — admission control is attributed to W-TinyLFU and
+   Caffeine. The mechanism is right; the attribution is from memory.
+5. **eviction-policies** — the simulator's LFU has no counter decay, which is
+   the textbook policy and not what production systems ship. The lesson says so.
+6. **cache-invalidation** — the Phil Karlton quotation is attributed with the
+   hedge it deserves; the attribution is secondhand in every source.
+7. **cache-stampedes** — "a fleet of 50 instances each doing its own coalescing
+   makes 50 origin requests" assumes per-process coalescing with no shared lock,
+   which is the common default rather than a universal truth.
+8. **cache-tiers** — the age arithmetic (290 + 600) assumes the outer tier
+   revalidates against the next tier in and accepts its copy as fresh. That is
+   standard HTTP cache behaviour but configurable at every CDN.
+
+## Not mine, seen in passing
+
+- `packages/animations/src/compositions/dns/index.tsx:156` — `error TS2532:
+Object is possibly 'undefined'` under `tsc -p packages/animations`. m1's file;
+  left alone.
+- `packages/content/lessons/vertical-vs-horizontal.mdx:16` — the `summary:`
+  value is unquoted and contains a colon, so YAML parsing of the whole lessons
+  directory fails and `pnpm validate` cannot reach any lesson's checks. m0's
+  file; left alone. The same mistake bit `why-cache` early on, and the fix is to
+  wrap the summary in double quotes.
+- A glossary conflict on "round trip time" between `m0-foundations-of-scale.yaml`
+  and `m1-networking-and-delivery.yaml` appeared and was gone an hour later.
+
+</details>
 
 ### m4-async-systems (0/11) · spawn order 8
 

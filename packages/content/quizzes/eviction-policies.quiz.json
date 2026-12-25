@@ -1,0 +1,146 @@
+[
+  {
+    "id": "eviction-policies-q1",
+    "prompt": "B\u00e9l\u00e1dy's optimal algorithm is provably the best possible eviction policy. Why does no cache implement it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is too slow: choosing a victim takes time proportional to the cache size"
+      },
+      {
+        "id": "b",
+        "text": "It requires knowing when each cached entry will next be requested, which is information about the future"
+      },
+      {
+        "id": "c",
+        "text": "It is patented"
+      },
+      {
+        "id": "d",
+        "text": "It only works for read-only workloads"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "It evicts the entry whose next request is furthest away, which no running system can know. Its value is as a yardstick: every real policy is an attempt to approximate it from the past, and the gap between a policy and B\u00e9l\u00e1dy on a given trace tells you how much hit rate is still on the table. Option (a) is the kind of objection that applies to exact LRU \u2014 a real cost, and a real reason production caches sample instead of sorting \u2014 but it is not what rules out B\u00e9l\u00e1dy, which fails on information rather than on time."
+  },
+  {
+    "id": "eviction-policies-q2",
+    "prompt": "A nightly reporting job reads 50 million rows once each through a cache that holds 2 million entries under LRU. The job finishes at 06:00. What does the morning traffic see?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Normal hit rates: the job's keys are evicted as fast as they arrive"
+      },
+      {
+        "id": "b",
+        "text": "A cold cache, because the job's keys displaced the entire hot set, so the morning's first request for every hot key misses"
+      },
+      {
+        "id": "c",
+        "text": "A higher hit rate, because the cache is now full rather than partly empty"
+      },
+      {
+        "id": "d",
+        "text": "Nothing unusual, as long as the job uses a separate database connection"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "LRU evicts by recency, and every key the scan touches is the most recent thing in the cache, so the scan walks the hot set out and leaves 2 million keys nobody will ever ask for again. The misses during the job are unavoidable \u2014 nothing can cache a key requested for the first time \u2014 but the damage done on the way through is not. Option (a) is what a scan-resistant policy produces, not what LRU produces: the scan keys are evicted as fast as they arrive only if the cache can tell they were never useful, which is precisely the signal LRU does not keep."
+  },
+  {
+    "id": "eviction-policies-q3",
+    "prompt": "Why do real LFU implementations decay their frequency counters over time?",
+    "options": [
+      {
+        "id": "a",
+        "text": "To keep counter values small enough to fit in a few bits"
+      },
+      {
+        "id": "b",
+        "text": "Because without decay, an item that was popular last week outranks one that is popular now, and the cache fills with history"
+      },
+      {
+        "id": "c",
+        "text": "Because counters overflow and wrap around to zero"
+      },
+      {
+        "id": "d",
+        "text": "To make the policy scan-resistant"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Pure LFU treats a count accumulated over all time as a prediction about the next minute, so a key that was hot during a launch and is now dead can sit at the top of the ranking indefinitely, immune to eviction. Decay reintroduces recency as a tiebreak. Option (a) is a real secondary benefit \u2014 probabilistic counters are kept to a handful of bits partly for this reason \u2014 but keeping counters small is a consequence of the design rather than its purpose. Pure LFU is already scan-resistant without decay, since scan keys are seen exactly once."
+  },
+  {
+    "id": "eviction-policies-q4",
+    "prompt": "Redis evicts under `allkeys-lru` by sampling a few keys and discarding the oldest of the sample, rather than maintaining a true LRU ordering. What does that buy?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A better hit rate than exact LRU"
+      },
+      {
+        "id": "b",
+        "text": "Most of LRU's hit rate without mutating a shared ordering on every cache hit, which would put a contended structure on the hottest path"
+      },
+      {
+        "id": "c",
+        "text": "The ability to evict several keys at once"
+      },
+      {
+        "id": "d",
+        "text": "Protection against scans"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Exact LRU has to unlink an entry and move it to the head on every *hit*, so the bookkeeping sits on the most frequently executed path in the system and becomes a point of contention under concurrency. Sampling gives up a little accuracy \u2014 the sampled oldest is usually, not always, the true oldest \u2014 for a large reduction in cost, which is the general shape of most production caching decisions. Sampling does not help with scans: the sampled victims are still chosen by recency, so a scan still walks the hot set out."
+  },
+  {
+    "id": "eviction-policies-q5",
+    "prompt": "A cache with plenty of spare memory is still removing entries. What is happening?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The eviction policy is misconfigured"
+      },
+      {
+        "id": "b",
+        "text": "Entries are reaching their time to live, which is expiry rather than eviction: it answers \"is this too old to trust\", not \"is there room\""
+      },
+      {
+        "id": "c",
+        "text": "The cache is defragmenting its memory"
+      },
+      {
+        "id": "d",
+        "text": "Keys are being invalidated by writers"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Eviction is a capacity decision and expiry is a correctness one; both remove entries and they are often confused. A cache under no memory pressure never evicts, but it will keep expiring entries for as long as the expiry is set, and a disappointing hit rate on an under-full cache is usually a time to live that is shorter than the gap between requests for the same key. Option (d) describes a third mechanism \u2014 explicit invalidation by a writer \u2014 which is real but is driven by writes, and the question says nothing about any."
+  },
+  {
+    "id": "eviction-policies-q6",
+    "prompt": "What does an admission policy, such as the one in W-TinyLFU, add to an eviction policy?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It decides how long entries live before expiring"
+      },
+      {
+        "id": "b",
+        "text": "It chooses between LRU and LFU automatically depending on the workload"
+      },
+      {
+        "id": "c",
+        "text": "On a miss, it decides whether the arriving value is worth more than the entry it would displace \u2014 so a value can be fetched and deliberately not cached"
+      },
+      {
+        "id": "d",
+        "text": "It pre-loads the cache with keys predicted to be popular"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Eviction asks which entry to remove; admission asks whether the newcomer has earned the right to cause a removal at all. It is what makes a scan harmless rather than merely survivable: scan keys have no history in the frequency sketch, so they are never admitted and nothing is evicted on their behalf. Option (b) describes ARC, which adapts the boundary between recency and frequency lists \u2014 a different and also useful idea, but it is still choosing what to evict rather than what to let in."
+  }
+]

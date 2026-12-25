@@ -1,0 +1,104 @@
+[
+  {
+    "id": "api-design-principles-q1",
+    "prompt": "A client sends `POST /payments` and the request times out. What does the timeout tell the client about whether the payment was taken?",
+    "options": [
+      { "id": "a", "text": "That the request did not reach the server" },
+      { "id": "b", "text": "That the request reached the server but was rejected" },
+      {
+        "id": "c",
+        "text": "Nothing. The write may never have arrived, may have been applied with the response lost, or may still be running"
+      },
+      {
+        "id": "d",
+        "text": "That the payment was taken, since the server would otherwise have answered quickly"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A timeout is the absence of an answer, and absence is consistent with every outcome — which is why the client's two options, retry and give up, are both wrong without server help. Option (a) is the attractive one because a timeout often does mean a dropped connection, but the client cannot distinguish that case from a slow commit whose response was lost, and it is exactly the case it cannot see that causes the double charge."
+  },
+  {
+    "id": "api-design-principles-q2",
+    "prompt": "A client library generates a fresh idempotency key before each HTTP attempt, including retries of the same logical payment. What is the effect?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Correct behaviour: a new key per attempt keeps the server's key store small"
+      },
+      {
+        "id": "b",
+        "text": "The mechanism does nothing — every retry looks like a new intent, so duplicates are still created"
+      },
+      { "id": "c", "text": "The server returns 409 on every retry, so no duplicate is created" },
+      { "id": "d", "text": "Only the first retry is deduplicated; later ones are not" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A key names an intent, not an attempt, so every retry of one charge must carry the same key; a per-attempt key makes each retry a brand new payment and the server has no way to know otherwise. Option (c) is the near miss: 409 is the right answer for the same key sent with a *different* body, which is a genuine client bug — but here the keys differ too, so nothing matches and nothing is detected."
+  },
+  {
+    "id": "api-design-principles-q3",
+    "prompt": "An API returns 500 with the message \"email must contain @\" when a caller submits a malformed address. What is the practical consequence?",
+    "options": [
+      { "id": "a", "text": "None; the status code is cosmetic as long as the message is clear" },
+      {
+        "id": "b",
+        "text": "Clients treat it as retryable, so a bad request is resent until some limit is hit — turning a client-side typo into load on the server"
+      },
+      {
+        "id": "c",
+        "text": "The request will be rejected by proxies before it reaches the service"
+      },
+      {
+        "id": "d",
+        "text": "The caller cannot see the message, because 5xx bodies are not returned"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The division that matters is 4xx meaning change something and 5xx meaning this may work later; mislabelling a validation failure as a server error teaches every client to retry something that cannot succeed. Option (a) is the tempting answer because a human reading the message does understand it — but the retry decision is made by code that reads the status, and it never reads the sentence."
+  },
+  {
+    "id": "api-design-principles-q4",
+    "prompt": "Why should client code branch on a stable `code` field rather than on the human-readable `message`?",
+    "options": [
+      { "id": "a", "text": "Because the message may be in a language the client does not parse" },
+      {
+        "id": "b",
+        "text": "Because the message is wording and will be improved, and a client that matches on wording breaks when it is"
+      },
+      { "id": "c", "text": "Because messages are truncated by most HTTP clients" },
+      { "id": "d", "text": "Because the code is faster to compare than a string" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Rewording an error message is normally a safe, desirable improvement — unless callers are pattern-matching on it, at which point your copy edit is their outage. The point of a separate code is to have one field you promise never to change and one you are free to improve. Option (a) is a real consideration for internationalised APIs, but it is a special case of the same thing; even in a single language the message is unstable, which is the general reason."
+  },
+  {
+    "id": "api-design-principles-q5",
+    "prompt": "Which of these changes to a published API is breaking, even though it looks like a bug fix?",
+    "options": [
+      { "id": "a", "text": "Adding a new optional query parameter" },
+      { "id": "b", "text": "Adding a field to a response body" },
+      {
+        "id": "c",
+        "text": "Tightening validation so an input the API used to accept is now rejected"
+      },
+      { "id": "d", "text": "Adding a new endpoint under an existing path prefix" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "If the API accepted it, somebody is sending it, and rejecting it now is a behaviour change on their working integration — the fact that the old behaviour was a mistake does not make the fix non-breaking. Option (b) is the near miss, because adding a response field can break a caller with a strict schema; in practice APIs document responses as open to additions precisely so this stays safe, while nothing can make silently tightening input validation safe."
+  },
+  {
+    "id": "api-design-principles-q6",
+    "prompt": "The idempotency record is written after the charge commits, in a separate transaction. What can go wrong?",
+    "options": [
+      { "id": "a", "text": "Nothing, as long as the second write is retried until it succeeds" },
+      {
+        "id": "b",
+        "text": "If the process dies between the two writes, the charge exists with no key recorded, so the retry charges again — the exact failure the key exists to prevent"
+      },
+      { "id": "c", "text": "The key store grows unbounded, because failed writes leave no expiry" },
+      { "id": "d", "text": "The client receives the wrong status code on the first attempt" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The key and the effect must commit together; split across two transactions there is a window in which the effect is durable and the record of it is not, and that window is reached precisely in the crash-and-retry case the mechanism was built for. Option (a) sounds reasonable — retrying the second write does close most of the window — but the retry lives in the same process that may have just died, so it cannot be relied on to run at all."
+  }
+]

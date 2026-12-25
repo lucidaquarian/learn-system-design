@@ -1,0 +1,80 @@
+[
+  {
+    "id": "bloom-q1",
+    "prompt": "A Bloom filter reports that a key is not present. What do you know?",
+    "options": [
+      { "id": "a", "text": "The key is probably not present" },
+      { "id": "b", "text": "The key is definitely not present" },
+      { "id": "c", "text": "The key is present but the filter is saturated" },
+      { "id": "d", "text": "Nothing conclusive; the real lookup is still needed" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "If the key had been added, all of its k bits would have been set, and nothing ever clears a bit — so a single zero bit is proof it was never added. Option (a) is the near miss and inverts the structure's asymmetry: it is the *positive* answer that is probabilistic. The negative answer is certain, which is exactly what makes the filter worth consulting."
+  },
+  {
+    "id": "bloom-q2",
+    "prompt": "Roughly how much memory does a Bloom filter sized for a 1% false-positive rate need per key?",
+    "options": [
+      { "id": "a", "text": "About 1 bit" },
+      { "id": "b", "text": "About 10 bits" },
+      { "id": "c", "text": "About 100 bits" },
+      { "id": "d", "text": "It depends on the length of the keys" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Ten bits per key for 1% is the figure worth carrying, with each further five bits per key dividing the rate by ten. Option (d) is the near miss and is the intuition from every other data structure: a hash set's memory does scale with key size. A Bloom filter stores no keys at all, only the positions their hashes landed on, so a long URL costs exactly what a small integer costs."
+  },
+  {
+    "id": "bloom-q3",
+    "prompt": "Why do LSM-tree implementations keep one Bloom filter per SSTable rather than one filter for the whole store?",
+    "options": [
+      { "id": "a", "text": "Per-file filters use less memory in total" },
+      {
+        "id": "b",
+        "text": "An SSTable is immutable, so the key count is known exactly when the filter is built, and the filter is discarded with the file"
+      },
+      { "id": "c", "text": "A single filter would not be able to answer negative queries" },
+      { "id": "d", "text": "Per-file filters allow deletion of individual keys" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Bloom filters cannot be resized or have entries removed, so binding one to an immutable file sidesteps both limitations: it is sized correctly by construction, and compaction disposes of it along with the data. Option (d) is the near miss — the arrangement does make the *effect* of deletion available, but by throwing the whole filter away with its file, not by removing a key from it."
+  },
+  {
+    "id": "bloom-q4",
+    "prompt": "A Bloom filter sized for 1 million keys has had 20 million inserted. What is the result?",
+    "options": [
+      { "id": "a", "text": "It starts returning false negatives" },
+      { "id": "b", "text": "It silently drops the extra keys" },
+      {
+        "id": "c",
+        "text": "Nearly every bit is set, so almost every query answers \"maybe\" and the filter saves nothing"
+      },
+      { "id": "d", "text": "It automatically grows to fit" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Saturation degrades the filter's usefulness, not its correctness: it still never misses a key that was added, it just stops ruling anything out, so every lookup proceeds as if there were no filter — with the hash and memory read added on top. Option (a) is the near miss and is the failure people expect; it cannot happen, because the only thing an insert ever does is set bits to one."
+  },
+  {
+    "id": "bloom-q5",
+    "prompt": "Which use is a Bloom filter unsuited to?",
+    "options": [
+      { "id": "a", "text": "Skipping files in an LSM tree that cannot contain a key" },
+      { "id": "b", "text": "Deciding whether a username is already taken, with no further check" },
+      { "id": "c", "text": "Refusing to cache an object the first time it is requested" },
+      { "id": "d", "text": "Checking whether a crawler has already seen a URL" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A false positive here rejects a username nobody has registered, which is a wrong answer given to a user rather than an extra lookup — the filter is only safe when \"maybe\" can be resolved by consulting the real data. Option (d) is the near miss and looks similar, but there the false positive merely skips one URL out of billions, a cost the design can accept by construction. The question to ask is always what a false positive costs."
+  },
+  {
+    "id": "bloom-q6",
+    "prompt": "What question does a HyperLogLog answer that a Bloom filter does not?",
+    "options": [
+      { "id": "a", "text": "Whether a specific element has been seen" },
+      { "id": "b", "text": "How many distinct elements have been seen" },
+      { "id": "c", "text": "Which element is most frequent" },
+      { "id": "d", "text": "Whether two sets are identical" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "HyperLogLog estimates cardinality — distinct count — in a kilobyte or two with a couple of per cent error, regardless of how many items passed through it. Option (c) is the near miss and belongs to a different neighbour, the count-min sketch, which estimates per-item frequencies and is the structure you would use to find a hot partition key."
+  }
+]
