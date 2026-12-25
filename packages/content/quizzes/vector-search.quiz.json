@@ -1,0 +1,89 @@
+[
+  {
+    "id": "vector-search-q1",
+    "prompt": "A team stores 2 million 1,536-dimension embeddings in a table and runs an exact nearest-neighbour query on every search. Latency is 380 ms. Why will adding an ordinary B-tree index on the vector column not help?",
+    "options": [
+      { "id": "a", "text": "The vectors are too large for an index entry" },
+      {
+        "id": "b",
+        "text": "A B-tree needs a total order over keys, and \"near in 1,536 dimensions\" has no such order to sort on"
+      },
+      { "id": "c", "text": "B-trees only index integers and strings" },
+      { "id": "d", "text": "The table has too few rows for the planner to choose an index" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A B-tree answers range and equality queries by exploiting a sort order; nearest-neighbour search asks for proximity in many dimensions at once, which no single ordering captures. Option (a) is the near miss, and it is a real cost — 6 KB per vector is large for an index page — but shrinking the vectors would not help, because even perfectly compact vectors have no order to sort them by. The structure has to be a graph or a clustering instead."
+  },
+  {
+    "id": "vector-search-q2",
+    "prompt": "What does an approximate nearest-neighbour index actually give up?",
+    "options": [
+      { "id": "a", "text": "The distance metric, which becomes an estimate rather than a measurement" },
+      {
+        "id": "b",
+        "text": "The guarantee that the results are the true nearest neighbours — it may return the eleventh-nearest in place of the tenth"
+      },
+      { "id": "c", "text": "The ability to return results in distance order" },
+      { "id": "d", "text": "Support for metadata stored alongside each vector" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The index visits a small part of the corpus, so a genuinely near vector it never visited will be missed; recall is the measure of how often that happens. Option (a) is the near miss and is true only of quantised indexes, where distances are computed on compressed codes — plain HNSW computes exact distances to every vector it visits and is still approximate, because the approximation is in which vectors it visits, not in how it measures them."
+  },
+  {
+    "id": "vector-search-q3",
+    "prompt": "A search service raises HNSW's search beam (`ef_search`) from 40 to 200 and recall improves from 91% to 99%. What should the team expect to have paid for it?",
+    "options": [
+      { "id": "a", "text": "Index memory, which grows with the beam width" },
+      { "id": "b", "text": "Query latency, because the search visits and scores more candidates" },
+      { "id": "c", "text": "Index build time, which is recomputed per query" },
+      { "id": "d", "text": "Nothing — the beam width is free until the index is rebuilt" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The beam is how many candidates the search keeps in play as it walks, so widening it buys recall with distance computations, and distance computations are latency. Option (a) is the near miss and names the right currency for the wrong knob: it is the edges-per-node setting that costs memory, and changing that requires a rebuild. Recall, latency and memory are three separate dials and it matters which one you turned."
+  },
+  {
+    "id": "vector-search-q4",
+    "prompt": "A multi-tenant search asks the index for the top 10 nearest vectors and then drops any that do not belong to the requesting tenant. There are 500 tenants of roughly equal size. What happens?",
+    "options": [
+      { "id": "a", "text": "Queries return 10 results but with worse recall than a single-tenant index" },
+      {
+        "id": "b",
+        "text": "Most queries return zero results, because the global top 10 is very unlikely to contain anything from one tenant in 500"
+      },
+      { "id": "c", "text": "Queries fail with an error once the filter removes every candidate" },
+      { "id": "d", "text": "Latency rises sharply because the filter runs on every vector" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This is post-filtering, and its failure is silent: the predicate is applied after the result count is fixed, so with 1/500 of the corpus eligible the expected survivors of a top-10 are a small fraction of one. Option (c) is the near miss and is what you would want to happen — an error would at least be visible. Instead the request succeeds with an empty list, which looks like \"no matching documents\" rather than a broken retrieval design."
+  },
+  {
+    "id": "vector-search-q5",
+    "prompt": "Vector search latency and index memory are both on a dashboard and both look healthy. What can a team still not see, and what does it take to see it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Recall — which needs ground truth computed by brute force over a sample of their own corpus and queries"
+      },
+      { "id": "b", "text": "Index fragmentation, which needs a maintenance window to measure" },
+      { "id": "c", "text": "Query throughput, which needs a load test" },
+      { "id": "d", "text": "Embedding quality, which needs a human-labelled relevance set" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A query that returned the wrong neighbours returns them with the same status code and the same latency as one that got it right, so nothing in the serving path reveals a recall regression. Option (d) is the near miss and is a genuinely different thing: labelled relevance measures whether the embeddings capture what users mean, while recall measures whether the index found the neighbours the embeddings already say are nearest. An index can have perfect recall over embeddings that rank the wrong document first."
+  },
+  {
+    "id": "vector-search-q6",
+    "prompt": "A team runs Postgres and needs vector search over 1.5 million chunks at 20 queries per second with a 100 ms budget. What is the strongest argument for using `pgvector` rather than a dedicated vector store?",
+    "options": [
+      { "id": "a", "text": "pgvector is faster than dedicated stores at this corpus size" },
+      {
+        "id": "b",
+        "text": "The vector and the row it describes commit in one transaction, so the index never points at a document that does not exist"
+      },
+      { "id": "c", "text": "pgvector supports product quantisation and sharded search" },
+      { "id": "d", "text": "Dedicated stores cannot filter by metadata" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Transactional consistency between the source row and its vector removes a whole class of reconciliation work, and the existing backups, access control and joins come with it. Option (a) is the near miss: pgvector is usually adequate at this size, which is not the same as faster, and claiming speed invites a benchmark that will not go your way. (c) is the reason to leave rather than to stay."
+  }
+]

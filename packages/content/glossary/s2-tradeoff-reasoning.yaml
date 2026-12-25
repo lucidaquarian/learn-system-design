@@ -1,0 +1,43 @@
+# Owned by the s2-tradeoff-reasoning module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# Terms this module uses but does not own, and must not redefine:
+#   egress (b0-how-software-runs), vertical scaling (m0-foundations-of-scale),
+#   eventual consistency, read-your-writes, linearizability, causal consistency
+#   (m5-distributed-theory), error budget, service level objective
+#   (m0-foundations-of-scale), blast radius (m8-security-and-tenancy).
+
+# --- cost-modelling ---------------------------------------------------------
+unit economics: What one unit of the work a system does costs to serve - one request, one stored gigabyte, one gigabyte moved - so that a total is a rate multiplied by a price rather than a number from an invoice.
+cost per request: A system's total monthly cost divided by the requests it served, which converts a product question about pricing or free tiers into an engineering one.
+committed use discount: A lower unit price bought by promising to pay for a quantity of capacity for one or three years whether it is used or not; the same bargain a reserved instance makes, differently packaged.
+spot capacity: Deeply discounted compute that the provider may reclaim at a few minutes' notice, which suits work that can be interrupted and restarted and nothing holding state that cannot be rebuilt.
+utilisation: The share of provisioned capacity that was actually doing work, averaged over the billing period - the figure that decides how much of a compute bill bought nothing.
+showback: Reporting each team's share of the infrastructure bill back to that team, without moving any money, so that the people who can change a cost can see it.
+cost allocation tag: A label attached to every resource naming the team, service or environment that owns it, so a bill can be split by the boundaries the organisation actually has.
+
+# --- build-vs-buy -----------------------------------------------------------
+total cost of ownership: The full cost of a capability over its life - building it, operating it, being paged by it, securing it, upgrading it, and replacing the knowledge when the person who wrote it leaves - against which an engineering estimate is an early and small slice.
+undifferentiated heavy lifting: Work that is genuinely hard and genuinely necessary and identical at every company that needs it, so that doing it well wins nothing and doing it badly costs a great deal.
+vendor lock-in: The accumulated dependency that makes leaving a supplier expensive - data in their format, call sites throughout your code, your domain model shaped by their concepts, and operational habits built on their tooling.
+exit cost: What it would take to stop using a dependency - re-integration, data extraction and reshaping, retraining, workflows rebuilt, and the months the team spends on that instead of anything else.
+adapter seam: A thin interface of your own, expressed in your domain's language, with exactly one implementation that calls a vendor - so that replacing the vendor is writing a second implementation rather than finding every call site.
+
+# --- consistency-as-business-decision ---------------------------------------
+staleness budget: The maximum lag a reader is allowed to observe, chosen deliberately, measured and alerted on like any other objective - which is what turns "eventually" into a guarantee a caller can design against.
+user-visible anomaly: A consistency model restated as the specific thing a person could observe, such as two people seeing different like counts for up to ten seconds, so that somebody outside engineering can say whether it is acceptable.
+consistency tier: One of the few guarantees a product offers, assigned per class of data rather than per system, and made visible in the code so that choosing one is unavoidable.
+consistency register: A short table recording each data class, its tier, its staleness budget, what being wrong costs, who agreed and when - so that the choice is made once rather than reargued every quarter.
+
+# --- when-not-to-scale ------------------------------------------------------
+premature distribution: Splitting a system before the evidence of a real ceiling arrives, which buys headroom nobody needed and pays for it in velocity every day - the loud cost of too little capacity against the silent cost of a slower team.
+boring technology: Preferring tools whose failure modes are already known to your team and to the industry over ones that are better on paper, on the grounds that the surprises have already happened to somebody else.
+innovation budget: The small number of things a team can afford to be genuinely novel about before operating them crowds out the product work, which is an argument for spending it where it differentiates the company.
+scale ceiling: The load at which the current shape of a system stops coping, stated as a number rather than a belief, so that the question of when to change shape becomes arithmetic.
+
+# --- technical-debt-portfolio -----------------------------------------------
+technical debt: A set of financial positions a company holds in its codebase, each with a principal and an interest rate, rather than a moral category - which makes the question of which to repay an arithmetic one.
+carrying cost: What leaving a piece of debt in place charges you each quarter in slower changes, failed changes and incidents, set by how often you go near it rather than by how bad the code is.
+debt quadrant: A sort of debt along two axes - deliberate or accidental, prudent or reckless - whose value is that two of the four cells are backlog items and the other two are problems with how decisions get made.
+change failure rate: The share of changes to an area that needed a fix, a revert or a hotfix, which read against the rest of the system gives an interest rate for that area - and which describes code, never a person.

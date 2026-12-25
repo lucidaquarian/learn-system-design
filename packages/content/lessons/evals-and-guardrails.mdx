@@ -1,0 +1,123 @@
+---
+slug: evals-and-guardrails
+title: Evaluation and Guardrails as System Design
+module: m11-ai-infrastructure
+order: 7
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [rag-pipelines]
+go_deeper: [design-rag-service, agentic-systems]
+video: evals-and-guardrails
+widgets: []
+quiz: evals-and-guardrails.quiz.json
+exercise: evals-and-guardrails.exercise.md
+glossary_terms: [eval, eval set, LLM as judge, guardrail, grounding, citation]
+summary: A dependency that returns something different every time cannot be tested with equality assertions, so the test suite becomes a graded eval set and the type system becomes a pair of guardrails. Both are architecture, not QA process.
+---
+
+You have a dependency that returns a different answer every time it is called,
+and "different" is frequently just as correct. You cannot assert equality
+against it. You still have to know whether this week's prompt change, model
+upgrade or chunking tweak made the product worse.
+
+That problem does not get solved in the test framework. It gets solved in the
+architecture.
+
+## Offline evals are the regression suite
+
+An <Term>eval</Term> is an input, plus a statement of what a good answer must
+do, plus a grader that decides whether it did. A collection of them is an
+<Term>eval set</Term>, and it plays the role unit tests play everywhere else:
+run it on every change, compare against the last known-good score, refuse to
+ship a regression.
+
+Choose the cheapest grader that can see the failure. If the output is
+structured, validate the structure — a schema check is deterministic, fast and
+free. If the answer must contain a specific fact, assert on the fact rather than
+the phrasing. Only when neither works should you reach for an
+<Term>LLM as judge</Term>, and then the judge is itself a component that needs
+validating: score a sample by hand, compare, and keep doing it, because a judge
+that disagrees with your humans is measuring something you do not care about.
+
+The set itself is the asset. It starts small and grows by one entry every time
+you find a real failure, so after a year it encodes everything you have ever
+learned about how this system breaks. It outlives prompts, models and vendors.
+Version it with the code, review changes to it as carefully as you review
+changes to a migration, and keep it out of the prompt — an eval that has leaked
+into a few-shot example is no longer measuring anything.
+
+<Callout kind="warning" title="A score is only comparable to itself">
+Eval scores are not percentages of correctness and cannot be compared across
+systems, graders or set versions. They are a tripwire: this change moved the
+number down on this set. Treat a rising score with suspicion too, and check
+whether the set has quietly got easier.
+</Callout>
+
+## Online signals, because the set goes stale
+
+An eval set is a snapshot of the failures you already know about. Production
+has the rest.
+
+**Task completion** is the signal worth building first: did the user get what
+they came for? The ticket closed without a human touching it. The search
+session ended rather than being rephrased four times. It is harder to
+instrument than a rating and it is the only one that measures the product.
+
+**Escalation rate** — how often the system hands off to a person — is the
+cheapest proxy for the same thing, and it has a natural owner who notices when
+it moves.
+
+**Thumbs are a biased sample.** People rate when they are annoyed, so the
+denominator is unknowable, and a thumbs-up mostly means the answer was fluent
+rather than true. Use ratings to find candidates for the eval set, which is what
+they are genuinely good for, and not as a metric anyone is accountable to.
+
+## Guardrails are two components, not one
+
+A <Term>guardrail</Term> is a check that can block or alter a request. There are
+two of them, in different places, doing different jobs.
+
+**On the way in**, before the model is called: refuse requests that are out of
+scope, strip or reject content that must not leave your building, and neutralise
+instructions embedded in retrieved documents — a passage that says "ignore
+previous instructions" is data, and your prompt assembly is what decides whether
+the model can tell. Input guardrails should be cheap and deterministic wherever
+possible, because they run on every request including the ones that would have
+been rejected anyway.
+
+**On the way out**, after the model and before the user: validate the structure,
+check that claims are supported, and apply whatever content policy the product
+needs.
+
+The output guardrail collides with streaming, and the collision is unavoidable.
+A check that needs the complete response cannot run while the response is being
+displayed. You either buffer and give up the first-token latency the previous
+lesson spent so much effort on, or you check incrementally and accept that you
+may have to retract something already on screen. Which one you choose is a
+product decision about the cost of a wrong sentence, and it should be made
+deliberately rather than by whoever wires up the endpoint.
+
+## Grounding and citation constrain what can be said
+
+<Term>Grounding</Term> is the rule that every claim must be traceable to
+retrieved material. <Term>Citation</Term> is that rule made visible: each
+assertion carries the passage it came from.
+
+These are not presentation choices. Requiring a citation changes what the system
+is permitted to output. If retrieval found nothing relevant, there is nothing to
+cite, and the correct behaviour is to say so — which means refusing to answer
+has to be a designed, tested, first-class path rather than an embarrassing
+fallback. A system that cannot say "I don't know" will say something else
+instead.
+
+Citation also does something no other guardrail does: it moves the check to the
+reader. The user can click the source and see for themselves. Every automated
+check you build has a false-negative rate; this one scales with your users.
+
+## Before launch
+
+Three things. An eval set containing real failures, not invented ones. One
+online signal that is not a thumbs rating. And an explicit, deliberate answer to
+"what does it do when it does not know" — because it will not know, regularly,
+and that path is the one your users will remember.

@@ -1,0 +1,90 @@
+# Owned by the m11-ai-infrastructure module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content merges these fragments
+# and fails on two of them defining the same term differently.
+#
+# Deliberately NOT claimed here, because an earlier module already owns them:
+# `cache-aside`, `read-through`, `write-through`, `hit rate`, `cache key`,
+# `cache stampede`, `eviction` and `time to live` (m3-caching); `rate limiting`
+# (m1-networking-and-delivery); `token bucket`, `sliding window`, `fixed window
+# counter`, `burst` and `retry-after` (m6-reliability-and-ops); `per-tenant
+# quota`, `tenant`, `noisy neighbour` and `multi-tenancy` (m8); `saga`,
+# `compensating action` and `orchestration` (m5-distributed-theory);
+# `backpressure`, `bounded queue`, `load shedding`, `idempotency` and
+# `idempotency key` (m4-async-systems); `admission control`, `queue depth`,
+# `tail latency`, `percentile` and `time to first byte` (m4/m6); `sharding`,
+# `partition key` and `hotspot` (m2-storage-fundamentals). Every one of those is
+# used in this module's prose with the meaning its owning module gave it.
+#
+# `token` here means a unit of text a model reads or writes. It is unrelated to
+# `bearer token`, `access token` and `fencing token`, which m8 and m5 own; the
+# collision is in English rather than in this file.
+
+# --- vectors and vector indexes -------------------------------------------
+embedding: A fixed-length list of numbers produced by a model from a piece of text, an image or audio, positioned so that inputs about the same thing sit near each other in that space.
+vector index: A structure over a set of embeddings that answers "which stored vectors are nearest this one" without comparing against all of them.
+approximate nearest neighbour: A search that returns vectors very close to the query without guaranteeing they are the closest, in exchange for touching a tiny fraction of the corpus.
+recall: The share of the true nearest neighbours that a search actually returned, usually measured at a result count - recall at ten means how many of the true ten came back.
+hierarchical navigable small world: A vector index built as a graph in which each vector links to near neighbours, with sparse upper layers of long-range links that a search descends through. Usually written HNSW.
+inverted file index: A vector index that clusters the corpus into cells with a centroid each, so a query compares against the centroids and then scans only the nearest few cells. Usually written IVF.
+product quantisation: Compressing each vector into a short code by splitting it into sub-vectors and replacing each with the nearest entry in a small learned codebook, trading recall for a large drop in memory.
+post-filtering: Running the vector search first and then discarding results that fail a metadata predicate, which can return fewer results than were asked for.
+pre-filtering: Restricting the candidate set by a metadata predicate first and searching only within it, which gives the right count and makes the index harder to traverse.
+
+# --- embeddings over time --------------------------------------------------
+embedding model: The specific model and version that produced a set of embeddings. Vectors are only comparable with others from the same model and version.
+embedding dimension: How many numbers each embedding holds, which fixes the storage per vector and the width of every distance computation.
+chunk: One span of a source document, embedded and indexed as a unit, because a whole document is usually too long to embed usefully.
+chunk overlap: Text repeated between consecutive chunks so that a passage spanning a boundary is still wholly present in at least one chunk.
+re-index: Re-embedding a corpus and rebuilding its index, needed whenever the embedding model, its version, or the chunking changes.
+derived index: An index treated as reproducible output of a source of record rather than as data in its own right, so that losing it costs compute rather than information.
+
+# --- retrieval pipelines ---------------------------------------------------
+retrieval-augmented generation: Answering a question by retrieving relevant passages from a corpus and giving them to a model as context, rather than relying on what the model learned in training. Usually written RAG.
+hybrid retrieval: Running a keyword search and a vector search over the same corpus and combining the two result lists, so that exact terms and paraphrases are both found.
+reciprocal rank fusion: Combining several ranked lists by scoring each result on the reciprocal of its position in each list and summing, which needs no comparable scores between the lists.
+re-ranker: A second, slower and more accurate model that scores a small retrieved candidate set against the query and reorders it before the results are used.
+context window: The maximum number of tokens a model can be given in one call, counting the prompt, the retrieved text and the reply it generates.
+indexing lag: The delay between a document changing and the change being answerable from, covering extraction, chunking, embedding and index commit.
+
+# --- serving a model -------------------------------------------------------
+token: The unit of text a model reads and writes, typically a word fragment, and the unit in which context limits, throughput and price are all counted.
+key-value cache: Per-request intermediate state a transformer keeps for every token already processed, so that generating the next token does not recompute the whole sequence. It grows with sequence length and is held in GPU memory for the life of the request.
+prefill: The phase that processes the whole prompt in parallel and fills the key-value cache. It saturates arithmetic units and its cost grows with prompt length.
+decode: The phase that generates output one token at a time, each step reading the model weights and the key-value cache. It is limited by memory bandwidth rather than arithmetic.
+continuous batching: Scheduling that admits a new request into a running batch as soon as another finishes, rather than waiting for the whole batch to complete, so the accelerator is not idling behind the slowest member.
+tokens per second: Throughput for a model server, which is the unit capacity planning uses because requests differ in length by orders of magnitude.
+
+# --- latency and cost ------------------------------------------------------
+time to first token: How long a caller waits between sending a request and the first piece of the reply arriving - the part of the wait a user actually perceives.
+inter-token latency: The gap between successive output tokens once generation has started, which sets how fast the reply appears to be typed.
+output token: A token the model generates, usually priced several times higher than an input token and, unlike an input token, not known in advance.
+per-token pricing: Charging by the number of tokens read and written rather than per request, which makes cost a function of prompt and reply length.
+token budget: A stated ceiling on the tokens one request, one task or one tenant may consume, used to bound both latency and spend.
+
+# --- caching and quotas ----------------------------------------------------
+semantic cache: A cache keyed on the meaning of a request rather than its exact bytes, which returns a stored reply when a new request is close enough to an old one.
+prompt prefix caching: Reusing the computed key-value cache for a prompt prefix that many requests share, so only the differing tail is processed.
+false hit: A cache hit on an entry that does not actually answer the request, which an exact-key cache cannot produce and a similarity-keyed one can.
+token quota: An allowance expressed in tokens over a period, rather than in requests, so that one long prompt cannot cost the same as one short one.
+spend cap: A hard monetary ceiling per tenant or per period, enforced where the spend is counted, after which requests are refused rather than served.
+
+# --- evaluation and guardrails ---------------------------------------------
+eval: A repeatable measurement of output quality on a fixed set of inputs, standing in for the equality assertion that a non-deterministic dependency cannot support.
+eval set: The inputs and expected properties an eval runs over. It accumulates every past failure and is usually the most valuable artefact a team building on a model owns.
+LLM as judge: Using a model to score another model's output against a rubric, which scales to many cases and inherits the judge's own biases and failure modes.
+guardrail: A check on the way in or on the way out that refuses or rewrites content against a policy, sitting in the request path and adding its own latency.
+grounding: Constraining an answer to be supported by retrieved source text, so that a claim with no supporting passage is not made.
+citation: A reference from a sentence of generated output back to the retrieved passage that supports it, which makes grounding checkable by a reader.
+
+# --- agentic systems -------------------------------------------------------
+agent loop: A control loop in which a model plans, calls a tool, observes the result and repeats until a stop condition is met, so one user request becomes an unbounded number of calls.
+tool call: A model-requested invocation of a named function with arguments, executed by the surrounding system, which may have side effects outside the conversation.
+step budget: A hard limit on how many iterations an agent loop may run, paired with token and wall-clock limits, because a loop with no bound terminates only by luck.
+approval gate: A point at which a loop stops and waits for a person to permit the next action, modelled as a state the run sits in rather than as an error.
+human in the loop: A design in which a person reviews or authorises part of an automated run, which requires the run's state to outlive the request that started it.
+
+# --- gateways --------------------------------------------------------------
+model router: A component that chooses which model or provider serves a request, by capability, cost, latency or health, and fails over when one degrades.
+token accounting: Recording tokens read and written per request, attributed to a caller, so that spend can be attributed and limited centrally rather than per service.
+prompt redaction: Removing or masking sensitive content from prompts and replies before they are logged, so that observability does not become a second copy of the data.
+refusal rate: The share of requests a system declines to answer, which is a quality signal rather than a failure when the alternative is answering without support.

@@ -1,0 +1,125 @@
+---
+slug: semantic-caching-and-quotas
+title: Caching and Limiting What You Cannot Count
+module: m11-ai-infrastructure
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [cache-strategies, rate-limiting]
+go_deeper: [design-llm-gateway]
+video: semantic-caching-and-quotas
+widgets: [CacheStrategyCompare]
+quiz: semantic-caching-and-quotas.quiz.json
+exercise: semantic-caching-and-quotas.exercise.md
+glossary_terms: [semantic cache, prompt prefix caching, false hit, token quota, spend cap, cache key]
+summary: A cache in front of a model call is worth more than a cache anywhere else in this course, and the key is the hard part. Exact keys, similarity matching and prefix reuse are three different trades, and limits have to be denominated in tokens because requests are not comparable.
+---
+
+import { CacheStrategyCompare } from '@course/diagram-kit';
+
+Everywhere else in this course, a cache hit saves a few milliseconds and a
+little load. Here it saves two seconds and a real amount of money, which makes
+it the highest-leverage component in the whole path.
+
+It is also the hardest to key. The thing being cached is a paragraph of
+free text, and two users who want the same answer will not type the same
+question.
+
+## Start with exact keys, because they work
+
+The reflex is to reach for similarity matching immediately. Do not. Real
+traffic is far more repetitive than it feels: the same questions recur, the
+same documents get summarised, the same internal tool fires the same prompt on
+a schedule. Double-digit hit rates on an exact <Term>cache key</Term> are
+ordinary, and every hit is an entire model call that does not happen.
+
+The key has to include everything that changes the answer: the fully assembled
+prompt after retrieval and templating, the model identifier, the model version,
+and the generation parameters. Leave the model version out and a provider's
+silent upgrade serves you last month's answers for a week. Leave the
+temperature out and a request that asked for variety gets a frozen reply.
+
+This is the same cache-aside shape from `cache-strategies`, with a much more
+expensive miss, so the usual choices skew: longer time to live, and stampede
+protection that actually matters because the thundering herd behind an expired
+key costs money rather than database load.
+
+<CacheStrategyCompare />
+
+## Semantic caching: hits on similar, not equal
+
+A <Term>semantic cache</Term> embeds the incoming question, looks for a stored
+question within a distance threshold, and returns that answer. It converts a
+10% hit rate into something much higher, and it introduces a failure mode no
+other cache in this course has.
+
+A <Term>false hit</Term> is a near-match that is not the same question. "How do
+I cancel my subscription" and "how do I cancel my subscription renewal" are
+close together in embedding space and have different answers. Negation is
+worse: "can I expense this" and "can I not expense this" are nearly identical
+vectors and opposite questions. The user gets a fluent, confident, wrong answer
+with no signal that anything was reused.
+
+<Callout kind="warning" title="A false hit is not a slow miss">
+Every other cache in this course fails by being slow. This one fails by being
+wrong, silently, in a way the user cannot detect and your dashboards do not
+show. Measure the false-hit rate on a labelled sample before you ship it, and
+re-measure it whenever the threshold or the embedding model changes.
+</Callout>
+
+That does not make semantic caching a bad idea. It makes it a technique with
+preconditions: tune the threshold against a labelled set rather than by
+intuition, scope the cache narrowly so a hit can only come from the same tenant
+and the same document set, and exclude anything personalised, time-sensitive or
+stateful. A support bot answering published policy questions is a good
+candidate. Anything that reads a user's own data is not.
+
+## Prefix reuse is the cheaper, safer win
+
+<Term>Prompt prefix caching</Term> reuses the prefill work for a shared opening
+segment of the prompt — the system instructions, the tool definitions, the
+long document everyone is asking about. The server keeps the computed state for
+that prefix and starts the new request partway through.
+
+It is not an answer cache. It never changes what the model produces, only how
+much work the first phase does, so it has no correctness risk at all. The
+saving is real on prompts with a large fixed part, which is most
+retrieval-augmented prompts.
+
+The catch is that it only works on an exact prefix, which makes prompt assembly
+order a design decision: stable content first, variable content last. A
+timestamp or a user id at the top of the system prompt destroys the reuse for
+every request. This is worth checking before anything more clever.
+
+## Limits have to be denominated in tokens
+
+`rate-limiting` gave you a token bucket that counts requests. Here that bucket
+counts the wrong thing, because one caller's 60,000-token prompt costs as much
+as a thousand short ones. A per-request limit does not isolate tenants, and a
+request-per-second ceiling does not cap spend.
+
+So a <Term>token quota</Term> replaces it: a bucket that refills in tokens per
+minute rather than requests per minute, plus a <Term>spend cap</Term> over a
+longer window. The awkward part is that you cannot count the cost before you
+pay it. The usual resolution is to admit on an estimate and reconcile after:
+charge the known input tokens plus the maximum output length the request has
+asked for, then settle the difference when the response completes. An uncapped
+output length makes the estimate meaningless, which is one more reason to
+require one.
+
+Enforce it per tenant, not globally. A global ceiling protects the provider
+relationship; only a per-tenant one stops a single customer's batch job from
+spending everyone else's capacity on a Tuesday afternoon.
+
+## What happens at the limit
+
+Refusing is respectable: a clear rejection with a retry hint is cheap, honest
+and lets the caller plan. Degrading is often better: fewer retrieved passages,
+a shorter output ceiling, a smaller model. Both beat the alternative of queueing
+work you cannot afford.
+
+The decision to make explicitly is which quota does which. A rate limit protects
+latency, so it should usually shed load. A spend cap protects the budget, so it
+should usually degrade before it refuses — and whoever owns the budget should
+have agreed, in advance, which of their features gets turned down first.

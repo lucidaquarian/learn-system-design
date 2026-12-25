@@ -1,0 +1,89 @@
+[
+  {
+    "id": "semantic-caching-and-quotas-q1",
+    "prompt": "What belongs in the cache key for a model response, beyond the user's question?",
+    "options": [
+      { "id": "a", "text": "The user id, so answers are never shared" },
+      {
+        "id": "b",
+        "text": "The fully assembled prompt after retrieval, the model identifier, the model version, and the generation parameters"
+      },
+      { "id": "c", "text": "The prompt template name and the retrieval query" },
+      { "id": "d", "text": "A hash of the question with whitespace normalised" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Anything that can change the answer has to be in the key, and the model version is the one most often forgotten — a provider's silent upgrade then serves last month's answers until the entries expire. Option (c) is the near miss and looks equivalent, but the template name does not pin the retrieved passages, so two users whose retrieval returned different documents would share a key."
+  },
+  {
+    "id": "semantic-caching-and-quotas-q2",
+    "prompt": "Why is a false hit in a semantic cache a different class of problem from a cache miss?",
+    "options": [
+      { "id": "a", "text": "It is more expensive, because the lookup was wasted" },
+      {
+        "id": "b",
+        "text": "It returns a confident wrong answer with no signal to the user or to your monitoring that anything was reused"
+      },
+      { "id": "c", "text": "It poisons the cache for later requests" },
+      { "id": "d", "text": "It causes the embedding model to drift" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every other cache in the course fails by being slow; this one fails by being wrong, and the failure is invisible in hit-rate and latency dashboards. Option (a) is the near miss and is true but trivial — the wasted lookup is microseconds, while the wrong answer is the actual cost."
+  },
+  {
+    "id": "semantic-caching-and-quotas-q3",
+    "prompt": "Which pair of questions is the best argument for tuning a similarity threshold against labelled data rather than by intuition?",
+    "options": [
+      { "id": "a", "text": "\"Reset my password\" and \"how do I reset my password\"" },
+      { "id": "b", "text": "\"Can I expense this\" and \"can I not expense this\"" },
+      { "id": "c", "text": "\"What is our refund policy\" and \"what is our returns policy\"" },
+      { "id": "d", "text": "\"Order status\" and \"where is my order\"" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Negation barely moves a sentence in embedding space while completely reversing the answer, so no threshold separates this pair — which is exactly the kind of case a labelled set exposes and intuition does not. Option (c) is the near miss: those two are genuinely close in meaning and may well have different answers, but a threshold can plausibly be tuned to separate them, whereas the negation pair defeats the mechanism itself."
+  },
+  {
+    "id": "semantic-caching-and-quotas-q4",
+    "prompt": "A team puts a request timestamp at the top of its system prompt for debugging. What does that cost?",
+    "options": [
+      { "id": "a", "text": "Nothing; the model ignores it" },
+      {
+        "id": "b",
+        "text": "All prefix reuse, because the shared opening segment is no longer identical between requests"
+      },
+      { "id": "c", "text": "Exact-key cache hits only" },
+      { "id": "d", "text": "Accuracy, because the model is distracted by the timestamp" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Prefix reuse matches on an exact leading segment, so one variable token at the front invalidates the whole prefix for every request. Option (c) is the near miss and is also true — the timestamp breaks exact-key caching as well — but that is the smaller loss, and moving the timestamp to the end of the prompt recovers the prefix saving while still breaking the response cache."
+  },
+  {
+    "id": "semantic-caching-and-quotas-q5",
+    "prompt": "Why does a requests-per-minute limit fail to isolate tenants on a model-backed API?",
+    "options": [
+      { "id": "a", "text": "Because tenants share the same connection pool" },
+      {
+        "id": "b",
+        "text": "Because request cost varies by orders of magnitude, so one tenant's long prompts can consume what a thousand short requests would"
+      },
+      { "id": "c", "text": "Because limits are enforced after the request is admitted" },
+      { "id": "d", "text": "Because tenants can open multiple API keys" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Requests are not comparable units here, so counting them caps the wrong quantity; the bucket has to refill in tokens. Option (d) is a real evasion to close off, but it is a policy gap rather than the structural problem — even a single honest key with long prompts defeats a request limit."
+  },
+  {
+    "id": "semantic-caching-and-quotas-q6",
+    "prompt": "How can a token quota be enforced at admission when the output length is not known until the response completes?",
+    "options": [
+      { "id": "a", "text": "Enforce it only after the fact, and refund over-spend" },
+      {
+        "id": "b",
+        "text": "Charge the known input tokens plus the maximum output the request asked for, then settle the difference when it finishes"
+      },
+      { "id": "c", "text": "Predict the output length from the prompt" },
+      { "id": "d", "text": "Stream the response and cancel it when the quota is reached" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Admitting on the worst case and reconciling afterwards keeps the limit meaningful before any money is spent, which is why an output ceiling is mandatory — without one there is no worst case to charge. Option (d) is the near miss and is a reasonable backstop, but as the primary mechanism it means the spend has already happened by the time the limit acts."
+  }
+]

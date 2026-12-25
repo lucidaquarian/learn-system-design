@@ -1,0 +1,195 @@
+---
+slug: strangler-fig
+title: The Strangler Fig Migration
+module: s1-designing-for-change
+order: 1
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [monolith-vs-microservices, api-gateways]
+go_deeper: [dual-writes-and-backfills, deprecation]
+video: strangler-fig
+widgets: [MigrationTimeline]
+quiz: strangler-fig.quiz.json
+exercise: strangler-fig.exercise.md
+glossary_terms: [strangler fig, facade, migration slice, decommission, cutover]
+summary: A system you are not allowed to stop has to be replaced, and the choice is between one evening of concentrated risk and years of carrying two systems at once. The strangler fig buys small reversible steps with sustained cost — and its characteristic failure is not a bad cutover but a migration that stops at eighty percent and stays there.
+---
+
+import { MigrationTimeline } from '@course/diagram-kit';
+
+The billing system is eleven years old, nobody still on the team wrote it, and
+it takes money from forty thousand customers every month. It has to be replaced.
+There are two shapes that replacement can take, and they fail in different ways.
+
+A rewrite-and-switch builds the new system alongside the old one, keeps it dark
+until it is finished, and moves everyone across on a chosen date. It is simple
+to plan and simple to explain. All of its risk is concentrated into one evening,
+nothing is learned about the new system under real traffic until the night it has
+to work, and the only rollback is the whole thing.
+
+A <Term>strangler fig</Term> migration puts a <Term>facade</Term> in front of the
+old system and moves one capability at a time behind it, so old and new run
+together for as long as that takes. Risk arrives in small pieces and each piece
+can be put back. In exchange you run two systems, a router between them, and a
+team that holds both designs in its head — not for a week, but for quarters.
+
+The trade is concentrated risk against sustained carrying cost. This lesson is
+about the second option: how it is actually assembled, and the specific way it
+goes wrong, which is not the way people prepare for.
+
+## The facade is the pattern
+
+Put something in front of the old system that owns one decision: for this
+request, old or new. Callers keep the address and the contract they already
+have. Behind it, the share of requests reaching the new system grows from none
+to all, one capability at a time.
+
+Martin Fowler named this after the strangler fig, which germinates up in the
+canopy, sends roots down around its host, and ends as a free-standing tree where
+the host used to be. The metaphor is load-bearing in one respect: the fig is
+never a second tree planted next to the first. It grows *through* the thing it
+replaces, which is why the host can keep standing the whole time.
+
+Three properties make the facade worth its place on the critical path.
+
+**The routing rule is configuration, not code.** Rollback must be a value
+change that takes effect in seconds, because the whole argument for this pattern
+is that each step is reversible. A migration whose rollback is a deploy has the
+rewrite's risk profile with the strangler's costs.
+
+**It carries no business logic.** The facade is the one component that both
+systems depend on, and anything it decides is a third implementation nobody
+counted. Route, observe, and nothing else.
+
+**It reports per route.** Error rate, latency and volume for old and new, side
+by side, for each capability. Without that you cannot tell a new-system
+regression from a bad afternoon, and the first argument about whether the
+migration is going well is settled by whoever is loudest.
+
+A facade is usually an API gateway, a reverse proxy rule, or a branch inside the
+old system's own entry point. The last of those is underrated: a monolith that
+dispatches on a route table can often have one route pointed at an HTTP client
+for the new service, with no new infrastructure at all.
+
+## Choosing the first slice
+
+A <Term>migration slice</Term> is one capability moved end to end. The first one
+answers a question, and the question is not "can we write this service" — it is
+"will this approach work here".
+
+The instinct is to pick the easiest slice, which is usually a read-only endpoint
+with low traffic and no interesting data. It migrates in a week, it proves
+nothing, and the team learns that the approach works right up until the first
+slice that writes. Choose instead the smallest slice that touches the riskiest
+unknown. If the unknown is whether the new service can own data the monolith
+also reads, the first slice must write. If the unknown is latency under the
+facade's extra hop, pick the path with the tightest budget, not the slackest.
+
+Three constraints bound the choice. It has to be small enough that its rollback
+is a configuration change rather than a negotiation. It has to be owned by one
+team that can carry both sides for the duration. And it has to be drawable as a
+boundary around *data* as well as around endpoints — which is the part that
+turns a tidy plan into a hard one.
+
+<MigrationTimeline />
+
+## Two systems, one set of facts
+
+While a slice is in flight, some of the facts it depends on live in a database
+the old system owns. Three ways out, in increasing order of both cost and
+honesty.
+
+**The new service reads the old database directly.** Fastest to build, and it
+imports the schema coupling you were trying to escape. Sometimes correct as a
+deliberate first step with an end date; dangerous as a default, because it is
+invisible from the outside and nothing forces it to end.
+
+**The new service keeps its own copy, fed from the old one.** Change data
+capture or a dual write keeps it current, and the new service reads only what it
+owns. This is the usual answer and it brings a whole subject with it: the copy
+is stale by some amount, and *somebody has to say how much is acceptable for
+this slice*.
+
+**The old system calls the new one.** Inverted: the new service owns the data
+from the first day and the monolith becomes its client for that capability. The
+most work up front, the least to unwind, and the only one of the three that is
+finished when the slice is finished.
+
+The test that decides between them is the invariant. Write down the rule that
+must never be broken — an invoice total equals the sum of its lines; a refund
+never exceeds the payment — and ask which system can enforce it. If a single
+transaction has to span both systems to hold an invariant, the slice boundary is
+in the wrong place. Move the boundary; do not reach for a distributed
+transaction to rescue a bad cut.
+
+<Callout kind="insight" title="The slice is a data boundary wearing an endpoint's clothes">
+Endpoints are easy to divide and tell you almost nothing. The question that
+decides whether a slice is viable is which system owns each fact it touches, and
+whether any invariant needs both of them at once.
+</Callout>
+
+## What tells you to stop
+
+Two numbers, and they disagree on purpose.
+
+The first is the share of *traffic* on the new path. It moves early and it
+flatters you, because traffic is concentrated: three endpoints out of ninety are
+most of the requests, so "88% of traffic is on the new system" can mean three
+slices are done.
+
+The second is the share of *capability* retired — endpoints the old system no
+longer serves, tables it no longer owns, jobs no longer scheduled there. That
+number is the migration. It moves slowly, it is the one the long tail shows up
+in, and it is the one to put on the status page.
+
+The stop condition follows from the second. The migration is over when the old
+system has no callers and has been <Term>decommission</Term>ed: the code deleted,
+the database dropped after its retention window, the hosts released, the on-call
+rotation shortened. Not when the new system serves most requests. A capability
+whose old implementation still exists is a capability that will be called again
+— by a batch job, a partner integration, a runbook, or a colleague who finds it
+in the code and assumes it works.
+
+<Callout kind="warning" title="The last ten percent is not shaped like the first ninety">
+The remaining slices are the ones nobody understood: the quarterly invoice
+adjustment, the one customer with a bespoke tax rule, the endpoint whose only
+caller is a scheduled script in another team's repository. Budget them as their
+own project, with the <Term>cutover</Term> for each written down, rather than as
+the tail of the one that is nearly done.
+</Callout>
+
+## The fig that never finishes
+
+The failure that ends most of these migrations is not a bad cutover. It is a
+stall.
+
+The shape is consistent. The straightforward slices go across in two quarters
+and the numbers look wonderful. The remaining slices are each strange in their
+own way. The team's strongest engineers are moved to something with a launch
+date. New features arrive and are built in whichever system is quicker to change
+that week, which is usually the old one. The facade, which was going to be
+temporary, is now permanent infrastructure that every request passes through —
+and because it is the only place that can see both systems, small pieces of
+business logic start landing in it.
+
+What you are left with is worse than either starting point: two systems, a
+router, two deployment pipelines, two on-call runbooks, and every new feature
+costing a decision about where it goes. The old system is not gone, so none of
+its risk is retired. The new system is not complete, so none of its benefits are
+fully collected.
+
+Three signals, all visible months before anyone says the word stalled. The
+retired-capability number has not moved in two quarters. New features are
+landing in the old system. The facade has started making decisions.
+
+And one legitimate way out that is rarely taken: decide to stop, deliberately.
+If the remaining twelve endpoints are genuinely not worth moving, say so in
+writing, give the old system an owner and a maintenance budget, and promote the
+facade from migration scaffolding to a real gateway with its own design. That is
+a defensible architecture. A stalled migration that still calls itself a
+migration is the same system with nobody accountable for it.
+
+The question worth asking at the start, then, is not "what is the first slice?"
+It is: **what is the decommission date, who owns it, and what is the plan for
+the ugliest slice — not the easiest one?**

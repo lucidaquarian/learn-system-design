@@ -1,0 +1,258 @@
+---
+slug: design-job-scheduler
+title: Design a Distributed Job Scheduler
+module: m10-more-capstone-designs
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 13
+prerequisites: [idempotency, queues-vs-streams]
+go_deeper: [leases-and-split-brain, distributed-locking]
+video: design-job-scheduler
+widgets: [QueueVsStream]
+quiz: design-job-scheduler.quiz.json
+exercise: design-job-scheduler.exercise.md
+glossary_terms:
+  [
+    cron expression,
+    timer wheel,
+    visibility timeout,
+    starvation,
+    lease,
+    fencing token,
+    leader election,
+    idempotency key,
+    at-least-once delivery,
+    exactly-once processing,
+    dead-letter queue,
+    per-tenant quota,
+    jitter,
+    poison message,
+  ]
+summary: A scheduler has to fire millions of jobs at the right second, survive the failover of whatever decides what is due, and never let one tenant's backlog starve everyone else. Exactly-once execution is not on the menu, so the design is at-least-once firing plus idempotent work, with a lease to bound the duplicates.
+---
+
+import { QueueVsStream } from '@course/diagram-kit';
+
+Every product grows a scheduler. It starts as a `cron` line on one box, which
+is fine until the box is replaced and nobody notices the nightly invoice run
+stopped. The second version writes rows to a table and polls it, which is fine
+until there are eight million rows and the poll takes longer than the interval
+it is polling at.
+
+What is actually being built is a system that must fire at a particular second,
+keep firing while the machine that decides what is due is being replaced, and
+divide a shared execution pool between tenants who will each cheerfully consume
+all of it.
+
+## What we are building
+
+A scheduler for a platform with 40,000 tenants.
+
+<Figures
+  items={[
+    { label: 'Job definitions', value: '8M, 60% recurring' },
+    { label: 'Peak starts', value: '9,000/s' },
+    { label: 'Firing accuracy', value: 'within 2 s of due' },
+    { label: 'Job duration', value: '4 s median, 15 min p99' },
+    { label: 'Delayed jobs', value: 'up to 90 days out' },
+    { label: 'Tenants', value: '40,000, top one is 12%' },
+  ]}
+/>
+
+Three kinds of job, and they are not variations on one thing.
+
+**One-off.** Run this once, now or at a stated time. Simple; the whole problem
+is making sure it runs at all.
+
+**Recurring.** Run this on a <Term>cron expression</Term> — every hour, every
+weekday at 06:00. The hard part is not the parsing. It is that a recurring job
+produces an unbounded series of runs, so "did it run?" has to be asked per
+occurrence, and a scheduler that was down from 02:00 to 04:00 has to decide
+whether to run the two missed hourly occurrences or skip them.
+
+**Delayed.** Run this in 30 days — a trial expiry, a reminder, a retry after
+backoff. Delay is the hard one, and it is worth being precise about why.
+
+A delayed job is a piece of state that does nothing for a long time and then
+must do something at an exact moment. It cannot sit in a message queue, because
+a queue delivers as fast as a consumer will take work and the only way to hold
+a message back is to keep re-reading and re-hiding it, which turns 30 days into
+a few hundred thousand pointless deliveries. It cannot sit in memory, because
+30 days is far longer than any process lives. So it has to be durable storage
+indexed by due time — and that index is the scheduler's hottest structure,
+because it is written on every new job and read continuously.
+
+## Finding what is due
+
+The naive query is `SELECT * FROM jobs WHERE due_at <= now()`, run every
+second. With eight million rows and an index on `due_at` it is not even a bad
+query — it is a range scan over the head of an index. It fails for a different
+reason: every scheduler instance runs it, they all find the same rows, and now
+you have a coordination problem on every poll.
+
+Two structures fix the shape.
+
+**Partition the due-time index.** Shard it by a hash of the job id, and give
+each scheduler instance ownership of a set of shards. Each instance polls only
+its own shards, so the instances never see the same row and never contend. This
+is the whole design in one move: the index is already the thing being read, so
+partitioning it partitions the work.
+
+**Keep the near future in memory.** A <Term>timer wheel</Term> is a ring of
+buckets, one per time unit, each holding the jobs due in that unit; a pointer
+advances one bucket per tick and fires what it finds, which makes "what is due
+now" an array lookup rather than a query. Load the next few minutes of each
+owned shard into the wheel and keep the rest on disk. Firing accuracy then
+comes from the wheel, and durability from the store.
+
+Both have the same failure if you are careless about the top of the hour. A
+large fraction of recurring jobs are written as "every hour" and therefore fire
+at minute zero, second zero — so a scheduler sized for 9,000 starts a second on
+average meets a hundred thousand in one second, every hour, forever. The fix is
+to add <Term>jitter</Term> when a job is created rather than when it fires:
+hash the job id into the minute and store the offset, so the job genuinely runs
+at 14:03 every hour instead of being delayed by a second at dispatch.
+
+## Firing is a queue, the schedule is a log
+
+Once a job is due, it has to reach a worker. The distinction the next widget
+draws is exactly the one a scheduler needs in two different places.
+
+<QueueVsStream />
+
+Under the **queue** model each record is claimed by one consumer, acknowledged,
+and gone. That is what dispatch needs: a job should run on one worker, and once
+it has succeeded no other worker should see it. Under the **stream** model every
+reader sees every record and keeps its own offset. That is what the audit and
+downstream consumers need: billing, the customer-facing run history, and the
+alerting that notices a job has not succeeded for three days all want to read
+the same firing events independently, and none of them should be able to
+consume an event out from under another.
+
+So the system has both: a queue of work to be done, and a log of what was
+fired. Writing the log is not optional bookkeeping — it is how a scheduler
+answers "did this run?" after a failover, which is the question the next
+section is about.
+
+## Exactly-once is not available
+
+A worker takes a job, runs it, and the machine dies before it reports back. The
+scheduler cannot distinguish "ran and died" from "died before running", because
+those two states differ only in a side effect it cannot observe. There is no
+protocol that resolves this; any acknowledgement scheme has a window in which
+the same ambiguity exists one step further along.
+
+<Term>Exactly-once processing</Term> is therefore not a property a scheduler can
+offer. What it can offer is <Term>at-least-once delivery</Term> with bounded
+duplication, and what the job must offer is idempotence.
+
+**Bound the duplication with a lease.** A worker claiming a job takes a
+<Term>lease</Term> on it for a stated period — a
+<Term>visibility timeout</Term>, in queue terms — during which no other worker
+sees it. If the worker finishes, the job is marked done. If the lease expires,
+the job becomes visible again and another worker takes it. The lease length is
+a real trade: short and a slow job gets a duplicate running alongside it, long
+and a dead worker's job sits idle for that long. Long-running jobs should
+extend their own lease as they work, so the timeout bounds *silence* rather
+than *duration*.
+
+**Make the duplicate harmless.** The job carries an
+<Term>idempotency key</Term> — naturally `(job_id, scheduled_for)`, which is
+stable across retries and unique per occurrence. The work either records that
+key before acting and refuses a second attempt, or is written so that running
+twice reaches the same end state. This is the part that cannot be solved in the
+scheduler, and a scheduler that claims otherwise is lying to its users.
+
+**Fence the writes where you can.** A lease that expires does not stop the old
+worker; it was merely presumed dead. If the job writes to a store that accepts
+a <Term>fencing token</Term>, pass the lease generation with the write and let
+the store reject the older one. That converts a split-brain duplicate into a
+rejected write.
+
+<Callout kind="warning" title="Three failures become one job that never runs">
+A job that fails is retried with backoff; a job that fails every time is a
+<Term>poison message</Term> and will be retried forever unless something stops
+it. Cap attempts, move the occurrence to a <Term>dead-letter queue</Term>, and
+alert — otherwise one broken job consumes a worker slot permanently and the
+only symptom is that everything else is slightly late.
+</Callout>
+
+## When the scheduler fails over
+
+The component deciding what is due is stateful, so it is elected rather than
+replicated: <Term>leader election</Term> per shard, with the leader holding a
+lease it must renew. Two things go wrong at a failover, and they go wrong in
+opposite directions.
+
+**Duplicate fires.** The old leader has not noticed it lost the lease and fires
+a job; the new leader fires it too. This is the same ambiguity as before and
+has the same answer — the occurrence key makes the second fire a no-op. Nothing
+in the scheduler needs to prevent it.
+
+**Missed fires.** Nobody was leader for forty seconds, and jobs were due in
+those forty seconds. The new leader must look backwards, not just forwards, and
+decide what to do with each missed occurrence. That decision belongs to the job
+definition rather than to the scheduler: a nightly report wants the missed run
+executed late, a "send the 9am digest" job wants it skipped if it is now 11am,
+and a periodic health check wants only the most recent occurrence. Store the
+policy — run all, run the latest only, or skip — as a field on the job.
+
+The dangerous version is catch-up without a policy. A scheduler that was down
+for two hours and then fires every missed occurrence of every job delivers two
+hours of work in one second to a system sized for one second of work, which is
+how a brief scheduler outage becomes a long platform outage.
+
+## Fairness, or whose backlog is it
+
+One execution pool, 40,000 tenants, and one of them is 12% of the platform.
+When that tenant enqueues 400,000 jobs, a single FIFO queue hands the pool to
+them for as long as it takes, and the other 39,999 tenants' two-second jobs
+wait behind it. That is <Term>starvation</Term>, and it is the default
+behaviour of the simplest correct design.
+
+The fixes are all forms of refusing to treat the queue as one queue.
+
+**Per-tenant queues with weighted round-robin.** Dispatch takes from each
+tenant in turn rather than from the head of one queue. Cheap, effective, and it
+makes the worst case "everyone is a bit slower" instead of "one tenant is
+fine".
+
+**<Term>Per-tenant quota</Term> on concurrent executions.** A cap on how many
+of the pool's slots one tenant may hold at once. This is the one that actually
+protects latency, because weighting alone still lets a huge tenant fill every
+slot when nobody else has work queued.
+
+**Separate pools by job class.** Short interactive jobs and multi-hour batch
+jobs do not belong in the same pool at all; a fifteen-minute job holding a slot
+is indistinguishable from a stuck one, and sizing for both at once means being
+wrong for both.
+
+The measurement that matters is not queue depth. It is **scheduling delay** —
+the time between a job's due moment and its start — reported per tenant and per
+job class. Queue depth tells you a backlog exists; scheduling delay tells you
+who is paying for it.
+
+## What breaks first
+
+**The due-time index.** Everything reads and writes it. Partition it before you
+need to, because repartitioning while jobs are firing is miserable.
+
+**The top of the hour.** Jitter at creation, not at dispatch.
+
+**Long jobs and lease length.** Extend leases from the worker, and alert on
+jobs that are extending for far longer than their class's normal duration — a
+job holding a lease for an hour is usually hung, not busy.
+
+**Clock skew.** "Due" is a wall-clock judgement, so two instances with clocks
+30 seconds apart disagree about what is due. Keep the clocks disciplined and
+treat firing accuracy as a budget that includes skew.
+
+## What to ask
+
+Two questions decide whether a scheduler design survives contact with
+production. **What happens when a job runs twice?** — if the answer is not
+"nothing", the design is incomplete, because it will run twice. And **whose
+jobs are late when the pool is full?** — if the answer is "whoever was
+unlucky", you have built a system where one tenant can take the platform down
+by being successful.

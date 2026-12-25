@@ -1,0 +1,92 @@
+[
+  {
+    "id": "llm-serving-q1",
+    "prompt": "A model server pins at 10 concurrent requests regardless of how much CPU or network headroom the host has. What determines that number?",
+    "options": [
+      { "id": "a", "text": "The thread pool size of the serving framework" },
+      {
+        "id": "b",
+        "text": "GPU memory left after the resident weights, divided by the key-value cache each in-flight request holds"
+      },
+      { "id": "c", "text": "The maximum batch size configured for the model" },
+      { "id": "d", "text": "The number of streaming connections the proxy will hold open" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Weights are resident for the life of the process and every in-flight request holds per-token state in what remains, so concurrency is an arithmetic consequence of memory. Option (c) is the near miss: batch size is a knob that *expresses* this limit, and setting it higher than memory allows does not create capacity — it creates out-of-memory errors or evictions."
+  },
+  {
+    "id": "llm-serving-q2",
+    "prompt": "Why does batching help decode so much more than it helps prefill?",
+    "options": [
+      { "id": "a", "text": "Decode is compute-bound, so more work in flight uses idle arithmetic units" },
+      {
+        "id": "b",
+        "text": "Decode is limited by reading the weights, and a batch pays that read once per step for every request in it"
+      },
+      { "id": "c", "text": "Prefill cannot be batched at all" },
+      { "id": "d", "text": "Decode steps are independent, so they can run on separate devices" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each decode step moves the whole weight matrix to produce one token, so the dominant cost is bandwidth and it is shared across the batch — which is why batching multiplies throughput without making the hardware any faster. Option (a) inverts the two phases: prefill is the compute-bound one, which is also why it already saturates the arithmetic units and gains comparatively little from batching."
+  },
+  {
+    "id": "llm-serving-q3",
+    "prompt": "Eight requests of very different lengths arrive at a server with four slots. What does continuous batching change compared with static batching?",
+    "options": [
+      { "id": "a", "text": "Each individual request completes faster" },
+      {
+        "id": "b",
+        "text": "A slot is reused as soon as its request finishes, instead of idling until the whole batch drains"
+      },
+      { "id": "c", "text": "Short requests are prioritised over long ones" },
+      { "id": "d", "text": "The key-value cache is shared between requests in the batch" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Static batching's cost is the idle slot-time behind its slowest member; continuous batching removes it by scheduling at the step level, so the same hardware finishes the same work in substantially less wall time. Option (a) is the near miss and is usually the opposite of true — an individual request in a fuller batch is typically a little slower, which is exactly the trade being made."
+  },
+  {
+    "id": "llm-serving-q4",
+    "prompt": "A model service is overloaded. Why is an unbounded request queue worse here than it would be in front of a stateless web service?",
+    "options": [
+      { "id": "a", "text": "Because GPU requests cannot be retried" },
+      {
+        "id": "b",
+        "text": "Because capacity cannot burst — a new replica needs minutes to load weights — so the queue grows until replies arrive for clients that gave up long ago"
+      },
+      { "id": "c", "text": "Because queued requests still occupy GPU memory while they wait" },
+      { "id": "d", "text": "Because queue depth cannot be measured on a GPU" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Elsewhere a queue is a buffer that an autoscaler drains in seconds; here the drain rate is hard-capped and the only fast lever is refusing work, so an unbounded queue converts overload into expensive wasted generation. Option (c) is the near miss and is false as stated — a queued request holds no GPU memory until it is admitted, which is precisely why admission control is the right place to decide."
+  },
+  {
+    "id": "llm-serving-q5",
+    "prompt": "A team wants one GPU replica to serve three different models, switching per request. What is wrong with that?",
+    "options": [
+      { "id": "a", "text": "Nothing, as long as all three models fit in memory simultaneously" },
+      {
+        "id": "b",
+        "text": "Loading another model's weights takes seconds to minutes and evicts the memory in-flight requests are using, so it cannot be a per-request operation"
+      },
+      { "id": "c", "text": "Models from different vendors cannot share a process" },
+      { "id": "d", "text": "The key-value cache format differs between models" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Weight loading is a bulk memory operation, not a context switch, and it takes down the key-value caches of everything currently running. Option (a) is the near miss and is a genuinely different design — co-residency does work when the models are small enough, and then you are trading all three models' concurrency against each other, which is a capacity decision rather than a switching one."
+  },
+  {
+    "id": "llm-serving-q6",
+    "prompt": "Which capacity statement is most useful for planning a model-serving fleet?",
+    "options": [
+      { "id": "a", "text": "\"We serve 40 requests per second at p95 of 900 ms\"" },
+      {
+        "id": "b",
+        "text": "\"We sustain about 3,000 output tokens per second per replica, and a replica takes six minutes to come up\""
+      },
+      { "id": "c", "text": "\"GPU utilisation sits at 85%\"" },
+      { "id": "d", "text": "\"We run a batch size of 32\"" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Tokens are what consume memory and bandwidth, and request length varies by an order of magnitude, so a request-per-second figure silently depends on a traffic mix that will change. The cold-start time belongs with it because it decides how far ahead you must provision. Option (a) is the near miss and is the figure most teams report; it is fine as an SLO and useless as a capacity model, because the same 40 requests per second can be well inside or far beyond capacity depending on their length."
+  }
+]

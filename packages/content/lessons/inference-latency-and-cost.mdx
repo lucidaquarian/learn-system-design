@@ -1,0 +1,134 @@
+---
+slug: inference-latency-and-cost
+title: When a Call Takes Seconds and Costs Money
+module: m11-ai-infrastructure
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [latency-numbers, back-of-envelope]
+go_deeper: [semantic-caching-and-quotas, design-llm-gateway]
+video: inference-latency-and-cost
+widgets: [LatencyLadder]
+quiz: inference-latency-and-cost.quiz.json
+exercise: inference-latency-and-cost.exercise.md
+glossary_terms:
+  [time to first token, inter-token latency, output token, per-token pricing, token budget]
+summary: A model call sits two orders of magnitude below the slowest rung of the latency ladder, and it is priced by length rather than by request. That changes what you measure, why streaming becomes mandatory, and why a retry is no longer close to free.
+---
+
+import { LatencyLadder } from '@course/diagram-kit';
+
+Every latency intuition in this course was built on calls measured in
+milliseconds. A cross-continent round trip, 150 ms, is the slowest thing on the
+ladder and the one you cannot engineer away.
+
+A model call takes seconds.
+
+<LatencyLadder />
+
+Put a generation call on that ladder and it lands two rungs below the bottom:
+roughly a hundred times a cross-continent round trip for a short reply, and a
+thousand times for a long one. Every rule of thumb that assumed the network was
+your slowest dependency now points at the wrong thing.
+
+## Two latencies, and users feel the first
+
+A generation request has two numbers, not one.
+
+<Term>Time to first token</Term> is how long before anything appears. It is
+dominated by queueing and by prefill, so it grows with prompt length and with
+how busy the server is.
+
+<Term>Inter-token latency</Term> is the gap between successive tokens after
+that, which sets how fast the reply appears to type itself. Total completion
+time is then the first plus the second multiplied by the length of the reply.
+
+The two trade against each other, and the trade is not symmetric in how it
+feels. A long reply that begins in 300 ms and streams for four seconds is
+experienced as responsive. A shorter reply delivered complete at 2.2 seconds is
+experienced as slow — half the elapsed time, and worse. Optimise the number the
+user perceives, and measure both, so you know which one moved.
+
+## Streaming, and the things it breaks
+
+Because the first token is what users feel, streaming stops being an
+optimisation and becomes the default transport. That has consequences through
+the whole request path, and most of them bite in production rather than in
+development.
+
+**Timeouts measure the wrong thing.** A client timeout on "time to response"
+is satisfied by the first byte and then waits forever. You need a separate
+deadline on the stream as a whole, and an idle timeout between chunks.
+
+**The status code is already sent.** A failure halfway through generation
+cannot become a 500 — the 200 went out with the first chunk. Errors have to be
+representable inside the stream, and clients have to handle a response that
+starts well and ends badly.
+
+**Something in the middle will buffer it.** Reverse proxies, compression layers
+and CDNs will happily accumulate the whole response and deliver it at the end,
+which silently turns streaming back off. The symptom is a perfect
+`time-to-first-token` metric on the server and a slow product.
+
+**A disconnected client still costs money.** If nobody cancels generation when
+the connection drops, you keep producing tokens for a reply that will never be
+read. Propagate cancellation.
+
+## The bill is a function of length
+
+<Term>Per-token pricing</Term> means the cost of a request is roughly `a × input
+tokens + b × output tokens`, with `b` usually several times `a`. An
+<Term>output token</Term> is the expensive kind, and it is the one you cannot
+predict before the call.
+
+Three consequences follow.
+
+A request has no fixed cost. The same endpoint, hit the same number of times,
+can cost ten times as much this month because prompts got longer — and prompts
+get longer on their own, as retrieved context grows, as conversation history
+accumulates, as someone adds examples to a system prompt.
+
+Cost per request is a product metric, not an infrastructure one. The lever that
+moves it most is usually "how much do we retrieve" or "how long may the answer
+be", and both are owned by whoever designs the feature.
+
+And a caller can make your bill arbitrary. Any endpoint that generates must
+carry a <Term>token budget</Term> — a maximum output length, and a cap on how
+much context it will assemble — or a single user can spend a month's budget in
+an afternoon.
+
+<Callout kind="warning" title="Retries are not cheap any more">
+Every retry policy in this course was written when a retry cost one more cheap
+request. Here it costs the whole prompt again, and arrives at the moment the
+service is least able to serve it. Retry on connect failures and clear
+rejections; do not retry a timeout that may still be generating, and never
+retry a long prompt without a budget that counts the tokens.
+</Callout>
+
+## Plan in tokens, not requests
+
+The estimation habit from `back-of-envelope` transfers directly, with the unit
+swapped. Take the traffic, multiply by the tokens each request actually uses,
+and you get the number that sizes both the fleet and the invoice.
+
+Fifty requests a second, each with 900 input tokens and 250 output tokens, is
+about 45,000 input and 12,500 output tokens a second — call it 5 billion
+tokens a day. Whether you buy that from a provider or serve it yourself, that is
+the figure the decision rests on, and it is roughly four billion more than
+anyone guesses from "fifty requests a second".
+
+Two things make this different from ordinary capacity planning. The input and
+output figures size different parts of the machine — input is prefill work,
+output is decode work — so a workload with huge prompts and tiny replies has a
+completely different shape from one with the reverse. And the spread is
+enormous: a tenfold difference in length between the median and the 99th
+percentile request is normal, so plan on the distribution rather than the mean.
+
+## What to ask
+
+Of any feature that calls a model: **what is the time to first token, what is
+the maximum number of tokens one request can consume, and what happens when it
+times out halfway through?** The three answers are the latency budget, the cost
+ceiling and the failure mode — and a feature shipped without them has all three
+set by accident.

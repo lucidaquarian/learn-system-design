@@ -1,0 +1,95 @@
+[
+  {
+    "id": "apiver-q1",
+    "prompt": "An endpoint accepts a `country` field that has always been a free string. The team changes it to an enum of ISO country codes, rejecting anything else. Is this breaking?",
+    "options": [
+      { "id": "a", "text": "No — valid callers were already sending country codes" },
+      {
+        "id": "b",
+        "text": "Yes — it tightens what the interface accepts, so inputs that worked yesterday are now rejected"
+      },
+      { "id": "c", "text": "Only if the enum is missing a country" },
+      { "id": "d", "text": "No — type narrowing is additive because the data is unchanged" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Loosening what you accept is safe and tightening it is not: every caller sending \"United Kingdom\", a lowercase code, or a trailing space now fails, and none of them changed. Option (a) is the near miss and is the argument that gets this shipped — most callers probably do send codes — but \"probably\" is a measurement nobody took, and the ones who do not are precisely the integrations least able to respond quickly."
+  },
+  {
+    "id": "apiver-q2",
+    "prompt": "A payments API adds a new value, `disputed`, to an existing `status` enum. Under what condition is this safe?",
+    "options": [
+      { "id": "a", "text": "It is always safe, because adding to a response is additive" },
+      { "id": "b", "text": "It is never safe and always requires a new version" },
+      {
+        "id": "c",
+        "text": "It is safe only if callers were told to tolerate unknown enum values, and actually do"
+      },
+      { "id": "d", "text": "It is safe if the new value is documented before release" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Whether this breaks depends on a property of code you do not control: a caller with a switch and no default branch, or a strict response schema, fails on a value it has never seen. That is why the compatibility rules — ignore unknown fields, tolerate unknown enum values — belong in the published contract, and why your freedom to make additive changes is exactly as real as your callers' tolerance. Option (a) is the near miss and is the rule as usually stated; it is true for the *protocol* and false for the *population of callers*."
+  },
+  {
+    "id": "apiver-q3",
+    "prompt": "A team wants per-endpoint evolution so callers can adopt changes one at a time. Which approach works against that goal?",
+    "options": [
+      { "id": "a", "text": "A version in a request header, set per endpoint" },
+      {
+        "id": "b",
+        "text": "A version segment in the URL path, since a path version tends to become a version of the whole API"
+      },
+      {
+        "id": "c",
+        "text": "Adding fields and retiring them individually with a deprecation process"
+      },
+      { "id": "d", "text": "A dated version pinned per account with a compatibility layer" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The problem with `/v2` is granularity, not syntax: because the version is in the path of every resource, moving to it means migrating the whole integration, so a caller who wants one fixed field has every reason to wait. Option (d) is the near miss and looks similar — it is also a version of the whole API — but pinning a caller and translating in one compatibility layer means the caller is not asked to migrate at all, which is the opposite situation."
+  },
+  {
+    "id": "apiver-q4",
+    "prompt": "Why is the third phase of expand and contract easier for a request field than for a response field?",
+    "options": [
+      { "id": "a", "text": "Request fields are validated, so their use is logged automatically" },
+      {
+        "id": "b",
+        "text": "You can count requests still sending the old field, whereas nothing tells you which parts of a response a caller reads"
+      },
+      { "id": "c", "text": "Response fields are cached, so removing one has delayed effects" },
+      { "id": "d", "text": "Request fields are usually optional and response fields are not" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Removing a request field is a measurement — the count goes to zero or it does not. Removing a response field is an announcement, because a field nobody has touched in two years and one your largest customer's reconciliation depends on look identical from the server. That is what sparse field sets and field masks buy: when the request states which fields it wants, an unused response field becomes measurable again. Option (c) is the near miss and is a real complication for cached responses, but it affects *when* the removal is felt rather than *whether you can see it coming*."
+  },
+  {
+    "id": "apiver-q5",
+    "prompt": "A service supports v1 and v2 by branching on the version inside its business logic. What is the main cost of that arrangement?",
+    "options": [
+      { "id": "a", "text": "It makes each request slower by one comparison" },
+      { "id": "b", "text": "It prevents the service from ever adding a third version" },
+      {
+        "id": "c",
+        "text": "Every later change has to be made and tested on two paths, and the path not exercised by live traffic is the one that rots"
+      },
+      { "id": "d", "text": "It makes the version impossible to log" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The cost of a version is paid on every change after it, not once when it is created. Upconverting the request on the way in and downconverting the response on the way out keeps one internal model, so an old version is a testable pair of functions and dropping it is deleting them. Option (b) is the near miss: a third version is possible, and that is the trouble — each one is cheap to add and expensive forever, which is how a service ends up with five."
+  },
+  {
+    "id": "apiver-q6",
+    "prompt": "A team reviews 7 days of usage data, sees no calls to a deprecated field, and removes it. Three weeks later a partner's quarter-end job fails. What should have been different?",
+    "options": [
+      { "id": "a", "text": "The field should have been removed in a new major version instead" },
+      {
+        "id": "b",
+        "text": "The usage window should have been long enough to contain the least frequent legitimate caller — a quarter, not a week"
+      },
+      { "id": "c", "text": "The partner should have been monitoring deprecation notices" },
+      { "id": "d", "text": "The removal should have been announced in release notes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Usage data only answers the question over the window you looked at, and a caller that runs four times a year is absent from almost every window you might pick. Option (c) is the near miss and is how this is usually litigated afterwards — the notice was published, so the partner was at fault — which changes who is blamed and not whether the integration broke; the decision to remove was taken on evidence that could not have shown the caller."
+  }
+]

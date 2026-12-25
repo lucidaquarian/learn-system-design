@@ -1,0 +1,258 @@
+---
+slug: design-ticket-booking
+title: Design a Ticket Booking System
+module: m10-more-capstone-designs
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 13
+prerequisites: [transactions-and-isolation, idempotency]
+go_deeper: [distributed-locking, sagas]
+video: design-ticket-booking
+widgets: [IsolationLevelExplorer]
+quiz: design-ticket-booking.quiz.json
+exercise: design-ticket-booking.exercise.md
+glossary_terms:
+  [
+    seat hold,
+    hold expiry,
+    virtual waiting room,
+    oversell,
+    conditional update,
+    optimistic concurrency control,
+    pessimistic concurrency control,
+    write skew,
+    isolation level,
+    saga,
+    compensating action,
+    idempotency key,
+    rate limiting,
+  ]
+summary: >-
+  Two people click the same seat in the same millisecond, and whether that
+  produces one ticket or two is decided by a check-then-act gap most code does
+  not know it has. Everything else - the ten-minute hold, the waiting room,
+  the payment that fails after the seat is gone - is built on closing it.
+---
+
+import { IsolationLevelExplorer } from '@course/diagram-kit';
+
+Seat 14F is available. Two people click it in the same millisecond. Both
+requests run this:
+
+```sql
+SELECT status FROM seats WHERE id = '14F';      -- 'available' for both
+UPDATE seats SET status = 'held', user_id = ... WHERE id = '14F';
+```
+
+Both reads returned `available`, so both updates run, and one person's ticket
+quietly becomes the other's. Nobody gets an error. The second write succeeds.
+
+That gap between the read and the write is the whole problem, and the rest of
+this design is built on closing it and then living with the consequences.
+
+## What the database will and will not do for you
+
+The gap is not a bug in your code so much as a property of the
+<Term>isolation level</Term> you are running at. Most production databases
+default to read committed, which guarantees you never see uncommitted data and
+guarantees nothing at all about what happens between your read and your write.
+
+<IsolationLevelExplorer />
+
+Walk the anomalies against the levels. The one that matters here is the lost
+update, and the one that catches people out is <Term>write skew</Term>: two
+transactions each read a set of rows, each makes a decision that is correct
+given what it read, and together they violate a constraint neither could see.
+Booking the last two adjacent seats as two separate pairs is exactly that
+shape — serializable prevents it, snapshot isolation does not, and no amount
+of care in the application layer does either.
+
+<Callout kind="warning" title="The near miss">
+Raising the isolation level to serializable does close the gap. It also means
+that at on-sale, when forty thousand requests a second contend on a few
+thousand rows, a large share of transactions abort and retry — and the retries
+contend too. Correct and unavailable is still unavailable.
+</Callout>
+
+## Make the check and the act one statement
+
+The practical answer is not a higher isolation level but a
+<Term>conditional update</Term>: fold the read into the write so there is no
+gap to exploit.
+
+```sql
+UPDATE seats
+   SET status = 'held', held_by = $user, hold_expires_at = now() + interval '10 minutes'
+ WHERE id = '14F' AND status = 'available';
+```
+
+One row updated means you got the seat. Zero rows updated means somebody else
+did, and you say so. This is <Term>optimistic concurrency control</Term> in its
+cheapest form: no lock is held across a user's thinking time, no transaction
+stays open, and the database's own row-level write serialisation does the
+arbitration.
+
+Compare that with the <Term>pessimistic</Term> alternative, `SELECT ... FOR
+UPDATE`, which takes a lock and holds it until the transaction commits. It is
+correct too, and it is the right tool when the work between read and write is
+long and you cannot afford to redo it. Here the work between read and write is
+nothing, so a lock buys you only queueing: at on-sale, contending requests
+block rather than fail fast, connections pile up, and the pool is exhausted by
+people waiting for a seat that was gone before they arrived.
+
+The deciding question is not which is more correct. It is what you want a
+losing request to do — wait, or be told immediately.
+
+## What we are building
+
+<Figures
+  items={[
+    { label: 'Venue', value: '60,000 seats' },
+    { label: 'On-sale concurrency', value: '100,000 people, 1,000 seats' },
+    { label: 'Peak request rate', value: '40,000/s in the first minute' },
+    { label: 'Hold window', value: '10 minutes' },
+    { label: 'Payment authorisation', value: 'p95 2.5 s, 4% decline rate' },
+    { label: 'Acceptable oversell', value: 'zero' },
+  ]}
+/>
+
+The last line is what makes this different from most inventory systems.
+Retailers routinely accept a small <Term>oversell</Term> and apologise later;
+a seat is a physical place and there is no apology that produces a second one.
+That constraint forbids the easy answers — caching availability and hoping,
+or optimistically confirming and reconciling afterwards.
+
+## The seat hold
+
+A booking is not one moment. The user picks a seat, enters details, pays,
+and gets a confirmation, and that takes minutes. Holding a database lock
+across it is out of the question, so the hold is modelled as data: a
+<Term>seat hold</Term> is a state on the row, with an owner and an expiry.
+
+```
+available  --hold-->  held(user, expires_at)  --confirm-->  sold
+                           |
+                           +--expire / release--> available
+```
+
+Two details matter more than they look.
+
+**<Term>Hold expiry</Term> is a predicate, not a timer.** Do not schedule a job
+to free the seat in ten minutes and trust it to run. Make every read treat
+`status = 'held' AND hold_expires_at < now()` as available, so correctness does
+not depend on the sweeper. The sweeper then exists only to tidy rows, and its
+being late costs you nothing.
+
+**Confirmation must be conditional too.** The same gap reappears at the end:
+`UPDATE ... SET status='sold' WHERE id = $seat AND held_by = $user AND
+hold_expires_at > now()`. A payment that completes eleven minutes after the
+hold was taken must not sell a seat that is now someone else's.
+
+## The seat map everyone is staring at
+
+Before anyone buys, a hundred thousand people are watching a map of sixty
+thousand seats, refreshing it. That read load is larger than the write load by
+orders of magnitude, and it must not be served from the rows the writes are
+contending on.
+
+So the map is cached and deliberately stale — a snapshot regenerated every
+second or two, served from the edge. The user sees a seat that may already be
+gone, and that is acceptable, because the conditional update is the thing that
+decides. The map's job is to narrow the choice; the write is the only
+authority.
+
+What makes this work is being honest about it in the interface. A seat shown
+as free that turns out not to be is a normal outcome, not an error, and the
+flow should offer the nearest alternative rather than an apology dialogue.
+Designs that try to make the map accurate instead — invalidating per seat,
+reading through to the primary, holding a seat the moment it is hovered over —
+end up putting the whole viewing audience onto the contended rows, which is
+precisely the load the cache existed to absorb.
+
+## A hundred thousand people for a thousand seats
+
+At on-sale, 99% of arriving requests cannot succeed. Admitting them all means
+40,000 requests a second contending on a few thousand rows, where almost every
+one does work and then fails.
+
+The move is to stop them before they reach the inventory. A
+<Term>virtual waiting room</Term> admits a bounded number of users into the
+purchase flow and holds everyone else outside with a position and an estimate.
+Admission is a token bucket sized to what the inventory can actually serve —
+if you have 1,000 seats and a hold lasts 10 minutes, admitting 1,500 people at
+a time is already generous.
+
+Three properties make a waiting room a real queue rather than a lobby:
+
+- **Entry is ordered and recorded**, so a refresh does not lose your place and
+  does not gain you one either.
+- **It is enforced at the edge**, by a signed token the purchase endpoints
+  require. A waiting room implemented in the page is a waiting room for people
+  who do not use the API directly.
+- **It is sized by the inventory, not by capacity.** The temptation is to admit
+  as many as the servers can handle, which just moves the contention inward.
+
+The arithmetic is worth doing explicitly. A thousand seats, a ten-minute
+hold and a 60% conversion rate means the inventory can absorb roughly 1,600
+serious attempts before it is exhausted. Admitting 40,000 people a second into
+a flow that can serve 1,600 in total is not generous, it is a way of
+guaranteeing that 38,400 of them do work, contend, and fail.
+
+This is also the honest answer to the bot problem: <Term>rate limiting</Term>
+by IP or account does not stop a distributed buyer, but a waiting room that
+issues positions before the sale opens turns the contest into one for queue
+places, which is at least a contest you can shape with policy.
+
+## When the payment fails after the seat is gone
+
+A booking spans your database and a payment provider, so there is no
+transaction around it. It is a <Term>saga</Term>: hold the seat, authorise the
+card, confirm the seat, capture the payment — each step with a
+<Term>compensating action</Term> if a later one fails.
+
+The subtle part is not the failure cases but the *unknown* ones. A payment
+request that times out has not failed; it has an unknown outcome, and may have
+succeeded at the provider. Releasing the seat on a timeout is the single most
+common way to sell a seat twice while refunding one of them.
+
+The rule that keeps this sound:
+
+- **Decline** — a definite answer. Release the hold immediately; it is safe.
+- **Timeout or error** — unknown. Keep the hold until it expires naturally, and
+  reconcile against the provider with the
+  <Term>idempotency key</Term> you sent. Letting the hold lapse costs you ten
+  minutes of one seat; releasing it early can cost you a duplicate sale.
+- **Success after the hold expired** — the seat may be gone. Refund
+  automatically and tell the user, rather than confirming a seat you no longer
+  have.
+
+Every call to the provider carries an idempotency key derived from the hold, so
+a retry after an unknown outcome returns the original result instead of
+charging twice.
+
+## What breaks first
+
+**The best seats.** Per-seat contention is low on average and enormous for
+front-row blocks. Any design that measures only the average will be surprised;
+consider allocating contested blocks by lottery rather than by click speed.
+
+**Adjacent-seat requests.** "Four seats together" is a multi-row operation and
+reintroduces write skew. Either hold all four in one conditional statement, or
+accept that two parties can split a block of four into two pairs.
+
+**The sweeper falling behind.** Harmless if expiry is a predicate; fatal if the
+code trusts a `status` column alone. This is why the predicate rule is worth
+the small cost at every read.
+
+**The retry storm after a deploy.** Clients that retry a failed purchase
+immediately, together, turn a brief blip into a thundering herd against the
+hottest rows in the database.
+
+## What to ask
+
+**Where is your check-then-act gap?** — every booking system has one, and the
+design is sound only if you can point at the statement that closes it. And
+**what does a payment timeout do to inventory?** — because the answer reveals
+whether the design distinguishes failure from uncertainty, and the systems that
+do not are the ones that sell the same seat twice.

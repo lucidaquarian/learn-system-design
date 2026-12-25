@@ -1,0 +1,174 @@
+---
+slug: zero-downtime-migrations
+title: Zero-Downtime Data Migrations
+module: s1-designing-for-change
+order: 5
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [dual-writes-and-backfills, api-versioning]
+go_deeper: [rebalancing-at-scale]
+video: zero-downtime-migrations
+widgets: [MigrationTimeline]
+quiz: zero-downtime-migrations.quiz.json
+exercise: zero-downtime-migrations.exercise.md
+glossary_terms: [schema migration, version skew, online schema change, expand and contract, rolling deploy, backfill]
+summary: A schema change is easy with the system stopped and intricate without. Keeping it up means two versions of the application run against one database at the same time, so every intermediate state has to be correct - which is what turns one migration into a sequence of deploys with one genuinely irreversible step at the end.
+---
+
+import { MigrationTimeline } from '@course/diagram-kit';
+
+With the system stopped, a <Term>schema migration</Term> is one transaction:
+alter the table, backfill the data, deploy the new code, start the traffic
+again. It is correct, it is easy to reason about, and almost nobody is allowed
+to do it.
+
+Keeping the system up costs something specific. It is not that the SQL gets
+harder — it is that one change becomes a sequence of several deploys, each of
+which must leave the system correct on its own, including the moments when half
+your instances are running the old code and half are running the new one.
+
+## Both versions, at the same time
+
+A <Term>rolling deploy</Term> replaces instances a few at a time. For its
+duration — minutes, or an hour on a large fleet — the old build and the new
+build are both serving traffic against one database. That overlap is
+<Term>version skew</Term>, and it, rather than anything about callers, is what
+forces the three-phase shape.
+
+The two rules follow directly:
+
+**Adding something: the database goes first.** New code that reads a column
+which does not exist yet fails on its first request. Ship the column, then the
+code that uses it.
+
+**Removing something: the code goes first.** Dropping a column that the old
+build still writes to fails every write from the instances that have not been
+replaced yet. Stop using it, let that deploy finish everywhere, then drop it.
+
+The database leads on the way in and follows on the way out.
+
+Which gives every safe schema change the same three-phase shape that an API
+field has — <Term>expand and contract</Term>, applied to a table. **Expand:**
+add the new column, nullable or with a default, and start writing it alongside
+the old one. **Migrate:** backfill the existing rows, then move readers across.
+**Contract:** drop the old column once nothing reads it. Each phase is at least
+one deploy, both shapes are valid throughout, and no step depends on another
+step having finished seconds earlier.
+
+That is also why a rename is never a rename: `ALTER TABLE ... RENAME COLUMN` is a drop and an add
+pretending to be one atomic step, and there is no deploy order that makes it
+safe. A rename is add, dual write, <Term>backfill</Term>, switch reads, drop —
+the same three phases as everything else.
+
+<MigrationTimeline />
+
+## What the lock actually costs
+
+The obvious risk with a large table is that the change takes hours and holds a
+lock. The real risk is subtler, and it has taken down services on tables where
+the change takes milliseconds.
+
+An `ALTER TABLE` asks for an exclusive lock. If a long-running query is already
+holding a conflicting lock — a reporting scan, an idle transaction somebody left
+open in a console — the `ALTER` waits. While it waits, it is queued ahead of
+everything that arrives after it, so every ordinary query on that table now
+queues behind the `ALTER`, which is queued behind the scan. The table is
+effectively frozen, and it was a migration that takes two milliseconds.
+
+The mitigation is to make waiting impossible: set a short `lock_timeout` — a
+second or two — and retry with backoff. An attempt that cannot get the lock
+immediately fails harmlessly and tries again later, instead of stopping the
+service while it queues.
+
+<Callout kind="warning" title="The duration of the statement is not the risk">
+A fast migration behind a slow query is an outage. Check for long-running
+transactions before any DDL, take a short lock timeout, and retry.
+</Callout>
+
+## Online schema change, and what it costs
+
+Some changes genuinely rewrite the table: changing a column's type, adding a
+column with a default on an engine that does not support it instantly. On a
+table of a few hundred million rows, that is hours of exclusive lock, which is
+not available.
+
+The answer is an <Term>online schema change</Term>: build a copy of the table in
+the new shape, copy the rows into it in batches, keep the copy current while the
+original keeps serving, and swap the two with a brief rename at the end. In the
+MySQL world this is what `gh-ost` and `pt-online-schema-change` do — the first
+by following the binary log, the second with triggers on the original table.
+
+What it costs is worth saying plainly, because it is often presented as free:
+roughly double the disk for the duration, a sustained write amplification while
+the copy is fed, hours of running during which a deploy must not interfere, and
+a swap at the end that still takes a momentary lock. The throttle question from
+a backfill applies identically — the copy rate comes from live latency or
+replica lag, not from a schedule.
+
+PostgreSQL needs this less often, because adding a column with a constant
+default and most `ALTER`s that only change metadata do not rewrite the table on
+current versions — but check yours, because on older ones the same statement
+rewrites and locks for the duration. It has its own trap in exchange:
+`CREATE INDEX CONCURRENTLY` does not lock out writes, but if it fails it leaves
+an invalid index behind that serves nothing and must be dropped and rebuilt.
+
+## Backfilling without holding a lock
+
+The statement to avoid is the obvious one:
+
+```sql
+UPDATE orders SET currency = 'GBP' WHERE currency IS NULL;
+```
+
+On a large table that is a single transaction over hundreds of millions of rows.
+It holds locks for its whole duration, generates a write-ahead log the size of
+the table, blocks cleanup behind its snapshot, and if it is interrupted at 90%
+you get nothing.
+
+The backfill instead walks key ranges, commits each batch, and records where it
+got to:
+
+```sql
+UPDATE orders SET currency = 'GBP'
+WHERE id BETWEEN :lo AND :hi AND currency IS NULL;
+```
+
+Three properties make that version safe. The lock each batch takes is bounded by
+the batch size rather than by the table size. The `IS NULL` makes a re-run of
+any batch a no-op, so a crashed job resumes instead of restarting. And the pause
+between batches is where the throttle lives — back off on replica lag or live
+p99, exactly as a data backfill does, and accept that a correct backfill of a
+large table takes days.
+
+## Rolling back a migration that is half applied
+
+Migrations fail in the middle. The connection drops during the DDL; the batch
+job is killed by a deploy; the new code turns out to be wrong at 20% rollout.
+What rollback means depends on which step you are in, and the three are not
+alike.
+
+**Additive DDL is cheap to reverse.** Drop the column you just added. The only
+condition is ordering: roll the code back first, because the instances still
+running the new build will fail the moment the column disappears.
+
+**A backfill is not reversed, it is abandoned or resumed.** The data it wrote is
+correct data in a new column nobody reads yet. Stop the job; the rows it already
+converted stay converted; the cursor means restarting it later costs nothing.
+Writing a "down migration" that un-backfills is almost always a mistake — it is
+new, untested, destructive code written in an incident.
+
+**The contract phase is a one-way door.** Dropping a column, dropping a table,
+rewriting values in place with no copy of the originals — none of that comes
+back without a restore, and a restore of a production database is an outage with
+a recovery point attached. Three habits make it survivable: do the destructive
+step on its own, in its own change, with nothing else in it; leave a soak period
+between the last read of the old column and its removal; and prefer a reversible
+shape where one exists — rename the column out of the way, or keep a copy for a
+stated retention period, so that "undo" is a rename rather than a restore.
+
+The test for the whole sequence is one question, and it is worth asking out loud
+before starting: **if this is killed at any arbitrary moment, is the system still
+correct, and can the step simply be run again?** A migration that only works if
+nothing interrupts it is not a zero-downtime migration. It is a scheduled
+outage that has not been scheduled.

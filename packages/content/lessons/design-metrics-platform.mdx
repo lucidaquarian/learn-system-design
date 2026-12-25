@@ -1,0 +1,251 @@
+---
+slug: design-metrics-platform
+title: Design a Metrics and Analytics Platform
+module: m10-more-capstone-designs
+order: 7
+layer: core
+tracks: [core, staff]
+duration_minutes: 14
+prerequisites: [observability, analytical-storage]
+go_deeper: [cost-modelling, slos-and-error-budgets]
+video: design-metrics-platform
+widgets: [TraceViewer]
+quiz: design-metrics-platform.quiz.json
+exercise: design-metrics-platform.exercise.md
+glossary_terms:
+  [
+    time series,
+    rollup,
+    downsampling,
+    retention tier,
+    exemplar,
+    sketch,
+    cardinality,
+    percentile,
+    columnar storage,
+    trace,
+    span,
+  ]
+summary: >-
+  Half a million points a second, forever, is not a storage problem you can
+  buy your way out of - so the design is a sequence of decisions about what to
+  throw away and when. The one that bites is not volume at all. It is the
+  label somebody added that turned one metric into forty million.
+---
+
+import { TraceViewer } from '@course/diagram-kit';
+
+Twelve thousand hosts. Four hundred metrics each. One sample every ten
+seconds.
+
+That is 480,000 points a second, 41 billion a day. At the 16 bytes a naive
+row costs — a timestamp, a value, a pointer to the series — it is 663 GB a
+day, 242 TB a year, for one year of one environment. Nobody is paying that to
+answer "was the service slow last Tuesday".
+
+So a metrics platform is not really a storage system. It is a sequence of
+decisions about what to discard, and when, and the whole design follows from
+getting those decisions in the right order.
+
+## What we are building
+
+<Figures
+  items={[
+    { label: 'Ingest', value: '480k points/s' },
+    { label: 'Active series', value: '14M' },
+    { label: 'Raw resolution', value: '10 s' },
+    { label: 'Longest query window', value: '13 months' },
+    { label: 'Dashboard p95', value: 'under 2 s' },
+    { label: 'Alert evaluation', value: 'every 30 s, 9,000 rules' },
+  ]}
+/>
+
+Note what is *not* on that list: a durability requirement. Losing a minute of
+metrics during an incident is bad; losing a minute of payments is unthinkable.
+That difference is what licenses most of the cheap tricks below, and it is
+worth saying out loud, because a team that treats metrics as sacred data pays
+several times over for a guarantee nobody asked for.
+
+## Why a general-purpose table struggles
+
+A <Term>time series</Term> is a named stream of timestamped numbers —
+`http_request_duration{host="web-07", endpoint="/checkout"}` — and the
+workload has a shape that ordinary row storage is built to resist.
+
+Writes are append-only and arrive in timestamp order, so a B-tree's ability to
+place a row anywhere is pure overhead. Reads fetch a long contiguous run of
+one series and almost never a single point. And the values are adjacent in
+time and therefore nearly identical, which is a compression opportunity a
+row-oriented layout cannot take, because it stores a value next to unrelated
+columns instead of next to the value before it.
+
+The storage that fits this does four things a table does not:
+
+- **Group by series, then by time**, so a query reads one contiguous run
+  instead of seeking per point.
+- **Store columns separately** — <Term>columnar storage</Term> — so timestamps
+  compress as timestamps and values as values.
+- **Delta-encode the timestamps.** Samples ten seconds apart produce a stream
+  of identical deltas, which collapses to almost nothing.
+- **XOR successive values.** Two consecutive readings of a gauge usually share
+  most of their bits, so the difference is a handful of them.
+
+Together these take 16 bytes a point down to roughly 1.4, which turns 663 GB a
+day into something like 58 GB. That is the single largest win in the design and
+it costs nothing but choosing the right storage engine.
+
+<Callout kind="insight" title="Compression is not the answer, it is the entry fee">
+A twelve-fold saving sounds like it solves the problem. It does not: 58 GB a
+day is still 21 TB a year, and the query over 13 months still has to read it.
+Compression makes raw retention affordable for days, not for years — which is
+why the next section exists.
+</Callout>
+
+## Rollups, and what they cost
+
+Nobody looks at ten-second resolution from eight months ago, so resolution is
+reduced as the data ages. That is <Term>downsampling</Term>: a background job
+reads each series, writes a <Term>rollup</Term> at coarser resolution, and the
+raw points behind it are dropped.
+
+A typical ladder of <Term>retention tier</Term>s:
+
+| Tier    | Resolution | Kept for  | Relative size |
+| ------- | ---------- | --------- | ------------- |
+| raw     | 10 s       | 7 days    | 1             |
+| medium  | 1 minute   | 30 days   | 1/6           |
+| coarse  | 5 minutes  | 13 months | 1/30          |
+
+The three tiers together cost about as much as nine days of raw data, for
+thirteen months of history. That is the trade, and it is almost always worth
+making.
+
+What it costs is detail you cannot get back, and the loss is not uniform. A
+rollup must store *several* aggregates per bucket — minimum, maximum, sum and
+count at least — because storing only the average throws away the spike that
+was the reason anyone would look. And even then, two things do not survive
+naive aggregation:
+
+- **Percentiles do not average.** The p99 of six one-minute buckets is not the
+  average of their p99s, and there is no arithmetic that recovers it. You
+  either keep a histogram per bucket and merge the buckets, or you accept that
+  old percentiles are approximate.
+- **Distinct counts do not add.** The number of unique users in an hour is not
+  the sum of the twelve five-minute counts.
+
+The answer to both is to store a <Term>sketch</Term> rather than a number — a
+histogram, a t-digest, a HyperLogLog — a small structure that *merges*
+correctly. Design the rollup around what merges, and the query across tiers
+becomes arithmetic instead of guesswork.
+
+## The failure that actually happens
+
+Volume is a budgeting problem. <Term>Cardinality</Term> is an outage.
+
+A series is the unique combination of a metric name and its label values, and
+the index is per series. Cost scales with the number of series, not with the
+number of points in them. So:
+
+```
+http_requests{host, endpoint, status}
+  12,000 hosts x 400 endpoints x 8 statuses  =  38.4M series
+```
+
+— and that is before anybody adds a label. Then somebody adds `user_id`,
+because it is useful, and the metric's cardinality becomes the number of users.
+Or they add `url` with an order id in the path, and it becomes unbounded. The
+ingest path starts allocating a new series per request, memory climbs, the
+index stops fitting, and the platform falls over — during the incident that
+the new label was added to debug.
+
+The guardrails that work are all at ingest, because by query time the damage is
+done:
+
+- **A per-metric series limit,** enforced at write time, that rejects new
+  series past a ceiling and increments a visible counter rather than failing
+  silently.
+- **An allowlist for labels** on high-volume metrics, so adding one is a
+  deliberate act.
+- **Normalisation of path-like labels** — `/orders/{id}` not
+  `/orders/80024671` — applied in the client library, where the label is
+  created.
+- **A cardinality report** that names the top metrics by series count and the
+  labels responsible, read regularly rather than during an outage.
+
+And the rule that prevents most of it: an identifier belongs in a log line or
+a trace, never in a metric label.
+
+## Querying across the boundary
+
+A dashboard asking for 30 days at one-minute resolution spans two tiers, and
+the query planner has to stitch them.
+
+Three things make that harder than concatenation. The tiers have different
+resolutions, so the result has to be aligned to one grid — generally the
+coarsest tier the window touches, so the shape does not change halfway along.
+The aggregates must be the right ones: summing a gauge across a rollup bucket
+is meaningless where summing a counter's increments is exactly right, so the
+engine needs to know each series' type. And the boundary itself moves, because
+the rollup job runs behind the raw data; a window ending "now" reads raw, a
+window ending last month reads coarse, and a window crossing the rollup
+frontier may see both for the same timestamp.
+
+Two rules keep this sane. **Query the coarsest tier that satisfies the
+request**, since a 30-day chart has about 1,400 pixels and fetching 260,000
+raw points to draw them is pure waste. And **make the tier an explicit part of
+the response**, so a chart can say what resolution it is showing. A graph that
+silently changes resolution partway is how people conclude that a metric
+"changed behaviour" on a date that is really just a retention boundary.
+
+## When the metric is not enough
+
+A metric tells you *that* checkout got slower. It cannot tell you *where* the
+time went, because by construction it has thrown away every individual
+request. That is what a <Term>trace</Term> is for: one request, decomposed
+into <Term>span</Term>s.
+
+<TraceViewer />
+
+Compare the fast, slow and failing traces for the same endpoint. The metric
+would show all three as one number moving; the trace shows that the time is in
+one dependency and the error is in another. They answer different questions
+and neither substitutes for the other.
+
+What links them is the <Term>exemplar</Term>: a trace id attached to a
+histogram bucket, so a point on a latency chart can take you to one of the
+actual requests that produced it. It is a small feature with an outsized effect
+on how fast an incident gets diagnosed, because it removes the step where a
+human guesses which request to look at.
+
+Traces have the same economics as metrics, one level worse: you cannot keep
+them all, so you sample. Sample at the head — decide at the start of a request
+and tell everything downstream — and you get cheap and consistent traces, but
+you decide before you know whether the request was interesting. Sample at the
+tail — buffer the spans and decide once the request has finished — and you can
+keep every error and every slow request, at the cost of buffering everything
+for the duration.
+
+## What breaks first
+
+**The retention job.** Rollups fall behind, the raw tier does not get dropped
+on schedule, and disk fills. Alert on rollup lag, not just on disk usage.
+
+**One tenant's cardinality taking out everyone's platform.** Series limits per
+tenant, not only per metric.
+
+**The alert path sharing the query path.** Nine thousand rules every thirty
+seconds is a steady, predictable load that must not compete with a human
+loading a dashboard during an incident. Give evaluation its own capacity.
+
+**Restarts losing the in-memory head block.** The most recent window usually
+lives in memory, which is exactly the window an incident is looking at. A
+write-ahead log for the head block is cheap and recovers it.
+
+## What to ask
+
+**What is your cardinality limit, and what happens when a service exceeds
+it?** — because every metrics platform that has fallen over fell over this
+way, and the answer tells you whether anyone has thought past volume. And
+**what resolution is this chart actually showing?** — because a dashboard
+spanning a retention boundary is reporting two different things with one line,
+and nobody is told.

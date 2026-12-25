@@ -1,0 +1,146 @@
+[
+  {
+    "id": "cost-modelling-q1",
+    "prompt": "A service serves 200 million requests a month with a 60 KB average response, stores 50 TB replicated three ways, and runs a fleet at 35% average utilisation. Which line of the bill is most likely to be the largest?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Compute, because the fleet runs continuously"
+      },
+      {
+        "id": "b",
+        "text": "Storage, because 150 TB of replicated data at a per-GB-month price dwarfs eleven vCPUs of compute"
+      },
+      {
+        "id": "c",
+        "text": "Logs and metrics, because observability vendors charge per GB ingested"
+      },
+      {
+        "id": "d",
+        "text": "Cross-zone traffic, because it is charged in both directions"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "150,000 GB at eight cents a GB-month is about $12,000, against roughly $320 for eleven provisioned vCPUs and about $1,080 of egress. Option (a) is the near miss and is the default assumption almost every first model makes: compute feels like the system, so it feels like the bill. It is metered in fractions of a cent per hour, and at this request rate the whole fleet is a rounding error beside the data it is serving."
+  },
+  {
+    "id": "cost-modelling-q2",
+    "prompt": "The same service changes nothing about its architecture, but the average response grows from 60 KB to 800 KB. What happens to the shape of the bill?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing changes materially; response size is not separately billed"
+      },
+      {
+        "id": "b",
+        "text": "Egress becomes the largest line, because bytes leaving the network are priced per GB and the volume rose thirteen-fold"
+      },
+      {
+        "id": "c",
+        "text": "Compute becomes the largest line, because bigger responses take more CPU to produce"
+      },
+      {
+        "id": "d",
+        "text": "Storage becomes the largest line, because larger responses mean more stored data"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Egress goes from 12,000 GB to 160,000 GB, or roughly $1,080 to $14,400, and overtakes storage. The point is that which line dominates is a property of the workload rather than of the provider. Option (c) is the near miss and is true in direction but not in magnitude: serialising a larger body does cost some CPU, but compute is priced in fractions of a cent per hour against nine cents per gigabyte moved, so the bandwidth term moves the total and the CPU term does not."
+  },
+  {
+    "id": "cost-modelling-q3",
+    "prompt": "A team sees that compute is 40% of its bill and negotiates a one-year committed use discount covering the whole fleet, which runs at 15% average utilisation. What have they done?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Made the single highest-return change available, since the discount applies to every hour"
+      },
+      {
+        "id": "b",
+        "text": "Locked in the waste at a lower price, because the discount covers the 85% of provisioned capacity that served nothing and the commitment now makes it harder to shrink"
+      },
+      {
+        "id": "c",
+        "text": "Nothing useful, because committed use discounts never pay for themselves"
+      },
+      {
+        "id": "d",
+        "text": "Exposed themselves to reclamation, because committed capacity can be taken back at short notice"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Raising utilisation removes the capacity entirely; a discount makes the same unused capacity 38% cheaper and adds a year of obligation to keep buying it. Fix the utilisation first, then commit to the smaller baseline that remains. Option (a) is the near miss and is right that the discount is real — it is simply applied to the wrong quantity. Reclamation at short notice is spot capacity, not committed capacity, which is the opposite trade."
+  },
+  {
+    "id": "cost-modelling-q4",
+    "prompt": "An engineer proposes two months of work to cut $4,000 a month off the bill. A fully loaded engineer-month is about $20,000. Which comparison is the honest one?",
+    "options": [
+      {
+        "id": "a",
+        "text": "$40,000 against $4,000: the work costs ten times what it saves, so reject it"
+      },
+      {
+        "id": "b",
+        "text": "$40,000 plus the ongoing cost of operating what gets built, against a recurring saving over the system's remaining life, with the work those two months displaced named as well"
+      },
+      {
+        "id": "c",
+        "text": "$40,000 against $144,000 over three years: the work pays back in ten months, so approve it"
+      },
+      {
+        "id": "d",
+        "text": "Neither; engineers always cost more than servers, so infrastructure optimisation is never worth it"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Both sides of the ledger recur. The saving repeats every month, and so does operating, debugging and staffing whatever produced it — and the two engineer-months also had an alternative use that is usually the largest term and the least often written down. Option (c) is the near miss and gets the time horizon right while counting only one of the two recurring costs, which flatters every build decision you will ever make. Comparing a one-off cost against one month of saving, as in (a), makes the opposite error."
+  },
+  {
+    "id": "cost-modelling-q5",
+    "prompt": "You are presenting a cost model to a product director who does not read code. Which presentation choice does the most to make the model useful?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Give a single confident total, so the decision is not lost in caveats"
+      },
+      {
+        "id": "b",
+        "text": "Put every rate and unit price beside the figure it produces, give three scenarios rather than one, and state which assumption the answer is most sensitive to"
+      },
+      {
+        "id": "c",
+        "text": "Show the raw billing export so nothing is hidden"
+      },
+      {
+        "id": "d",
+        "text": "Model only the largest line, since the others are rounding errors"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A model earns its keep by being challenged: visible assumptions let a non-engineer disagree with a specific number, and a stated sensitivity tells them which of their own decisions — response size, retention, forecast — is the expensive one. Option (d) is the near miss and is a reasonable instinct, but the dominant line changes as the workload does, so a model of one line cannot answer what happens when the product changes. A raw billing export is maximally transparent and tells nobody which design decision moves which number."
+  },
+  {
+    "id": "cost-modelling-q6",
+    "prompt": "A platform team wants engineering teams to care about their own spend. Which mechanism most directly changes behaviour?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A monthly all-hands slide showing the total cloud bill"
+      },
+      {
+        "id": "b",
+        "text": "Cost allocation tags on every resource and a showback report that puts each team's own share in front of that team"
+      },
+      {
+        "id": "c",
+        "text": "A hard budget cap that stops provisioning when exceeded"
+      },
+      {
+        "id": "d",
+        "text": "Moving every workload to spot capacity"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Attribution is the precondition for everything else: a team that cannot see which resources are theirs cannot act on the number, however often it is shown. Option (a) is the near miss and is visibility without attribution — everyone sees a total nobody owns. A hard cap does change behaviour, but it changes it by causing an incident, and it still needs the tags to know whose workload to stop. Moving everything to spot trades a cost problem for an availability one."
+  }
+]

@@ -1,0 +1,215 @@
+---
+slug: design-notifications
+title: Design a Notification Service
+module: m9-capstones
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 15
+prerequisites: [queues-vs-streams, answering-a-design-question]
+go_deeper: [design-ride-matching]
+video: design-notifications
+widgets: []
+quiz: design-notifications.quiz.json
+exercise: design-notifications.exercise.md
+glossary_terms: [notification channel, delivery provider, digest, quiet hours, idempotency key]
+summary: A notification service is a fan-out pipeline whose last hop belongs to somebody else, and that one fact drives the design - you cannot retry safely without an idempotency key, you cannot promise delivery because the provider will not, and you cannot know what happened because receipts arrive minutes later. This lesson builds the pipeline, makes preferences and quiet hours first-class state, and treats flooding a user as the failure it is.
+---
+
+Every system eventually needs to tell someone something. A notification service
+is the shared machinery for that, and it is unusual in one way that shapes
+everything: **the last hop is not yours**. Push goes through Apple or Google,
+email through a mail provider, SMS through a carrier aggregator. You hand the
+message over and find out later, approximately, what happened to it.
+
+## Requirements
+
+Several <Term>notification channel</Term>s — push, email, SMS, in-app — with
+different costs, latencies and guarantees. Per-notification priority, because a
+two-factor code and a weekly summary are not the same urgency. Per-user
+preferences, including the ability to turn a category off entirely. And some
+notion of delivery status, for support to answer "did they get it?"
+
+Non-functionally, the entries that matter are the unglamorous ones.
+
+- **Do not flood.** Sending a user forty notifications in a minute is worse than
+  sending none; they uninstall, and then you have lost every channel at once.
+- **Do not send twice.** Duplicate notifications are the most visible possible
+  bug in a system whose output is on a lock screen.
+- **Do not send after unsubscribe.** This is a legal requirement for marketing
+  email in most jurisdictions, not a preference.
+- Delivery of a high-priority notification within seconds; everything else can
+  take minutes.
+- The service must absorb a spike without dropping anything, which makes it a
+  queue-shaped problem from the start.
+
+Scope cuts: the content and copy system, localisation, and the analytics
+pipeline that measures engagement. Mention them so nobody thinks you forgot the
+part where somebody writes the words.
+
+## Estimation
+
+Assume 200 million users and 15 notifications each per day. Illustrative.
+
+**Volume.** 3 billion a day is **35,000 a second** mean and perhaps 100,000 at
+peak — and notification peaks are much sharper than request peaks, because
+notifications are often triggered by one event rather than by many users.
+
+**Channel mix.** Say 70% push, 20% email, 5% SMS, 5% in-app. SMS at five per
+cent is 150 million messages a day, and at even a fraction of a cent each that
+is a line item somebody will ask about. **Cost belongs in the estimate for this
+design**, which is unusual and is the point: the per-message price of a channel
+is a design input, not an afterthought.
+
+**Provider throughput.** A mail provider that accepts a few thousand messages a
+second is not unusual. If your peak is 20,000 emails a second and the provider
+takes 5,000, the queue is not an implementation detail — it is the only reason
+the system works, and its depth during a spike is a number you should be able to
+state.
+
+<Callout kind="insight" title="The shape of the problem">
+A notification service is a queue with a template engine in front of it and
+somebody else's API behind it. Almost every hard problem is at one of those two
+seams: the fan-out that fills the queue, and the provider that drains it at a
+rate you do not control.
+</Callout>
+
+## The pipeline
+
+Five stages, and each exists for a reason.
+
+**Trigger.** A product service publishes an event — "order shipped", "someone
+mentioned you". It names the user, the category and the payload. Crucially it
+does not name the channel: the sender does not get to decide that, because the
+sender does not know the user's preferences and should not.
+
+**Resolve.** Look up the user's preferences for this category, the channels they
+have enabled, their verified addresses and device tokens, their locale, and
+their <Term>quiet hours</Term>. This stage decides how many messages — possibly
+zero — the event becomes.
+
+**Template.** Render the payload into the content each channel needs. A push
+notification is a title and 120 characters; an email is a document. Same event,
+different artefacts, and the rendering is deterministic so that a retry produces
+an identical message.
+
+**Dispatch.** One queue per channel, and in practice one per provider, because
+the drain rates differ by orders of magnitude and a slow email provider must not
+block push.
+
+**Deliver and reconcile.** Call the <Term>delivery provider</Term>, record the
+attempt, and later consume the receipts it sends back.
+
+Keeping resolve separate from trigger is the structural decision. It means a
+preference change takes effect immediately for every product that sends
+notifications, and no product team can bypass it — which is exactly what you
+want when the question "why did this user receive that?" arrives.
+
+## Not flooding people
+
+Three mechanisms, which do different jobs and are often confused.
+
+**Deduplication** removes repeats of the same notification. Every trigger
+carries an <Term>idempotency key</Term> derived from the event, and the service
+refuses to send twice for the same key within a window — see
+[idempotency](/learn/idempotency). This protects against the trigger being
+published twice, which will happen, because the services publishing it have
+their own retries.
+
+**Batching** collapses many notifications of the same kind arriving close
+together into one: "Ana and 4 others commented", rather than five lock-screen
+buzzes. Implement it with a short collection window per user per category, which
+costs that window in latency and is worth it for anything non-urgent.
+
+**Digesting** is batching over hours, deliberately. A <Term>digest</Term> holds
+low-priority notifications and sends them on a schedule. It is the only
+mechanism that works for a user who genuinely generates hundreds of events a
+day, and it is a product decision rather than an infrastructure one.
+
+The rule that keeps these straight: deduplication is about correctness, batching
+is about attention, and digesting is about volume. Priority is what decides
+which apply — a two-factor code is deduplicated and never batched or digested,
+and saying that out loud is what stops someone shipping a digest that swallows a
+login code.
+
+## Preferences, quiet hours, and unsubscribe
+
+Model preferences as first-class state, with the grain of **user, category,
+channel**. A single global "notifications on/off" is not enough for any real
+product, and a flag per notification type is unmanageable.
+
+Quiet hours are a per-user window in the user's own time zone during which
+non-urgent notifications are held rather than sent. Two details make the
+difference between this working and generating complaints. Held notifications
+must be released in a way that does not produce a barrage at the moment quiet
+hours end — which is what digesting is for. And urgent categories must be
+exempt, with the exempt list short, explicit and reviewed, because every product
+team believes their notification is urgent.
+
+Unsubscribe is not a preference. It is a durable record that must be honoured by
+every path including the ones nobody remembers, and it must survive a database
+restore — so an unsubscribe is written on the critical path, not published as an
+event and hoped for. The one-click unsubscribe link in a marketing email is a
+legal requirement in several jurisdictions, and the honest version of this
+design treats "could this send to someone who unsubscribed?" as the question the
+whole resolve stage exists to answer no to.
+
+## Retries, provider failure, and eventual receipts
+
+The provider will fail, in all three of the ways that matter, and each needs a
+different response.
+
+**A transient error** — a 503, a timeout — is retried with exponential backoff
+and jitter, inside a retry budget, as [retries and
+timeouts](/learn/retries-and-timeouts) sets out. The dispatch record carries
+the attempt count, and after the budget is exhausted the message goes to a
+[dead-letter queue](/learn/dead-letter-queues) rather than being dropped
+silently.
+
+**A permanent error** — an invalid device token, a hard bounce on an email — is
+not retried at all. It is a signal to update state: remove the device token,
+mark the address undeliverable. A service that retries hard bounces will have
+its sending reputation downgraded by the provider, which degrades delivery for
+every other user.
+
+**The provider being slow rather than down** is the dangerous one, because it
+consumes your dispatch workers while appearing to work. This is what
+[circuit breakers](/learn/circuit-breakers) are for: trip on the slow provider,
+shed or defer its queue, and keep the other channels moving. A notification
+service that stops delivering push because email is slow has failed at the one
+structural job it had.
+
+Finally, receipts. "Delivered" from a push provider means accepted by the
+provider, not shown on a phone. A real delivery receipt arrives seconds to
+minutes later over a separate callback, and for some channels it never arrives
+at all. So the status model has to be honest: **accepted**, **sent to
+provider**, **provider acknowledged**, **delivered** and **failed** are
+different states, they advance asynchronously, and the support answer to "did
+they get it?" is a timestamp against one of those states rather than a yes.
+
+## Where it breaks first
+
+**The resolve stage**, during a broadcast. One event addressed to ten million
+users is ten million preference lookups. Resolve is where fan-out happens, so it
+is where a broadcast lands; it needs its own queue, its own workers, and a lower
+priority than the per-user triggers it would otherwise starve.
+
+**The provider's rate limit.** Draining faster than the provider accepts gets
+you throttled or blocked, so the dispatch worker is rate-limited on your side to
+just under their ceiling — the [rate limiter](/learn/design-rate-limiter) from
+three lessons ago, pointed outwards.
+
+**The dead-letter queue nobody reads.** A notification system fails quietly:
+nothing errors, a user simply does not hear from you. The operational
+requirement is an alert on dead-letter depth and on delivery rate per channel,
+because the per-channel rate falling by half is invisible in any aggregate.
+
+## The question to carry
+
+The distinctive thing about this design is that the last hop belongs to someone
+else, which means you cannot promise delivery, cannot assume a retry is safe
+without a key, and cannot know what happened without waiting.
+
+So the question to carry into any system with a third party at its edge is:
+**what exactly does their acknowledgement mean, and what is true if it never
+arrives?**

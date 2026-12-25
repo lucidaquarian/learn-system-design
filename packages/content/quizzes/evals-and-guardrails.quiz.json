@@ -1,0 +1,86 @@
+[
+  {
+    "id": "evals-and-guardrails-q1",
+    "prompt": "Why can a model-backed feature not be regression-tested with equality assertions?",
+    "options": [
+      { "id": "a", "text": "Because the model is too slow to run in CI" },
+      {
+        "id": "b",
+        "text": "Because the same input yields different outputs, and the differences are frequently all correct"
+      },
+      { "id": "c", "text": "Because the output is unstructured text" },
+      { "id": "d", "text": "Because the provider may change the model without notice" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The assertion would fail on answers that are perfectly good, so it reports noise rather than regressions. Option (d) is the near miss and is a genuine operational problem, but even a frozen, pinned model with temperature zero would still produce differently-worded correct answers across prompt changes — the variability is in the task, not only in the vendor."
+  },
+  {
+    "id": "evals-and-guardrails-q2",
+    "prompt": "An eval checks that a summary of a financial report includes the reported revenue figure. Which grader should you use?",
+    "options": [
+      { "id": "a", "text": "A model as judge, asked whether the summary is accurate" },
+      { "id": "b", "text": "An assertion that the specific figure appears in the output" },
+      { "id": "c", "text": "Cosine similarity against a reference summary" },
+      { "id": "d", "text": "A human reviewer on every run" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The criterion is a concrete fact, so a deterministic check sees the failure exactly and costs nothing. Option (a) is the near miss and would mostly work, but it introduces a second non-deterministic component whose own accuracy you would then have to validate — for a check that a string comparison already does perfectly."
+  },
+  {
+    "id": "evals-and-guardrails-q3",
+    "prompt": "What makes the eval set, rather than the prompt or the model choice, the durable asset?",
+    "options": [
+      { "id": "a", "text": "It is the most expensive artefact to produce" },
+      {
+        "id": "b",
+        "text": "It accumulates every real failure the system has ever had, and stays valid across prompt rewrites, model upgrades and vendor changes"
+      },
+      { "id": "c", "text": "It can be reused as training data" },
+      { "id": "d", "text": "It is the only artefact that can be versioned" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Prompts and models are replaced routinely; the record of how this system breaks survives all of them and is what lets you replace them safely. Option (c) is the near miss and is actively dangerous — an eval set that has leaked into training data or into few-shot examples has stopped measuring anything."
+  },
+  {
+    "id": "evals-and-guardrails-q4",
+    "prompt": "A team reports 94% thumbs-up as evidence that their assistant is accurate. What is the strongest objection?",
+    "options": [
+      { "id": "a", "text": "94% is not high enough for a production system" },
+      {
+        "id": "b",
+        "text": "Only a small, self-selected fraction of users rate anything, and a thumbs-up mostly indicates the answer read well rather than that it was true"
+      },
+      { "id": "c", "text": "Ratings cannot be collected per user segment" },
+      { "id": "d", "text": "The rating happens before the user has acted on the answer" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The denominator is unknowable and the signal measures fluency, so the number is not an accuracy measurement at all. Option (d) is the near miss and is a real weakness — it is also precisely why task completion is the better signal — but it would still be a problem even with a perfectly representative sample, so it is the second objection rather than the first."
+  },
+  {
+    "id": "evals-and-guardrails-q5",
+    "prompt": "Where does a check that strips instructions embedded in a retrieved document belong?",
+    "options": [
+      { "id": "a", "text": "In the output guardrail, after the model has responded" },
+      { "id": "b", "text": "In the input guardrail, during prompt assembly and before the model is called" },
+      { "id": "c", "text": "In the retrieval layer, as a filter on the index" },
+      { "id": "d", "text": "In the client, before the question is sent" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The model cannot distinguish retrieved data from your instructions unless prompt assembly makes the boundary, so the handling has to happen before the call. Option (c) is the near miss and is a reasonable defence in depth, but filtering at index time cannot catch content that arrives after indexing, and the prompt is where the data-versus-instruction boundary is actually decided."
+  },
+  {
+    "id": "evals-and-guardrails-q6",
+    "prompt": "Your product streams answers and also needs a grounding check on the complete response. What is the real choice?",
+    "options": [
+      { "id": "a", "text": "Run the grounding check asynchronously and log violations" },
+      {
+        "id": "b",
+        "text": "Buffer and lose the first-token latency, or check incrementally and accept retracting text already on screen"
+      },
+      { "id": "c", "text": "Move the grounding check into the prompt as an instruction" },
+      { "id": "d", "text": "Use a faster model so buffering costs less" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A check that needs the whole response genuinely cannot run while the response is being displayed, so the trade is unavoidable and should be made as a product decision about the cost of a wrong sentence. Option (a) is the near miss and is worth doing in addition — it builds the eval set — but logging a violation after the user has read it is monitoring, not a guardrail."
+  }
+]

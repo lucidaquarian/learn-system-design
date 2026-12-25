@@ -1,0 +1,130 @@
+---
+slug: design-llm-gateway
+title: Design an LLM Gateway
+module: m11-ai-infrastructure
+order: 10
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [api-gateways, semantic-caching-and-quotas]
+go_deeper: [multi-tenancy, observability]
+video: design-llm-gateway
+widgets: [RateLimiterCompare]
+quiz: design-llm-gateway.quiz.json
+exercise: design-llm-gateway.exercise.md
+glossary_terms: [model router, token accounting, prompt redaction, refusal rate, spend cap]
+summary: Fourteen teams, three providers and one budget. A gateway is the standard answer, and most of its value is accounting rather than routing — which also makes it the single component that sees every prompt in the company, for better and for worse.
+---
+
+import { RateLimiterCompare } from '@course/diagram-kit';
+
+Fourteen teams are calling model providers. Three different vendors, nine API
+keys, and finance can tell you what the company spent but not which feature
+spent it. Each team wrote its own retry policy. Two of them retry three times
+with no delay.
+
+A gateway is the standard answer. Here is what it has to do, and the two things
+that make it dangerous.
+
+## It is on the critical path of everything
+
+Before any feature list: this component sits in front of every AI feature in
+the company. If it is slow, everything is slow. If it is down, everything is
+down. If deploying it is risky, nobody can ship.
+
+That constraint rules out more than it sounds like. It means the gateway holds
+no business logic, no prompt templates, no retrieval. Those belong to the
+services that own them, where a mistake takes down one feature instead of
+fourteen. A gateway that teams must change in order to ship their own work has
+become a shared bottleneck wearing an infrastructure badge.
+
+## Routing
+
+Callers should ask for a capability, not a vendor. A <Term>model router</Term>
+maps a logical name — `summarise-fast`, `extract-structured` — onto a concrete
+provider and model, so changing vendors is a gateway configuration change
+rather than fourteen pull requests.
+
+Three policies sit behind that mapping. **By capability**: which models can
+actually do this job, as decided by an eval rather than by a datasheet. **By
+cost**: the cheapest of those that passes. **By latency**: the fastest healthy
+one, when the caller is latency-sensitive.
+
+Failover belongs here too, and health has to be measured by the gateway,
+because only it sees the aggregate. A degrading provider shows as rising
+latency and error rate before it fails outright, and shedding to a second
+provider at that point is the whole point of having one.
+
+<Callout kind="warning" title="Failover is not transparent">
+A second provider tokenises differently, responds differently to the same
+prompt, and formats structured output differently. Failing over changes
+behaviour, so the eval set has to cover every model you would fail over to.
+A fallback nobody has evaluated is an untested code path that only runs during
+incidents.
+</Callout>
+
+## Accounting is the reason it exists
+
+Routing is what gateways are advertised for. <Term>Token accounting</Term> is
+what justifies them.
+
+The gateway is the only component that sees every call, so it is the only place
+a per-tenant token bucket and a <Term>spend cap</Term> can be enforced once
+rather than fourteen times — and the only place that can answer "what did this
+feature cost last month" without a reconciliation project.
+
+The mechanics are from the caching and quotas lesson: admit on an estimate
+built from known input tokens plus the requested output ceiling, reconcile when
+the response completes, enforce per tenant. What the gateway adds is that
+"tenant" now means two things at once — the calling service, and that service's
+own customer — and both need a budget. A single team cannot spend the company's
+quarter, and a single customer cannot spend their team's month.
+
+<RateLimiterCompare />
+
+## Caching, and the key that must not be shared
+
+Exact-key response caching belongs at the gateway, because that is where the
+hit rate across teams is visible. Prefix reuse belongs here too, since the
+gateway controls the provider connection.
+
+The key must contain the tenant. Two tenants can send byte-identical prompts —
+a shared system prompt and a common question — and sharing the answer between
+them is a cross-tenant data leak that produces no error, no log line and no
+symptom. If a response was produced from one tenant's context, it belongs to
+that tenant. This is the single most dangerous bug a gateway can have, and
+tenant-scoping the key is the entire mitigation.
+
+Cache only what you can key completely. Anything whose correctness depends on
+context the gateway cannot see belongs in the service that has that context.
+
+## It sees every prompt
+
+Which makes it the best place in the company to measure, and the worst place to
+leak.
+
+Log the metadata without hesitation: model, tokens in and out, latency to first
+token, total latency, cost, cache outcome, truncation, and the
+<Term>refusal rate</Term> — how often the model declined — which is a quality
+signal most teams never collect and which moves sharply when a prompt or model
+changes.
+
+Prompts and completions are different. They contain customer data by
+construction: the retrieved passages, the support ticket, the medical note. The
+default of logging them for debugging is a decision with a compliance
+consequence, and it should be made deliberately by someone who can be named,
+not by whoever configured the logger.
+
+The workable middle is <Term>prompt redaction</Term> plus short retention:
+strip or hash what you can detect, keep what remains for days rather than for
+ever, put it behind access control separate from ordinary logs, and give
+callers a header that says "never store this one" for their most sensitive
+paths. Sampling helps too — one call in a thousand, retained briefly, debugs
+most problems without accumulating a corpus of customer data nobody meant to
+collect.
+
+## What to decide first
+
+In order: what the gateway must never contain, who owns a budget and at what
+granularity, and what happens to a prompt after the response is returned. The
+routing table is the easy part, and the only one anyone argues about.

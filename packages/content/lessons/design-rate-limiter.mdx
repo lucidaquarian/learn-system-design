@@ -1,0 +1,235 @@
+---
+slug: design-rate-limiter
+title: Design a Distributed Rate Limiter
+module: m9-capstones
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 15
+prerequisites: [rate-limiting, answering-a-design-question]
+go_deeper: [design-chat]
+video: design-rate-limiter
+widgets: [RateLimiterCompare]
+quiz: design-rate-limiter.quiz.json
+exercise: design-rate-limiter.exercise.md
+glossary_terms: [fail open, fail closed, limit key, overshoot, token bucket]
+summary: A rate limiter is three decisions wearing one name - what you count, where the count lives, and what happens when you cannot reach it. This lesson sizes a limiter for two million requests a second, compares a centralised counter against local counters with reconciliation on the accuracy each actually delivers, works out the memory a limit key costs, and settles when a limiter should fail open and when failing open is the whole breach.
+---
+
+import { RateLimiterCompare } from '@course/diagram-kit';
+
+[Rate limiting algorithms](/learn/rate-limiting) gave you four ways to mean
+"a thousand requests a minute", and showed that a fixed window quietly admits
+two thousand of them across a boundary. This lesson designs the service around
+that choice: where the counter lives when there are four hundred machines
+asking, what a limit costs in memory, and the decision nobody writes down until
+the limiter itself is the outage.
+
+## Requirements
+
+**What is limited.** Requests, by default — but the interesting systems limit
+something else. A limit on requests per second does not stop one caller
+requesting a million-row export, and the course's own
+[rate limiting](/learn/rate-limiting) lesson makes the point that cost is often
+the quantity worth counting. Settle this first, because it decides whether the
+limiter can decide before the work runs (requests) or only after (cost), and
+"after" means the expensive request already happened.
+
+**Per what key.** A <Term>limit key</Term> is whatever the counter is kept
+against: API key, account, user, IP address, endpoint, or a tuple of several.
+Real systems run several limits at once — 10,000 requests a minute per account,
+100 a minute per account per endpoint, and a crude per-IP limit in front of
+unauthenticated routes. Every additional limit is another counter read on every
+request, which is the cost nobody estimates.
+
+**What happens at the limit.** Refuse with a 429 and a `Retry-After`, queue, or
+degrade. Refusing is almost always right at the edge: queueing behind a limiter
+converts a rejection into latency and hands the caller a timeout instead of an
+answer, which is the pattern [backpressure](/learn/backpressure) warns about.
+
+The non-functional list is short and unusually demanding. The limiter is on the
+path of **every** request, so its added latency is added to everything — a
+budget of about one millisecond at the median is the usual starting point. It
+must be more available than the service behind it, because a limiter that is
+down decides the fate of every request. And it must be approximately correct
+rather than exactly correct, which is the concession that makes the rest
+possible.
+
+## Estimation
+
+Assume a public API at 2 million requests per second at peak, 40 million
+registered API keys of which about 2 million are active in any minute, and three
+limits evaluated per request. Illustrative figures, chosen so the arithmetic is
+legible.
+
+**Counter operations.** 2 M requests × 3 limits = **6 million counter
+operations per second**. That number alone rules out one Redis node and most
+single-instance anything; it is a sharded tier or it is local.
+
+**Memory per key.** A <Term>token bucket</Term> needs a token count and the
+timestamp it was last refilled — sixteen bytes of actual state. In a real
+key-value store, the key string, the entry header and the expiry index take it
+to roughly a hundred bytes. Active keys are what matter, because an inactive
+key's entry expires: 2 M active × 3 limits × 100 B = **600 MB**. That fits in
+one machine's memory, and it is worth noticing that the memory was never the
+problem. The operation rate is.
+
+**The cost of exactness.** A centralised counter adds a network round trip to
+every request. At half a millisecond within a datacentre, that is half of your
+one-millisecond budget spent before any work is done, and it is spent 2 million
+times a second. Exactness is not expensive in storage; it is expensive in
+latency and in the blast radius of one more dependency.
+
+<Callout kind="insight" title="The number that decides the architecture">
+Six million counter operations a second is the figure to carry. If the counter
+is centralised, that is six million round trips a second across the network and
+a shard map to spread them. If the counter is local, it is six million memory
+increments and a reconciliation problem. Everything in the rest of this design
+is one of those two sentences.
+</Callout>
+
+## Choosing the algorithm
+
+The algorithm question reduces to one requirement: **are bursts acceptable?**
+
+<RateLimiterCompare />
+
+A token bucket tolerates a burst up to its bucket size and then enforces the
+long-run rate — right for an API whose callers legitimately batch. A leaky
+bucket smooths output to a constant rate regardless of arrival — right when the
+thing being protected has a fixed service rate, such as a third-party provider
+with its own limit. A sliding window log is exact and costs memory proportional
+to the requests in the window, which at this scale is not affordable. A fixed
+window is the cheapest and admits twice its limit across a boundary.
+
+For a public API, a token bucket per key is the default, and the bucket size is
+a product decision — it is literally the answer to "how much may a caller save
+up?"
+
+## Where the counter lives
+
+This is the design, and there are two honest answers.
+
+### Centralised
+
+Every limiter instance reads and writes a shared store. The operation is a
+read-modify-write, so it must be atomic: a `INCR`-style operation or a small
+server-side script that refills and decrements the bucket in one step. Two
+instances doing get-then-set race, and the race always fails in the permissive
+direction.
+
+Accuracy is as good as it gets: all four hundred machines see one count. The
+costs are the round trip on every request, a hard dependency that must be more
+available than the API, and a tier that must itself be sharded by limit key to
+carry six million operations a second — which reintroduces hot keys, since one
+enormous customer is one key.
+
+### Local with reconciliation
+
+Each instance keeps its own counters in memory and periodically exchanges
+totals — either by broadcasting to peers or by flushing to a shared store that
+each instance reads back. Decisions are made against the last known global
+count plus what this instance has seen since.
+
+Latency is a memory access, and the limiter has no hard external dependency.
+The cost is <Term>overshoot</Term>: between two reconciliations, every instance
+can admit traffic the others have not seen yet. The bound is worth being able
+to state — with N instances, a sync interval T, and a per-instance admission
+rate r, the worst case is roughly N x r x T requests over the limit in the
+window after a limit is reached. With 400 instances and a one-second sync, a
+limit of 10,000 a minute can be exceeded by a few per cent under even traffic
+and much more under uneven traffic.
+
+A third option exists and is a trap: **statically dividing the limit** by the
+number of instances, so each admits limit/N. It needs no coordination and is
+wrong whenever traffic is not evenly spread, which is always — a caller pinned
+to one instance by a sticky load balancer gets a four-hundredth of its allowance.
+
+### Which one
+
+Choose by what the limit is for. A limit that protects capacity tolerates a few
+per cent of overshoot, because the backend was sized with headroom; local
+counters are right. A limit that is a contractual quota or a billing boundary
+does not tolerate overshoot, because the overshoot is revenue or a promise;
+centralised is right. Most large systems run both — local counters at the edge
+for the crude protective limits, a centralised store for the per-account quota.
+
+## What the caller is told
+
+A refusal with no information is an invitation to retry immediately, and a
+thousand callers retrying immediately is the
+[retry storm](/learn/retries-and-timeouts) the limiter was supposed to prevent.
+
+Return `429`, a `Retry-After` with a concrete delay, and the standard trio of
+headers naming the limit, the remaining allowance and the reset time. Scatter
+the delay with [jitter](/learn/retries-and-timeouts) rather than giving every
+refused caller the same number, or they return together.
+
+The other half is telling callers before they hit it. Publishing the limit, and
+returning the remaining allowance on successful responses, converts the limiter
+from a surprise into a documented part of the interface — and most well-behaved
+clients will slow themselves down if you tell them where the edge is.
+
+## Failing open or closed
+
+The limiter's own store becomes unreachable. Requests are arriving. What do you
+do?
+
+To <Term>fail open</Term> is to admit the request. The limiter's outage does
+not become the API's outage, which is the usual instinct — but the limit was
+protecting something, and that something is now unprotected at exactly the
+moment the infrastructure is already unhappy.
+
+To <Term>fail closed</Term> is to refuse. The protected thing stays protected,
+and the limiter's outage is now a full outage of everything behind it.
+
+Neither is a policy; the answer is per limit, and it follows from what the limit
+is for.
+
+- **Protective limits fail open, with a local fallback.** If the shared counter
+  is unreachable, fall back to a conservative in-process limit rather than to no
+  limit at all. This is the choice that preserves availability without handing
+  the backend an unbounded load.
+- **Security limits fail closed.** A limit on login attempts, password resets or
+  token exchange exists to stop credential stuffing. Failing it open converts
+  the limiter's outage into an open door, and an attacker who can trigger the
+  outage gets the door for free.
+- **Quota and billing limits fail closed, or defer.** Admitting unbilled usage
+  is a loss that cannot be recovered after the fact; refusing, or queueing the
+  work until the quota store returns, is recoverable.
+
+Write the choice down per limit, in the configuration, next to the limit itself.
+A reviewer should be able to read the limit and know what it does when the store
+is gone.
+
+## Where it breaks first
+
+Three places, in the order you will meet them.
+
+**The hot key.** One enormous customer is one limit key, so its counter is one
+shard, and at this scale that shard is a single hot partition. The fix is the
+one from [sharding](/learn/sharding): split that key into buckets — counter
+shards whose allowances sum to the limit — and accept the slightly weaker
+guarantee at the boundary.
+
+**The limiter's own dependency.** The counter store is now on the critical path
+of every request. It needs the treatment of any such dependency: a short
+timeout, a [circuit breaker](/learn/circuit-breakers), and the fallback decided
+above. A limiter whose store times out at two seconds has added two seconds to
+every request in the system.
+
+**Clock skew.** Window boundaries and token refills are computed against a
+clock. If instances disagree by a second, limits reset at different times and
+the effective window blurs — see [clocks and ordering](/learn/clocks-and-ordering).
+Use a monotonic clock for elapsed time and tolerate a skewed wall clock rather
+than assuming one.
+
+## The question to carry
+
+A rate limiter looks like an algorithm and is really three decisions: what you
+count, where the count lives, and what happens when you cannot reach it. The
+algorithm is the easiest of the three and the only one anybody writes down.
+
+So the question to ask of any limiter, yours or someone else's, is: **when this
+limiter cannot reach its counter, what does it do — and is that what this
+particular limit is for?**

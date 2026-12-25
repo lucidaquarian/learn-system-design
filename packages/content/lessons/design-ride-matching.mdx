@@ -1,0 +1,213 @@
+---
+slug: design-ride-matching
+title: Design Ride Matching
+module: m9-capstones
+order: 7
+layer: core
+tracks: [core, staff]
+duration_minutes: 15
+prerequisites: [sharding, answering-a-design-question]
+go_deeper: [design-proximity-service]
+video: design-ride-matching
+widgets: []
+quiz: design-ride-matching.quiz.json
+exercise: design-ride-matching.exercise.md
+glossary_terms: [location ping, batched matching, trip state machine, hotspot, compare-and-set]
+summary: Ride matching is two systems sharing a map - a firehose of location updates that nobody needs to keep, and a small stream of matching decisions that must never be wrong twice. This lesson separates them, sizes the write path, shows why the geospatial index has a density problem rather than a scale problem, compares greedy against batched matching, and works the trip state machine around the failures that happen after a match.
+---
+
+Two numbers decide this design, and they are three orders of magnitude apart.
+Hundreds of thousands of location updates a second, which nobody will ever read
+again. A few hundred matches a second, each of which assigns a real car to a
+real person and must not be made twice.
+
+Treating those as one system is the mistake. Almost everything below follows
+from keeping them apart.
+
+## Requirements
+
+A rider requests a ride and is matched to a nearby driver within a few seconds.
+Drivers report their position continuously while online. Both sides see the
+other moving on a map. A trip progresses through pickup, journey and completion,
+and either side can cancel.
+
+Non-functionally:
+
+- **Matching latency** of a few seconds, end to end. This is a product number:
+  past about ten seconds riders start cancelling and re-requesting, which makes
+  the problem worse.
+- **Location freshness** of a few seconds. Stale positions produce bad matches
+  and a map that lies.
+- **No double assignment.** One driver, one trip. This is the only strict
+  correctness requirement in the system, and it is strict.
+- **Geographic density varies enormously** — a city centre at 18:00 and a rural
+  area at 03:00 are the same system with workloads differing by four orders of
+  magnitude.
+- Availability per city. A failure should degrade one market, not all of them.
+
+Scope cuts: pricing and surge, payments (the [payment
+system](/learn/design-payments) is its own lesson), routing and turn-by-turn
+navigation, and driver onboarding. Say so: pricing in particular is where
+conversations go to die.
+
+## Estimation
+
+Assume 2 million drivers, 600,000 online at peak, each sending a
+<Term>location ping</Term> every 4 seconds; and 15 million trips a day.
+Illustrative.
+
+**Location writes.** 600,000 / 4 = **150,000 writes a second**. Each is about
+60 bytes: driver id, latitude, longitude, heading, timestamp.
+
+**Matching.** 15 million / 86,400 ≈ 175 a second, say **600 at peak**. Three
+orders of magnitude below the location writes.
+
+**Location storage, if you kept it.** 150,000 × 60 B ≈ 9 MB a second, which is
+**780 GB a day**. You do not keep it. The current position of every online
+driver is 600,000 × 60 B = **36 MB** — a rounding error that fits in memory many
+times over.
+
+<Callout kind="insight" title="The location firehose is not durable data">
+A ping that is lost is replaced four seconds later by a better one. That single
+observation removes the write-ahead log, the fsync, the replication
+acknowledgement and the backup strategy from the highest-volume path in the
+system. Keep current positions in memory, replicate for availability rather than
+durability, and write to durable storage only the trip record and whatever
+history the business genuinely needs — which is a per-trip track, not a
+per-driver firehose.
+</Callout>
+
+That is the sort of requirement you have to go looking for. Nobody writes
+"location data need not survive a crash" in a specification; you get it by
+asking what breaks if a write is lost, and finding that the answer is "nothing,
+for four seconds".
+
+## Finding nearby drivers
+
+The query is: given a point, return the available drivers within a few
+kilometres, nearest first. A latitude index and a longitude index do not answer
+it — each returns a stripe across the world, and the intersection is enormous
+compared with the answer.
+
+Every practical approach does the same thing: divide the map into cells, give
+each cell a name, and index drivers by cell name. Then a proximity query becomes
+"look up these nine cell names" rather than a two-dimensional range scan. The
+schemes differ in how they draw the cells — a fixed grid, the recursive quadrant
+subdivision behind geohash-style prefixes, or hexagonal cells, which have the
+property that all neighbours are equidistant. The [proximity
+service](/learn/design-proximity-service) lesson works the indexing itself in
+detail; here the relevant part is what it costs you.
+
+Two costs, and the second is the one people miss.
+
+**Cell size is a trade.** Large cells mean few lookups and many candidates to
+filter; small cells mean a precise answer and more lookups, and more boundary
+cases where the nearest driver is in the cell next door. Which is why a query
+always reads the surrounding cells too, not just the one containing the point.
+
+**Density, not volume, is the problem.** A cell covering a city centre at 18:00
+may hold ten thousand drivers; a cell covering farmland holds none. A fixed grid
+therefore produces a <Term>hotspot</Term> in exactly the places where the
+product is most used. Variable-resolution schemes — subdividing a cell when it
+exceeds a driver count — fix the index, and you still have to shard the
+underlying store so that one city's peak does not sit on one machine. Shard by
+city or region rather than by cell, so the hot cells of a market are spread
+across its shards and a market's failure is contained.
+
+## Making the match
+
+Two approaches, and the difference is a few seconds of latency against the
+quality of every assignment.
+
+**Greedy.** Each request, as it arrives, takes the nearest available driver.
+Simple, lowest latency, and locally optimal — which is not the same as good. A
+request that arrives a second earlier can take the driver that another request
+needed much more, and the second request then waits for a car from much further
+away.
+
+**<Term>Batched matching</Term>.** Collect requests for a short window — a few
+seconds — and solve the assignment across the whole batch, minimising total
+pickup time rather than each individual one. This is a real optimisation
+problem, and on a batch of a few hundred it is solvable comfortably inside the
+window.
+
+Batching is better on aggregate pickup time and worse on the latency of the
+luckiest requests, because everyone waits for the window. The window length is
+the knob: long enough to have a useful batch, short enough that the rider does
+not notice. In dense markets at peak, a two to four second window gives a batch
+of hundreds; in a thin market at 03:00 it gives a batch of one, and the
+behaviour degrades gracefully into greedy on its own.
+
+Fairness belongs in this stage and should be stated rather than discovered.
+Pure efficiency will systematically route the same drivers to the same areas and
+leave drivers in quiet areas idle. Whatever the policy is — weighting by idle
+time, capping consecutive assignments, guaranteeing a floor — it goes in the
+objective function, where it can be reviewed, and not into a special case
+somewhere downstream.
+
+## The trip state machine, and what goes wrong after the match
+
+Once a match is made, the system owns a piece of state that two humans and two
+phones are acting on. Model it explicitly as a
+<Term>trip state machine</Term>: requested, offered, accepted, driver en route,
+in progress, completed — with cancelled and expired reachable from the early
+states.
+
+Every transition is a <Term>compare-and-set</Term> on the trip's current state.
+That one rule is what makes the correctness requirement hold, and it is the
+reason the strict requirement is cheap: a driver accepting an offer that has
+already been given to someone else fails the compare, and the client is told to
+move on.
+
+The failures all live in the same place — after the offer, before the trip
+starts.
+
+- **The offer is never answered.** The driver's phone is in a pocket. Offers
+  expire on a short timer, which releases the driver and re-matches the rider;
+  the expiry must be enforced server-side, because a phone with no signal cannot
+  decline.
+- **Two offers race.** Both drivers accept within the same instant. The
+  compare-and-set resolves it; the loser is told the trip is gone and is
+  immediately available again.
+- **The driver accepts and then disappears.** This is the one with no clean
+  answer. Detect it from the location pings stopping — which is what
+  [failure detection](/learn/failure-detection) is for — and re-match after a
+  grace period, with the rider told what is happening rather than left watching
+  a stationary car.
+- **The rider cancels during pickup.** A business rule rather than a technical
+  one, but the state machine has to have the transition, and it has to be
+  idempotent, because the cancel button gets pressed twice.
+
+The states themselves are durable and low-volume: 600 a second with a handful of
+transitions each. This is the part of the system that gets a real database, a
+real transaction and real backups, and it is affordable precisely because the
+firehose was kept out of it.
+
+## Where it breaks first
+
+**The location write path**, in a dense market at peak. The answer is the
+partitioning above plus the observation that these writes are cheap only if they
+never leave memory. A design that logs them durably has made its highest-volume
+path its most expensive one.
+
+**The matcher for one city**, during an event. A concert ending produces a
+thousand requests in the same cell within a minute. Batching helps — it is
+exactly the case batching is good at — but the honest answer includes shedding:
+a queue with a short time-to-live, so a request that cannot be matched in
+fifteen seconds is told so rather than being matched to a car twenty minutes
+away.
+
+**The map updates to riders.** Every rider in a trip watches their driver move,
+which is a long-lived connection per active trip and the
+[chat system](/learn/design-chat)'s problem again — the connection is the state,
+and it is pinned to a machine.
+
+## The question to carry
+
+The whole design rests on noticing that the biggest number in it describes data
+nobody needs to keep, and the smallest number describes the only thing that must
+be exactly right.
+
+So the question to carry into any system with a firehose in it is: **what breaks
+if this write is lost — and if the answer is nothing, why is it going anywhere
+durable?**

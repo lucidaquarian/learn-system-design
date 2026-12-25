@@ -1,0 +1,92 @@
+[
+  {
+    "id": "design-ticket-booking-q1",
+    "prompt": "Two requests run SELECT status then UPDATE status on the same seat. Why does this double-book under a default isolation level?",
+    "options": [
+      { "id": "a", "text": "The database is not durable enough to see both writes" },
+      {
+        "id": "b",
+        "text": "Read committed guarantees nothing about what happens between a read and a later write, so both reads see 'available' and both updates succeed"
+      },
+      { "id": "c", "text": "The second UPDATE should have raised a constraint violation" },
+      { "id": "d", "text": "The two requests were handled by different replicas" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The anomaly is a lost update, and it is silent: both statements succeed and the second simply overwrites the first, so no error ever reaches the application. Option (c) is the near miss and describes what people assume will protect them - but nothing about `status = 'held'` is a uniqueness constraint, and adding one would not help, because the second write is updating the same row rather than inserting a conflicting one."
+  },
+  {
+    "id": "design-ticket-booking-q2",
+    "prompt": "Why is a conditional update usually preferred over SELECT ... FOR UPDATE for claiming a seat?",
+    "options": [
+      { "id": "a", "text": "It is the only one of the two that is correct" },
+      {
+        "id": "b",
+        "text": "The work between read and write is nothing, so a lock adds queueing rather than safety - losing requests block and exhaust the pool instead of being told immediately"
+      },
+      { "id": "c", "text": "Row locks are not supported at high concurrency" },
+      { "id": "d", "text": "It avoids needing a transaction at all, which is faster" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Both approaches are correct; the choice is about what a losing request should do, and at on-sale you want it told at once rather than waiting behind a lock for a seat that is already gone. Option (a) is the near miss worth refuting directly - pessimistic locking is the right tool whenever the work between read and write is long and expensive to redo, which is simply not the case here."
+  },
+  {
+    "id": "design-ticket-booking-q3",
+    "prompt": "Why should hold expiry be evaluated as a predicate on every read rather than enforced by a scheduled sweeper?",
+    "options": [
+      { "id": "a", "text": "Sweepers are expensive to run at this scale" },
+      {
+        "id": "b",
+        "text": "So correctness does not depend on a job running on time - a late sweeper then costs nothing, because reads already treat an expired hold as available"
+      },
+      { "id": "c", "text": "Because the database cannot index a timestamp column" },
+      { "id": "d", "text": "Because holds must never expire while a payment is in flight" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Making expiry a condition in the query moves the guarantee from an operational promise into the data path, so the sweeper degrades to a tidying job whose lateness is invisible. Option (d) is the near miss and inverts the design: a hold absolutely may expire while a payment is in flight, which is exactly why the confirmation statement must also be conditional on the hold still being yours."
+  },
+  {
+    "id": "design-ticket-booking-q4",
+    "prompt": "A hundred thousand people arrive for a thousand seats. What is the primary purpose of a virtual waiting room?",
+    "options": [
+      { "id": "a", "text": "To make the wait feel fairer to users" },
+      {
+        "id": "b",
+        "text": "To stop the 99% of requests that cannot succeed from reaching and contending on the inventory rows at all"
+      },
+      { "id": "c", "text": "To let the system scale servers up before admitting traffic" },
+      { "id": "d", "text": "To block bots by requiring a browser session" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Admission is sized by what the inventory can absorb - roughly 1,600 serious attempts for 1,000 seats at a 60% conversion rate - so that contention never forms, rather than forming and being survived. Option (c) is the near miss and is the mistake that makes waiting rooms useless: sizing admission by server capacity just moves the pile-up from the web tier to the hottest rows in the database, which is the place you least wanted it."
+  },
+  {
+    "id": "design-ticket-booking-q5",
+    "prompt": "A payment request to the provider times out. What should happen to the seat hold?",
+    "options": [
+      { "id": "a", "text": "Release it immediately so another buyer can have the seat" },
+      {
+        "id": "b",
+        "text": "Keep it until it expires naturally, and reconcile with the provider using the idempotency key, because a timeout is an unknown outcome rather than a failure"
+      },
+      { "id": "c", "text": "Confirm the seat optimistically and refund later if the payment did not land" },
+      { "id": "d", "text": "Retry the payment immediately with a new request id" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A timeout means the charge may well have succeeded at the provider, so releasing the hold is the standard route to selling one seat twice and refunding one of the buyers; holding it costs ten minutes of one seat, which is the cheaper error. Option (d) is the near miss and compounds the problem - retrying is right, but with the same idempotency key, since a new request id turns one uncertain charge into two real ones."
+  },
+  {
+    "id": "design-ticket-booking-q6",
+    "prompt": "A user asks for four adjacent seats. Why does this reintroduce a problem the single-seat design had solved?",
+    "options": [
+      { "id": "a", "text": "Four updates take four times as long" },
+      {
+        "id": "b",
+        "text": "It is a multi-row decision, so two parties can each claim a valid-looking pair and split a block of four - write skew, which a per-row conditional update does not prevent"
+      },
+      { "id": "c", "text": "Adjacency cannot be expressed in SQL" },
+      { "id": "d", "text": "The hold expiry cannot cover more than one row" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each individual conditional update succeeds honestly; what breaks is the constraint across rows that neither transaction could see, which is the shape of write skew and why serializable is the level that prevents it. Option (a) is the near miss and is a performance worry rather than a correctness one - the four updates could be instantaneous and the block would still end up split between two parties."
+  }
+]

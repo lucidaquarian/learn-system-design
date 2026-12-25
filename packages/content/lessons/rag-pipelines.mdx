@@ -1,0 +1,149 @@
+---
+slug: rag-pipelines
+title: Retrieval-Augmented Generation End to End
+module: m11-ai-infrastructure
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [vector-search, embeddings-and-reindexing]
+go_deeper: [evals-and-guardrails, design-rag-service]
+video: rag-pipelines
+widgets: []
+quiz: rag-pipelines.quiz.json
+exercise: rag-pipelines.exercise.md
+glossary_terms:
+  [
+    retrieval-augmented generation,
+    hybrid retrieval,
+    reciprocal rank fusion,
+    re-ranker,
+    context window,
+    indexing lag,
+  ]
+summary: A retrieval pipeline is two systems - an ingestion path that builds the index and a serving path that answers questions - and almost every wrong answer is lost in retrieval rather than generation. Hybrid retrieval, re-ranking and an explicit context budget are where the quality actually comes from.
+---
+
+The demo worked. You asked it a question about your own documents, it answered,
+it cited a page. Then it shipped, and a quarter of the answers are wrong in ways
+nobody can explain — confidently wrong, with a citation to a page that does not
+say what the answer claims.
+
+The instinct is to change the model. It is almost always the wrong move, and the
+reason is that <Term>retrieval-augmented generation</Term> is not one system.
+
+## Two paths, not one
+
+**Ingestion** runs on its own schedule: pull the source, extract text from
+whatever format it is in, split it into chunks, embed the chunks, write them to
+the index. Nothing about it is in the request path.
+
+**Serving** runs per question: embed the question, retrieve candidates, re-rank
+them, assemble a prompt that fits, generate an answer, attach citations.
+
+They scale differently — ingestion is throughput-bound and bursty, serving is
+latency-bound and steady — and they fail differently, which is the part that
+matters when something is wrong. Drawing them as one pipeline is the first
+mistake, because it hides which half is broken.
+
+## Where quality is actually lost
+
+A wrong answer has exactly three places it can come from, and they are
+distinguishable in about ten minutes.
+
+1. **The passage was never retrieved.** The index did not return it, or did not
+   contain it.
+2. **It was retrieved and then dropped** — by a re-ranker, or by the context
+   budget, or by a filter.
+3. **It was in the prompt and the model did not use it.**
+
+The test is blunt and worth running before any other change: take the question,
+find the passage that answers it by hand, paste it into the prompt, and ask
+again. If the answer is now right, you have a retrieval problem, and swapping
+the generating model will not touch it. In practice this is where most of the
+loss sits, which is unintuitive, because the generation step is the part that
+looks like the hard one.
+
+<Callout kind="insight" title="The useful habit">
+Log, for every answered question, which chunk IDs were retrieved, which survived
+re-ranking, and which made it into the prompt. Without that you are debugging a
+pipeline by looking only at its output.
+</Callout>
+
+## Neither search alone is enough
+
+Keyword search and vector search fail on opposite inputs, and both failures are
+common in real traffic.
+
+Vector search misses exact strings. Ask for error code `ERR_4417` and the
+embedding of that token is near nothing in particular; the index cheerfully
+returns passages about errors in general. Identifiers, part numbers, surnames,
+version strings and acronyms are all in this category, and they are a large
+share of what people actually type into an internal search.
+
+Keyword search misses paraphrase, which is the entire reason vectors were
+introduced: "my card was declined" does not share a word with "payment
+authorisation failures".
+
+<Term>Hybrid retrieval</Term> runs both and merges the results. The merge is less
+obvious than it sounds, because the two produce scores on incomparable scales — a
+BM25 score of 14.2 and a cosine similarity of 0.83 cannot be added. The standard
+answer is <Term>reciprocal rank fusion</Term>: score each result by one over its
+rank in each list and sum, so only the ordering is used. It needs no tuning and
+no calibration, which is why it has survived.
+
+## Retrieve wide, then re-rank narrow
+
+A <Term>re-ranker</Term> is a second, slower model that scores each candidate
+against the query directly rather than comparing two independently-made vectors.
+It is far more accurate and far too expensive to run over a corpus — so retrieval
+fetches fifty candidates cheaply and the re-ranker orders them properly.
+
+This is the same two-stage shape as the index itself: a cheap filter sized for
+recall, then an expensive judgement sized for precision. The first stage's job is
+not to be right; it is to not lose the answer. Measure the two separately, or you
+will tune one while the other is the problem.
+
+## The context window is a budget
+
+A <Term>context window</Term> is a budget, not a container. The system prompt,
+the conversation so far, every retrieved passage and the reply the model has yet
+to write all compete for the same tokens, and the reply's share has to be
+reserved before anything else is packed.
+
+Two things follow that teams discover late.
+
+**More retrieved text is not more signal.** Padding the prompt with twenty
+passages instead of five dilutes the relevant one and gives the model more
+material to be confidently wrong from. Models also attend unevenly across a long
+context — the middle of a long prompt is the weakest position — so passage order
+is a design decision rather than an artefact of the sort.
+
+**Something must be dropped, so decide what.** When the retrieved text exceeds
+the budget, the policy is either explicit or accidental. Explicit options:
+truncate the lowest-ranked passages, summarise several into one, or refuse and
+ask the user to narrow the question. The accidental policy is whatever your
+string concatenation happens to do, usually silently.
+
+## Freshness has a number
+
+Someone updates a document. When can the system answer from it?
+
+That interval — extract, chunk, embed, write, index commit — is the
+<Term>indexing lag</Term>, and it is often minutes but can be hours when the
+pipeline batches, or days when a re-index is running. Users assume it is zero.
+Support teams assume it is zero. Nobody finds out otherwise until a policy change
+goes out and the assistant spends two days confidently quoting the old policy.
+
+Measure it, publish it as a number, and show it in the interface where it
+matters. If part of the corpus needs to be fresher than the rest, that is a
+second ingestion path with its own priority — not a faster setting on the one
+you have.
+
+## What to ask
+
+When an answer is wrong, the first question is never "which model should we
+use?" It is: **was the right passage retrieved, did it survive to the prompt, and
+how old is the index it came from?** Three questions, each answerable from logs
+you should already be keeping, and between them they locate nearly every defect
+this kind of system produces.

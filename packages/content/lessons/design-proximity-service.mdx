@@ -1,0 +1,262 @@
+---
+slug: design-proximity-service
+title: Design a Proximity Service
+module: m10-more-capstone-designs
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 13
+prerequisites: [indexes, sharding]
+go_deeper: [data-locality, rebalancing-at-scale]
+video: design-proximity-service
+widgets: [ShardRouter]
+quiz: design-proximity-service.quiz.json
+exercise: design-proximity-service.exercise.md
+glossary_terms:
+  [
+    space-filling curve,
+    geohash,
+    quadtree,
+    S2 cell,
+    haversine distance,
+    index,
+    composite index,
+    partition key,
+    hotspot,
+    skew,
+    scatter-gather,
+    hash partitioning,
+    range partitioning,
+  ]
+summary: >-
+  Near me is a two-dimensional range query and a B-tree is one-dimensional, so
+  the whole design is a trick for flattening the map onto a line that keeps
+  neighbours together - then living with what that trick costs you. Points that
+  are close land in different cells, and cities put forty thousand points in one.
+---
+
+import { ShardRouter } from '@course/diagram-kit';
+
+Three million drivers are moving around a map. A rider opens the app and the
+service has 60 milliseconds to answer **which drivers are within two kilometres
+of this point**. There is a `drivers` table with `lat` and `lon` columns and an
+<Term>index</Term> on both.
+
+That index will not answer the question, and understanding exactly why is the
+whole lesson.
+
+## Why two columns do not work
+
+A B-tree index sorts rows along one line. A <Term>composite index</Term> on
+`(lat, lon)` sorts by latitude first and uses longitude only to break ties
+within an identical latitude — which, for a continuous value, is almost never.
+
+So the query `lat BETWEEN 40.70 AND 40.74 AND lon BETWEEN -74.02 AND -73.98`
+uses the index for the first condition and nothing for the second. The database
+reads every row in a 4.4-kilometre-tall band that wraps the entire planet —
+every driver in New York, in Madrid, in Beijing — and then filters them one at
+a time on longitude.
+
+The problem is not the database. It is that proximity is a question in two
+dimensions and a sorted structure has one. Every technique below is a way of
+flattening two dimensions into one so that an ordinary index can answer it.
+
+## What we are building
+
+<Figures
+  items={[
+    { label: 'Moving objects', value: '3M drivers' },
+    { label: 'Position updates', value: 'every 4 s, so 750k writes/s' },
+    { label: 'Queries', value: '200k/s peak' },
+    { label: 'Query p99', value: '60 ms' },
+    { label: 'Typical radius', value: '2 km, up to 10 km' },
+    { label: 'Result size', value: 'nearest 20, ranked' },
+  ]}
+/>
+
+Notice which number is largest. Three million objects reporting every four
+seconds is 750,000 writes a second, nearly four times the query rate. This is a
+write-heavy system that is usually described as a read problem, and that
+mis-framing is how teams end up with a beautiful index that cannot be kept up
+to date.
+
+## Flatten the map into a line
+
+A <Term>space-filling curve</Term> is a path that visits every point in a
+square, ordered so that points near each other on the path are usually near
+each other on the map. Number the points along that path and you have a single
+sortable value that carries two dimensions of meaning — which an ordinary index
+can handle.
+
+Three implementations of that idea turn up repeatedly, and they differ in what
+they do to the query rather than in what they believe about geometry.
+
+### Geohash
+
+A <Term>geohash</Term> interleaves the bits of latitude and longitude and
+encodes the result in base 32. The useful property is that **a prefix is a
+cell**: every point whose geohash starts `dr5ru` lies inside one box roughly
+4.9 kilometres on a side, and adding a character divides that box again.
+
+| Length | Cell size, roughly |
+| ------ | ------------------ |
+| 5      | 4.9 km x 4.9 km    |
+| 6      | 1.2 km x 0.6 km    |
+| 7      | 153 m x 153 m      |
+
+The query becomes a prefix match — `WHERE geohash LIKE 'dr5ru%'`, which on a
+sorted index is a range scan over one contiguous run of rows. It is one column,
+one index, and it works on any database you already have. That is the entire
+appeal.
+
+### Quadtree
+
+A <Term>quadtree</Term> subdivides space recursively: a square splits into four
+children when it holds more than some number of points, and only then. The tree
+is therefore deep over a city and shallow over an ocean, so each leaf holds a
+roughly equal number of objects rather than covering a roughly equal area.
+
+That adaptivity is the reason to choose it, and the cost is that the structure
+is mutable and usually lives in memory. Splitting a node as drivers pour into a
+stadium is a write-time operation on shared state, which is fine in one process
+and becomes a distributed systems problem the moment there are two.
+
+### S2
+
+<Term>S2 cell</Term> ids project the sphere onto the six faces of a cube and
+number the cells along a Hilbert curve, at 31 levels where each level quarters
+the area of the one above. Two properties matter in practice. Cells are far
+closer to equal area than geohash cells, which near the poles become long thin
+slivers. And a region can be covered by a mixed set of levels — a few large
+cells for the middle of the area and smaller ones around its edge — so a
+circular query is approximated tightly rather than by one oversized box.
+
+The trade across the three: geohash is the simplest to adopt because it needs
+nothing but a string column; quadtree gives the most even bucket occupancy and
+the most machinery; S2 gives the best geometry and expects you to take a
+library dependency and think in cell ids.
+
+## Two points, ten metres apart, in different cells
+
+Every cell scheme has a boundary, and a boundary means two points that are
+metres apart can land in cells whose identifiers share nothing. A rider
+standing just inside the northern edge of a cell does not see the driver thirty
+metres north of them.
+
+This is not an edge case to be handled later. It is the normal case: a cell's
+perimeter is where a large fraction of a uniform population sits, and the
+narrower you make the cells to keep them small, the more of your points are
+near an edge.
+
+The fix has two parts, and both are required.
+
+**Search the neighbours.** Compute the query point's cell and its eight
+surrounding cells, and scan all nine. With cells sized so that their width
+comfortably exceeds the search radius, nine cells are guaranteed to contain
+every point within the radius. For a 2 km radius and a geohash of length 5 that
+is nine ranges on the index instead of one — more work, and still a bounded,
+predictable amount of work.
+
+**Filter by real distance.** The nine cells are a bounding region, not a
+circle; the corners are further away than the radius. Every candidate must then
+be measured with a real
+<Term>haversine distance</Term> — great-circle distance on a sphere — and
+discarded if it falls outside. The cell lookup is a cheap filter that reduces
+three million candidates to a few hundred; the exact arithmetic runs only on
+those few hundred.
+
+<Callout kind="insight" title="The shape of every geospatial query">
+Index lookup to narrow, exact arithmetic to decide. The index is never the
+answer — it exists to make the expensive, correct computation cheap enough to
+run. A design that tries to make the index exact ends up with cells so small
+that a query touches thousands of them.
+</Callout>
+
+## Cities are not like Montana
+
+Fixed-size cells assume the population is spread evenly, and it is not. A
+geohash of length 6 over midtown Manhattan holds tens of thousands of drivers;
+the same cell size over rural Montana holds none. That is <Term>skew</Term>,
+and it shows up twice.
+
+**In the query.** A scan of nine cells returns twenty rows in Montana and
+forty thousand in Manhattan, so the same query has wildly different cost
+depending on where it is asked. The fix is to vary precision by density: use
+longer, smaller cells where the data is dense, which means the query has to
+know which precision applies to its area. Quadtrees do this by construction; a
+geohash deployment does it by keeping a density map and choosing a length per
+region.
+
+**In the partitioning.** If the cell id is the <Term>partition key</Term>, then
+the machine holding Manhattan's cells takes a disproportionate share of both
+writes and reads — a <Term>hotspot</Term> that no rebalancing fixes, because
+the load is attached to a place rather than spread across keys.
+
+This is a specific instance of the general partition-key problem, and the next
+widget is the general version.
+
+<ShardRouter />
+
+Switch between the three keys and watch the two bars that matter: how evenly
+rows land, and how many shards each query has to visit. Hashing the identifier
+spreads rows beautifully and turns every neighbourhood query into a
+<Term>scatter-gather</Term> across all six shards, because
+<Term>hash partitioning</Term> deliberately destroys the adjacency that
+proximity depends on. Partitioning by a range of country is the analogue of
+partitioning by location: queries become single-shard, rows sit near the people
+who read them, and one country holds nearly half the data — exactly the shape
+of the Manhattan problem.
+
+There is no key here that is single-shard for every query, and there is none
+for a proximity service either. What a real deployment does is choose
+<Term>range partitioning</Term> over the cell id — so the common query is one
+shard — and then break up the ranges that are too hot, by splitting a dense
+range across several machines and accepting a small fan-out for queries that
+land in it.
+
+## The write path is the system
+
+Seven hundred and fifty thousand position updates a second against a durable
+index is the part of this design that actually fails.
+
+The move that makes it tractable is to notice that a driver's position has
+almost no durability requirement. It is superseded in four seconds and worthless
+in thirty. So the serving structure is an in-memory grid — cell id to a set of
+driver ids, held in a sharded cache — updated on every report, with the
+authoritative record written to durable storage asynchronously and at a lower
+rate for history and billing.
+
+Two consequences follow. A node that loses its memory loses up to four seconds
+of positions and recovers by waiting, which is acceptable precisely because the
+data is so short-lived. And a driver who moves from one cell to another needs a
+remove from the old cell and an add to the new one, which is two operations on
+two possibly different shards — so the update path has a cross-shard case even
+though the read path does not.
+
+## What breaks first
+
+**The stadium.** Fifty thousand people and two hundred drivers in one cell at
+one moment. Cap the result set, return the nearest N rather than all, and make
+sure "all" is never a possible answer.
+
+**Precision drift.** A radius that the cell size no longer covers — someone
+raises the maximum search radius from 2 km to 10 km and the nine-cell guarantee
+silently stops holding. Tie cell size to the maximum radius in code, not in a
+runbook.
+
+**Bulk-updating the index.** Rebuilding the grid at a precision change, or
+after a deploy, means moving every object at once. Keep the old and new
+precisions live together while the switch happens.
+
+**Measuring the wrong thing.** Query latency looks healthy while the index is
+hours stale, because a stale index answers fast. Measure the age of the
+positions a query returned, not only how long the query took.
+
+## What to ask
+
+Two questions tell you whether a proximity design is sound. **How many cells
+does one query touch, in the densest place you serve?** — if the answer is
+"it depends", the design has no bound on its worst query. And **what is the
+oldest position a query may return?** — because a proximity service that
+answers quickly from a stale grid is a product that sends riders to drivers who
+left five minutes ago.

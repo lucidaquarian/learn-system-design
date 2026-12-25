@@ -1,0 +1,172 @@
+---
+slug: consistency-as-business-decision
+title: Consistency as a Business Decision
+module: s2-tradeoff-reasoning
+order: 3
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [consistency-models, cap-and-pacelc]
+go_deeper: [when-not-to-scale]
+video: consistency-as-business-decision
+widgets: []
+quiz: consistency-as-business-decision.quiz.json
+exercise: consistency-as-business-decision.exercise.md
+glossary_terms: [staleness budget, consistency tier, user-visible anomaly, consistency register]
+summary: The consistency ladder and its costs are settled engineering. What is not settled is which rung each piece of data in your product deserves, and that is a question about money and user trust rather than about replication. The skill is turning a model into a sentence a non-engineer can price, asking them, and writing the answer down so it is decided once.
+---
+
+You already know the ladder and what each rung costs: every strengthening
+removes a class of anomaly and charges for it in round trips and in
+availability during a partition. The engineering is settled.
+
+The trade-off this lesson is about is a different one, and it is the one that
+actually gets decided badly. For each piece of data in your product, somebody
+has to choose a rung. Choose too strong and you pay latency and downtime on
+every request for a guarantee nobody needed. Choose too weak and you lose money
+or trust at a rate you did not measure. Almost nobody chooses: they take
+whatever the database does, or they take the strictest thing available because
+it feels responsible.
+
+Neither is a decision. The useful work is turning the choice into a question
+the business can answer, and then recording the answer.
+
+## A model is not a decision until it is a sentence
+
+"We use eventual consistency for the activity feed" is a sentence about
+replication. Nobody outside engineering can agree or disagree with it, so it
+gets nodded at and the conversation ends.
+
+Translate it instead into a <Term>user-visible anomaly</Term>: the specific
+thing a person could observe, stated as something that happens to them.
+
+- *Linearizable*: "You will never see a balance that is not the current
+  balance."
+- *Read-your-writes*: "You always see your own last edit immediately. Someone
+  else's edit may take up to four seconds to appear."
+- *Eventual*: "Two people looking at the same like count may see different
+  numbers for up to ten seconds. They will converge."
+
+The third sentence is one a product manager can have an opinion about. The
+first was not. This translation is the whole technique, and it is harder than
+it looks, because it forces you to name the window — four seconds, ten seconds
+— rather than hide behind "eventually".
+
+Name it, and you have a <Term>staleness budget</Term>: the maximum lag you are
+prepared to let a reader observe, chosen on purpose, monitored, and alerted on
+like any other service objective. A budget you measure is a guarantee. "Usually
+fast" is not.
+
+## Where stale data costs money, and where nobody notices
+
+Most data in most products has no meaningful cost of staleness. A view count
+that is twelve seconds behind costs nothing; the number is approximate to its
+reader anyway. The same goes for follower counts, recommendation slates,
+trending lists, aggregate dashboards, and most search index freshness. A
+surprising amount of a product is in this category, and paying for strong
+consistency across it is paying for nothing.
+
+Then there is data where staleness has a price, and the price varies by orders
+of magnitude.
+
+**Money that has already moved.** An account balance, a credit limit, a ledger.
+A stale read here produces a second withdrawal that should not have happened,
+and the cost is the money plus the work to reverse it.
+
+**The last unit of something.** Inventory, seats, tickets, rate-limit budget.
+Staleness here is a double sale, and the cost is a refund, an apology and a
+customer who tells people.
+
+**A revoked permission.** Someone removed from a document, a terminated
+employee's access, a cancelled subscription. The cost is a security incident
+whose size does not depend on how long the window was, only on what was behind
+the door.
+
+**A price at the moment of commitment.** Showing a stale price in a listing is
+fine. Charging it is a different thing entirely.
+
+The pattern worth noticing: the expensive cases are not the ones where data is
+*read*, but the ones where a *decision is made and cannot be taken back*.
+Stale reads are cheap; stale writes are cheap; stale irreversible commitments
+are expensive. That is where the strongest guarantee has to go, and it is
+usually a far smaller part of the system than people assume.
+
+## Ask the business, with numbers
+
+Engineers reliably guess wrong in both directions, because the question is not
+an engineering one. It has a shape, and you can hand it over.
+
+The expected cost of being stale is roughly: how many reads land inside the
+window, times the share of those that lead to a wrong outcome, times what one
+wrong outcome costs. Of 2.9 million reads a day, suppose 0.02 percent land
+inside a four-second window — that is about 580 — and one in fifty of those
+produces a decision that has to be undone at a cost of thirty dollars. Call it
+$350 a day. The business can tell you both the thirty dollars and whether
+$350 a day is tolerable; you cannot.
+
+Against that, the cost of strictness: the added round trips on every request in
+the stronger tier, their effect on the latency that your conversion rate moves
+with, the minutes per year the feature is unavailable because it refuses to
+answer when it cannot reach a quorum, and the engineering to build and operate
+it.
+
+Two things keep the conversation honest.
+
+Ask what happens *today* when it goes wrong. Many businesses already have a
+process — a reconciliation job, a support macro, a manual refund — and its
+existence is evidence about the real cost. If someone is already absorbing this
+weekly and nobody has complained, you have your answer.
+
+And offer the third option. Often the right design is a weaker guarantee plus a
+detect-and-correct path: a nightly reconciliation, an apology-and-refund flow, a
+compensating step. That can be dramatically cheaper than strictness while
+putting a known bound on the damage — and for anything with a legal or safety
+dimension it is not acceptable at all, which is also something the business, not
+you, gets to say.
+
+## Different guarantees for different data
+
+Once consistency is priced per piece of data, it stops being a property of the
+system and becomes a property of each field. A real product carries three or
+four <Term>consistency tier</Term>s at once, and the design is the assignment.
+
+| Data                       | Guarantee                 | Why                           |
+| -------------------------- | ------------------------- | ----------------------------- |
+| Account balance, inventory | Linearizable              | An irreversible commitment    |
+| Access and permissions     | Strong, with short caches | Revocation has to take effect |
+| Profile, cart, own posts   | Read-your-writes          | You must see your own edit    |
+| Counts, feeds, search      | Eventual, bounded window  | Nobody can tell               |
+
+Two warnings about doing this.
+
+Guarantees compose badly. A strong read of a balance joined against an
+eventually consistent read of a limit gives you a page whose two halves
+disagree, and the user is reading a page, not a field. Decide at the level of
+the thing a user sees.
+
+And the tiers must be visible in the code. If the tier lives only in a document,
+the next engineer writes the query the fast way, and the guarantee quietly
+becomes whatever the default was — usually without a single test failing. Make
+the tier a property of the repository method or the client the caller must pick,
+so that choosing is unavoidable and reading the code tells you what was chosen.
+
+## Write it down, or argue about it forever
+
+This question returns. A new team member asks why the feed is not real time; an
+incident puts strictness on the table; a product manager reads about a database
+with stronger defaults. Without a record, every quarter costs the same week.
+
+A <Term>consistency register</Term> is a short table — the data class, its tier,
+its staleness budget, the cost of being wrong, who agreed, and when. The entry
+that matters is the fifth column: "a wrong decision here costs about thirty
+dollars and happens roughly twice a day, which Finance accepted in March"
+closes an argument in a way that "we chose eventual consistency" never will.
+
+Record what would reopen it, too. A regulatory change, a new market with
+different rules, a customer segment where the cost per incident is ten times
+higher, a tenfold rise in write volume that widens every window. Those are
+tripwires; attach them to something already watched.
+
+The goal is not to be right forever. It is that the decision was made once,
+deliberately, by the people who could price it — and that the next person can
+see what it would take to change it.

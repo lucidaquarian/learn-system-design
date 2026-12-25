@@ -1,0 +1,101 @@
+[
+  {
+    "id": "zdm-q1",
+    "prompt": "A pull request adds a `currency` column and the code that reads it, and the deploy runs the migration and the new build together. Why does this fail during a rolling deploy even though both changes are correct?",
+    "options": [
+      { "id": "a", "text": "Migrations cannot run while the application is accepting traffic" },
+      {
+        "id": "b",
+        "text": "For the length of the rollout both builds are live, so every intermediate state must be valid on its own — and one of them is new code against the old schema"
+      },
+      { "id": "c", "text": "The migration will deadlock against the application's own writes" },
+      { "id": "d", "text": "The ORM caches the schema at boot and will not see the new column" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Version skew is the whole constraint: the fleet is replaced a few instances at a time, so there is a window — minutes, or an hour — in which the old build and the new build share one database. Shipping them together means some instances read a column that does not exist yet. Option (d) is the near miss and is a real problem on some stacks, but it is a caching detail with its own fix; the ordering problem remains even with no cache at all."
+  },
+  {
+    "id": "zdm-q2",
+    "prompt": "Which ordering is correct for each direction of change?",
+    "options": [
+      { "id": "a", "text": "Schema first in both cases — the database is the source of truth" },
+      { "id": "b", "text": "Code first in both cases — the application defines what it needs" },
+      {
+        "id": "c",
+        "text": "Adding: schema then code. Removing: code then schema."
+      },
+      { "id": "d", "text": "Adding: code then schema. Removing: schema then code." }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The database leads on the way in and follows on the way out: a column must exist before anything reads it, and nothing may read or write it when it is dropped. Option (a) is the near miss, and it is right half the time — which is exactly why it is dangerous, because dropping a column while old instances still write to it fails every one of those writes."
+  },
+  {
+    "id": "zdm-q3",
+    "prompt": "An `ALTER TABLE` that takes two milliseconds on a test database takes production down for twenty minutes. What most likely happened?",
+    "options": [
+      { "id": "a", "text": "Production has more rows, so the same statement took longer" },
+      {
+        "id": "b",
+        "text": "A long-running query held a conflicting lock, the ALTER queued behind it, and every query that arrived afterwards queued behind the ALTER"
+      },
+      { "id": "c", "text": "The migration ran on a replica and the lag propagated" },
+      { "id": "d", "text": "The connection pool was exhausted by the migration's own connection" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A pending lock request is ahead of everything that arrives after it, so a waiting ALTER freezes the table even though the ALTER itself is instant: the outage lasts as long as the reporting scan or the forgotten open transaction it is waiting on. Option (a) is the near miss and is the first thing everyone checks — but a metadata-only change does not scale with row count, which is what makes this failure so surprising the first time."
+  },
+  {
+    "id": "zdm-q4",
+    "prompt": "Which statement about a copy-and-swap online schema change tool is accurate?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It makes the change free, since the original table keeps serving throughout"
+      },
+      {
+        "id": "b",
+        "text": "It trades a long exclusive lock for roughly double the disk, sustained extra write load, hours of running, and a brief lock at the swap"
+      },
+      {
+        "id": "c",
+        "text": "It removes the need to throttle, because it runs outside the database"
+      },
+      { "id": "d", "text": "It can be interrupted at any point with no cleanup needed" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The tool does not delete the cost, it reshapes it into costs you can absorb while serving. Option (a) is the near miss because the headline claim — no long lock — is true; what it leaves out is the copy's disk, the amplified writes, the hours during which a deploy must not interfere, and the momentary lock at the rename."
+  },
+  {
+    "id": "zdm-q5",
+    "prompt": "Why is `UPDATE orders SET currency = 'GBP' WHERE id BETWEEN :lo AND :hi AND currency IS NULL` safer than the same UPDATE without the range and the null check?",
+    "options": [
+      { "id": "a", "text": "It is faster overall, because the index on id is used" },
+      {
+        "id": "b",
+        "text": "The lock is bounded by the batch rather than the table, and the null check makes re-running any batch a no-op, so a killed job resumes instead of restarting"
+      },
+      { "id": "c", "text": "It avoids a table scan, so replicas do not fall behind" },
+      { "id": "d", "text": "It runs outside a transaction, so nothing is locked" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Two properties matter and neither is speed: bounded lock time per batch, and idempotence, which is what lets a cursor turn a crash into a resume. The unbounded version holds locks for hours, generates a write-ahead log the size of the table, and gives you nothing if it dies at 90%. Option (a) is the near miss — the batched version is usually slower in total wall-clock time, and that is an acceptable price, not a drawback."
+  },
+  {
+    "id": "zdm-q6",
+    "prompt": "A migration is half done: the column is added, the backfill is 60% through, and the new build is at 20% rollout when a bug is found. What is the correct rollback?",
+    "options": [
+      { "id": "a", "text": "Reverse the backfill, then drop the column, then roll the code back" },
+      {
+        "id": "b",
+        "text": "Roll the code back, stop the backfill where it is, and leave the column and the rows it already wrote in place"
+      },
+      { "id": "c", "text": "Restore the database to the point before the migration started" },
+      {
+        "id": "d",
+        "text": "Let the backfill finish first so the data is consistent, then roll everything back"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The backfill wrote correct data into a column nobody reads yet, so there is nothing to undo — stop it, keep the cursor, and resume when the bug is fixed. The code goes back first because the instances on the new build are the only ones that depend on any of this. Option (a) is the near miss and is what a symmetrical \"down migration\" would do: it is new, untested, destructive code, written under pressure, to delete data that was not hurting anything."
+  }
+]

@@ -1,0 +1,190 @@
+---
+slug: design-news-feed
+title: Design a News Feed
+module: m9-capstones
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 15
+prerequisites: [push-vs-pull, answering-a-design-question]
+go_deeper: [design-notifications]
+video: design-news-feed
+widgets: []
+quiz: design-news-feed.quiz.json
+exercise: design-news-feed.exercise.md
+glossary_terms: [materialised feed, fan-out on write, fan-out on read, celebrity problem, ranking signal]
+summary: A feed is a join between what you follow and what was posted, and the only real question is when you do the join. This lesson prices fan-out on write against fan-out on read with real numbers, quantifies the celebrity problem until the hybrid becomes obvious rather than clever, sizes the materialised feeds and the cache, and separates ranking from delivery so that changing one does not rebuild the other.
+---
+
+A feed is a join. On one side, the accounts you follow; on the other, the posts
+they made. Everything else in this design is a consequence of **when** you do
+that join — at write time, so the answer is waiting, or at read time, so the
+answer is fresh.
+
+## Requirements
+
+Load a feed. Post. Follow and unfollow. See a new post from someone you follow
+"soon".
+
+The non-functional list has an interesting shape, because two of its entries
+pull in opposite directions.
+
+- **Feed load latency** of a couple of hundred milliseconds. This is the first
+  screen of the product; it is the latency everybody judges you on.
+- **Freshness**: a new post should appear within seconds for most followers.
+- Availability matters more than consistency. A feed missing its newest post is
+  a minor annoyance; a feed that fails to load is an outage.
+- The feed need not be identical on two loads, and need not contain every post
+  ever made. That concession is large and worth taking explicitly.
+
+Scope cuts: ranking quality, abuse and spam, advertising insertion, and the
+social graph service itself. Each is a system of its own. Ranking in particular
+will keep trying to creep in, and the lesson deals with it by giving it a
+boundary rather than a design.
+
+## Estimation
+
+Assume 300 million daily users, each loading the feed 10 times a day; each user
+posts once every three days and follows 200 accounts. Illustrative figures.
+
+**Reads.** 3 billion feed loads a day is **35,000 a second**, say 100,000 at
+peak. This is the number that matters.
+
+**Writes.** 100 million posts a day is about **1,200 a second**, 3,500 at peak.
+Three orders of magnitude below the reads.
+
+**Fan-out multiplier.** With an average of 200 followers, writing a post into
+every follower's feed is 1,200 × 200 = **240,000 feed inserts a second**, and
+700,000 at peak. That is the cost of doing the join early, and it is the
+central number of the design.
+
+**Materialised feed storage.** Keep 500 entries per user, each a post id, an
+author id and a score — about 30 bytes. 300 M × 500 × 30 B ≈ **4.5 TB**. That
+is affordable, which is the point: the storage is never what stops you.
+
+<Callout kind="insight" title="Where the work goes">
+Fan-out on write does 240,000 inserts a second so that a read is one lookup.
+Fan-out on read does 1,200 inserts a second and makes every one of 100,000 reads
+a 200-way merge. Neither number is small; they are just in different places, and
+the design is the choice of which place.
+</Callout>
+
+## The two models
+
+**<Term>Fan-out on write</Term>.** When Bea posts, append the post id to the
+<Term>materialised feed</Term> of every one of her followers. A feed load is
+then a single range read of one list — fast, cheap, and the same cost whether
+the user follows ten accounts or a thousand.
+
+The costs. Posting becomes slow and expensive, so it is done asynchronously via
+a queue, which means the post is accepted immediately and arrives in feeds over
+the following seconds. Storage is duplicated per follower, which we priced
+above and can afford. A follow or unfollow has to backfill or trim lists.
+Inactive users' feeds are maintained forever at full cost — a real waste, and
+the usual fix is to stop materialising for accounts that have not logged in for
+a month and rebuild on their return.
+
+**<Term>Fan-out on read</Term>.** Store each post once against its author. A
+feed load fetches the recent posts of every followed account and merges them.
+Writing is trivial, storage is minimal, and a follow takes effect instantly.
+
+The cost is the read, and it is severe: 200 lookups merged under a 200
+millisecond budget, 100,000 times a second. That is 20 million lookups a second
+against the post store, and the [tail latency](/learn/latency-numbers) of a
+200-way scatter-gather is governed by its slowest participant.
+
+## The celebrity problem, quantified
+
+Fan-out on write is the better default, and it has one failure that is not a
+matter of degree.
+
+An account with 50 million followers posts. Fan-out on write means **50 million
+inserts for one post**. If those are to land within five seconds, that is 10
+million inserts a second from a single event — several times the entire
+system's steady-state write rate, generated by one person pressing a button.
+Ten such accounts posting in the same minute is a queue that takes an hour to
+drain, and the feeds that arrive last are hours stale.
+
+This is the <Term>celebrity problem</Term>, and the sums make its solution
+obvious rather than clever. **Do not fan out the celebrities.**
+
+The hybrid: fan-out on write for ordinary authors, and for the small set of
+accounts above a follower threshold, store the post once and merge it at read
+time. A feed load becomes a read of the materialised list plus a merge of the
+handful of high-follower accounts this user follows — which is a handful, not
+two hundred, because almost nobody follows a thousand celebrities.
+
+Set the threshold where the arithmetic crosses, not by intuition. If a user
+follows K celebrities, the read-side merge costs K lookups; if an author has F
+followers, the write-side costs F inserts. Choose F so that the fan-out cost
+of the largest non-celebrity author is comparable to the read cost its
+followers would otherwise pay — in practice a threshold in the tens of
+thousands of followers, covering a tiny fraction of accounts and a large
+fraction of the fan-out volume.
+
+Two details that decide whether the hybrid works. The threshold must be
+hysteretic — an account hovering at the boundary must not flip models every
+hour — and the two paths must produce a correctly ordered merged result, which
+means the materialised entries and the celebrity posts have to be comparable on
+the same sort key.
+
+## Ranking is not delivery
+
+The most common way this design goes wrong is to let ranking into the fan-out.
+
+Keep the two apart. **Delivery** decides the candidate set: which posts could
+appear in this feed. **Ranking** decides the order and the cut: which of them
+do, and in what sequence. Delivery is a storage problem with a fan-out; ranking
+is a scoring problem over a few hundred candidates.
+
+The boundary pays for itself immediately. Ranking changes weekly and delivery
+changes yearly; if the score is baked into the materialised list, every ranking
+change means rewriting 4.5 TB of feeds. Keep the list in a cheap, stable order
+— reverse chronological by post id — and score at read time over the candidates
+you fetched. A <Term>ranking signal</Term> that needs the viewer's recent
+behaviour cannot be precomputed at write time anyway, because the write happened
+before the behaviour did.
+
+This also keeps the failure modes separate. If ranking is unavailable, serve the
+candidates in reverse chronological order: a less good feed, not a missing one,
+which is exactly the [graceful degradation](/learn/graceful-degradation) the
+availability requirement asked for.
+
+## Caching, and where it breaks first
+
+The read path is 100,000 feed loads a second, and feed loads are extremely
+concentrated: an active user reloads repeatedly within a session. Cache the
+assembled feed page per user for a short time — tens of seconds — and the
+freshness requirement survives, because "within seconds" and "cached for thirty
+seconds" are compatible claims as long as you say so.
+
+Three bottlenecks, in the order you will meet them.
+
+**The fan-out workers**, during a burst. A major event produces a spike of posts
+by high-follower accounts at exactly the moment feed reads also spike. The queue
+is what saves you — see [backpressure](/learn/backpressure) — but only if the
+fan-out work is prioritised, so that posts to small audiences are not stuck
+behind a celebrity backlog.
+
+**The feed store's hot partitions.** Feeds are partitioned by user, and the
+distribution of read traffic over users is not uniform. This is the standard
+answer from [sharding](/learn/sharding): the partition key is right, and the
+hot users need a cache in front rather than a different key.
+
+**Unfollow and deletion.** Both have to reach a list that has already been
+written. Deleting a post means removing it from an unknown number of
+materialised feeds — which is why most systems filter at read time against a
+tombstone set instead, accepting a small read-side cost to avoid an unbounded
+write-side one.
+
+## The question to carry
+
+Every feed is a join between a graph and a stream, and the design is the
+decision of when to do it. Fan-out on write pays at write time and makes reads
+trivial; fan-out on read pays at read time and makes writes trivial; the hybrid
+exists because one account with 50 million followers makes a single policy
+impossible.
+
+So the question to carry into any system with an audience is: **what is the
+largest fan-out one event can cause, and what happens in the seconds after
+somebody triggers it?**

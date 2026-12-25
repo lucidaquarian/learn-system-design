@@ -1,0 +1,74 @@
+[
+  {
+    "id": "design-chat-q1",
+    "prompt": "A chat service handles 70,000 messages per second at peak and 10 million concurrent connections. What sizes the connection fleet?",
+    "options": [
+      { "id": "a", "text": "The message rate, since every message must be processed by a connection server" },
+      { "id": "b", "text": "The concurrent socket count, because memory and socket bookkeeping cap a server at around 100,000 idle connections" },
+      { "id": "c", "text": "The storage growth, at 220 TB a year" },
+      { "id": "d", "text": "The number of registered users, since each needs an entry" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Ten million sockets at roughly a hundred thousand per machine is about a hundred machines, whereas 70,000 messages a second is work that would fit on ten — the fleet exists to hold connections open, not to process messages. Option (a) is the near miss and is the instinct almost everyone has, because every other design in the course is sized by request rate; chat is the first where an idle client still costs you a machine's worth of resources."
+  },
+  {
+    "id": "design-chat-q2",
+    "prompt": "Why does a chat system need a session registry that no stateless service needs?",
+    "options": [
+      { "id": "a", "text": "To authenticate users once rather than on every message" },
+      { "id": "b", "text": "Because the recipient's socket is held by one specific machine, and delivery must find which one" },
+      { "id": "c", "text": "To enforce one connection per user" },
+      { "id": "d", "text": "Because WebSocket connections cannot be load-balanced" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A message arrives for someone who did not ask for it, so the system must route to a person, and a person is pinned to whichever connection server holds their socket — that mapping is the registry. Option (d) is the near miss and is nearly a real constraint: a long-lived connection is indeed pinned once established, which is exactly why the registry is needed, but load balancers distribute the initial connections perfectly well. The pinning is the cause; the registry is the consequence."
+  },
+  {
+    "id": "design-chat-q3",
+    "prompt": "What does a per-conversation sequence number give that server timestamps do not?",
+    "options": [
+      { "id": "a", "text": "A global order across all conversations" },
+      { "id": "b", "text": "A gap-free order within the conversation, which makes reconnection a single request for everything above a known number" },
+      { "id": "c", "text": "Smaller messages on the wire" },
+      { "id": "d", "text": "Protection against a client sending two messages at once" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "One shard assigns consecutive numbers within one conversation, which both fixes the order the user actually perceives and turns \"what did I miss\" into \"send me everything above 4,210\" — no duplicates and no gaps. Option (a) is the near miss and is the thing people expect to want: a global order is both far more expensive and useless here, because two messages in unrelated conversations have no order anyone can observe."
+  },
+  {
+    "id": "design-chat-q4",
+    "prompt": "A channel grows to 100,000 members. Why does eager fan-out stop being the right model?",
+    "options": [
+      { "id": "a", "text": "The message cannot be stored once a conversation is that large" },
+      { "id": "b", "text": "One send becomes 100,000 registry lookups and frames, so a short burst of messages is millions of deliveries" },
+      { "id": "c", "text": "Sequence numbers overflow at that scale" },
+      { "id": "d", "text": "Connection servers cannot hold that many members of one conversation" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Eager delivery multiplies every send by the member count, so write amplification rather than storage is what breaks — the fix is to write once and tell connected clients only that the conversation advanced, letting them read the range they are missing. Option (d) is the near miss and sounds plausible, but members of one conversation are spread across the whole fleet exactly like anyone else; it is the per-message multiplication that hurts, not any per-server concentration."
+  },
+  {
+    "id": "design-chat-q5",
+    "prompt": "Presence is implemented by broadcasting each user's online state to every contact. Why does this become the most expensive part of the system?",
+    "options": [
+      { "id": "a", "text": "Online state changes more often than messages are sent, and each change fans out to the whole contact list" },
+      { "id": "b", "text": "Presence requires strong consistency, unlike messages" },
+      { "id": "c", "text": "Presence records must be stored durably forever" },
+      { "id": "d", "text": "Each presence check needs a database read" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A flaky connection flaps repeatedly, and every flap multiplies by the contact-list size, so a user with a thousand contacts can generate more presence traffic than the entire message load — which is why presence is debounced, derived from the heartbeat, and published only for open conversations. Option (d) is the near miss and describes a real cost, but a read is cheap and cacheable; it is the fan-out of changes, not the reads, that dominates."
+  },
+  {
+    "id": "design-chat-q6",
+    "prompt": "A connection server holding 100,000 sockets is restarted during a deploy. What is the failure to design against?",
+    "options": [
+      { "id": "a", "text": "Messages in flight to those clients are lost permanently" },
+      { "id": "b", "text": "All 100,000 clients reconnect at once, and without jittered backoff the reconnect wave becomes the outage" },
+      { "id": "c", "text": "The session registry cannot be updated fast enough to stay consistent" },
+      { "id": "d", "text": "Sequence numbers restart from zero for those conversations" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The synchronised reconnect is the classic self-inflicted thundering herd: a hundred thousand clients all deciding to reconnect at the same instant will take down whatever they reconnect to, so clients back off with jitter and servers drain connections gradually. Option (a) is the near miss and would be a real bug in a design that acknowledged on delivery rather than on durable write — but a message is stored before it is acknowledged, so a dropped socket costs a redelivery, not a message."
+  }
+]

@@ -1,0 +1,179 @@
+---
+slug: when-not-to-scale
+title: When Not to Scale
+module: s2-tradeoff-reasoning
+order: 4
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [vertical-vs-horizontal, thinking-in-scale]
+go_deeper: [technical-debt-portfolio]
+video: when-not-to-scale
+widgets: []
+quiz: when-not-to-scale.quiz.json
+exercise: when-not-to-scale.exercise.md
+glossary_terms: [premature distribution, boring technology, innovation budget, scale ceiling]
+summary: Every earlier lesson has been about how to scale. This one is about the other half of the judgement - that distribution is bought with velocity, that one tuned machine goes much further than teams believe, and that the binding constraint is usually a slow query or the size of the team rather than throughput. It also covers the hardest part, which is declining scaling work without sounding complacent.
+---
+
+Most of this course has been about how to scale. That is the easier half of the
+judgement, because scaling work is legible: it has a design, a diagram, a
+migration and a visible result.
+
+The other half is knowing when the right answer is not to. Distribution buys
+headroom, and it is paid for in velocity — every day, by everyone, whether or
+not the headroom was ever needed. That bill is large, and because it arrives as
+a thousand small frictions rather than an invoice, almost nobody adds it up.
+
+The trade-off here is not throughput against money. It is capability you might
+need later against speed you definitely have now.
+
+## What distribution actually costs
+
+Splitting a system is not a refactor. It changes the physics of every
+interaction that crosses the new line.
+
+A function call becomes a network call. It was nanoseconds and could not
+half-fail; now it is a round trip across the datacentre and it can time out,
+succeed slowly, or succeed while the caller gives up. Every one of those call
+sites needs a timeout, a retry policy, and an answer to what happens when the
+retry also lands.
+
+A transaction becomes a protocol. Two writes that were atomic are now two
+requests that can leave the system in a state neither service considers wrong.
+What was a constraint the database enforced is now a saga, a reconciliation job
+and a class of bug that only appears under load.
+
+A stack trace becomes a trace. Debugging stops being something you can do in an
+editor and starts requiring correlation ids, a tracing backend and the
+discipline to propagate context through every hop.
+
+And one release becomes several. Two services that still have to ship together
+are a <Term>distributed monolith</Term>: you paid the network and did not buy
+the independence. Even done properly, each service brings its own pipeline,
+dashboards, alerts and on-call expectations.
+
+The velocity cost is the one that compounds. A feature that touched one
+codebase now touches four, in a sequence, with people in between. Onboarding
+goes from reading one repository to understanding a topology. A product
+experiment that was an afternoon becomes a two-week coordination exercise, and
+the team gets slower at the thing the company is actually paying it for.
+
+<Callout kind="insight" title="The asymmetry">
+  Insufficient capacity is loud, dated and fixable: the graph is flat at the
+  top, everyone can see it, and you have a known set of moves. Lost velocity is
+  silent and permanent. Nobody files an incident for "this took three weeks
+  instead of three days", and nothing in the architecture ever gives it back.
+</Callout>
+
+## One machine goes further than you think
+
+The instinct to distribute usually rests on an estimate of what a single
+machine can do, and that estimate is often a decade out of date.
+
+A single commodity server today is routinely 64 to 192 cores with hundreds of
+gigabytes to a couple of terabytes of memory, and NVMe storage that serves
+random reads in tens of microseconds rather than the ten milliseconds a
+spinning disk needed. Those are order-of-magnitude changes, and they moved the
+ceiling with them.
+
+Concretely, what that tends to mean:
+
+- A relational database on one well-provisioned machine handles workloads in
+  the thousands to tens of thousands of simple transactions a second, which is
+  more traffic than the large majority of products ever see.
+- A hundred gigabytes of hot data fits in memory. Not cached in a service
+  across the network — resident, in the process, at a hundred nanoseconds a
+  lookup instead of the half-millisecond a same-datacentre round trip costs.
+- Most products that "need" a distributed cache are describing a working set
+  that would fit in the memory of the machine they are already running on.
+
+Say the number out loud before you design around it. "We are at 400 requests a
+second and this machine tops out somewhere past 5,000" is a <Term>scale
+ceiling</Term>, and it changes the conversation from a belief to an arithmetic
+problem. Most of the time it reveals a year or more of runway.
+
+<Callout kind="warning" title="One thing this does not buy">
+  A single machine is a single failure domain whatever its size. If you need to
+  survive losing it, you need a replica, a tested restore, or both. That is an
+  availability decision and it is separate from the scaling one — and this
+  lesson is not an argument against it.
+</Callout>
+
+## Vertical scaling and boring technology are strategies
+
+A bigger machine is often dismissed as not a real answer because it has a
+ceiling. The ceiling is real, and it is also usually years away. Vertical
+scaling costs a configuration change and a restart; it keeps every transaction
+atomic, every call local and every stack trace readable. Buying eighteen months
+of runway for a dropdown and a maintenance window, and spending those months
+shipping product, is a legitimate strategic choice rather than a failure of
+ambition.
+
+The same logic applies to technology selection. <Term>Boring technology</Term>
+is the practice of preferring tools whose failure modes are already known — to
+your team and to the industry — over tools that are better on paper. The idea
+is that a team has a small <Term>innovation budget</Term>: a handful of things
+it can afford to be genuinely novel about before the operational burden
+crowds out the product work. Spend it where it differentiates you.
+
+Postgres, one language, one deployment target and a queue will carry a product
+remarkably far, and every hour not spent learning the failure modes of a new
+datastore is an hour of product work. Boring is not the same as bad; it means
+the surprises have already happened to somebody else.
+
+## Find the constraint before you scale anything
+
+Most systems described as needing to scale are not throughput-bound at all.
+
+The usual culprits are small and specific: one query without an index; an N+1
+loop that issues four hundred queries per page; a synchronous call to a third
+party inside a request handler; a connection pool sized at ten; a lock held
+across an I/O call. These produce exactly the symptoms that get read as
+"we have outgrown this" — latency climbing under load, resources apparently
+saturated — and distributing the system fixes none of them. It just spreads the
+slow query across more machines, at a higher coordination cost.
+
+There is also a less comfortable possibility. Often the binding constraint is
+not the system but the team: six engineers already operating four services,
+where the architecture demands more coordination than the headcount can supply.
+Adding services to that is not scaling; it is adding to the only resource
+already exhausted. Watch for an architecture that assumes more teams than the
+company has.
+
+The discipline is simply this: profile first, name the constraint, and check
+that the proposed work removes *that* constraint. Teams skip it because
+distribution is more interesting than a missing index. It is also far more
+expensive, and it leaves the index missing.
+
+## Saying no without sounding complacent
+
+"We don't need that yet" is true and lands badly, because it sounds like you
+have not thought about it and will be unprepared. A good no has four parts, and
+it is mostly a matter of showing your work.
+
+**The number.** "We are at 12 percent of what this machine does. The ceiling is
+roughly 5,000 requests a second; at current growth we reach half of it in
+fourteen months."
+
+**The tripwire.** "I have an alert at 50 percent sustained for a week, and a
+review booked when we cross it." Make it specific, observable, and attached to
+something that already runs.
+
+**The plan.** "When we hit it, the first move is a bigger instance, which buys
+about another year, and the second is to split reads." Having the next two
+moves written down is what distinguishes a decision from an avoidance.
+
+**The alternative.** "Instead, I want the three weeks for the slow checkout
+query and the deploy pipeline, which are hurting us this quarter." A no that
+frees capacity for something visible is a trade, and a trade is much easier to
+accept than a refusal.
+
+Then write it down where the decision will be re-opened. This conversation
+recurs — with a new engineer, after an incident, when someone reads about
+another company's architecture — and the record is what keeps it from costing
+the same week every quarter.
+
+The goal is not to never scale. It is to scale once, on evidence, at the point
+the evidence arrives — and to have spent the time until then on the product
+instead of on a topology nobody needed.

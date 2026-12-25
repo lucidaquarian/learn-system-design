@@ -1,0 +1,74 @@
+[
+  {
+    "id": "design-rate-limiter-q1",
+    "prompt": "A limiter handles 2 million requests per second and evaluates three limits on each. 2 million keys are active, at about 100 bytes of state per limit per key. Which figure constrains the design?",
+    "options": [
+      { "id": "a", "text": "The 600 MB of state, because that must be held in memory" },
+      { "id": "b", "text": "The 6 million counter operations per second, because that is what rules out a single shared counter node" },
+      { "id": "c", "text": "The 40 million registered keys, because every one needs an entry" },
+      { "id": "d", "text": "The request size, because each counter write carries the request body" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "600 MB fits in one machine's memory without difficulty; 6 million atomic read-modify-writes a second does not, and that is what forces either a sharded counter tier or local counters. Option (a) is the near miss, and it is the figure most people reach for because capacity planning usually starts with storage — here the storage is a rounding error and the operation rate is the whole problem. Inactive keys expire, so the 40 million registered keys never exist at once."
+  },
+  {
+    "id": "design-rate-limiter-q2",
+    "prompt": "Four hundred gateway instances enforce a limit of 10,000 requests a minute per account by each admitting 25 a minute. What is wrong with this?",
+    "options": [
+      { "id": "a", "text": "Nothing; it enforces the limit exactly with no coordination" },
+      { "id": "b", "text": "Traffic is never evenly spread, so an account routed to a few instances is refused long before it reaches 10,000" },
+      { "id": "c", "text": "The arithmetic only works if 10,000 divides evenly by 400" },
+      { "id": "d", "text": "It permits 4,000,000 requests a minute in total" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Static division is exactly correct only under perfectly uniform routing, and nothing routes uniformly — sticky sessions, connection reuse and regional affinity all concentrate one caller's traffic on a few instances, which then refuse at a fraction of the advertised limit. Option (a) is the near miss and states the scheme's genuine attraction, which is why it keeps getting built: it really does need no coordination, and it really is exact in the one direction nobody complains about. Option (d) inverts the error."
+  },
+  {
+    "id": "design-rate-limiter-q3",
+    "prompt": "A limiter protecting a login endpoint loses contact with its shared counter store. What should it do?",
+    "options": [
+      { "id": "a", "text": "Fail open, so that legitimate users can still sign in during the incident" },
+      { "id": "b", "text": "Fail closed, because the limit exists to stop credential stuffing and failing it open is the breach" },
+      { "id": "c", "text": "Fail open, but log every admitted request for later review" },
+      { "id": "d", "text": "Queue requests until the store returns" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A security limit that fails open converts the limiter's outage into an open door, and an attacker who can cause that outage gets the door for free — so the loss of availability is the cheaper failure. Option (a) is the near miss and is the right answer for a different limit: one protecting capacity should fail open to a conservative local fallback, because there the limiter's outage would otherwise become a full outage. The point of the lesson is that the policy is per limit, not per limiter."
+  },
+  {
+    "id": "design-rate-limiter-q4",
+    "prompt": "Instances keep local counters and reconcile every second. What governs how far over the limit traffic can go?",
+    "options": [
+      { "id": "a", "text": "The algorithm chosen — a token bucket cannot overshoot" },
+      { "id": "b", "text": "Roughly the instance count times the per-instance admission rate times the sync interval" },
+      { "id": "c", "text": "The size of the shared store" },
+      { "id": "d", "text": "Nothing bounds it; local counters give no guarantee at all" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "In the window between two reconciliations, each instance can admit traffic that the others have not yet accounted for, so the overshoot scales with how many instances there are, how fast each admits, and how long they go without talking. Option (d) is the near miss and overstates the problem: the bound is real and computable, which is exactly what makes local counters a defensible choice for a protective limit — you can state the worst case and decide whether the backend's headroom covers it."
+  },
+  {
+    "id": "design-rate-limiter-q5",
+    "prompt": "Why is returning only a bare 429 with no other information a design error?",
+    "options": [
+      { "id": "a", "text": "The HTTP specification requires a Retry-After on every 429" },
+      { "id": "b", "text": "Clients with no delay to honour retry immediately and together, producing the retry storm the limiter was meant to prevent" },
+      { "id": "c", "text": "A 429 cannot be distinguished from a 500 by most client libraries" },
+      { "id": "d", "text": "It prevents the limiter from counting refusals" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A refusal with no delay is an instruction to try again now, and a thousand refused callers all trying again now is a synchronised wave — which is why the delay should also carry jitter rather than being the same number for everyone. Option (a) is the near miss: a Retry-After is strongly advised and is the mechanism here, but the argument for it is the behaviour it prevents, not a conformance rule, and the headers naming the limit and the remaining allowance matter for the same reason."
+  },
+  {
+    "id": "design-rate-limiter-q6",
+    "prompt": "One customer is ten times larger than any other, and its limit key is now the hottest partition in the counter tier. What is the fix?",
+    "options": [
+      { "id": "a", "text": "Give that customer a higher limit so fewer requests are refused" },
+      { "id": "b", "text": "Split the key into several counter buckets whose allowances sum to the limit, accepting a weaker guarantee at the boundary" },
+      { "id": "c", "text": "Rehash the key space with a better hash function" },
+      { "id": "d", "text": "Move that customer's limit to a dedicated store with the same single key" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The skew is a property of one key, so no change to the hash or the shard count moves it — splitting the key is the only thing that spreads the operations, and the cost is that each bucket enforces its share independently, which blurs the limit slightly at the window edge. Option (d) is the near miss and does help with blast radius — the hot key no longer disturbs its neighbours — but the single key is still a single key, so the operation rate against it is unchanged, which was the problem."
+  }
+]

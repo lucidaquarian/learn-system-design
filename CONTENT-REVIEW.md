@@ -123,3 +123,17 @@ figures themselves were checked; they now assert the figures:
 The 40 ms session rebuild and the 8,000 rebuilds/second ceiling in the staff
 exercise remain invented scenario parameters, not measurements. They are
 internally consistent and the exercise asks the learner to derive from them.
+
+## Open — s1-designing-for-change
+
+Written in wave 3, not yet verified by a second reader. Each was phrased
+conservatively in the lesson rather than left to sound certain.
+
+| Claim | Where | Why it is here |
+| ----- | ----- | -------------- |
+| The strangler fig pattern is named after the plant and the name is Martin Fowler's | `strangler-fig` | The attribution is standard. The date and original wording could not be checked offline, so no date is given and the phrasing does not quote him. |
+| `Sunset` and `Deprecation` are standardised HTTP response headers | `deprecation` | Both are. RFC numbers are deliberately omitted rather than risk citing the wrong one; a reviewer with access should add them. |
+| Dated API versions with a compatibility layer that upgrades old requests on the way in | `api-versioning` | Described as a technique without naming the vendor that popularised it, because the details of that implementation are second-hand. |
+| Adding a column with a constant default no longer rewrites the table on current PostgreSQL and MySQL | `zero-downtime-migrations` | True on recent majors and false on older ones. The lesson says to check your own version rather than naming one, and the exercise rubric asks the candidate to verify rather than assume. |
+| `gh-ost` follows the binary log; `pt-online-schema-change` uses triggers | `zero-downtime-migrations` | Stated as fact and believed correct. Worth a check by someone who has run both. |
+| `CREATE INDEX CONCURRENTLY` leaves an invalid index behind if it fails | `zero-downtime-migrations` | Believed correct for PostgreSQL. The remedy given (drop and rebuild) is the documented one. |

@@ -1,0 +1,89 @@
+[
+  {
+    "id": "design-llm-gateway-q1",
+    "prompt": "A team proposes putting prompt templates in the gateway so every service gets the same system prompt. What is the strongest objection?",
+    "options": [
+      { "id": "a", "text": "Prompt templates change too often to version" },
+      {
+        "id": "b",
+        "text": "The gateway is on the critical path of every AI feature, so anything teams must change to ship their own work turns it into a shared bottleneck and a shared deploy risk"
+      },
+      { "id": "c", "text": "Different services need different prompts" },
+      { "id": "d", "text": "It would make the gateway stateful" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A mistake in the gateway takes down fourteen features rather than one, so the test for anything living there is whether a single team would need to change it to ship. Option (c) is the near miss and is a real inconvenience, but it could be solved with per-service templates — the blocking objection is the deploy coupling, which cannot."
+  },
+  {
+    "id": "design-llm-gateway-q2",
+    "prompt": "What does routing by a logical capability name rather than by provider actually buy?",
+    "options": [
+      { "id": "a", "text": "Lower latency, by picking the nearest region" },
+      {
+        "id": "b",
+        "text": "Changing provider becomes a gateway configuration change instead of a change in every calling service"
+      },
+      { "id": "c", "text": "It lets the gateway cache across providers" },
+      { "id": "d", "text": "It guarantees identical behaviour across providers" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Callers that hardcode a vendor make every migration a cross-team project; a logical name moves that decision to one configurable place. Option (d) is the near miss and is the dangerous misreading — the indirection hides the vendor from the caller, but it does not make two models behave the same, which is why fallbacks have to be evaluated."
+  },
+  {
+    "id": "design-llm-gateway-q3",
+    "prompt": "Why must health detection for provider failover live in the gateway rather than in each calling service?",
+    "options": [
+      { "id": "a", "text": "Because services cannot measure latency accurately" },
+      {
+        "id": "b",
+        "text": "Because only the gateway sees aggregate traffic, so only it can tell a degrading provider from a service's own bad luck"
+      },
+      { "id": "c", "text": "Because the providers only expose status to one client" },
+      { "id": "d", "text": "Because failover requires a shared connection pool" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A single low-volume service sees too few calls to distinguish a provider's rising error rate from noise, and fourteen independent detectors would make fourteen different decisions. Option (d) is the near miss: a shared pool is a genuine benefit of centralising, but the detection argument holds even where each service keeps its own connections."
+  },
+  {
+    "id": "design-llm-gateway-q4",
+    "prompt": "The gateway caches responses on a key of prompt, model and version. Two tenants send byte-identical prompts. What happens?",
+    "options": [
+      { "id": "a", "text": "Nothing harmful — the prompts are identical, so the answer is equally valid for both" },
+      {
+        "id": "b",
+        "text": "The second tenant is served an answer produced from the first tenant's context, with no error, no log line and no visible symptom"
+      },
+      { "id": "c", "text": "The cache returns a miss, because the tenants have different API keys" },
+      { "id": "d", "text": "The answer is correct but the token accounting is wrong" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A response produced from one tenant's context belongs to that tenant, and a silent cross-tenant hit is the most dangerous bug a gateway can have — tenant-scoping the key is the entire mitigation. Option (a) is the near miss and is the reasoning that causes the bug: identical prompt bytes do not imply the answer was derived from identical data, because retrieval and context assembly happen upstream."
+  },
+  {
+    "id": "design-llm-gateway-q5",
+    "prompt": "Which of these is a quality signal that only the gateway is well placed to collect?",
+    "options": [
+      { "id": "a", "text": "Thumbs-up rate" },
+      { "id": "b", "text": "Refusal rate across all features, by model and version" },
+      { "id": "c", "text": "Task completion rate" },
+      { "id": "d", "text": "Retrieval recall" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "How often models decline is visible only where every call passes, and it moves sharply when a prompt or model changes — which makes it an early warning no individual service would notice. Options (c) and (d) are product and pipeline measurements that belong to the owning service; (c) is the near miss because it is the better quality signal overall, just not one the gateway can see."
+  },
+  {
+    "id": "design-llm-gateway-q6",
+    "prompt": "What is the defensible default for storing prompts and completions at the gateway?",
+    "options": [
+      { "id": "a", "text": "Store everything indefinitely — it is the only way to debug production issues" },
+      { "id": "b", "text": "Store nothing, ever" },
+      {
+        "id": "c",
+        "text": "Redact what can be detected, sample a small fraction, retain for days behind separate access control, and let callers opt a request out"
+      },
+      { "id": "d", "text": "Store only completions, since prompts contain the customer data" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Prompts and completions contain customer data by construction, so the workable position keeps enough to debug without accumulating a corpus nobody decided to collect. Option (b) is the near miss and is safe but impractical — teams will route around a gateway that makes their incidents undebuggable, which is worse than a governed retention policy."
+  }
+]

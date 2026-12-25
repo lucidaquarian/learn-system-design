@@ -1,0 +1,246 @@
+---
+slug: design-web-crawler
+title: Design a Web Crawler
+module: m10-more-capstone-designs
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 13
+prerequisites: [backpressure, bloom-filters]
+go_deeper: [rate-limiting, dead-letter-queues]
+video: design-web-crawler
+widgets: [BackpressureSim]
+quiz: design-web-crawler.quiz.json
+exercise: design-web-crawler.exercise.md
+glossary_terms:
+  [
+    URL frontier,
+    politeness delay,
+    canonical URL,
+    crawl trap,
+    simhash,
+    recrawl interval,
+    bloom filter,
+    backpressure,
+    bounded queue,
+    exponential backoff,
+    jitter,
+    rate limiting,
+  ]
+summary: A crawler is a queue that grows faster than it drains, which is why the interesting parts are all about refusing work - politeness limits that cap throughput per host, a dedup structure that will not fit in memory, traps that manufacture infinite URLs, and a recrawl schedule that spends a fixed budget where pages actually change.
+---
+
+import { BackpressureSim } from '@course/diagram-kit';
+
+A crawler is twenty lines of code. Fetch a page, extract its links, push them
+on a queue, repeat. It works on a thousand pages, and every single thing about
+it is wrong at a billion.
+
+The reason is in the arithmetic rather than the code. A page yields about ten
+links. Crawl one page, gain ten. Crawl those ten, gain a hundred. The queue is
+a producer that outruns its consumer by an order of magnitude and never stops,
+so the entire design is about what you refuse rather than what you fetch.
+
+## What we are building
+
+Index the general web for a search product. One billion pages held fresh, where
+"fresh" means a news article is re-fetched within a day and a university's staff
+page within a month. The crawler must not get a host taken offline, must not be
+banned, and must not spend its budget on pages that are generated for it.
+
+<Figures
+  items={[
+    { label: 'Corpus', value: '1B pages' },
+    { label: 'Average refresh', value: '14 days' },
+    { label: 'Sustained fetch', value: '830 pages/s' },
+    { label: 'Page size', value: '80 KB raw, 20 KB stored' },
+    { label: 'Stored corpus', value: '20 TB' },
+    { label: 'URLs ever seen', value: '10B, 4B unique' },
+  ]}
+/>
+
+830 fetches a second is the number everything else answers to. It comes from
+one billion pages divided by a fourteen-day cycle, and it is an average — the
+crawler runs well above it on a Tuesday and well below it while a large host is
+having a bad day.
+
+## The frontier is the system
+
+The queue of URLs waiting to be fetched is the <Term>URL frontier</Term>, and
+calling it a queue undersells it. It has to answer one question — "what should
+I fetch next?" — under two constraints that pull in opposite directions.
+
+**Priority.** Not all pages are worth the same. A high-rank homepage that
+changes hourly earns a fetch far more often than a product review from 2014.
+Priority comes from link structure, past change rate, and how recently the page
+was crawled.
+
+**Politeness.** A <Term>politeness delay</Term> is the minimum gap between two
+requests to the same host — conventionally governed by `robots.txt` and its
+`Crawl-delay`, and by a default of a second or two where the file is silent.
+Exceed it and you are a denial-of-service attack with good intentions; you will
+be blocked, and you will deserve it.
+
+These conflict because priority is global and politeness is per host. The
+highest-priority thousand URLs in a frontier are frequently all on one busy
+news site, and politeness says you may have one of them every two seconds.
+
+The standard resolution is two tiers. A set of **front queues** holds URLs by
+priority. A set of **back queues** holds URLs by host, one host per queue, with
+a heap of "earliest next fetch" times beside them. A worker takes the host whose
+timer has expired soonest, fetches its next URL, and pushes the host back into
+the heap at `now + delay`. Priority decides which URL enters a host's back
+queue; politeness decides when it leaves.
+
+That arrangement has a consequence worth stating: **throughput is bounded by the
+number of distinct hosts in flight, not by your bandwidth.** At a two-second
+delay, 830 fetches a second needs at least 1,660 hosts being worked
+concurrently. If your seed list is a thousand domains, buying more fetcher
+machines changes nothing at all.
+
+## The queue that never drains
+
+Ten links in, one page out. Under any policy you choose, the frontier grows —
+the question is only what happens when it stops fitting.
+
+<BackpressureSim />
+
+The simulation runs a producer forty messages a second faster than its
+consumer, which is a gentler version of the crawler's ten-to-one. Watch what
+each policy costs. **Buffer** absorbs the gap and keeps absorbing it, which is
+what an unbounded frontier does: it grows until the disk fills, and because the
+frontier is on disk rather than in memory the failure arrives weeks later as a
+full volume rather than immediately as a crash. **Block** pushes the constraint
+upstream — in a crawler that means parsers stop handing links over and the
+fetchers idle, which keeps the system alive and the corpus stale. **Drop**
+sheds the excess, and the question becomes which URLs you are willing to never
+see.
+
+For a crawler, drop is the right answer and it has to be a judged drop rather
+than a random one. A <Term>bounded queue</Term> per host with a cap, plus a
+global cap on URLs admitted per host per day, means the discarded URLs are the
+low-priority tail of over-represented hosts. The frontier stops being a backlog
+and becomes a working set.
+
+<Callout kind="insight" title="The number to hold onto">
+A crawler is never "behind". There is no state in which the frontier is empty
+and the job is done, so a metric like queue depth has no target value. What you
+measure instead is whether the pages you fetched were the pages worth fetching:
+coverage of the ranked set, and staleness of what you already hold.
+</Callout>
+
+## Not fetching the same thing twice
+
+Ten billion URL observations resolve to about four billion distinct pages. Two
+separate deduplication problems hide in that sentence.
+
+**The same page under different URLs.** `http://Example.com/a/?utm_source=x`
+and `https://example.com/a` are one page. Producing a <Term>canonical URL</Term>
+— lowercase the host, drop the default port, sort or strip tracking parameters,
+resolve `.` and `..`, honour the `rel=canonical` tag — removes a large fraction
+of apparent URLs before anything is stored. It is unglamorous string handling
+and it is the single highest-return component in the crawler.
+
+**Have I seen this URL before?** Four billion 64-bit hashes is 32 GB, and the
+URLs themselves are nearer 320 GB. That does not sit in one machine's memory
+beside everything else, so the set is both approximated and partitioned.
+
+A <Term>bloom filter</Term> in front answers "definitely new" or "probably
+seen" in a few memory probes. At about ten bits per element it holds four
+billion URLs in roughly 5 GB with a one per cent false positive rate — and the
+direction of that error matters: a false positive means a page is wrongly
+believed seen and is never crawled. One per cent of the web silently missing is
+a product decision, not an implementation detail. If it is unacceptable, back
+the filter with an on-disk set, sharded by hash of the canonical URL, and pay a
+disk read on the one per cent the filter flags.
+
+**Have I seen this content before?** Different URLs serve identical bytes all
+the time — mirrors, printer-friendly versions, syndicated articles. A hash of
+the normalised body catches exact duplicates cheaply. Near-duplicates, where
+only a timestamp or an advertisement differs, need a similarity hash such as
+<Term>simhash</Term>, which maps similar documents to hashes a small Hamming
+distance apart, so near-duplicates can be found by looking up neighbours
+rather than by comparing every pair.
+
+## Pages that exist only because you asked
+
+Some sites can generate an unbounded number of distinct, valid URLs. A
+<Term>crawl trap</Term> is not usually malicious; it is a calendar.
+
+**The infinite calendar.** `/events/2027/04` has a "next month" link, and so
+does `/events/2141/09`. There is no last page. The defence is structural rather
+than clever: cap path depth, cap URLs admitted per host per day, and treat a
+long run of near-identical pages from one path prefix as a signal to stop
+descending it.
+
+**Session identifiers in the path.** A site that puts a session id in the URL
+serves the same page under a new URL on every visit, so the crawler sees an
+infinite set of unique URLs with identical content. Content hashing catches it
+— the second copy is recognised as a duplicate — and the fix is to add that
+parameter to the canonicalisation rules for the host.
+
+**Redirect loops and chains.** A redirects to B redirects to A. Cap the chain
+at five hops, record the final URL as canonical, and make sure the cap is per
+request rather than per host.
+
+**Faceted navigation.** Every combination of filters on a shop is a URL, and
+there are millions of combinations over a few thousand products. This is the
+expensive one, because each page is genuinely different and content hashing
+does not catch it. Per-host budgets do.
+
+The general shape: you cannot enumerate traps, so you spend a fixed budget per
+host and let the budget be the defence. A host that is a trap exhausts its
+budget on rubbish, which is a loss bounded by the budget rather than by
+patience.
+
+## Deciding when to come back
+
+The average refresh is fourteen days; applying fourteen days uniformly would be
+the worst possible schedule. A news homepage would be stale within an hour and
+a conference page from 2019 would be re-fetched twenty-six times a year to
+confirm that nothing changed.
+
+Instead, measure. Each time a page is fetched, compare its content hash with
+the last one and record changed or unchanged. That gives an observed change
+rate per page, and the <Term>recrawl interval</Term> follows it: halve the
+interval after a change, extend it after an unchanged fetch, within a floor and
+a ceiling. A page that changes every fetch converges on the floor; one that has
+not changed in a year drifts to the ceiling and stops consuming budget.
+
+Two details stop this from misbehaving. First, bound it — without a floor, a
+page that always changes is fetched continuously, which is a politeness problem
+wearing a freshness costume. Second, add <Term>jitter</Term>, because a
+scheduler that doubles intervals cleanly will synchronise thousands of pages
+onto the same minute and deliver a thundering herd to one host.
+
+The payoff is spending the same 830 fetches a second where they change
+something. Fetches on unchanged pages are the crawler's largest waste and the
+easiest to measure: the fraction of fetches that returned the hash you already
+had.
+
+## What breaks first
+
+**DNS.** 830 fetches a second across millions of hosts is a heavy DNS load, and
+a resolver that is slow or rate-limiting you throttles the whole crawl without
+appearing anywhere in the crawl metrics. Cache aggressively and respect the
+records' own lifetimes.
+
+**`robots.txt` fetches.** Each is itself a request to the host, subject to the
+same politeness. Cache the parsed file per host for hours.
+
+**One slow host.** A host that takes thirty seconds per response holds a fetcher
+thread for thirty seconds. Use per-request deadlines and
+<Term>exponential backoff</Term> with jitter on failures, and drop a host that
+is persistently unavailable rather than retrying it into the ground.
+
+**Politeness as the ceiling.** When the crawler is slow, the instinct is more
+machines. Check first whether hosts-in-flight has moved; usually it has not,
+and the limit is the shape of the frontier.
+
+## What to ask
+
+Two questions tell you whether a crawler design is real. **What does it refuse
+to fetch, and who decides?** — a design with no answer will drown. And **how
+does it know a page changed?** — if the answer is "we re-fetch it", the
+schedule is uninformed and most of the budget is being spent confirming that
+nothing happened.

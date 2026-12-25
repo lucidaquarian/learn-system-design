@@ -1,0 +1,283 @@
+---
+slug: answering-a-design-question
+title: A Framework for Any Design Question
+module: m9-capstones
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 14
+prerequisites: [back-of-envelope, spotting-the-bottleneck]
+go_deeper: [design-url-shortener]
+video: answering-a-design-question
+widgets: [EstimationCalculator]
+quiz: answering-a-design-question.quiz.json
+exercise: answering-a-design-question.exercise.md
+glossary_terms:
+  [functional requirement, non-functional requirement, read-write ratio, scope cut, bottleneck]
+summary: Six phases in a fixed order turn an open-ended design question into a coherent answer - requirements, estimation, high-level design, deep dives, bottlenecks, evolution. This lesson gives each phase a time budget, shows how to get numbers out of the person asking, explains why naming what you are not designing earns credit, and gives the signals that you are stuck in a phase and the way to disagree without losing the room.
+---
+
+import { EstimationCalculator } from '@course/diagram-kit';
+
+Someone says "design a news feed" and starts a clock. Forty-five minutes later
+you will have produced either a great many true but disconnected statements, or
+one coherent design. The difference is almost never how much you know — the
+knowledge is the ninety lessons behind this one. The difference is whether you
+worked in an order.
+
+This lesson is the order. It is the method the remaining ten lessons of this
+module apply, and it works the same way in a design review at your own company,
+where the clock is a meeting rather than a timer and the person asking is a
+staff engineer rather than an interviewer.
+
+## The six phases
+
+| Phase               | Share of the time | What it produces                      |
+| ------------------- | ----------------- | ------------------------------------- |
+| Requirements        | 15%               | A scope you both agreed to            |
+| Estimation          | 10%               | Two or three numbers that decide things |
+| High-level design   | 25%               | Boxes, arrows, and a data model        |
+| Deep dives          | 30%               | Two or three mechanisms, in detail     |
+| Bottlenecks         | 15%               | What breaks first, and the fix         |
+| Evolution           | 5%                | What changes at ten times the scale    |
+
+The order matters more than the percentages. Every phase consumes the output of
+the one before it: you cannot estimate without requirements, you cannot choose a
+partition key without an estimate, you cannot find a bottleneck in a design you
+have not drawn. Working out of order is the single most common way a strong
+engineer produces a weak answer, because a design decision made before the
+requirement that justifies it is a guess that you will then defend.
+
+In a forty-five minute round that is roughly: seven minutes, four minutes,
+eleven minutes, thirteen minutes, seven minutes, two minutes. Those are
+illustrative — nobody holds a stopwatch — but if you have spent twenty minutes
+on requirements you are not being thorough, you are stuck.
+
+## Requirements: two kinds, and only one of them is obvious
+
+A <Term>functional requirement</Term> is something the system does. A user can
+post a message. A follower sees it. A post can be deleted.
+
+A <Term>non-functional requirement</Term> is a property of how it does that:
+how fast, how many, how available, how consistent, how durable. These are the
+ones that decide the architecture. "A user can post a message" is satisfied by a
+single Postgres instance and a web server. "Ten million users post, and a
+follower sees a post within two seconds, and we survive the loss of a region" is
+not.
+
+Write both lists down, visibly, and keep them on the board. They are the only
+defence you have against the mid-round temptation to solve a problem nobody
+asked for.
+
+The non-functional list worth asking about is short and mostly the same every
+time:
+
+- **Scale.** Daily active users, actions per user per day, and the
+  <Term>read-write ratio</Term>. The last one is often the single most
+  decisive number in the whole design.
+- **Latency.** What is the user waiting for, and for how long. Separate the
+  write path from the read path; they rarely have the same budget.
+- **Consistency.** What may a reader see that is out of date, and for how long?
+- **Availability and durability.** What happens to a request during an outage,
+  and may anything ever be lost?
+- **Retention.** For how long, and does old data get a cheaper home?
+
+### Getting the numbers out of the person asking
+
+The person asking usually has numbers and will not volunteer them. The
+technique is to propose rather than to request. "No idea" is the only answer to
+"how many users are there?", whereas "I will assume one hundred million daily
+active users, posting twice a day" gets corrected if it is wrong and ratified if
+it is close. Either outcome is a number you can build on, and the correction is
+free.
+
+Propose in round numbers and in powers of ten. If you say "about a hundred
+million" and the real figure is eighty million, nobody corrects you, because at
+the level of decisions this is the same system. If you say "eighty-three
+million" you have invented precision you do not have, which costs you more than
+the roundness ever would.
+
+## Estimation: three numbers, four minutes
+
+You already have the method — [back-of-envelope](/learn/back-of-envelope) is
+the whole of it. What changes here is restraint. You are not building a capacity
+model; you are deriving the two or three figures that will decide a design
+choice, and nothing else.
+
+In practice those are almost always:
+
+1. **Writes per second at peak.** This decides whether one database accepts
+   writes or many do.
+2. **Reads per second at peak.** With the write rate it gives the read-write
+   ratio, which decides how much caching and replication is worth.
+3. **Storage after a realistic retention period.** This decides whether the
+   dataset fits one machine, and therefore whether you are sharding at all.
+
+Compute the peak, not the average. A service with a daily cycle commonly peaks
+at two to three times its mean rate, and capacity is bought against the peak
+while the bill is paid against the average.
+
+<EstimationCalculator />
+
+Say the number out loud with its magnitude attached: "that is about twelve
+thousand writes a second, which is more than one Postgres instance, so we are
+sharding." The number on its own is arithmetic. The number with the consequence
+attached is design.
+
+<Callout kind="insight" title="Estimation is not a phase you can skip">
+Every later phase quotes an estimate. "We need a cache" is an opinion; "the read
+path is two hundred times the write path, so a cache in front of it removes
+ninety-nine percent of the database load" is a design. If you find yourself
+deep-diving without a number in hand, you skipped a phase.
+</Callout>
+
+## High-level design: the drawing everything else refers to
+
+Draw the request path end to end before you draw anything in detail. Client,
+entry point, services, stores, and the asynchronous paths as explicit queue
+boxes rather than as a style of line — the vocabulary is the one
+[boxes-and-arrows](/learn/boxes-and-arrows) sets out, and the whole course
+uses it.
+
+Two things belong in this phase and are frequently deferred until it is too
+late to change them.
+
+**The data model.** Even three tables with their keys. The partition key you
+choose here is the decision with the longest reach in the entire design, because
+it fixes which queries are one hop and which are a fan-out — see
+[sharding](/learn/sharding). Choosing it late means choosing it under pressure.
+
+**The APIs.** Three or four signatures, with the parameters that matter. They
+force the questions that reveal missing requirements: what does the client send,
+what does it get back, what does it do when the call fails, and is the call safe
+to retry.
+
+Keep the drawing at one level of abstraction. A diagram with "load balancer"
+next to "the B-tree page split" is not a diagram of a system; it is two diagrams
+overlapping.
+
+## Deep dives: the phase you are actually being assessed on
+
+The high-level design shows that you know the components. The deep dives show
+that you know how one of them behaves under load — and that is the part that
+distinguishes answers. Pick two or three mechanisms and work them properly.
+
+Choose them by consequence, not by comfort. The right candidates are the
+mechanisms where the non-functional requirements are won or lost: the fan-out
+path in a feed, the connection model in a chat system, the ledger in a payment
+system. If you are about to deep-dive the thing you happen to know best, and it
+is not on that list, you are optimising the wrong phase.
+
+Reach back for the machinery rather than rebuilding it. The capstones that
+follow use [consistent hashing](/learn/consistent-hashing),
+[quorums](/learn/quorums), [queues](/learn/queues-vs-streams),
+[idempotency](/learn/idempotency) and
+[circuit breakers](/learn/circuit-breakers) as components with known
+properties. Naming a known technique and stating its cost is faster and more
+convincing than deriving it from first principles under time pressure, and it
+leaves room to say the thing only you can say: why this one, here.
+
+A deep dive that lands has the same four parts. The mechanism. The number that
+justifies it. What it costs — latency, money, operational burden, or a
+consistency guarantee you no longer have. And the condition under which you
+would choose differently.
+
+## Bottlenecks: finding your own, before you are asked
+
+Every design has a component that fails first.
+[Spotting the bottleneck](/learn/spotting-the-bottleneck) is the lesson; the
+discipline here is to apply it to your own drawing, out loud, unprompted.
+
+Walk the path and ask what saturates. Usually it is the single-writer database,
+the fan-out worker pool, the hot key, or the third party with its own rate limit.
+Name it, say what the symptom looks like in production, and give the change that
+moves it. Then say what the new <Term>bottleneck</Term> becomes, because
+removing one always promotes another, and saying so is the difference between
+having a fix and understanding the system.
+
+Do this before you are asked. An engineer who finds their own weakest point has
+demonstrated the thing the whole exercise is testing for.
+
+## Evolution: two minutes, and worth having
+
+Close with what changes at ten times the scale, and what you would do first with
+another month. Keep it to the shape of the change rather than a new design:
+which component is replaced, which boundary is split, what becomes asynchronous
+that is currently synchronous.
+
+This is also where the honest version of "we would add a cache" lives. Not
+everything has to be in the design; some of it is allowed to be in the plan.
+
+## Saying what you are not designing
+
+A <Term>scope cut</Term> stated out loud reads as judgement. A scope cut made
+silently reads as an omission, and the difference is a single sentence.
+
+"I am not going to design the recommendation ranking, the abuse pipeline, or the
+analytics path. Ranking in particular is a system of its own, and if it is the
+part you want, say so and I will drop the delivery path instead."
+
+That sentence does three things. It proves you can see the parts you are not
+building, which is what an omission would have failed to show. It makes the
+scope a shared agreement rather than your private assumption. And it hands the
+person asking a cheap way to redirect you, which they will often take — they
+frequently have a specific thing they want to probe, and this is the moment they
+can say so without derailing you.
+
+The failure mode here is a scope cut that removes the problem. Declining to
+design the feed fan-out in a news feed question is not scoping, it is declining
+the question. Cut the adjacent systems, never the core mechanism.
+
+## Disagreeing without derailing
+
+Sometimes the person asking suggests something you think is wrong. Both
+available instincts are bad: implementing it against your judgement produces a
+design you cannot defend, and arguing it down to the studs burns ten minutes of
+the clock.
+
+The move that works is to agree on the criterion before arguing about the
+option. "If we want a strict global ordering, then yes, a single writer is the
+way — I had assumed per-conversation ordering was enough, which is what lets us
+shard. Which should I take as the requirement?" You have not conceded, you have
+not fought, and you have converted a disagreement about a solution into a
+question about a requirement, where it belongs and where it is settled in one
+sentence.
+
+Then follow the answer, even if it is not the one you wanted. A suggestion from
+the person asking is sometimes a hint about a constraint you have missed, and
+sometimes a deliberate test of whether a nudge will capsize your design. Taking
+the input and continuing to reason out loud handles both; the design you build
+is visibly the one the agreed requirement demands rather than the one you
+happened to prefer.
+
+## The signal that you are stuck in a phase
+
+Each phase has its own symptom, and all five are the same underlying mistake —
+producing material that no later phase will consume.
+
+- **Requirements.** You are listing features nobody will build. Stop when the
+  non-functional list is complete; the functional list only needs to be
+  representative.
+- **Estimation.** You are computing a third significant figure, or a quantity no
+  decision depends on. Stop as soon as the number has a consequence attached.
+- **High-level design.** You are naming technologies rather than roles. "A
+  queue" is a design; "Kafka with four partitions and a two-week retention" is a
+  deep dive wearing a diagram's clothes.
+- **Deep dives.** You are explaining a mechanism the course already taught
+  rather than applying it. Name it, state its cost, move on.
+- **Bottlenecks.** You are listing everything that could ever fail. One
+  bottleneck with a fix beats five with none.
+
+The general form: if you cannot say which later phase will use what you are
+currently producing, you are no longer designing. Move on.
+
+## The question to carry
+
+The framework is not a script to recite, and a design is not improved by
+announcing which phase you are in. It is a way of guaranteeing that every
+decision you make has a reason that arrived before it did.
+
+So the question to ask yourself at every point in an open-ended design question
+is: **which requirement does this decision come from?** If the answer is a
+number you derived or a constraint you agreed, you are designing. If the answer
+is that it is what you have seen before, you have stopped.

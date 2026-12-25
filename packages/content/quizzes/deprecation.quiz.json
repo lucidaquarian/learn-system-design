@@ -1,0 +1,101 @@
+[
+  {
+    "id": "deprec-q1",
+    "prompt": "Two services have identical call volume on an endpoint being retired. In the first, 98% of calls come from three partners with account managers and the rest from 180 unidentified integrations. In the second, calls are spread evenly across 400 identified customers. Which is the harder deprecation?",
+    "options": [
+      { "id": "a", "text": "The second, because 400 conversations are more work than three" },
+      {
+        "id": "b",
+        "text": "The first, because the tail is made of callers nobody can contact, and volume does not measure that"
+      },
+      { "id": "c", "text": "They are equally hard, since the traffic is the same" },
+      {
+        "id": "d",
+        "text": "The first, because three partners have more leverage over the timeline"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The figure that predicts the work is the number of distinct callers you can reach, not the traffic: 180 integrations you cannot name will not answer an email, will not appear in a review, and will each break separately. Option (a) is the near miss and is how this is usually judged — 400 sounds worse than 3 — but 400 named customers is a campaign with a mailing list, which is laborious and bounded."
+  },
+  {
+    "id": "deprec-q2",
+    "prompt": "A team queries seven days of logs, finds zero calls to a deprecated endpoint, and schedules removal. What is the flaw?",
+    "options": [
+      { "id": "a", "text": "Logs may be sampled, so the count could be inaccurate" },
+      {
+        "id": "b",
+        "text": "Seven days is shorter than the interval of the slowest legitimate caller, so the absence of calls is evidence of nothing"
+      },
+      { "id": "c", "text": "Removal should always wait for a full year of data" },
+      { "id": "d", "text": "The query should have counted errors as well as successes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A monthly export or a quarterly reconciliation is absent from almost any week you pick, and those are exactly the callers that fail loudly and in public. The window has to exceed the longest plausible interval for this interface — a quarter is the usual floor. Option (a) is the near miss and is worth checking, but sampling makes a non-zero count unreliable; it is the window, not the sampling, that makes a zero meaningless."
+  },
+  {
+    "id": "deprec-q3",
+    "prompt": "A deprecation notice goes out with a six-month sunset. The replacement is still in beta and missing two fields these callers use. What is the likely outcome?",
+    "options": [
+      { "id": "a", "text": "Callers will start migrating and raise the gaps as bugs" },
+      {
+        "id": "b",
+        "text": "Callers correctly conclude there is nothing to do yet, the notice is filed, and the six months are spent before anyone can act"
+      },
+      { "id": "c", "text": "The beta will be adopted faster because of the deadline" },
+      { "id": "d", "text": "Callers will build their own replacements" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A notice is only an instruction if following it is possible; otherwise it is noise that trains people to ignore the next one, and the clock runs out while the real work has not started. Option (a) is the near miss and does happen with your most engaged callers — which is misleading, because the three teams who engage early are never the ones the deadline is about."
+  },
+  {
+    "id": "deprec-q4",
+    "prompt": "Why do scheduled brownouts move callers when months of emails and headers have not?",
+    "options": [
+      { "id": "a", "text": "They prove the service can survive without the old endpoint" },
+      {
+        "id": "b",
+        "text": "They convert a future date into a failure happening now, while the failure is still short, announced, and reversible with you watching"
+      },
+      { "id": "c", "text": "They reduce the load on the old system before shutoff" },
+      { "id": "d", "text": "They are required before removing a public endpoint" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A sunset in nine weeks is something a team deals with later; a 500 at 14:00 on Tuesday is a ticket today. The second, less obvious half is that the breakage happens on a schedule you chose with a rollback one config change away — which is precisely what you do not have if the first real outage is sunset day. Option (a) is the near miss: it is a genuine side benefit, and it is about your confidence rather than about the callers' behaviour, which is what the brownout exists to change."
+  },
+  {
+    "id": "deprec-q5",
+    "prompt": "Two weeks before sunset, 40 callers remain: a few partners with long change-control cycles, several who see no benefit in moving, and a dozen scripts with no identifiable owner. The team extends the deadline by six months for everyone. What does this cost?",
+    "options": [
+      { "id": "a", "text": "Six months of carrying the old system, and nothing else" },
+      {
+        "id": "b",
+        "text": "It also establishes that the dates are negotiable, so the next deprecation starts from a weaker position"
+      },
+      { "id": "c", "text": "Nothing — extending is always the safe choice" },
+      { "id": "d", "text": "It risks the replacement becoming stale before adoption" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The infrastructure cost is the visible one and the smaller one. The lasting cost is the precedent: once a slip is granted to everyone, every future sunset is read as an opening offer, and an organisation that cannot make a date stick eventually cannot retire anything. Option (a) is the near miss and is exactly how the decision is usually presented in the room, which is why the second cost never gets priced."
+  },
+  {
+    "id": "deprec-q6",
+    "prompt": "Which of these is NOT a defensible answer to a caller who will not migrate?",
+    "options": [
+      { "id": "a", "text": "Keep the old path running for them under a dated, named exception" },
+      {
+        "id": "b",
+        "text": "Freeze the old path: no new callers, security fixes only, a maintenance owner"
+      },
+      {
+        "id": "c",
+        "text": "Say nothing, let the date slip, and revisit when somebody raises it again"
+      },
+      {
+        "id": "d",
+        "text": "Break them deliberately on a chosen date, having measured the blast radius"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Extending for one caller, freezing the old path, breaking them on purpose, and migrating them yourself are all legitimate — each has a cost somebody has accepted. The one that is not a position is the absence of one: an undecided deprecation extends for everyone by default, and nobody ever recorded choosing it. Option (d) is the near miss because it sounds like the reckless answer, and with the radius measured, support warned and a rollback ready it is often the right one for callers nobody owns."
+  }
+]

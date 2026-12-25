@@ -1,0 +1,177 @@
+---
+slug: build-vs-buy
+title: Build vs Buy
+module: s2-tradeoff-reasoning
+order: 2
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [cost-modelling]
+go_deeper: [technical-debt-portfolio]
+video: build-vs-buy
+widgets: []
+quiz: build-vs-buy.quiz.json
+exercise: build-vs-buy.exercise.md
+glossary_terms:
+  [total cost of ownership, undifferentiated heavy lifting, vendor lock-in, exit cost, adapter seam]
+summary: The build estimate is the smallest term in the decision and the only one anybody quotes. What settles it is total cost of ownership over the system's life, an honest answer about which parts of your product customers actually choose you for, and an exit cost you priced before you signed rather than after.
+---
+
+The trade-off is between paying money and paying attention. Buying converts a
+problem into a line on an invoice and a dependency you do not control. Building
+converts it into something you own completely, including every hour of its
+maintenance for as long as it runs.
+
+The reason this goes wrong so reliably is not that teams pick the wrong side.
+It is that the comparison is almost always made between two numbers that are not
+comparable: a build estimate, which covers writing the code, and a vendor
+price, which covers running the thing forever.
+
+## The estimate is the smallest term
+
+<Term>Total cost of ownership</Term> is the full cost of a capability over its
+life, and the engineering estimate is a small and early slice of it.
+
+Take a team that proposes to build its own feature-flag service. The estimate
+is three engineer-months. What the estimate does not contain:
+
+- operating it — a service that something now depends on needs deployment,
+  monitoring, dashboards and a place in an on-call rota;
+- the incidents it will cause, each one costing hours from several people and
+  arriving at the worst possible moment;
+- security and compliance work — access control, audit logs, penetration test
+  findings, and an answer when an enterprise customer's questionnaire asks who
+  can change a flag in production;
+- keeping up — library upgrades, runtime versions, the migration when the
+  database it uses reaches end of life;
+- the knowledge cost, which arrives when the engineer who wrote it leaves and
+  nobody else has read it.
+
+A reasonable rule of thumb from running such systems: over three years, the
+build is somewhere between a fifth and a tenth of what the capability costs.
+Three engineer-months becomes closer to eighteen, and the invoice you were
+comparing it against was for the whole eighteen.
+
+That does not mean buy. It means **compare the vendor price against the
+three-year total, not against the estimate**, and then have the argument.
+
+<Callout kind="tradeoff" title="The symmetrical error">
+Buying has an ownership cost too — integration work, a seam to maintain, an
+upgrade path you do not control, and a renewal negotiation where your leverage
+is whatever you built around it. Comparing an honest build total against an
+optimistic "it is just an API call" is the same mistake with the sign flipped.
+</Callout>
+
+## What is actually differentiating
+
+The useful question is not "could we build this?" — you could build all of it —
+but "does building this make a customer choose us?"
+
+Capabilities fall into two groups. The first is what your product is for: the
+ranking that makes the feed good, the pricing engine, the editor, the thing a
+competitor cannot copy in a quarter. Building these is the job. Nobody
+differentiates by having bought the same ranking model as everyone else.
+
+The second group is <Term>undifferentiated heavy lifting</Term>: real work that
+is genuinely hard, genuinely necessary, and identical across every company that
+needs it. Authentication, email and SMS delivery, payment processing, log
+aggregation, feature flags, status pages. Doing these well is worth nothing on
+its own, because every one of your competitors has them too. Doing them badly
+is worth a great deal of damage. That asymmetry — no upside, substantial
+downside — is what makes them the right things to buy.
+
+Two honest complications.
+
+The boundary moves. Something that was differentiating five years ago is a
+commodity now, and something your vendor does adequately today may become the
+thing you compete on. Search is the usual example: bought as plumbing, and then
+the product becomes search, and the thing you bought is now the ceiling on your
+own roadmap.
+
+And teams systematically misclassify their own infrastructure. The platform
+team's bespoke deployment system is not differentiating, however good it is,
+and the sincerity with which the people who built it believe otherwise is not
+evidence. A useful test: if you described it to a customer, would they care?
+
+## Price the exit before you sign
+
+<Term>Vendor lock-in</Term> is not a vendor's bad behaviour. It is the ordinary
+accumulation of dependency over time, and it is created by your choices as much
+as theirs.
+
+The <Term>exit cost</Term> is what it would take to leave: the engineering to
+re-integrate against something else, the data to extract and reshape, the
+retraining, the workflows rebuilt, and the months during which the team is doing
+that instead of anything else. It is the most important number in the decision
+and almost nobody computes it, because at signing time it is hypothetical and
+the discount is real.
+
+Four things drive it.
+
+**Data gravity.** Data held in a format only the vendor reads, or in a volume
+that is expensive to move, is the strongest form of lock-in there is. Before
+signing, establish how you get everything out, in what format, and how long a
+full export takes.
+
+**Surface area.** A vendor called from seventeen places in your codebase is
+seventeen migrations. One called from a single module is one.
+
+**Semantic coupling.** The worst kind, because it is invisible. If your domain
+model has taken on the vendor's concepts — their idea of a customer, their
+status values, their webhook ordering — then leaving means changing how your
+own system thinks, and no adapter saves you.
+
+**Operational dependence.** Runbooks, alerting and support processes built on
+their tooling are muscle memory your organisation has to unlearn.
+
+## Build the seam, then buy
+
+The practical resolution is to buy, and to buy in a way that keeps leaving
+possible.
+
+An <Term>adapter seam</Term> is a thin interface of your own, expressed in your
+domain's language, with exactly one implementation that calls the vendor. Your
+code sends an `EmailMessage`; the adapter turns it into whatever the vendor
+wants. The rest of the system never learns the vendor's name.
+
+Three rules keep it thin. Define the interface from what your product needs,
+not from the vendor's API, or you have reimplemented their model with extra
+steps. Resist leaking their types through it, including their error codes and
+their identifiers. And keep it dumb — an adapter that accumulates business logic
+has become a second system to migrate.
+
+Be clear about what this buys. It does not make switching free. It converts a
+migration from "find every call site and work out what it was relying on" into
+"write a second implementation and run them side by side", which is weeks rather
+than quarters. For a dependency whose data is small and whose semantics are
+simple — email, SMS, feature flags — that is most of the problem solved. For a
+database or an identity provider it is a smaller share, because the data and the
+semantics are the hard part and no interface hides them.
+
+And some seams are not worth building. A seam over the cloud provider's object
+storage, to preserve an option you will never exercise, costs real complexity
+forever to insure against an event with a very low probability. Build the seam
+where the market is moving, where the vendor is young, or where the capability
+might become differentiating — not everywhere.
+
+## Write down what would change the answer
+
+Both decisions are reversible at a price, so what matters is noticing when the
+price and the answer have moved.
+
+A decision recorded as "we bought X" is not reviewable. A decision recorded as
+"we bought X because this is not differentiating for us, volumes are below the
+tier where their pricing gets steep, and we expect fewer than five integration
+points — we would revisit if any of those stopped being true" is. The second
+version contains its own tripwires.
+
+Good tripwires are specific and observable: a spend threshold, a volume at which
+the pricing model turns against you, a feature the roadmap now needs that the
+vendor has declined to build, a second team wanting to use it in a way it does
+not support. Attach them to something that is already watched — the monthly
+cost review, the quarterly planning cycle — because a tripwire nobody checks is
+a sentence in a document.
+
+The last thing worth writing down is what you would need to be true to change
+your mind. If nothing would, you did not make a decision; you expressed a
+preference, and in six months nobody will be able to tell the difference.

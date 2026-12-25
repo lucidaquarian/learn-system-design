@@ -1,0 +1,191 @@
+---
+slug: design-chat
+title: Design a Chat System
+module: m9-capstones
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 15
+prerequisites: [websockets-and-streaming, answering-a-design-question]
+go_deeper: [design-news-feed]
+video: design-chat
+widgets: []
+quiz: design-chat.quiz.json
+exercise: design-chat.exercise.md
+glossary_terms: [connection server, conversation sequence number, store and forward, presence, delivery receipt]
+summary: Chat is the first design where the connection itself is state, and that one fact reshapes everything - routing a message to a person means finding the server holding their socket. This lesson sizes the connection tier, puts a sequence number on every conversation so ordering survives reconnection, works the fan-out for small and enormous groups separately, and deals with presence, which costs more than the messages do.
+---
+
+Every design so far has been request-and-response. Chat is not: a message
+arrives for someone who did not ask for it, and the system has to find them.
+That single difference — the connection is state, and the state is pinned to one
+machine — is what makes chat a different shape from everything before it.
+
+## Requirements
+
+One-to-one messages and group messages. Message history, available from any
+device. <Term>Delivery receipt</Term>s: sent, delivered, read.
+<Term>Presence</Term>: whether someone is online. Offline delivery, so a message
+sent to a sleeping phone arrives later.
+
+Non-functionally: a message should land in under a second end to end, which is
+tight enough to rule out polling; messages must not be lost once accepted, which
+makes the write durable before it is acknowledged; messages within one
+conversation must arrive in a consistent order on every device; and the system
+must survive a client that disappears mid-sentence and comes back on a train
+twenty minutes later.
+
+Scope cuts worth naming: end-to-end encryption, voice and video, and search.
+Each is a system of its own, and encryption in particular changes the design
+rather than extending it — the server can no longer read a message, so fan-out
+on content and server-side search both stop working.
+
+## Estimation
+
+Assume 50 million daily users, 40 messages sent per user per day, and 10 million
+concurrently connected at peak. Illustrative figures.
+
+**Messages.** 50 M × 40 = 2 billion a day, which is **23,000 a second**, say
+70,000 at peak. Each must be stored once and delivered to every participant.
+
+**Connections.** 10 million concurrent sockets. A tuned server holds on the
+order of 100,000 idle connections — the limit is memory for buffers and the
+kernel's file-descriptor and socket bookkeeping, not CPU — so this is **about a
+hundred connection servers** plus headroom. That number is worth saying out
+loud, because the instinct is to size the fleet against the message rate, and
+the message rate would fit on ten machines. You are sizing against sockets.
+
+**Storage.** 2 billion × 300 bytes ≈ 600 GB a day, **220 TB a year**. That is
+sharded, and the only sensible shard key is the conversation.
+
+<Callout kind="insight" title="Two tiers, sized by different things">
+The connection tier is sized by concurrent sockets and holds no durable state.
+The message tier is sized by writes and storage and holds everything. Keeping
+them separate is the first structural decision, and it is what lets you restart
+a message service without dropping ten million connections.
+</Callout>
+
+## The connection model
+
+A client opens a WebSocket to a <Term>connection server</Term> and keeps it. The
+server's job is small: authenticate, hold the socket, push frames down it, and
+heartbeat so that a dead connection is noticed rather than assumed healthy —
+see [websockets and streaming](/learn/websockets-and-streaming).
+
+The consequence is a routing problem that no stateless service has. To deliver
+to Ana, you must know which of the hundred connection servers holds Ana's
+socket. That is a **session registry**: a key-value store mapping user to
+connection server, written when a socket opens and deleted when it closes, with
+a short expiry so a crashed server's entries disappear on their own.
+
+Delivery is then: the message service looks up the recipient in the registry,
+sends the frame to that connection server, and that server writes it to the
+socket. If the registry says nobody is connected, the message is stored and the
+recipient is notified out of band — which is the
+[notification service](/learn/design-notifications) from two lessons on.
+
+Two details that decide whether this works in practice. The registry is read on
+every delivery, so it is read-heavy and small — keep it in memory, replicated,
+and treat a stale entry as a miss rather than an error. And connection servers
+must shed load gracefully: when one restarts, ten thousand clients reconnect at
+once, so reconnection needs jittered backoff or the restart becomes an outage.
+
+## Storing messages, and reading history
+
+Every message gets a conversation id, a sender, a body, a server timestamp and —
+the important one — a <Term>conversation sequence number</Term>, assigned
+monotonically per conversation by whichever shard owns it.
+
+Partition by conversation id. History for a conversation is then a single-shard
+range scan over the sequence number, which is the query that has to be fast, and
+it is one hop. The cost is the usual one from
+[sharding](/learn/sharding): "all my conversations, newest first" is a
+fan-out across shards, so that list is maintained separately as a per-user index
+of conversations with their last message — denormalised on write, which is
+affordable because reads of it vastly outnumber writes.
+
+The sequence number is what makes ordering tractable. Clock-based ordering
+across clients and servers is a trap — see
+[clocks and ordering](/learn/clocks-and-ordering) — but a single shard
+assigning consecutive numbers within one conversation gives a total order where
+it is needed, and no order at all where it is not. Two messages in different
+conversations have no relative order, and nobody wants one.
+
+It also gives reconnection a trivial protocol. The client remembers the highest
+sequence number it holds per conversation; on reconnect it asks for everything
+above that. No duplicates, no gaps, no "what did I miss" heuristics.
+
+## Fan-out, and the group that breaks it
+
+Delivering to a one-to-one conversation is one registry lookup and one frame.
+Groups are where the design is decided, and there are two regimes.
+
+**Small groups**, up to a few hundred: deliver eagerly. Store the message once
+against the conversation, look up each member in the registry, and push a frame
+to each connected one. A five-hundred-member group turns one send into five
+hundred deliveries, which is fine — at 70,000 messages a second with an average
+group size of three, the total delivery rate is a few hundred thousand a second,
+and delivery is cheap.
+
+**Large groups**, thousands to millions: eager delivery stops working, for the
+reason the [news feed](/learn/design-news-feed) lesson quantifies. One message
+to a hundred-thousand-member channel is a hundred thousand lookups and frames,
+and a burst of ten such messages is a million. Switch the model: the message is
+written once, members are **not** fanned out to, and connected clients are told
+only that the conversation advanced. Each client then reads the range it is
+missing — which it already knows how to do, because that is the reconnect
+protocol. Fan-out on write becomes fan-out on read, at the size where write
+amplification is the problem.
+
+Pick the threshold explicitly and store it in configuration. The two paths must
+produce identical results, because a group crosses the threshold while people
+are talking in it.
+
+## Receipts, presence, and what they cost
+
+Receipts are cheap and should be modelled as what they are: a per-user cursor
+per conversation, not a flag per message. "Ana has read up to sequence 4,210"
+is one small write when Ana reads, rather than one write per message read, and
+it survives being delivered out of order.
+
+Presence is the expensive one, and it is routinely underestimated. Naive
+presence means every client subscribes to the online state of everyone it might
+see, and every state change is broadcast to all of them. A user with a thousand
+contacts who connects on a flaky train connection generates a thousand
+notifications every time the connection flaps — and flapping is the normal case,
+not the exception.
+
+Three things keep it affordable. Compute presence from the connection
+heartbeat rather than from an explicit status, so there is one source of truth.
+Debounce transitions: do not publish "offline" until the heartbeat has been
+missing for thirty seconds, which absorbs almost all flapping. And publish
+presence only for conversations the client currently has open, rather than for
+the whole contact list, which turns an N-squared problem into a small one.
+
+## Where it breaks first
+
+**The connection servers**, on restart. Ten million sockets are held by a
+hundred machines; losing one drops a hundred thousand clients that all reconnect
+at once, and if they reconnect without jitter they arrive as a wave. Drain
+connections gradually on deploy, and make the client's backoff random.
+
+**The hot conversation.** A single enormous group is a single shard, and the
+sequence number is assigned by one owner, so a very busy channel serialises on
+one machine. The honest answer at that size is to relax the guarantee: batch
+sequence assignment, or shard the channel into sub-streams that are ordered
+within themselves. Say what is being given up.
+
+**The registry.** It is read on every delivery and written on every connect and
+disconnect, so a reconnect storm is a write storm against it. Expiring entries
+rather than deleting them, and treating misses as "deliver offline", means a
+degraded registry costs extra push notifications rather than lost messages.
+
+## The question to carry
+
+Chat is the first design where the system has to find the user rather than the
+user finding the system. Everything distinctive about it — the registry, the
+sequence number, the two fan-out regimes, the cost of presence — comes from
+that one inversion.
+
+So the question to carry into any push-based system is: **where is the
+recipient, who knows that, and what happens to the message while nobody does?**

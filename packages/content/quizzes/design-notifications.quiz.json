@@ -1,0 +1,74 @@
+[
+  {
+    "id": "design-notifications-q1",
+    "prompt": "Why should the triggering service name the user and the category, but not the channel?",
+    "options": [
+      { "id": "a", "text": "Channel names change too often to hard-code" },
+      { "id": "b", "text": "The sender does not know the user's preferences, quiet hours or unsubscribe state, and must not be able to bypass them" },
+      { "id": "c", "text": "Channels are chosen by cost at dispatch time" },
+      { "id": "d", "text": "Push and email have different payload formats" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Putting channel selection in a single resolve stage means a preference change takes effect everywhere at once and no product team can accidentally route around it, which is what lets you answer \"why did this user receive that?\". Option (c) is the near miss and describes something a resolve stage may legitimately do — cost is one input — but the reason for the boundary is enforcement, not optimisation; if cost were the only concern, each sender could consult a price table and the preference problem would remain."
+  },
+  {
+    "id": "design-notifications-q2",
+    "prompt": "A user receives the same \"your order shipped\" notification twice. Which mechanism was missing?",
+    "options": [
+      { "id": "a", "text": "Batching, which would have collapsed them into one" },
+      { "id": "b", "text": "Deduplication against an idempotency key derived from the event" },
+      { "id": "c", "text": "A digest, which would have held the second one" },
+      { "id": "d", "text": "Quiet hours" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The triggering service has its own retries, so the same event will be published more than once; a key derived from the event, checked within a window, is what makes the second publication a no-op. Option (a) is the near miss and would often hide the symptom — two notifications arriving within a batching window do get collapsed — but batching is about attention and has a short window, so the same event republished a minute later still sends twice. Deduplication is the correctness mechanism; batching only looks like one."
+  },
+  {
+    "id": "design-notifications-q3",
+    "prompt": "An email provider returns a hard bounce for an address. What should the service do?",
+    "options": [
+      { "id": "a", "text": "Retry with exponential backoff, in case the mailbox is temporarily full" },
+      { "id": "b", "text": "Stop retrying and record the address as undeliverable, because retrying hard bounces degrades sending reputation for every user" },
+      { "id": "c", "text": "Move the message to the dead-letter queue and retry it nightly" },
+      { "id": "d", "text": "Switch that notification to SMS" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A hard bounce is a permanent answer, so it is a signal to change state rather than an error to retry — and providers downgrade senders who keep delivering to known-bad addresses, which harms delivery for everyone else on that sending domain. Option (a) is the near miss and is exactly right for a soft bounce or a 503; the whole point of separating transient from permanent failures is that the same retry policy is correct for one and harmful for the other."
+  },
+  {
+    "id": "design-notifications-q4",
+    "prompt": "Why is a slow provider more dangerous than a provider that is down?",
+    "options": [
+      { "id": "a", "text": "Slow responses are harder to log" },
+      { "id": "b", "text": "Dispatch workers stay occupied waiting, so throughput collapses while every health check still reports success" },
+      { "id": "c", "text": "Slow providers charge more per message" },
+      { "id": "d", "text": "Messages sent to a slow provider are silently dropped" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A down provider fails fast and the queue simply backs up visibly; a slow one consumes the worker pool, so one channel's latency becomes every channel's outage unless the breaker trips and sheds it. Option (d) is the near miss — messages do effectively stop arriving — but they are not dropped, they are stuck, and the difference matters because the fix is isolation and a circuit breaker rather than a durability mechanism."
+  },
+  {
+    "id": "design-notifications-q5",
+    "prompt": "Support asks whether a user received a notification. What can the system honestly say?",
+    "options": [
+      { "id": "a", "text": "Yes or no, from the provider's response to the send call" },
+      { "id": "b", "text": "A timestamp against a specific state — accepted, sent, provider acknowledged, delivered — since those advance asynchronously and the last may never arrive" },
+      { "id": "c", "text": "Yes, if the message is not in the dead-letter queue" },
+      { "id": "d", "text": "Nothing; delivery is unobservable" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The provider's immediate response means accepted by the provider, and a real delivery receipt comes back later over a separate callback — or, for some channels, not at all — so the status model has to be a sequence of states with timestamps rather than a boolean. Option (a) is the near miss and is what a naive implementation records: it is a true fact about the API call, and the bug is reporting it to a human as \"delivered\"."
+  },
+  {
+    "id": "design-notifications-q6",
+    "prompt": "A broadcast addressed to 10 million users is published. Which stage absorbs the fan-out, and what follows from that?",
+    "options": [
+      { "id": "a", "text": "Dispatch, so the provider queues must be sized for it" },
+      { "id": "b", "text": "Resolve, which performs 10 million preference lookups and therefore needs its own queue, its own workers and a lower priority than per-user triggers" },
+      { "id": "c", "text": "Template, since 10 million messages must be rendered" },
+      { "id": "d", "text": "Trigger, since one event becomes 10 million events there" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The trigger is a single event; resolve is where one event becomes many messages, so that is where a broadcast lands and where it will starve ordinary per-user notifications unless it runs on its own lower-priority path. Option (a) is the near miss, and dispatch does also feel the volume — but it feels it as a queue draining at the provider's fixed rate, which is a throughput problem with a known answer, whereas resolve is where the multiplication happens and where latency for unrelated users is lost."
+  }
+]

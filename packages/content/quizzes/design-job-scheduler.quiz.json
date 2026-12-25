@@ -1,0 +1,92 @@
+[
+  {
+    "id": "design-job-scheduler-q1",
+    "prompt": "Why can a job that must run in 30 days not simply be published to a message queue now?",
+    "options": [
+      { "id": "a", "text": "Message queues cannot store a payload for 30 days" },
+      {
+        "id": "b",
+        "text": "A queue delivers as fast as a consumer will take work, so holding a message back means re-reading and re-hiding it hundreds of thousands of times"
+      },
+      { "id": "c", "text": "Queues do not survive broker restarts" },
+      { "id": "d", "text": "The message would be delivered to every consumer rather than one" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A queue's job is to hand work out promptly; a long delay has to be simulated by repeatedly receiving the message and hiding it again, which burns throughput for a month to achieve nothing. The job belongs in durable storage indexed by due time, with only the near future loaded into memory. Option (a) is the near miss — many brokers do have a retention or maximum-delay limit, which is a real constraint, but even an unlimited one would still be the wrong structure, because the problem is the delivery model rather than the storage duration."
+  },
+  {
+    "id": "design-job-scheduler-q2",
+    "prompt": "A scheduler sized for 9,000 job starts a second falls over at the top of every hour. What is the right fix?",
+    "options": [
+      { "id": "a", "text": "Add capacity to absorb the hourly peak" },
+      {
+        "id": "b",
+        "text": "Spread hourly jobs across the hour by storing a per-job offset when the job is created, so they genuinely fire at different minutes"
+      },
+      { "id": "c", "text": "Delay dispatch by a random amount at firing time" },
+      { "id": "d", "text": "Switch recurring jobs from cron expressions to fixed intervals" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "People write \"every hour\" and get minute zero, second zero, so the load is a spike by construction; hashing the job id into an offset at creation makes the schedule itself flat and the spike disappears. Option (c) is the near miss and is what teams usually reach for first: jittering at dispatch does smear the execution, but every one of those jobs is still due at the same instant, so the due-time index, the leader and the queue all still take the full spike — you have moved the pile-up one component downstream."
+  },
+  {
+    "id": "design-job-scheduler-q3",
+    "prompt": "A worker claims a job with a 60-second lease, and the job legitimately takes four minutes. What goes wrong, and what is the fix?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The lease expires mid-run and a second worker starts the same job; the worker should extend its lease while it works"
+      },
+      { "id": "b", "text": "The job is marked failed after 60 seconds and retried from the dead-letter queue" },
+      { "id": "c", "text": "Nothing: leases only apply until the job starts" },
+      { "id": "d", "text": "The scheduler should set the lease to the job's maximum possible duration" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A lease is a claim on the work, not on the dispatch, so letting it lapse while the job is still running is exactly the condition that produces a concurrent duplicate. Extending it from the worker makes the timeout bound *silence* rather than *duration*, which is what you actually want to detect. Option (d) is the near miss and is tempting because it needs no worker changes — but sizing every lease for the slowest possible run means a worker that dies early leaves its job stalled for that whole period, and the p99 job here is fifteen minutes."
+  },
+  {
+    "id": "design-job-scheduler-q4",
+    "prompt": "The scheduler had no leader for 90 seconds. The new leader finds 40,000 occurrences that were due during the gap. What should it do?",
+    "options": [
+      { "id": "a", "text": "Fire all of them immediately, so nothing is lost" },
+      { "id": "b", "text": "Skip all of them, since their moment has passed" },
+      {
+        "id": "c",
+        "text": "Apply a per-job catch-up policy — run all, run only the latest, or skip — stored on the job definition"
+      },
+      { "id": "d", "text": "Wait for the next natural occurrence of each job" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The right behaviour genuinely differs by job: a nightly invoice run must happen late, a \"send the 9am digest\" job should be skipped once it is 11am, and a health check only wants its most recent occurrence — so the scheduler cannot decide centrally and must carry the policy as data. Option (a) is the near miss and is what an unconfigured scheduler does: firing 90 seconds of backlog into a system sized for one second of load is how a brief scheduler outage becomes a long platform outage."
+  },
+  {
+    "id": "design-job-scheduler-q5",
+    "prompt": "One tenant enqueues 400,000 jobs. Everyone else's two-second jobs are now minutes late. Which change actually protects their latency?",
+    "options": [
+      { "id": "a", "text": "A larger worker pool" },
+      { "id": "b", "text": "Weighted round-robin across per-tenant queues" },
+      {
+        "id": "c",
+        "text": "A cap on how many of the pool's concurrent slots one tenant may hold at once"
+      },
+      { "id": "d", "text": "Raising the priority of small jobs" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Round-robin decides whose job is taken next, which helps, but when only one tenant has work queued it still hands them every slot — and then a burst from anyone else waits behind four-minute jobs already in flight. A concurrency cap keeps slots free for whoever arrives next, which is the property latency depends on. Option (b) is the near miss and belongs in the design alongside the cap; the distinction worth holding is that fair *dispatch order* and bounded *occupancy* are different guarantees, and only the second one bounds waiting."
+  },
+  {
+    "id": "design-job-scheduler-q6",
+    "prompt": "Why does the design keep both a dispatch queue and a separate log of what fired, rather than one structure?",
+    "options": [
+      { "id": "a", "text": "For redundancy, in case the queue loses messages" },
+      {
+        "id": "b",
+        "text": "Because dispatch needs each job claimed by exactly one worker and removed, while billing, run history and alerting each need to read every firing independently"
+      },
+      { "id": "c", "text": "Because queues cannot store more than a few hours of history" },
+      { "id": "d", "text": "Because the log is what guarantees exactly-once execution" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The two have opposite semantics: a claimed message must disappear so no second worker runs the job, and an audit record must stay so that several independent consumers can each read it at their own pace. Trying to serve both from one structure means either consumers delete each other's events or workers race on the same job. Option (d) is the near miss and is worth refuting directly — the log records what was fired, which helps you answer \"did this run?\", but it cannot close the gap between a worker acting and a worker reporting, so execution remains at-least-once."
+  }
+]

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "when-not-to-scale-q1",
+    "prompt": "Why is the velocity cost of splitting a system harder to argue about than the cost of running out of capacity?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because velocity cannot be measured at all"
+      },
+      {
+        "id": "b",
+        "text": "Because running out of capacity is loud, dated and fixable, while lost velocity arrives as a thousand small frictions that nobody files an incident for"
+      },
+      {
+        "id": "c",
+        "text": "Because engineers do not care about delivery speed"
+      },
+      {
+        "id": "d",
+        "text": "Because the velocity cost only appears in very large organisations"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The asymmetry is in the evidence, not the size: a saturated system produces a graph everyone can see and a known set of moves, whereas \"this took three weeks instead of three days\" produces nothing at all and the architecture never gives it back. Option (d) is the near miss and has some truth in it, since coordination cost grows with headcount — but a four-service split hurts a six-person team far more than a sixty-person one, so small organisations feel it sooner, not later."
+  },
+  {
+    "id": "when-not-to-scale-q2",
+    "prompt": "A team reports that latency climbs steeply under load and the database looks saturated, and proposes sharding. What should happen first?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Shard, since those are the classic symptoms of outgrowing one database"
+      },
+      {
+        "id": "b",
+        "text": "Profile a slow request and name the constraint, because those symptoms are produced equally by a missing index, an N+1 loop or a pool sized at ten"
+      },
+      {
+        "id": "c",
+        "text": "Add read replicas, which is the cheaper version of the same move"
+      },
+      {
+        "id": "d",
+        "text": "Move to a larger instance and re-measure"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Those symptoms are consistent with being throughput-bound and also with four much smaller causes, and sharding fixes none of the latter — it spreads the slow query over more machines at a higher coordination cost, leaving the index still missing. Option (d) is the near miss and is a reasonable next move, but doing it before naming the constraint means buying hardware to hide a bug, and you still will not know what the system actually needs."
+  },
+  {
+    "id": "when-not-to-scale-q3",
+    "prompt": "What does \"boring technology\" actually argue for?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Never adopting anything new, because new tools are usually worse"
+      },
+      {
+        "id": "b",
+        "text": "Spending a limited innovation budget where it differentiates the company, and taking known failure modes everywhere else"
+      },
+      {
+        "id": "c",
+        "text": "Choosing whichever technology the team already knows, regardless of fit"
+      },
+      {
+        "id": "d",
+        "text": "Standardising on one vendor to simplify purchasing"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The budget framing is the whole point: a team can afford to be genuinely novel about a small number of things before operating them crowds out product work, so the question is where that novelty earns its keep. Option (c) is the near miss and is how the idea is often misquoted — familiarity is evidence about failure modes, but \"what we know\" used as the only criterion rules out the one place a new tool would have been worth it. Boring means the surprises have happened to somebody else, not that nothing may change."
+  },
+  {
+    "id": "when-not-to-scale-q4",
+    "prompt": "A staff engineer says: \"We are at 12 percent of this machine, the ceiling is around 5,000 requests a second, I have an alert at 50 percent sustained for a week with a review booked, the next moves are a bigger instance then splitting reads, and I want the three weeks for the checkout query instead.\" What makes this persuasive?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is confident, and confidence settles architectural arguments"
+      },
+      {
+        "id": "b",
+        "text": "It replaces a refusal with a trade: a measured number, an observable tripwire, the next two moves already chosen, and visible work the capacity goes to"
+      },
+      {
+        "id": "c",
+        "text": "It defers the decision until more data is available"
+      },
+      {
+        "id": "d",
+        "text": "It shows that scaling work is never necessary at this size"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each part answers the objection that \"not yet\" usually invites — that nobody has measured it, that nobody will notice when it changes, that there is no plan, and that the time goes nowhere useful. Option (c) is the near miss and describes something that looks similar from outside, but deferring until more data arrives has no threshold and no plan attached, which is exactly the avoidance this is designed not to be."
+  },
+  {
+    "id": "when-not-to-scale-q5",
+    "prompt": "Which of these is the strongest argument AGAINST staying on a single large machine?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A single machine cannot handle more than a few hundred requests a second"
+      },
+      {
+        "id": "b",
+        "text": "The availability target requires surviving the loss of that machine, and a replica with a tested restore is the only thing that provides it"
+      },
+      {
+        "id": "c",
+        "text": "Vertical scaling is more expensive per unit of capacity at every size"
+      },
+      {
+        "id": "d",
+        "text": "A single machine makes debugging harder than a distributed system"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A single machine is a single failure domain whatever its size, and no amount of vertical headroom changes that — which is why availability is a separate decision from scaling and the one genuine reason to add machines early. Option (c) is the near miss and is true at the top of the range, where the largest instances price superlinearly, but it is false lower down, where a bigger machine is usually cheaper than the coordination machinery it avoids."
+  },
+  {
+    "id": "when-not-to-scale-q6",
+    "prompt": "What does it mean to say that the binding constraint is often the team rather than the system?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That the team is not skilled enough to operate a distributed system"
+      },
+      {
+        "id": "b",
+        "text": "That the architecture demands more coordination than the headcount can supply, so adding services adds load to the resource that is already exhausted"
+      },
+      {
+        "id": "c",
+        "text": "That hiring more engineers always resolves scaling problems"
+      },
+      {
+        "id": "d",
+        "text": "That organisational structure should never influence architecture"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Six engineers running four services are already spending most of their capacity on pipelines, rotas and cross-service coordination, and a fifth service is drawn from the same depleted pool rather than from a spare one. Option (a) is the near miss and sounds like the same claim, but it locates the problem in skill when the problem is arithmetic — a strong team hits the same wall, just slightly later."
+  }
+]

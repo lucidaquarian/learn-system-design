@@ -1,0 +1,184 @@
+---
+slug: cost-modelling
+title: Modelling Infrastructure Cost
+module: s2-tradeoff-reasoning
+order: 1
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [back-of-envelope]
+go_deeper: [when-not-to-scale, build-vs-buy]
+video: cost-modelling
+widgets: [CostModeler]
+quiz: cost-modelling.quiz.json
+exercise: cost-modelling.exercise.md
+glossary_terms:
+  [
+    unit economics,
+    cost per request,
+    committed use discount,
+    spot capacity,
+    utilisation,
+    showback,
+    cost allocation tag,
+  ]
+summary: A cost model is a design artefact, not a finance one. Built from unit prices and a handful of rates, it tells you which line of the bill your next design decision actually moves — usually egress, storage growth, or capacity nobody used — and it is only useful if a non-engineer can challenge the assumptions it rests on.
+---
+
+import { CostModeler } from '@course/diagram-kit';
+
+The trade-off is between two ways of being wrong about money. You can refuse to
+model cost until the invoice arrives, and discover that the cheapest-looking
+design was the expensive one. Or you can model it so precisely that the model
+takes a week to build, is out of date the month after, and nobody but you can
+check a single number in it.
+
+Both failures are common and the second is the more respectable. What follows
+is the middle: a model you can build in an afternoon from unit prices and five
+or six rates, accurate to within a factor that still makes the decision, and
+transparent enough that a product manager can push back on an assumption
+without reading any code.
+
+## Build it from unit economics
+
+Start from <Term>unit economics</Term>: what one unit of the thing your system
+does costs to serve. The arithmetic has three ingredients and nothing else — a
+rate, a unit price, and a multiplication.
+
+The rates come from the same estimate you already made when sizing the system:
+requests per month, average response size, bytes stored, bytes moved between
+zones, bytes of logs emitted. The unit prices come from the provider's price
+list. The multiplication is the model.
+
+Six lines will usually account for nearly all of a bill:
+
+- compute, as provisioned vCPU-hours;
+- egress to the internet, per GB;
+- cross-zone and cross-region traffic, per GB in each direction;
+- storage, per GB-month, multiplied by the replication factor;
+- managed-service fees, which are often per-request or per-provisioned-unit;
+- logs and metrics, per GB ingested and per GB retained.
+
+Divide the total by the number of requests and you have a <Term>cost per
+request</Term>. That single figure is the one worth carrying around, because it
+converts a product question — can we offer this on the free tier? — into an
+engineering one.
+
+<CostModeler />
+
+## Where the money actually goes
+
+The surprise in almost every first model is that compute is not the problem.
+
+**Egress** is the usual winner. Compute is metered in fractions of a cent per
+hour and bandwidth leaving the provider's network is metered in cents per
+gigabyte, so a service with large responses pays more to deliver bytes than to
+produce them. The fix is almost never a bigger budget. It is compression, a
+cache at the edge so the bytes leave once instead of a thousand times, or a
+response that is simply smaller.
+
+**Storage growth** is the one that arrives late and never leaves. Storage cost
+is the integral of your write rate, multiplied by the replication factor, and
+multiplied again by every derived copy — the search index, the warehouse, the
+backups. A table growing by 200 GB a month, replicated three times and
+warehoused, adds about eight terabytes of billed storage in the first year and
+keeps adding. Nothing about today's bill shows you this; only the model does.
+
+**Idle capacity** is the largest line nobody can see, because it does not appear
+on the invoice as a line at all. You are billed for provisioned capacity, and
+the share of it that served a request is a function of your
+<Term>utilisation</Term>. A fleet sized for peak and running at 15% average
+utilisation spends roughly six dollars on capacity for every dollar that served
+traffic. On a real invoice both are one compute charge.
+
+<Callout kind="insight" title="The first question to ask a bill">
+Not "is this too much?" — it is always too much — but "which line is the
+biggest, and what in the design decides its size?" A model that answers that is
+worth more than one that is accurate to the dollar and silent on causes.
+</Callout>
+
+## Discounts are a trade of flexibility, not a free saving
+
+Every provider sells the same bargain in three forms. Commit to spending, or to
+a quantity of capacity, and the unit price falls.
+
+A <Term>committed use discount</Term> — the same idea as a reserved instance,
+differently packaged — typically takes 30 to 60 percent off the hourly rate in
+exchange for paying for one or three years whether you use the capacity or not.
+The saving is real and the cost is real too: you have converted a variable cost
+into a fixed one, and with it you have committed to roughly the architecture you
+have now. A team that commits to three years of a given instance family has
+quietly priced its own migration away from that family.
+
+<Term>Spot capacity</Term> is the opposite end: 60 to 90 percent off, with the
+provider free to reclaim the machine at a couple of minutes' notice. It is
+excellent for work that can be interrupted and restarted — batch jobs, CI,
+rendering, stateless workers behind a queue — and unusable for anything holding
+state that cannot be rebuilt.
+
+The rule that keeps this honest: **buy a discount for the capacity you are
+confident you will still want, and no more.** Commit to the baseline, run the
+peak on demand, run the interruptible work on spot. And never commit to
+capacity that is idle — a committed discount on an under-utilised fleet locks
+in the waste at a lower price, which looks like a saving and is a worse
+position than before.
+
+## Engineering time is the other half of the ledger
+
+The dishonest version of this argument is "an engineer costs more than a
+server, so never optimise". The honest version needs both numbers written down.
+
+A fully loaded engineer-month is a real figure your organisation knows and is
+usually in the low tens of thousands. So a two-engineer-month optimisation has
+a price, and it is reasonable to ask what it returns.
+
+Three things make the comparison fair rather than rhetorical.
+
+Infrastructure savings recur and engineering cost does not. A change that saves
+four thousand dollars a month has paid for two engineer-months inside a year and
+then keeps paying — so the correct comparison is against a multi-year total,
+not against one month.
+
+But engineering cost recurs too, in the maintenance of whatever you built.
+A hand-rolled caching tier that saves egress also has to be operated, debugged
+at two in the morning, and understood by whoever joins next year. Count that,
+or the model flatters every build decision you will ever make.
+
+And the opportunity cost is usually the biggest term and the least often
+written down. Two engineer-months spent on cost is two engineer-months not
+spent on the thing that grows revenue. That can still be the right call — at
+some scale infrastructure cost *is* the product's margin — but it should be
+stated as the trade it is.
+
+## Make the model argued with, not believed
+
+A cost model's value is in being challenged, and that places real demands on how
+you present it.
+
+Put the assumptions above the answer, not in an appendix. Every rate and every
+unit price should be visible beside the result it produces, so that a reader who
+disagrees with "60 KB average response" can see immediately which number moves
+and by how much.
+
+Give ranges, not points. Three scenarios — conservative, expected, and the one
+where the product succeeds beyond plan — tell a reader how much the uncertainty
+matters. If all three land in the same band, the uncertainty does not matter and
+the decision is safe. If they differ by an order of magnitude, you have found the
+assumption worth spending a week measuring.
+
+State the sensitivity explicitly. "Doubling our traffic forecast moves the bill
+by 8 percent; doubling the average response size moves it by 70 percent" is
+worth more than any single total, because it tells a non-engineer which of their
+own decisions is the expensive one.
+
+And attribute the cost before anyone asks. <Term>Cost allocation tag</Term>s on
+every resource, and a <Term>showback</Term> report that puts each team's share
+of the bill in front of that team, turn a central cost problem into a set of
+local ones that the people who can fix them can see. Teams with no visibility of
+their spend do not spend carelessly out of malice; they spend carelessly because
+nothing in their working week tells them the number.
+
+The model is not finished when it predicts the bill. It is finished when
+somebody who does not write code can look at it, point at a row, and say "I
+think that number is wrong" — and you can tell them, in one sentence, what
+happens to the answer if they are right.

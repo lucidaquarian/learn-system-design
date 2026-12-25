@@ -1,0 +1,150 @@
+[
+  {
+    "id": "technical-debt-portfolio-q1",
+    "prompt": "Three areas carry debt. The billing adapter would take 12 weeks to fix and nobody has opened it in two years. The deploy pipeline would take 3 weeks and costs about 14 engineer-days a quarter. Which do you pay down, and why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The billing adapter, because the principal is largest and it will only grow"
+      },
+      {
+        "id": "b",
+        "text": "The deploy pipeline, because the interest rate is set by how often you go near the debt, not by how bad the code is"
+      },
+      {
+        "id": "c",
+        "text": "Both, in principal order, starting with the billing adapter"
+      },
+      {
+        "id": "d",
+        "text": "Neither, until an incident forces the question"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A principal you are not paying interest on is a position you can carry indefinitely; the twelve weeks only become worth spending if something starts routing through the adapter again. Option (a) is the near miss and is the intuition the lesson is written against — bigger feels more urgent, but size of principal is exactly the quantity that does not tell you what the debt is costing you now."
+  },
+  {
+    "id": "technical-debt-portfolio-q2",
+    "prompt": "A team repeatedly ships without design because every quarter is a crunch, and the resulting mess is now in the backlog as a cleanup epic. What does the debt quadrant say about this?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is accidental and prudent, so the knowledge should be folded back into the code"
+      },
+      {
+        "id": "b",
+        "text": "It is deliberate and reckless, which is a problem with how decisions are made - paying off the principal leaves the same decision to be taken again next quarter"
+      },
+      {
+        "id": "c",
+        "text": "It is deliberate and prudent, so it needs a repayment plan attached"
+      },
+      {
+        "id": "d",
+        "text": "The quadrant does not apply to debt that is already in the backlog"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The value of the sort is that it distinguishes a backlog item from something no backlog can fix: here the loan is still being drawn, so funding cleanup is paying interest on a growing balance. Option (c) is the near miss and is the cell this is most often filed under, because both are deliberate — but a prudent trade is one somebody made with the consequences in view and a plan attached, and \"no time for design\" every quarter is a standing condition rather than a decision."
+  },
+  {
+    "id": "technical-debt-portfolio-q3",
+    "prompt": "Why does \"the payments module is poorly factored\" lose to \"this feature is worth $400,000 a year\" in a funding conversation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because product managers do not value code quality"
+      },
+      {
+        "id": "b",
+        "text": "Because an unmeasured cost always loses to a measured one, and the fix is to turn the adjective into a quantity rather than to argue harder"
+      },
+      {
+        "id": "c",
+        "text": "Because engineering concerns are always ranked below revenue"
+      },
+      {
+        "id": "d",
+        "text": "Because the module is not actually expensive"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "\"Changes here take about three times as long and caused four of our last nine incidents\" competes on the same terms as the revenue figure, and the proxies for it — incident share, change failure rate, comparative time to ship — are usually available without new tooling. Option (c) is the near miss and describes a real pattern, but it misreads the cause: the comparison is being made between a number and an adjective, and it would go the same way with any two such claims regardless of which department made them."
+  },
+  {
+    "id": "technical-debt-portfolio-q4",
+    "prompt": "A platform team proposes a dedicated refactoring quarter every year. It has been approved twice and cut twice. What is the better structure?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Escalate so that the quarter is protected by a senior sponsor"
+      },
+      {
+        "id": "b",
+        "text": "Stop competing for the quarter: fund a standing share of every cycle, and route feature work through the areas that need restructuring"
+      },
+      {
+        "id": "c",
+        "text": "Split the quarter into four smaller dedicated projects"
+      },
+      {
+        "id": "d",
+        "text": "Wait for an incident severe enough to justify the work"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Debt work has no customer in the room, so in any direct competition for a block of time it loses; a standing share is never a separate decision, so there is nothing to cut, and routing features through bad areas attaches the cleanup to work somebody already wanted. Option (c) is the near miss and sounds like decomposition, but four small dedicated projects are four separate funding decisions competing against the roadmap, which is the same contest four times."
+  },
+  {
+    "id": "technical-debt-portfolio-q5",
+    "prompt": "When is asking for a separate, funded project with a date the right call?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Whenever the principal is more than a few weeks of work"
+      },
+      {
+        "id": "b",
+        "text": "When no incremental path leaves the system coherent at every step, such as a datastore migration - and rarely, so the request still means something"
+      },
+      {
+        "id": "c",
+        "text": "Never; all debt should be paid down inside feature work"
+      },
+      {
+        "id": "d",
+        "text": "Whenever the team has lost confidence in an area of the code"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The test is coherence at every step, not size: a large principal paid in slices is fine as long as the system is in a sensible state between them, while a half-finished migration carries the interest of both designs at once. Option (c) is the near miss and over-applies the lesson's main argument — the incremental pattern is the default precisely because it survives planning, but insisting on it for work that cannot be decomposed produces two years of partial migration."
+  },
+  {
+    "id": "technical-debt-portfolio-q6",
+    "prompt": "A register entry reads: \"Legacy billing adapter - accepted, not repaying. Scheduled for deletion when the last two customers migrate in Q4.\" Is this a reasonable entry?",
+    "options": [
+      {
+        "id": "a",
+        "text": "No; debt should never be marked as not being repaid"
+      },
+      {
+        "id": "b",
+        "text": "Yes; deciding to carry a position forever is a decision, and recording it with its reason stops the same argument recurring every quarter"
+      },
+      {
+        "id": "c",
+        "text": "No; without a repayment date the entry cannot be tracked"
+      },
+      {
+        "id": "d",
+        "text": "Yes, but only because the principal happens to be small"
+      },
+      {
+        "id": "e",
+        "text": "No; accepted debt should be removed from the register entirely"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A position you choose to carry is part of the portfolio, and the entry's reason is what lets the next person see it was considered rather than missed. Option (e) is the near miss and is what teams usually do, which is exactly why the argument comes back: a register that only lists work in flight loses the record of everything deliberately declined, and the decision gets re-made from scratch by whoever notices the adapter next."
+  }
+]

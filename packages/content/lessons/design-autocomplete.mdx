@@ -1,0 +1,193 @@
+---
+slug: design-autocomplete
+title: Design Search Autocomplete
+module: m9-capstones
+order: 9
+layer: core
+tracks: [core, staff]
+duration_minutes: 14
+prerequisites: [answering-a-design-question, why-cache]
+go_deeper: [design-payments]
+video: design-autocomplete
+widgets: []
+quiz: design-autocomplete.quiz.json
+exercise: design-autocomplete.exercise.md
+glossary_terms: [trie, index swap, keystroke budget, hotspot, read amplification]
+summary: Autocomplete is a latency problem wearing a data structure's clothes. A suggestion must land between keystrokes, which leaves tens of milliseconds for everything the server does - so the index is in memory, precomputed, immutable and rebuilt offline. This lesson derives the budget, builds the structure, swaps the index without downtime, and explains why the first character is the worst shard key available.
+---
+
+A suggestion that arrives after the next keystroke is worthless — worse than
+worthless, because the list moves under the user's finger. That single fact
+determines the data structure, where it lives, how it is updated and whether it
+is sharded at all.
+
+So this design starts from a budget rather than from a diagram.
+
+## Requirements
+
+As a user types, show a short ranked list of likely completions, updating as the
+prefix grows. Suggestions reflect what people actually search for, including
+what they started searching for this morning. The list is useful from the second
+or third character.
+
+Non-functionally:
+
+- **Under about 100 ms from keystroke to rendered list**, which is the
+  governing constraint and the reason for everything below.
+- High read volume, trivial write volume — the asymmetry is extreme and
+  exploitable.
+- Freshness of hours for the ordinary corpus, and minutes for genuinely
+  trending queries.
+- Stale suggestions are acceptable; slow suggestions are not. Saying this out
+  loud gives you permission to precompute everything.
+
+Scope cuts: spelling correction, the search backend itself, and multilingual
+tokenisation — which is a genuinely hard problem for languages that do not put
+spaces between words, and worth naming for that reason.
+
+## The budget
+
+Assume 10 billion searches a day, and that a debounced client sends about 6
+requests per search. Illustrative.
+
+**Request rate.** 60 billion requests a day is about **700,000 a second** mean,
+perhaps **2 million** at peak — roughly ten times the traffic of the search
+itself, which is the first surprise of this design.
+
+**The <Term>keystroke budget</Term>.** A fast typist leaves 150 ms between
+keystrokes. Target 100 ms end to end. Network round trip on a decent mobile
+connection is 40-80 ms, and rendering takes a few. **That leaves something like
+20 to 40 ms inside the server**, including queueing.
+
+<Callout kind="insight" title="The budget rules out whole categories of design">
+Twenty milliseconds does not permit a database query, a cross-service call, or
+a ranking model evaluated per request. It permits one in-memory lookup against
+a structure that already holds the answer. Everything expensive has to have
+happened before the keystroke — which is why the design is mostly about build
+and distribution, and barely about serving at all.
+</Callout>
+
+**Index size.** Say 100 million distinct queries worth suggesting, an average
+of 25 bytes each, with the top five completions precomputed at each useful
+prefix. Call it a few gigabytes. That number matters enormously, and it is the
+second surprise: **the whole index fits in the memory of one ordinary machine**.
+
+## The structure
+
+A <Term>trie</Term> is the natural fit: a tree in which each node is a prefix
+and each edge is a character, so walking "pyth" is four pointer hops and the
+node you land on represents every query beginning with those characters.
+
+The refinement that makes it fast enough is to **store the answer at the node**.
+Each node carries its own precomputed top five completions, already ranked. A
+query is then a walk to the node and a read — no traversal of the subtree, no
+sorting, no scoring at request time. It costs memory and it buys the budget.
+
+Two practical notes. Compress chains: a long run of single-child nodes becomes
+one node holding the whole substring, which cuts both memory and hops
+substantially on real corpora. And for a very large corpus, a finite-state
+structure that shares suffixes as well as prefixes is smaller again, at the cost
+of being harder to update — which matters less than it sounds, because of how
+updates work here.
+
+## Updating without downtime
+
+The index is never modified in place. It is **built offline and swapped**.
+
+A batch job aggregates query logs into frequencies, applies the ranking, builds
+the whole structure, and writes it out as a single immutable, versioned
+artefact. Serving nodes download the new version, build it in memory beside the
+one they are serving, and then move a pointer. That is the
+<Term>index swap</Term>: atomic from the reader's point of view, instantly
+reversible by pointing back, and impossible to leave half-applied.
+
+It costs double the memory during the swap, which is the reason a serving node
+is provisioned for two copies of the index rather than one. That is the entire
+cost, and in exchange you get an update mechanism with no locks, no partial
+states and a rollback that is a pointer assignment.
+
+Freshness then comes from two paths rather than one.
+
+- **The bulk path** rebuilds the full index every few hours. It handles
+  essentially all of the corpus.
+- **A trending path** handles the small set of queries whose frequency has
+  spiked in the last few minutes — a news event, a product launch. These are
+  few enough to hold in a small overlay structure that is consulted first and
+  rebuilt every minute or two.
+
+Splitting them is what lets the bulk index be large, slow to build and perfectly
+consistent, while the thing that needs to be fresh stays small enough to rebuild
+constantly. Trying to make one structure do both is the most common way this
+design goes wrong.
+
+## Ranking, briefly
+
+The ranking happens at build time, and three signals do most of the work.
+
+**Frequency** — how often this completion is issued as a full query — is the
+base, and on its own it produces a list that is correct and slightly stale.
+**Recency** weights the last days over the last year, which is what stops a
+query that was enormous two years ago from outranking one that matters today.
+**Personalisation** is the one to be careful with: merging a user's own recent
+queries into the list is cheap and effective if it happens on the client, and
+expensive if it happens on the server, because a per-user component cannot be
+precomputed into a shared structure. Doing it client-side keeps the server's
+answer cacheable for everyone, which is worth more than the small gain from
+ranking it centrally.
+
+## Sharding, and the first character
+
+With a few gigabytes of index and two million requests a second, the instinct is
+to shard. Resist it long enough to notice that **the index fits on one machine**,
+so you can replicate it in full to every serving node instead. Every node
+answers every query; scaling is adding nodes; there is no routing layer, no
+cross-shard query, and no rebalancing. This is the right answer far more often
+than it is reached, and it is available precisely because the write rate is
+trivial.
+
+If the corpus genuinely does not fit — many languages, long-tail product
+catalogues, a trie annotated with far more per node — then shard. But not by
+first character, for two reasons.
+
+**The distribution is wildly uneven.** Queries are not spread evenly across the
+alphabet: a handful of letters carry a large share of all traffic and others
+carry almost none. Sharding by first character therefore guarantees a
+<Term>hotspot</Term> on the popular letters, and you cannot fix it by adding
+shards, because a letter cannot be split.
+
+**Every short prefix is a single shard's problem.** The shortest, most popular
+prefixes — exactly the ones typed most often — all land on one node, and that
+node also holds the largest nodes in the structure.
+
+Shard on a hash of the first few characters instead. It destroys locality, which
+sounds bad and costs nothing here: a lookup is for one prefix, not a range, so
+there is no scan to keep together. And because a node can hold several shards,
+the hot ones can be spread deliberately.
+
+## Where it breaks first
+
+**The client**, if it is naive. Six requests per search assumes debouncing, a
+local cache of recently typed prefixes, and cancelling in-flight requests when
+the next character arrives. Without those, the same design faces several times
+the traffic, and much of it is
+[read amplification](/learn/design-url-shortener) for answers nobody will see.
+
+**The swap**, under memory pressure. Two copies of the index plus the process
+is the real memory figure, and a node sized for one copy will fail at exactly
+the moment a new index arrives — which is to say, at the same minute on every
+node.
+
+**The trending path**, during a large event. It is small by design, so it is
+cheap to rebuild — but it is also the path with no batch window to hide behind,
+and it is the one that will be wrong in public if the pipeline stalls. Alert on
+its age, not just its errors.
+
+## The question to carry
+
+Autocomplete looks like a data-structure question and is really a budget
+question: twenty milliseconds forbids almost everything, and what survives is a
+precomputed answer in memory and a way to replace it safely.
+
+So the question to carry into any latency-critical design is: **what is the
+budget inside the server once the network has taken its share — and what does
+that forbid?**

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "answering-a-design-question-q1",
+    "prompt": "Why is the order of the six phases load-bearing rather than cosmetic?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It makes the answer easier for the person asking to follow and score"
+      },
+      {
+        "id": "b",
+        "text": "Each phase consumes the output of the one before it, so a decision made early has no reason behind it yet"
+      },
+      {
+        "id": "c",
+        "text": "The phases have to be completed in order for the time budget to add to 100%"
+      },
+      {
+        "id": "d",
+        "text": "Starting with the diagram wastes whiteboard space"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Estimation needs requirements; a partition key needs an estimate; a bottleneck needs a drawing to be found in. Out of order, a decision is made before the thing that would justify it exists, and you then spend the rest of the time defending a guess. Option (a) is the near miss and is true as far as it goes — a structured answer is easier to follow — but legibility would be satisfied by any consistent order, and this one is forced by the data dependencies between phases, not by presentation."
+  },
+  {
+    "id": "answering-a-design-question-q2",
+    "prompt": "A candidate lists ten functional requirements and no non-functional ones. What is the consequence?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The design will be too small, because features drive component count"
+      },
+      {
+        "id": "b",
+        "text": "Nothing in the list rules out a single server and one database, so no architectural decision has any support"
+      },
+      {
+        "id": "c",
+        "text": "The estimation phase cannot be completed without a feature count"
+      },
+      {
+        "id": "d",
+        "text": "The data model will be wrong"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "\"A user posts a message\" is satisfied by one web server and one Postgres instance. Scale, latency, consistency and availability are what make that insufficient, so without them every later choice — sharding, caching, queueing — is unjustified. Option (a) inverts the relationship: feature count barely affects architecture, which is why a ten-feature list and a three-feature list produce the same diagram until a number arrives."
+  },
+  {
+    "id": "answering-a-design-question-q3",
+    "prompt": "You need a daily-active-user figure and the person asking has not given one. What works best?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Ask directly how many daily active users there are"
+      },
+      {
+        "id": "b",
+        "text": "State a round assumption — \"I will take a hundred million daily actives\" — and continue"
+      },
+      {
+        "id": "c",
+        "text": "Design for an unspecified number and parameterise everything"
+      },
+      {
+        "id": "d",
+        "text": "Pick the largest plausible figure so the design is never under-built"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A stated assumption is corrected if it is wrong and ratified if it is close, and either outcome gives you a number to build on at no cost. Option (a) is the near miss, and the reason it fails is practical rather than rude: the common answer is \"what do you think?\", which spends a turn and returns you to inventing the number anyway. Designing for an unspecified number produces a design with no decisions in it, since every decision in this method comes from a figure."
+  },
+  {
+    "id": "answering-a-design-question-q4",
+    "prompt": "In a news-feed question, which of these is a scope cut that earns credit?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"I will not design the fan-out path; assume posts reach followers\""
+      },
+      {
+        "id": "b",
+        "text": "\"I will not design ranking, abuse detection or analytics — ranking is a system of its own; say if it is the part you want\""
+      },
+      {
+        "id": "c",
+        "text": "\"I will not estimate; the numbers depend on assumptions we do not have\""
+      },
+      {
+        "id": "d",
+        "text": "\"I will not draw the data model; it follows from the diagram\""
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A scope cut removes an adjacent system, proves you can see it, and offers the person asking a cheap redirect. Option (a) is the near miss and is the trap: fan-out is the core mechanism of a feed, so cutting it declines the question rather than scoping it. Cutting estimation or the data model removes a phase every later phase depends on, which is a different failure again."
+  },
+  {
+    "id": "answering-a-design-question-q5",
+    "prompt": "The person asking suggests a single global writer; you think per-conversation ordering is enough. What is the strongest move?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Implement the single writer, since they know the answer they want"
+      },
+      {
+        "id": "b",
+        "text": "Name the criterion — strict global ordering versus per-conversation — ask which is the requirement, and follow the answer"
+      },
+      {
+        "id": "c",
+        "text": "Explain in detail why a single writer cannot scale, and move on once they concede"
+      },
+      {
+        "id": "d",
+        "text": "Design both and compare them at the end"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Disagreements about an option are settled by agreeing the criterion, which converts the argument into a one-sentence question about a requirement. Option (c) is the near miss: the technical content is right, but it spends several minutes of a fixed clock relitigating a solution when the real difference is an unstated requirement, and it leaves no room to find out that the suggestion was a hint about a constraint you had missed. Implementing it silently produces a design you cannot defend; designing both halves your time."
+  },
+  {
+    "id": "answering-a-design-question-q6",
+    "prompt": "Which of these is the clearest signal you are stuck in a phase rather than being thorough?",
+    "options": [
+      {
+        "id": "a",
+        "text": "You are still in requirements after twenty minutes of a forty-five minute round"
+      },
+      {
+        "id": "b",
+        "text": "You cannot say which later phase will consume what you are currently producing"
+      },
+      {
+        "id": "c",
+        "text": "The person asking has stopped taking notes"
+      },
+      {
+        "id": "d",
+        "text": "You have not yet named a specific technology"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The symptom differs by phase — unused features, a third significant figure, a list of everything that could fail — but the underlying mistake is one: producing material no later phase will use. Option (a) is the near miss and is a good heuristic, but it is a proxy; twenty minutes of requirements is only wrong because the surplus has no consumer, and five minutes spent on a feature nobody will build is the same error at a smaller scale. Naming technologies early is the opposite problem."
+  }
+]

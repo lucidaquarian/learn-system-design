@@ -1,0 +1,204 @@
+---
+slug: design-payments
+title: Design a Payment System
+module: m9-capstones
+order: 10
+layer: core
+tracks: [core, staff]
+duration_minutes: 16
+prerequisites: [idempotency, answering-a-design-question]
+go_deeper: [design-file-store]
+video: design-payments
+widgets: [SagaOrchestrator]
+quiz: design-payments.quiz.json
+exercise: design-payments.exercise.md
+glossary_terms: [double-entry ledger, authorisation hold, reconciliation, compensating action, idempotency key]
+summary: Payments is the design where the request rate is small and nothing else is. This lesson defends correctness over availability, builds a double-entry ledger in which a stored balance is a bug, carries one idempotency key all the way through the provider, runs authorisation and capture as a saga with compensations, and treats reconciliation as the mechanism that tells you the truth.
+---
+
+import { SagaOrchestrator } from '@course/diagram-kit';
+
+Every other design in this module is shaped by a large number. This one is
+shaped by a small one and a consequence: payments are low volume and
+irreversible. Fifty million a day is a few hundred a second, which is nothing —
+and a defect rate that would be invisible in a feed is, here, several thousand
+people charged twice.
+
+So the interesting constraint is not throughput. It is that you are keeping
+records of other people's money, in cooperation with a third party you do not
+control, over a network that loses messages.
+
+## Requirements
+
+Take a payment for an order, using a card or similar instrument through a
+payment provider. Refund it, partly or wholly. Show the customer and the
+business an accurate history. Report numbers that an accountant will accept.
+
+Non-functionally:
+
+- **Correctness over availability**, and this needs stating rather than
+  assuming. If the system cannot determine whether a charge succeeded, it must
+  not guess. Declining a payment costs one order; double-charging costs the
+  customer's trust, a chargeback, and a support case that outlives both.
+- **No lost records.** Every attempt is durable before anything leaves the
+  building, including attempts that fail.
+- **Auditability.** Any number on any screen must be explainable from an
+  immutable history.
+- Latency of a second or two is fine — nobody expects a payment to be instant,
+  which buys you room almost no other design has.
+
+Scope cuts: fraud scoring, the card networks' internals, multi-currency
+accounting, and payouts to sellers. Name fraud explicitly: it sits beside this
+system, it has completely different latency and data requirements, and
+pretending it is a step in the flow confuses both.
+
+## Estimation, and why it is not the point
+
+50 million payments a day is about **600 a second** mean and perhaps **3,000**
+at peak. Illustrative. The storage is unremarkable: a few thousand bytes per
+payment including its ledger entries and audit trail is **a few hundred
+gigabytes a year**, which is nothing.
+
+<Callout kind="insight" title="The numbers tell you what to optimise for">
+Nothing here is a scale problem, and that is itself the finding. There is no
+reason to trade correctness for throughput, no reason to cache aggressively, no
+reason to denormalise, and no reason to accept eventual consistency inside the
+ledger. The budget that matters is a defect budget, measured in incorrect
+payments per million, and every design decision should be argued against that
+rather than against a latency target.
+</Callout>
+
+## The ledger
+
+The single most consequential decision: **money is represented by immutable
+entries, not by a balance column**.
+
+A <Term>double-entry ledger</Term> records every movement as at least two
+entries that sum to zero — one account debited, another credited. A customer's
+payment of 40 is a credit of 40 to a revenue account and a debit of 40 to a
+cash account. A refund is new entries, never a deletion or an edit of the
+original.
+
+A balance is then **derived**: the sum of entries for an account. It can be
+materialised into a checkpoint for speed, but the entries remain the source of
+truth and the checkpoint is a cache, with everything that implies.
+
+Why a balance column is a bug: it is a value that can be wrong independently of
+the history that produced it, and in a system whose entire purpose is to be
+explainable, "the balance says one thing and the entries say another" has no
+good resolution. It also makes every concurrent update a contended write on one
+row, which is the one place this design would actually have a scaling problem.
+Entries are append-only and never contend.
+
+Two rules follow and are worth stating in an interview because they are the
+ones people get wrong.
+
+- **Nothing is ever updated or deleted.** A mistake is corrected by a reversing
+  entry, which leaves both the mistake and the correction visible — which is
+  precisely what an auditor wants.
+- **Entries must balance, and this is checkable.** A periodic job that asserts
+  the sum of all entries is zero turns a whole class of bug into an alert.
+
+## Idempotency, all the way through
+
+A payment request crosses two unreliable boundaries: client to you, and you to
+the provider. A retry at either becomes a second charge unless something stops
+it, so the same <Term>idempotency key</Term> has to survive both hops.
+
+**The client generates the key**, once, when the user presses pay — not per
+attempt. The same key is sent on every retry.
+
+**You store it before you act.** Insert the key with the request's details into
+durable storage, and if the key already exists, return the stored result rather
+than starting again. The record of intent exists before the money moves,
+because the alternative is an attempt you have no record of.
+
+**You pass a key to the provider too.** Every serious provider accepts one, and
+the key you send must be derived from the client's rather than generated fresh
+per attempt — otherwise your own retry, which you believe is idempotent, arrives
+at the provider as a brand new charge. This is the most common way a system that
+"has idempotency" charges someone twice.
+
+And then the genuinely hard case, which is worth naming because the honest
+answer is uncomfortable: **a timeout is not a failure**. If the provider does
+not answer, the charge may have succeeded. You do not know and you cannot know
+by waiting. So the attempt is recorded as indeterminate, the retry carries the
+same key, and if the uncertainty survives, it is resolved by reconciliation
+rather than by a guess. A system that treats a timeout as a failure and retries
+with a fresh key will double-charge, reliably, every time the provider is slow.
+
+## The flow is a saga
+
+Authorisation, capture and fulfilment are separate steps, often separated by
+hours, across systems that cannot share a transaction. There is no distributed
+transaction available — a third party will not join your two-phase commit — so
+the flow is a [saga](/learn/sagas): a sequence of local steps, each with a
+<Term>compensating action</Term> that undoes it.
+
+An <Term>authorisation hold</Term> reserves funds without moving them, and is
+undone by a void. A capture moves the money, and is undone by a refund — note
+that this is not the same operation reversed, which is the characteristic
+property of a compensation: it is a new business fact that offsets the old one,
+not an undo.
+
+The widget below runs a four-step saga with a failure part-way through. Watch
+the two lines that matter: what the customer sees, and where the money actually
+is. They disagree for a while, and that gap is what a payment system exists to
+close.
+
+<SagaOrchestrator />
+
+The ordering rule that falls out of this: **take the irreversible step last**.
+Authorise first, fulfil last, capture at the point where you are committed.
+Every step you can still compensate is a step you have not yet bet the outcome
+on.
+
+## Reconciliation
+
+<Term>Reconciliation</Term> is the control that makes all of the above
+trustworthy. The provider sends a settlement file; you compare it, line by line,
+against your ledger. Three kinds of mismatch, with three different meanings.
+
+- **In theirs, not in yours.** Money moved that you have no record of — usually
+  a request that timed out and in fact succeeded. The remedy is to create the
+  missing ledger entries and resolve the indeterminate attempt.
+- **In yours, not in theirs.** You believe a charge happened and it did not.
+  Usually a response your system recorded optimistically. The remedy is a
+  reversing entry and an investigation into why it was recorded at all.
+- **Both present, amounts differ.** Fees, currency conversion, or a partial
+  refund recorded on only one side. Usually benign and always worth explaining,
+  because the one time it is not benign, it is the only signal you get.
+
+Two things make reconciliation work as a control rather than a chore. It must
+run every day and its output must be a number someone looks at, because a
+reconciliation that nobody reads is an unmonitored invariant. And a mismatch is
+never fixed by editing a record to match: it is fixed by a new, explained
+ledger entry, so that the discrepancy and its resolution are both permanently
+visible.
+
+## Where it breaks first
+
+**The provider being slow.** The timeout window is the dangerous one, since
+everything inside it is indeterminate. A [circuit
+breaker](/learn/circuit-breakers) stops you queueing a thousand uncertain
+charges, and the breaker's open state here means declining cleanly rather than
+degrading quietly.
+
+**The checkpoint drifting from the entries**, if balances are materialised. The
+mitigation is boring and effective: recompute from entries periodically and
+alert on any difference, rather than trusting the incremental update that
+produced it.
+
+**Refund paths**, which receive a fraction of the testing that payment paths do
+and touch exactly the same invariants. Most payment incidents a team actually
+has are in refunds, reversals and partial captures, not in the happy path.
+
+## The question to carry
+
+This design inverts the usual priority. Availability is negotiable, latency is
+generous, throughput is trivial — and in exchange, every record must be
+explainable and every uncertainty must be resolved rather than guessed.
+
+So the question to carry into any system that holds something irreversible is:
+**when this operation's outcome is unknown, what does the system do — and how
+does it find out the truth later?**
