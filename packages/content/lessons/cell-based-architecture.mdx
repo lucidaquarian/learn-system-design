@@ -1,0 +1,143 @@
+---
+slug: cell-based-architecture
+title: Cells, Blast Radius, and Shuffle Sharding
+module: m6-reliability-and-ops
+order: 7
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [graceful-degradation, sharding]
+go_deeper: [chaos-engineering, disaster-recovery]
+video: cell-based-architecture
+widgets: [MultiRegionFailover]
+quiz: cell-based-architecture.quiz.json
+exercise: cell-based-architecture.exercise.md
+glossary_terms: [cell, shuffle sharding, cell router, control plane, bulkhead]
+summary: Every customer shares one deployment, so every incident is a company-wide incident. This lesson builds cells — self-contained slices sized by the damage you are willing to accept — then chooses the boundary, keeps the router simple enough to trust, deploys to one cell at a time, and reaches for shuffle sharding when there is no natural tenant to pin to.
+---
+
+import { MultiRegionFailover } from '@course/diagram-kit';
+
+A bad migration ran at 14:02. By 14:04 every one of your 9,000 customers was
+seeing errors, and you spent the next two hours rolling back with all of them
+watching.
+
+Nothing in that sentence is about the migration. It is about the fact that
+there was one place for it to run.
+
+## A cell is a complete copy, serving a slice
+
+A <Term>cell</Term> is a self-contained instance of your service: its own
+compute, its own data store, its own cache, its own queues, serving a fixed
+subset of your customers, with no runtime dependency on any other cell.
+
+The word that does the work is *runtime*. Cells can share a deployment
+pipeline, a container image, a monitoring stack and a team. What they must not
+share is anything on the request path, because anything on the request path is
+a way for one cell's failure to become everyone's.
+
+What you buy is a bound on damage. With nine cells, a bad migration that gets
+into one of them affects an eleventh of your customers rather than all of them,
+and — because the other eight are still working — you have somewhere to compare
+against while you debug.
+
+That bound is the design parameter. "How many customers may a single failure
+take out?" is answerable by the business: at 5%, you need about twenty cells.
+Everything else follows from that number.
+
+## Choosing where the boundary goes
+
+**By tenant** is the common choice for business software. Each customer is
+assigned to a cell and stays there; the boundary matches the unit the business
+already thinks in, and one customer's pathological query cannot reach another's
+cell. The difficulty is size variance — one customer may be larger than a whole
+cell — and anything genuinely cross-tenant, like a global search, has to live
+outside the cells or be given up.
+
+**By region** is often forced on you by latency or data residency, and is a
+coarse cell: one failure takes out everyone in the region.
+
+<MultiRegionFailover />
+
+Compare the arrangements. Two sites with one standing idle means a failure
+affects everyone until you fail over; three active sites means a failure
+affects a third of traffic, and the spare capacity each site must carry falls
+as you add more. That is the cell argument in its geographic form, and it is
+why "more, smaller" beats "two, large" when you can afford the operational
+surface.
+
+**By workload class** separates interactive traffic from batch and export
+work, so that a partner's analytics job cannot consume the capacity serving
+their users. This is a <Term>bulkhead</Term> made structural.
+
+The boundaries compose: cells within a region, workload classes within a cell.
+Each one multiplies your operational surface, so take them one at a time and
+only for a failure you have actually seen.
+
+## The router is the part that can ruin it
+
+Something has to map a request to its cell, and that <Term>cell router</Term>
+is now on every request path in the system. Its failure is a total outage, and
+it is the one component cells cannot protect you from.
+
+So it must be drastically simpler than anything it routes to. A lookup from a
+stable key — tenant id to cell id — in a tiny table that changes only when
+customers are assigned or moved. No business logic, no joins, no calls to
+anything that could be slow.
+
+Two patterns keep it honest. Make the mapping *cacheable and stale-tolerant*:
+if a client or an edge node remembers which cell a tenant is in and the router
+is unavailable, requests still land. And where you can, put the cell id in the
+address — a per-cell hostname, a prefix in the API path — so that routing
+happens in DNS or at a load balancer rather than in code you wrote.
+
+<Callout kind="warning" title="The router is not the only shared thing">
+Audit what else is on every request path: a shared identity provider, a shared
+rate limiter, a shared feature-flag service, a shared TLS-terminating proxy.
+Each is a cell boundary violation, and each will be discovered during an
+incident rather than during the design.
+</Callout>
+
+## Deploying to all cells at once defeats the point
+
+If a change reaches every cell within minutes, you have paid for cells and kept
+one blast radius. The deployment pipeline must treat cells as stages: one cell,
+then a few, then the rest, with a bake time between waves long enough for the
+failure mode you are worried about to show itself.
+
+Bake time is the parameter people get wrong. A crash appears in seconds; a slow
+memory leak, a lock-contention problem that only appears at peak, or a
+migration that corrupts data gradually can take hours or a full traffic cycle.
+A thirty-second wait between waves is theatre.
+
+This makes deployment slower, and that is the trade. If the pipeline must be
+fast — for a security patch — then say so explicitly and accept the risk for
+that class of change, rather than making everything fast and discovering the
+cost later.
+
+The machinery that creates cells, assigns tenants and runs those waves is the
+<Term>control plane</Term>. Keep it off the request path: its failure should
+stop *changes*, not stop serving.
+
+## Shuffle sharding, when there is no tenant to pin
+
+Some workloads have no stable tenant — anonymous traffic, a shared queue of
+jobs, a pool of connection handlers. Plain cells do not help, because there is
+nothing to assign.
+
+<Term>Shuffle sharding</Term> is the variant. Instead of putting each customer
+in one cell of nine, give each customer a random *combination* of, say, 2
+workers out of 9. There are 36 such pairs. A customer whose traffic poisons
+both of its workers takes down only the customers who share that exact pair —
+roughly one in 36 — rather than an eighth of everyone.
+
+The combinatorics improve quickly: 3 workers out of 20 is 1,140 combinations,
+so an arbitrary pair of customers almost never overlaps completely. And
+overlapping partially is usually survivable, because a client that can retry
+reaches its other workers.
+
+The costs are real. Each customer's state must be available on every worker in
+its combination, so this suits stateless or cache-like workloads far better
+than ones with a primary data store. And the mapping must be stable and
+auditable, or you cannot answer "who else is affected?" during an incident —
+which is the question cells exist to make answerable.

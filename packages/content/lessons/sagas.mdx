@@ -1,0 +1,124 @@
+---
+slug: sagas
+title: Sagas and Distributed Transactions
+module: m5-distributed-theory
+order: 7
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [transactions-and-isolation, outbox-pattern]
+go_deeper: [idempotency, design-payments]
+video: sagas
+widgets: [SagaOrchestrator]
+quiz: sagas.quiz.json
+exercise: sagas.exercise.md
+glossary_terms: [saga, compensating action, choreography, orchestration, semantic lock]
+summary: A business transaction spanning four services cannot hold a lock across all of them. A saga runs each step as its own local transaction and undoes the earlier ones with new transactions, which is not the same thing as a rollback.
+---
+
+import { SagaOrchestrator } from '@course/diagram-kit';
+
+Booking a trip touches four services: reserve the seat, charge the card, book
+the hotel, issue the ticket. Each owns its own database. You would like all
+four to happen or none of them to.
+
+A single database would give you that for free. Across four, the mechanism that
+would give it to you is a distributed transaction — two-phase commit — and the
+reason almost nobody runs one is that it holds locks in four systems for the
+duration of the slowest participant, and a coordinator failure leaves those
+locks held with no one to release them. You have traded four services'
+independence for a shared fate.
+
+## Running it as a saga
+
+A <Term>saga</Term> gives up on atomicity and keeps the outcome. Each step runs
+as its own local transaction and commits immediately. If a later step fails,
+you run a <Term>compensating action</Term> for each step that already
+succeeded, in reverse order.
+
+<SagaOrchestrator />
+
+The crucial word is *compensating*. A rollback erases a transaction before
+anyone could see it. A compensation is a new transaction that happens
+afterwards, and it cannot erase anything.
+
+Refunding a card is not un-charging it: the customer's statement shows a charge
+and a refund, their bank may hold the funds for three days, and a
+currency-conversion fee is not coming back. Releasing a seat is not
+un-reserving it: someone else may have seen it as taken and booked a different
+flight. Cancelling a hotel may incur the hotel's own fee.
+
+Design compensations as business operations, because that is what they are. Ask
+what the business actually does when a booking falls through, and implement
+that. Some steps have no sensible compensation at all — you cannot un-send an
+email — and for those the only answer is to reorder the saga so they happen
+last, after everything that can fail has.
+
+<Callout kind="insight" title="Order the steps by reversibility">
+Put the cheaply reversible steps first and the irreversible ones last. A saga's
+cost is the compensations it actually runs, so the ordering of its steps is a
+design decision with a price attached.
+</Callout>
+
+## Choreography and orchestration
+
+Two ways to make the steps follow one another.
+
+**<Term>Choreography</Term>**: each service listens for events and emits its
+own. `SeatReserved` makes payment charge the card, which emits `CardCharged`,
+which makes the hotel service book. No central component, nothing to scale,
+nothing to be a single point of failure.
+
+The cost is that the saga exists nowhere. To answer "what happens when a
+booking is made?" you read four services. To answer "why is this booking
+stuck?" you correlate four sets of logs. With three steps this is pleasant;
+with eight it is how a team loses a day to a question that should take a
+minute.
+
+**<Term>Orchestration</Term>**: a coordinator holds the saga as explicit state
+and calls each service in turn. The sequence is in one file, you can query
+which sagas are mid-flight, and a stuck one has an obvious place to be
+inspected and resumed.
+
+The cost is a component that must itself be reliable and whose state must
+survive its own restart, which usually means persisting each step's outcome —
+and that is the same problem the outbox lesson solved, so an orchestrator is
+typically built on exactly that machinery.
+
+The useful rule: choreography while the saga is short and the services are
+genuinely independent; orchestration once anybody has had to ask where a
+booking got to.
+
+## Intermediate states are a product decision
+
+While the saga runs, the system is in a state no single transaction would ever
+have exposed: the seat is held, the card is charged, and there is no hotel. A
+customer refreshing their bookings page sees it. Support sees it. Fraud scoring
+sees it.
+
+Pretending otherwise is the most common failure in saga design. The states are
+real, they last as long as the slowest step, and someone will see them, so
+decide what each one is *called* in the product. "Booking confirmed" is a lie
+until the last step commits; "Securing your booking" is honest, and it tells
+the user why the page is not finished.
+
+Where an intermediate state would be dangerous rather than merely untidy, a
+<Term>semantic lock</Term> is the usual device: mark the record as pending so
+other operations refuse to act on it, and clear the mark when the saga
+finishes. It is not a database lock — it is a flag the application honours, and
+it needs a timeout, or a saga that dies mid-flight leaves rows marked pending
+forever.
+
+## When a compensation fails
+
+The refund is rejected because the card was closed. There is no compensation
+for a compensation, and a saga that cannot complete its backward pass is simply
+stuck.
+
+Every saga needs a defined place for this: retry with backoff for the transient
+cases, then a durable record a human can act on. The failure is rare, so the
+temptation is to leave it undesigned, and the result is money sitting in a
+state nobody owns.
+
+Which is the question to carry out of this lesson. **Where does a saga that
+cannot finish go, and who looks at it?**

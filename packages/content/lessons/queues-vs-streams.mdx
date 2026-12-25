@@ -1,0 +1,126 @@
+---
+slug: queues-vs-streams
+title: Message Queues vs Event Streams
+module: m4-async-systems
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [boxes-and-arrows]
+go_deeper: [kafka-internals, push-vs-pull]
+video: queues-vs-streams
+widgets: [QueueVsStream]
+quiz: queues-vs-streams.quiz.json
+exercise: queues-vs-streams.exercise.md
+glossary_terms: [message queue, event stream, offset, retention, competing consumers, replay, fan-out]
+summary: A queue hands each message to one consumer and then forgets it; a stream keeps the record and lets every reader hold its own position in the log. Which one you want follows from one question — whether you are moving work that someone must do, or publishing a fact that several parties want to know.
+---
+
+import { QueueVsStream } from '@course/diagram-kit';
+
+A payment succeeds. Four things now have to happen: capture the funds, email a
+receipt, add the amount to the merchant's running total, and let the fraud model
+know this account just spent money.
+
+None of them belongs on the request path. The customer should not wait for an
+email to send. So you take them off it — and immediately hit a fork, because the
+tools for taking work off the request path split into two families that behave
+differently in the one respect you care about.
+
+## Work to be done, or a fact that happened
+
+A <Term>message queue</Term> carries work. A producer puts a message in, one
+consumer takes it out, does the job, and acknowledges it. The acknowledgement is
+the point: it tells the broker the work is finished, and the broker deletes the
+message. SQS, RabbitMQ and Celery's backends are queues.
+
+An <Term>event stream</Term> carries a record of something that happened. A
+producer appends to a log, and readers read from it. Reading removes nothing. A
+reader tracks how far it has got as a number — its <Term>offset</Term> — and
+moving forward means incrementing that number, not emptying anything. Kafka,
+Kinesis and Pulsar are streams.
+
+That single difference, delete-on-acknowledge against advance-an-offset, is
+where every other difference comes from.
+
+<QueueVsStream />
+
+## What the picture does not say
+
+Look at what happens when you add a second consumer.
+
+On the queue, the two consumers divide the work. Each message still goes to
+exactly one of them, so the queue drains twice as fast and nothing is done
+twice. This arrangement has a name — <Term>competing consumers</Term> — and it
+is the normal way to scale a queue: add workers until the backlog stops growing.
+
+On the stream, the second reader does not divide anything. It reads every record
+the first one reads, independently, at its own pace, with its own offset. Adding
+a reader to a stream costs the broker a little bandwidth and costs the existing
+readers nothing at all. That is why a stream is the right shape when four teams
+each want to know about a payment for four different reasons: the fraud model
+does not want three-quarters of the payments, it wants all of them, and so does
+the finance pipeline.
+
+The <Term>fan-out</Term> question is the quickest way to tell the two apart in a
+design review. If adding a consumer should make the work go faster, you want a
+queue. If adding a consumer should make a new thing possible, you want a stream.
+
+## Retention, and what rewinding buys
+
+Because a stream does not delete on read, it has to decide when to delete at
+all. That policy is its <Term>retention</Term>: records are kept for a window —
+seven days is a common default — or until the log reaches a size limit, or, for
+a keyed topic, until a newer record for the same key supersedes the old one.
+
+Retention is what makes <Term>replay</Term> possible. A reader's offset is just
+a number the reader controls, so setting it back to an earlier position makes
+the broker serve those records again. Three things fall out of that, and they
+are the reason teams reach for streams even when fan-out is not the issue:
+
+- **A bug that corrupted a derived table is recoverable.** Fix the consumer,
+  reset the offset to before the bad deploy, and rebuild the table from the
+  same events that built it the first time.
+- **A new consumer can start from history.** The recommendation service you
+  write next quarter can read the last seven days of behaviour on its first
+  day, instead of being useful only after it has accumulated its own data.
+- **A failed consumer resumes rather than loses.** It restarts from its last
+  committed offset, which is a position in a log that still exists.
+
+A queue gives you none of that, because after the acknowledgement there is
+nothing left to re-read. What a queue gives you instead is that the work is
+provably finished and cannot be done again by accident.
+
+## Choosing, in one question
+
+Ask what the message *is*.
+
+If it is **a job someone must do** — send this email, resize this image, charge
+this card — it is work, and work wants a queue. There is one correct number of
+times to do it, the consumer that takes it is the one that does it, and once it
+is done the message has no further value.
+
+If it is **a fact others want to know** — this payment settled, this user signed
+up, this sensor read 41 degrees — it is an event, and events want a stream. The
+fact is true regardless of who has read it, the set of interested parties grows
+over time, and being able to ask the log what happened last Tuesday is worth
+more than being able to delete the record.
+
+Two cautions. First, the question is about the message, not about the product:
+a queue built on Kafka and a pub/sub topic built on SQS both exist and both
+work, because retention and delivery are configurable in a range that overlaps.
+Second, most systems need both, and the boundary is usually the same: a stream
+of facts near the domain, and a queue per side effect fed from it. The payment
+stream is one topic; emailing receipts is a queue the email worker drains.
+
+## What they share
+
+It is worth naming the problems the choice does *not* solve, because both
+families have them and the lessons that follow are mostly about them. Both can
+deliver a message twice, so consumers need to be safe to retry. Both can
+accumulate a backlog faster than it drains, so somebody has to decide what gives
+when they do. Both can hold a message that no consumer will ever successfully
+process, and both need somewhere to put it.
+
+Those are the next five lessons. The queue-or-stream decision is the one you
+make first and change least often, which is why it is worth making on purpose.

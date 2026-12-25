@@ -1,0 +1,74 @@
+[
+  {
+    "id": "retries-and-timeouts-q1",
+    "prompt": "A dependency has a p50 of 150 ms, a p99 of 420 ms and a p99.9 of 540 ms. Your team sets its timeout to 3 seconds. What is the main cost?",
+    "options": [
+      { "id": "a", "text": "None: a generous timeout only ever helps, because fewer calls fail" },
+      { "id": "b", "text": "Seven times the p99 of waiting on a dead call, which is seven times the threads parked per failure" },
+      { "id": "c", "text": "The dependency will slow down to use the time it is given" },
+      { "id": "d", "text": "Clients will interpret 3 seconds as a service level agreement" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A timeout is the ceiling on how long a failing call occupies one of your threads, so a timeout seven times longer than the real tail means seven times the concurrency held per failure — and concurrency is the resource that runs out first. Option (a) is the near miss and is the reason this keeps happening: a generous timeout genuinely does reduce spurious failures of slow-but-healthy calls, which is why the right number is read off the distribution — just above the tail you care about — rather than taken from either extreme."
+  },
+  {
+    "id": "retries-and-timeouts-q2",
+    "prompt": "Ten thousand clients all fail at the same instant and all use exponential backoff with a first wait of exactly 200 ms. What happens 200 ms later?",
+    "options": [
+      { "id": "a", "text": "The retries are spread over the 200 ms window, so the dependency sees a gentle ramp" },
+      { "id": "b", "text": "All ten thousand retry at the same instant: the spike has been delayed, not flattened" },
+      { "id": "c", "text": "Only the clients whose first attempt failed first retry, so the load is halved" },
+      { "id": "d", "text": "Backoff doubles the interval on the first attempt, so nothing happens for 400 ms" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A deterministic wait applied to a synchronised cohort preserves the synchronisation exactly — the whole cohort moves 200 ms to the right and arrives together. Option (a) is the near miss and describes what people believe backoff does; what actually spreads a cohort is jitter, the random component that backoff alone does not have. Backoff is still worth having: it reduces how much any single client sends over the window, and it creates the quiet gaps between spikes."
+  },
+  {
+    "id": "retries-and-timeouts-q3",
+    "prompt": "Why does a retry budget of 10% of successful requests behave so differently during an outage than during normal operation?",
+    "options": [
+      { "id": "a", "text": "It is recomputed more often when error rates are high" },
+      { "id": "b", "text": "Because it is denominated in successes: during an outage there are almost none, so the budget collapses on its own" },
+      { "id": "c", "text": "Because the budget is per client, and during an outage fewer clients are active" },
+      { "id": "d", "text": "It does not: 10% is 10% of the request rate either way" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Tying the allowance to successes makes the control self-adjusting: when the dependency is healthy, successes are plentiful and the budget never binds, and when it is failing, successes vanish and so does your permission to retry — tight exactly when tightness matters. Option (d) is the near miss and is what a budget denominated in total requests would do, which is a far weaker control, because total requests do not fall during an outage; they rise."
+  },
+  {
+    "id": "retries-and-timeouts-q4",
+    "prompt": "Your client retries a POST that creates a payment after a timeout. What must be true for this to be safe?",
+    "options": [
+      { "id": "a", "text": "The first attempt must have definitely failed before the retry is sent" },
+      { "id": "b", "text": "The caller must generate an idempotency key before the first attempt and send the same key on every retry" },
+      { "id": "c", "text": "The server must deduplicate by request body hash" },
+      { "id": "d", "text": "The retry must use a different connection, so the two cannot be confused" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A timeout tells you nothing about whether the server acted, so safety cannot depend on knowing that; it has to come from the server being able to recognise the retry as the same logical operation, which is what a caller-generated key carried across attempts provides. Option (c) is the near miss and works for some workloads, but two genuinely distinct payments of the same amount to the same payee have identical bodies — deduplicating them is a bug, and only an explicit key can tell the two cases apart."
+  },
+  {
+    "id": "retries-and-timeouts-q5",
+    "prompt": "A request arrives at a gateway with a 3-second budget. The gateway calls orders with a 3-second timeout, orders calls inventory with 3 seconds, inventory calls the database with 3 seconds. What is wrong?",
+    "options": [
+      { "id": "a", "text": "Nothing: every service is protected by a timeout" },
+      { "id": "b", "text": "When the gateway gives up at 3 seconds, the services below it keep working — and may retry — on a request whose answer can no longer be delivered" },
+      { "id": "c", "text": "The timeouts should be identical but measured from the gateway's clock" },
+      { "id": "d", "text": "The database should have no timeout, since it is the last hop" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each hop starts its own 3 seconds when it is called, so the deeper a service sits the longer it outlives its caller, spending real capacity on work that is already unwanted — and a retry down there is pure waste. The fix is a deadline passed down and decremented, so the whole chain stops at one moment; failing that, each callee's timeout must be strictly shorter than its caller's, with room for its own retries. Option (a) is the near miss: every hop is indeed protected, but protecting each hop in isolation is not the same as bounding the work the chain does."
+  },
+  {
+    "id": "retries-and-timeouts-q6",
+    "prompt": "Orders calls inventory with a 1-second timeout and retries up to 3 times. The gateway's budget for orders is 3 seconds. What goes wrong?",
+    "options": [
+      { "id": "a", "text": "Nothing: 3 retries at 1 second is exactly 3 seconds" },
+      { "id": "b", "text": "Orders needs more than 3 seconds for its own retries, so the gateway abandons it mid-sequence and the later retries are spent on nobody" },
+      { "id": "c", "text": "Inventory will see the retries as a single request" },
+      { "id": "d", "text": "The retries will be served from cache and so cost nothing" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A retry policy consumes budget: four attempts of up to a second each, plus the backoff waits between them, exceeds the 3 seconds orders was given, so the gateway walks away partway through and whatever orders does next is work that cannot be returned. Option (a) is the near miss and is the arithmetic people actually do — it counts 3 retries as 3 seconds, forgetting both the original attempt and the backoff intervals, and leaves no margin for orders' own work."
+  }
+]

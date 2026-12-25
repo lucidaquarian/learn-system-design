@@ -1,0 +1,77 @@
+[
+  {
+    "id": "outbox-pattern-q1",
+    "prompt": "A handler inserts an order and then publishes an event. The team wraps both in a try/except that deletes the order if the publish throws. What failure does this leave?",
+    "options": [
+      { "id": "a", "text": "None; the compensating delete makes the pair atomic" },
+      {
+        "id": "b",
+        "text": "A publish can succeed and still time out, so the compensating delete removes an order that consumers have already acted on"
+      },
+      { "id": "c", "text": "The delete may deadlock with the insert" },
+      { "id": "d", "text": "Only a performance problem, since the publish is now on the critical path" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A timeout is not a failure, it is an absence of information: the broker may have the message, so compensating turns an uncertain publish into a certain inconsistency. Option (a) is the near miss and is the belief the pattern is built on — that a try/except composes two systems into one transaction — which fails precisely because the error path cannot tell success from silence."
+  },
+  {
+    "id": "outbox-pattern-q2",
+    "prompt": "Why does the relay publish to the broker before marking the row published, rather than after?",
+    "options": [
+      { "id": "a", "text": "It is faster, because the update can be batched" },
+      {
+        "id": "b",
+        "text": "A crash between the two steps then leaves the row unpublished and it is sent again; the other order would lose the message permanently"
+      },
+      { "id": "c", "text": "The broker requires the row to be unmarked to accept it" },
+      { "id": "d", "text": "It makes delivery exactly-once" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The ordering chooses which failure you get, and a duplicate is recoverable while a loss is not. Option (d) is the near miss and inverts the result: this ordering is exactly what makes the outbox at-least-once rather than exactly-once, which is why every consumer must be idempotent."
+  },
+  {
+    "id": "outbox-pattern-q3",
+    "prompt": "A service runs four relay instances against one outbox table using `SELECT ... FOR UPDATE SKIP LOCKED`. A consumer that applies account balance updates starts seeing them out of order. Why?",
+    "options": [
+      { "id": "a", "text": "SKIP LOCKED does not take a lock, so rows are read twice" },
+      {
+        "id": "b",
+        "text": "Ordering by id holds within one relay, not across four — each publishes its claimed batch whenever it finishes, so rows interleave"
+      },
+      { "id": "c", "text": "The broker reorders messages that arrive within the same millisecond" },
+      { "id": "d", "text": "The outbox table needs a unique index on created_at" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The ordering guarantee was per reader, and running several readers removes it; the fix is to partition the outbox by entity key with one relay per partition, or to make the consumer compare versions. Option (c) is the near miss because brokers can reorder across partitions, but here the reordering is introduced before the broker ever sees the messages."
+  },
+  {
+    "id": "outbox-pattern-q4",
+    "prompt": "A team replaces its outbox with change data capture on the orders table. Consumers now receive row changes rather than domain events. What have they taken on?",
+    "options": [
+      { "id": "a", "text": "Nothing meaningful; the data is the same either way" },
+      { "id": "b", "text": "Higher write volume, since the log is written twice" },
+      {
+        "id": "c",
+        "text": "Their table schema is now a public contract — a column rename or a normalisation becomes a breaking change for every consumer"
+      },
+      { "id": "d", "text": "Loss of the transactional guarantee, since the log is written after commit" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "CDC removes the outbox table, the relay and the extra writes, and in exchange it publishes your storage model, so refactoring it breaks consumers who were never meant to see it. Option (d) is the near miss and sounds plausible, but the replication log is written as part of the commit, so CDC's atomicity is as good as the outbox's — what differs is the payload, not the guarantee."
+  },
+  {
+    "id": "outbox-pattern-q5",
+    "prompt": "What does the transactional outbox actually guarantee?",
+    "options": [
+      { "id": "a", "text": "That each consumer processes each event exactly once" },
+      {
+        "id": "b",
+        "text": "That an event exists for every committed transaction and for no uncommitted one — nothing beyond that"
+      },
+      { "id": "c", "text": "That events are delivered in the order they were produced" },
+      { "id": "d", "text": "That the consumer's work and the publish succeed or fail together" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The pattern closes exactly one gap — the one between committing state and emitting the event — and leaves duplicates, ordering and consumer failures where they were. Option (c) is the near miss and is true only for a single relay reading by id; it stops being true the moment the service scales out, so treating it as a guarantee of the pattern is how the bug in question three gets written."
+  }
+]

@@ -1,0 +1,109 @@
+---
+slug: failure-detection
+title: Heartbeats, Gossip, and Knowing a Node Is Dead
+module: m5-distributed-theory
+order: 9
+layer: core
+tracks: [core, staff]
+duration_minutes: 8
+prerequisites: [single-points-of-failure, cap-and-pacelc]
+go_deeper: [leases-and-split-brain, consensus-raft]
+video: failure-detection
+widgets: []
+quiz: failure-detection.quiz.json
+exercise: failure-detection.exercise.md
+glossary_terms: [heartbeat, failure detector, phi-accrual, gossip protocol, membership]
+summary: No distributed system can tell a dead node from a slow one. Everything built on top - leader election, load balancing, replica sets - is therefore built on a guess, and the useful question is what that guess costs when it is wrong.
+---
+
+A node stops answering. Is it dead, or is it busy?
+
+You cannot tell. Not with a better protocol, not with a shorter timeout, not
+with more probes. The message you did not receive looks identical whether the
+sender crashed, the network dropped it, or the sender is in a four-second
+garbage collection and will reply in a moment. This is not an engineering gap;
+it is a result about asynchronous networks, and every failure detector in
+production is a heuristic sitting on top of it.
+
+So the question is never "is that node dead?" It is: **what do I do when I
+cannot tell, and what does each wrong answer cost?**
+
+## Heartbeats and the timeout you pick
+
+The standard mechanism is a <Term>heartbeat</Term>: each node sends a small
+message on a fixed interval, and a node that has not been heard from within
+some timeout is suspected.
+
+The timeout is the entire design, and it is a direct trade.
+
+A short timeout detects a genuine failure fast, so the system recovers fast,
+and produces false positives: a node pauses for two seconds and is evicted, its
+work is reassigned, and it then comes back believing it is still a member. That
+is the split-brain setup from the leases lesson, and it is generated here by an
+over-eager detector.
+
+A long timeout avoids that and leaves a dead node in the rotation for its
+duration — requests routed to nothing, a leader that is gone, a replica set
+that thinks it has three copies and has two.
+
+The cost of a false positive is usually asymmetric and usually larger. Evicting
+a healthy node triggers a rebalance, which moves data, which loads the cluster,
+which makes other nodes slow, which trips their detectors. Cascading eviction
+under load is a real and common outage shape, and it starts with a timeout that
+was tuned on an idle cluster.
+
+<Callout kind="warning" title="Tune on the bad day">
+A timeout chosen against normal latency is a timeout chosen against the
+conditions in which you will never need it. The distribution that matters is
+the one during an incident — when queues are deep, garbage collection is
+frequent and the network is congested.
+</Callout>
+
+## Phi-accrual: suspicion instead of a verdict
+
+A binary up-or-down answer forces one timeout to serve every caller, when
+different callers want different things. Removing a node from a load balancer
+should happen quickly and reverses cheaply; triggering a leader election should
+be slower and costs more.
+
+A <Term>phi-accrual</Term> failure detector separates measurement from
+decision. It records the intervals between heartbeats, builds a distribution
+from them, and when asked outputs a suspicion level — phi — rather than a
+verdict. Phi is on a log scale: roughly, phi of 1 means about a 10 % chance of
+a mistake if you act now, phi of 2 about 1 %, phi of 3 about 0.1 %.
+
+Two things follow. Each caller picks its own threshold, so the load balancer
+can act at phi 1 and the election at phi 8 from the same measurements. And the
+detector adapts: on a link whose heartbeats normally arrive every 1.1 seconds,
+a 3-second gap is extraordinary; on one that varies between 1 and 8 seconds, it
+is Tuesday. A fixed timeout cannot tell those apart, and Cassandra and Akka
+both ship accrual detectors for exactly that reason.
+
+## Gossip, and agreeing on who is alive
+
+Heartbeating every node from every node costs O(n²) messages and stops being
+reasonable at a few hundred nodes. A <Term>gossip protocol</Term> fixes the
+cost: each node periodically picks a few peers at random and exchanges what it
+knows about everyone, including when it last heard from them.
+
+Information spreads exponentially, so a cluster of a thousand nodes converges
+on a membership change in a few rounds, with each node sending a constant
+number of messages regardless of cluster size. It is also robust: there is no
+coordinator to lose, and random peer selection routes around a partial
+partition.
+
+What gossip gives you is <Term>membership</Term> that converges, not membership
+that is agreed at any instant. During the seconds a change is spreading,
+different nodes hold different views of who is alive — and if those views drive
+decisions, two nodes can act on contradictory beliefs about the cluster.
+
+This is the line worth being clear about. Gossip-based membership is excellent
+for routing, replica placement and load balancing, where a few seconds of
+disagreement is cheap and self-correcting. It is not sufficient for anything
+requiring exactly one actor, because it never guarantees a single view. That is
+why systems that use gossip for membership still run consensus for leadership:
+Cassandra gossips, and reaches for Paxos when it needs a single decision.
+
+Which gives the shape to copy. Use a cheap, adaptive detector to decide where
+to send traffic, and let a protocol that actually agrees decide who is in
+charge — and never confuse the two.

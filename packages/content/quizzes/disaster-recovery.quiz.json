@@ -1,0 +1,74 @@
+[
+  {
+    "id": "disaster-recovery-q1",
+    "prompt": "A migration runs `UPDATE accounts SET balance = 0` with no `WHERE` clause and replicates to all three replicas in 40 ms. Which copy saves you?",
+    "options": [
+      { "id": "a", "text": "A replica, promoted after the primary is isolated" },
+      { "id": "b", "text": "A backup or snapshot with point-in-time recovery, restored to just before the statement ran" },
+      { "id": "c", "text": "A synchronous replica, since it would have rejected the write" },
+      { "id": "d", "text": "Any of them, since the data is identical everywhere" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Replication is faithful by design, so it carries the destructive statement as diligently as a correct one; only a copy that is behind in time — a snapshot, or a backup plus its change log replayed to 03:13:59 — holds the data from before the statement. Option (c) is the near miss and inverts what synchronous means: synchronous replication makes the write land on more copies before it is acknowledged, which makes this worse rather than better."
+  },
+  {
+    "id": "disaster-recovery-q2",
+    "prompt": "What is the difference between RPO and RTO?",
+    "options": [
+      { "id": "a", "text": "RPO applies to planned maintenance, RTO to unplanned failures" },
+      { "id": "b", "text": "RPO is how much recent data you accept losing; RTO is how long you accept being unable to serve" },
+      { "id": "c", "text": "RPO is measured in requests, RTO in minutes" },
+      { "id": "d", "text": "RPO is the business target and RTO is what you actually achieve" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "They are both spans of time and they are independent: a business can want to lose no orders but tolerate an afternoon offline, or the reverse, and each number buys a different thing — copy frequency for one, standby capacity and automation for the other. Option (d) is the near miss and names a real and important distinction — the objective versus the measured result — but that gap applies to both numbers, and is exactly what a restore drill exists to close."
+  },
+  {
+    "id": "disaster-recovery-q3",
+    "prompt": "Your backups are written nightly to a bucket in the same cloud account, deletable by the role the application runs as. What is the problem?",
+    "options": [
+      { "id": "a", "text": "Nightly is too infrequent for most RPOs" },
+      { "id": "b", "text": "It is a convenience copy, not a backup: one compromised credential or one bad script deletes the original and the copy together" },
+      { "id": "c", "text": "Object storage is not durable enough for backups" },
+      { "id": "d", "text": "Nothing, as long as versioning is enabled on the bucket" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "What makes a backup a backup is separation — a different account, different credentials, ideally immutable retention — because the disasters it uniquely defends against are deletion, corruption and compromise, all of which travel through the identity that can reach both copies. Option (a) is the near miss and is a genuine defect worth fixing, but it is a defect in the RPO; this copy could be taken every minute and still vanish with the original."
+  },
+  {
+    "id": "disaster-recovery-q4",
+    "prompt": "Why does a restore drill matter more than the backup job's success metric?",
+    "options": [
+      { "id": "a", "text": "Because backup jobs frequently report success while writing corrupt files" },
+      { "id": "b", "text": "Because the failures are in the restore path — missing extensions, a key held in the system that is down, an 11-hour restore against a 2-hour RTO, files the rows point at that were never in scope — and only a restore exercises it" },
+      { "id": "c", "text": "Because drills satisfy audit requirements that metrics do not" },
+      { "id": "d", "text": "Because the drill replaces the need to monitor the backup job" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Everything between the file existing and the application serving from it is untested until someone runs it, and the time it takes is the number that actually determines your RTO. Option (a) is the near miss: silent corruption is real and a restore does catch it, but it is only one item on that list, and most restore failures involve backups whose bytes were perfectly fine."
+  },
+  {
+    "id": "disaster-recovery-q5",
+    "prompt": "Why does a 300-second DNS TTL need lowering before an incident rather than during one?",
+    "options": [
+      { "id": "a", "text": "Because DNS providers rate-limit changes during high-traffic events" },
+      { "id": "b", "text": "Because resolvers have already cached the old value, so the new TTL only takes effect after the old one expires" },
+      { "id": "c", "text": "Because lowering a TTL requires a zone transfer that takes hours" },
+      { "id": "d", "text": "Because low TTLs permanently increase query costs" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The TTL in a cached record governs that cached copy, so the change you make mid-incident is itself hidden behind the old TTL, and you wait out the five minutes anyway — on top of the resolvers that ignore TTLs entirely. Option (d) is the near miss and is a real trade-off worth weighing: low TTLs do cost more queries, which is precisely why teams leave them high and then discover the arithmetic during the failover."
+  },
+  {
+    "id": "disaster-recovery-q6",
+    "prompt": "You fail over to the standby region successfully. What is most likely to be unplanned?",
+    "options": [
+      { "id": "a", "text": "Failing back, because each side now holds writes the other never saw and nobody specified the reconciliation" },
+      { "id": "b", "text": "Scaling the standby's compute, since autoscaling handles it" },
+      { "id": "c", "text": "Updating the status page" },
+      { "id": "d", "text": "Switching the DNS record back" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The failover direction gets rehearsed because it is the emergency, while the return journey involves genuinely conflicting data and a judgement about which writes win — which is why some organisations simply never fail back and quietly make the standby the new primary. Option (b) is the near miss and is a real risk worth planning for, because cloud regions do run out of instance types during correlated events; it is just a capacity problem with a known shape, where the data question has no single right answer at all."
+  }
+]

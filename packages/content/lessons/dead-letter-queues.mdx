@@ -1,0 +1,134 @@
+---
+slug: dead-letter-queues
+title: Dead-Letter Queues and Poison Messages
+module: m4-async-systems
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [delivery-guarantees, idempotency]
+go_deeper: [backpressure]
+video: dead-letter-queues
+widgets: []
+quiz: dead-letter-queues.quiz.json
+exercise: dead-letter-queues.exercise.md
+glossary_terms:
+  [poison message, dead-letter queue, redrive, delivery attempt count, queue depth]
+summary: One message that fails every time will be retried forever, and everything behind it waits. A retry limit plus a separate destination turns an outage into a backlog of one, provided enough context travels with the message to diagnose it and somebody is watching the depth.
+---
+
+At 02:14 a single order message arrives with a `country` field of `"UK "` —
+with a trailing space. The consumer looks up a tax rate, finds nothing, throws,
+and does not acknowledge. The broker, correctly, redelivers it.
+
+By 06:00 the queue holds four hours of orders, the consumer has processed none
+of them, and the dashboard shows a healthy service consuming messages at a
+steady rate. It is consuming the same message, about nine hundred times.
+
+## One bad message is an outage
+
+A <Term>poison message</Term> is one that fails every time it is processed. The
+failure is deterministic: a malformed field, a reference to a row that was
+deleted, a schema the consumer does not know. Retrying it does not help,
+because nothing about the system changes between attempts.
+
+What makes it an outage rather than an error is ordering. A queue hands out its
+oldest message first, and a message that is never acknowledged is never
+removed, so the consumer receives it, fails, and receives it again. Everything
+behind it waits. On a partitioned stream the blast radius is narrower but the
+mechanism is identical: the partition's offset cannot advance past a record the
+consumer will not finish, so that partition stops while its siblings carry on.
+
+This is why "retry until it works" is not a complete policy. Retries fix
+*transient* failures — a timeout, a brief 503, a lock contention — and a
+transient failure is one where trying again is genuinely different. For a
+deterministic failure, retrying is an infinite loop with a dashboard.
+
+## The retry limit
+
+Every broker keeps a <Term>delivery attempt count</Term>: how many times it has
+handed a given message out without an acknowledgement. SQS calls it
+`ApproximateReceiveCount`, and the threshold is `maxReceiveCount`; RabbitMQ
+counts rejections against a queue's policy; Kafka has no built-in counter, so
+consumers track attempts themselves and publish to a separate topic.
+
+When the count passes the limit, the message is moved to a
+<Term>dead-letter queue</Term> — an ordinary queue whose job is to hold messages
+that could not be processed. The main queue is now unblocked, the other four
+hours of orders flow, and the problem has been converted from "the service is
+down" to "one message needs looking at".
+
+Choosing the limit is a judgement about which failures you expect:
+
+- **Too low** (1 or 2) and ordinary transient failures land in the dead-letter
+  queue. A deploy that restarts consumers mid-batch can dead-letter thousands
+  of perfectly good messages, and now someone has to sort real poison from
+  noise.
+- **Too high** (50) and a poison message blocks the queue for a long time
+  before it is set aside, which is the situation you were trying to avoid.
+
+Five is a common default and a reasonable one when paired with backoff between
+attempts, so that the five tries span minutes rather than milliseconds.
+
+## What has to travel with it
+
+A dead-letter queue full of the original message bodies and nothing else is
+close to useless, because the body is what you already have — what you need is
+why it failed. Capture, at minimum:
+
+- **The exception**, with its message and stack, from the final attempt.
+- **The attempt count** and the timestamps of the first and last attempt.
+- **Where it came from**: source queue or topic, partition, offset or message
+  id.
+- **The consumer version** that failed, so you know whether a deploy since then
+  may already have fixed it.
+- **The correlation id** that ties it to the request or trace that produced it.
+
+Some brokers attach some of this automatically; most attach less than you want.
+Wrapping the original message in an envelope that carries the diagnosis — and
+keeps the original body byte-for-byte, so it can be replayed unchanged — is
+worth the small amount of code.
+
+## Replaying after the fix
+
+Once the defect is fixed, the messages are moved back. SQS has a redrive
+action; other systems need a small script. The operation has a name —
+<Term>redrive</Term> — and three things make it go wrong.
+
+**The fix must come first.** Redriving into a consumer that still has the bug
+sends everything straight back, with the attempt count reset, and now the
+timestamps are wrong too.
+
+**Consumers must be idempotent.** A message reaches the dead-letter queue
+because *some* step failed, not because no step succeeded. If the consumer
+charged a card and then failed to write the receipt, a replay charges again
+unless the operation is safe to repeat — which is the previous lesson, and this
+is the place it is most often forgotten.
+
+**Rate-limit the replay.** Four hours of accumulated messages redriven at once
+is a load spike aimed at a system that has just been fixed, and the usual
+result is that it falls over and refills the dead-letter queue.
+
+Some messages should not be replayed at all. An order whose customer deleted
+their account, a webhook whose delivery window has passed — the right action is
+to record the decision and drop them. "Replay everything" is a default, not a
+policy.
+
+## Watching the depth
+
+<Callout kind="warning" title="The failure this lesson is really about">
+A dead-letter queue that nobody looks at converts a loud failure into a silent
+one. The service is healthy, the main queue is draining, the dashboards are
+green — and messages are being quietly set aside.
+</Callout>
+
+So the dead-letter queue is not finished when it is created. Alert on its
+<Term>queue depth</Term> — any non-zero depth, or any increase, depending on how
+noisy your traffic is — and alert on the *rate* of arrival separately, because a
+sudden influx usually means a deploy broke something and is a different urgency
+from one odd message a week.
+
+Two further habits worth having. Give every dead-letter queue an owner, because
+an unowned one is an unwatched one. And set a retention on it that is long
+enough to investigate but short enough that a forgotten queue does not quietly
+hold a year of customer data.

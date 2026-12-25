@@ -1,0 +1,122 @@
+[
+  {
+    "id": "delivery-guarantees-q1",
+    "prompt": "A sender transmits a message and no acknowledgement comes back within the timeout. What can the sender conclude about whether the receiver processed it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That it did not: an unacknowledged message has not been processed"
+      },
+      {
+        "id": "b",
+        "text": "Nothing — a lost message and a lost acknowledgement look identical from the sender's side"
+      },
+      {
+        "id": "c",
+        "text": "That it probably did, since acknowledgements are smaller and less likely to be dropped"
+      },
+      {
+        "id": "d",
+        "text": "That it did not, provided the transport is TCP, which would have surfaced the failure"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This ambiguity is the whole reason there are delivery guarantees to choose between. The sender observes one thing — silence — and two different histories produce it. Option (d) is the near miss and is worth dismantling: TCP tells you bytes left your machine and were acknowledged by the peer's kernel, not that the application read them, processed them, or committed anything. A connection that drops after the receiver has applied the message produces exactly this silence."
+  },
+  {
+    "id": "delivery-guarantees-q2",
+    "prompt": "A vendor advertises \"exactly-once delivery\" for its broker. What is the most accurate reading of that claim?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The broker has solved the retry ambiguity, so consumers no longer need to handle duplicates"
+      },
+      {
+        "id": "b",
+        "text": "It is at-least-once delivery plus deduplication somewhere, and the deduplication has a scope and a window that the claim does not mention"
+      },
+      {
+        "id": "c",
+        "text": "It is marketing for at-most-once, since only never retrying guarantees no duplicates"
+      },
+      {
+        "id": "d",
+        "text": "It means the broker uses a consensus protocol, which makes delivery atomic"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Over a channel that can lose messages, exactly-once delivery is not achievable; every real implementation retries and then discards what it recognises. The useful questions are therefore: deduplicated by what identifier, remembered for how long, and does the scope extend past the broker's own storage. Option (a) is the near miss and the dangerous one, because it leads a team to skip the receiver-side work that the guarantee actually depends on — in particular for side effects such as an HTTP call, which no broker's deduplication covers."
+  },
+  {
+    "id": "delivery-guarantees-q3",
+    "prompt": "A consumer processes messages by running `UPDATE orders SET status = 'shipped' WHERE id = ?`. The broker delivers a message twice. What happens, and what does it imply?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The row is updated twice, so the order ends up in an inconsistent state"
+      },
+      {
+        "id": "b",
+        "text": "The second update sets the same value, so the end state is identical — the operation is naturally idempotent and needs no deduplication"
+      },
+      {
+        "id": "c",
+        "text": "The second update fails on a uniqueness constraint, which is what makes it safe"
+      },
+      {
+        "id": "d",
+        "text": "It is safe only if the consumer also records the message id, because any repeated write is a hazard"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Setting a field to a fixed value is idempotent by construction: applying it twice leaves the same state as applying it once. No key, no dedup table, no window. Option (d) is the near miss and is a common over-correction — deduplication is the fallback for operations that are *not* naturally idempotent, such as incrementing a balance or appending to a list. Spending a dedup store on an operation that does not need one adds a failure mode for nothing. The distinction is worth making per operation, not per system."
+  },
+  {
+    "id": "delivery-guarantees-q4",
+    "prompt": "A queue deduplicates by message id with a 5-minute window. The consumer's retry policy is exponential backoff with a maximum of 30 minutes. What is the consequence?",
+    "options": [
+      {
+        "id": "a",
+        "text": "None: the window only needs to exceed the network round-trip time"
+      },
+      {
+        "id": "b",
+        "text": "A retry sent after the window has closed is seen as a new message and is processed a second time"
+      },
+      {
+        "id": "c",
+        "text": "The retry is rejected after 5 minutes, so late retries are silently dropped"
+      },
+      {
+        "id": "d",
+        "text": "The window extends automatically whenever a retry is observed for the same id"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A deduplication window is a memory, and once it has forgotten an id, a message carrying that id is indistinguishable from a first delivery. A retry policy that can outlast the window silently voids the deduplication exactly in the cases — long outages, slow recoveries — where duplicates are most likely. Option (c) is the near miss: the window expiring makes the system *more* permissive, not less; nothing is dropped, something is admitted. The window must exceed the longest retry the system will actually perform, which is a number worth writing down."
+  },
+  {
+    "id": "delivery-guarantees-q5",
+    "prompt": "A consumer reads from Kafka inside a transaction, updates a Kafka-backed state store, writes to an output topic, and also calls a payment provider's HTTP API. Kafka's transactional guarantees cover which of these?",
+    "options": [
+      {
+        "id": "a",
+        "text": "All four, since the transaction spans the consumer's processing of the record"
+      },
+      {
+        "id": "b",
+        "text": "The read, the state store write and the output topic — but not the HTTP call, which can happen and then be retried after the transaction aborts"
+      },
+      {
+        "id": "c",
+        "text": "Only the output topic; state stores are outside the transaction"
+      },
+      {
+        "id": "d",
+        "text": "None, because transactions apply to producers and this is a consumer"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Kafka's transactions make a set of Kafka operations atomic: the offset commit, the state store (which is itself a Kafka topic), and the produce either all take effect or none do. The payment call leaves that boundary, and an aborted transaction cannot un-charge a card. Option (a) is the near miss, and it is how teams end up double-charging customers while believing they had exactly-once. For anything with an effect outside the broker, the guarantee is at-least-once and the protection has to be an idempotency key the provider honours."
+  }
+]

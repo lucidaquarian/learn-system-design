@@ -1,0 +1,74 @@
+[
+  {
+    "id": "circuit-breakers-q1",
+    "prompt": "Checkout has 40 worker threads. Payments is down and every call to it takes the full 2-second timeout. Checkout receives 20 requests a second. Why does viewing a cart — which never calls payments — also stop working?",
+    "options": [
+      { "id": "a", "text": "The load balancer removed checkout from rotation when payments failed" },
+      { "id": "b", "text": "20 requests a second holding a thread for 2 seconds is 40 threads of demand, so there is no thread left for anything else" },
+      { "id": "c", "text": "The payments failure propagates through the shared database connection" },
+      { "id": "d", "text": "Checkout's health check failed, so the cart endpoint was taken offline too" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Arrival rate times service time is the number of servers you need busy — 20 per second times 2 seconds is 40 — so the pool is exactly saturated and anything beyond it queues without limit. Option (d) is the near miss and is worth separating out: a health check that fails would at least be honest, and the painful version of this incident is the one where the health check stays green because the process is alive and idle, burning no CPU, answering nothing."
+  },
+  {
+    "id": "circuit-breakers-q2",
+    "prompt": "A dependency is failing about 40% of the time. A breaker configured to open after 5 consecutive failures stays closed for hours. What is wrong?",
+    "options": [
+      { "id": "a", "text": "The threshold is too high; 3 consecutive failures would catch it" },
+      { "id": "b", "text": "Consecutive failures is the wrong measure for a partial failure — five in a row is unlikely at 40%, so the rule never fires on a plainly broken service" },
+      { "id": "c", "text": "The breaker is counting timeouts as successes" },
+      { "id": "d", "text": "The cooldown is too short, so the breaker reopens before it can count" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "At a 40% failure rate, five consecutive failures happen about once in a hundred calls, so a consecutive-failure rule can watch a service drop two requests in five indefinitely and never trip. An error rate over a rolling window is the measure that matches the symptom. Option (a) is the near miss and only moves the problem: three in a row is about 6% likely, so the breaker becomes jumpy under normal noise while still being the wrong shape of rule."
+  },
+  {
+    "id": "circuit-breakers-q3",
+    "prompt": "A breaker uses an error rate over a rolling 10-second window and trips above 50%. On a quiet endpoint it trips constantly. What is missing?",
+    "options": [
+      { "id": "a", "text": "A minimum request volume, so one failed request in a quiet window is not a 100% error rate" },
+      { "id": "b", "text": "A longer window, so more requests land in it" },
+      { "id": "c", "text": "A higher threshold, so a single failure does not cross it" },
+      { "id": "d", "text": "Retries, so a single failure is retried before being counted" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A rate computed over a sample of one is not a rate; a minimum volume says \"do not form an opinion until you have at least N calls\", and below it the breaker stays closed. Option (b) is the near miss and is a real lever — a longer window does gather more requests — but it also makes the breaker slower to react during a genuine outage, which is the thing it exists to be fast about. A volume floor fixes the quiet case without slowing the busy one."
+  },
+  {
+    "id": "circuit-breakers-q4",
+    "prompt": "Checkout calls payments, inventory and recommendations from one pool of 40 threads. All three have breakers. Recommendations becomes slow but not failing. What happens first?",
+    "options": [
+      { "id": "a", "text": "The recommendations breaker opens and the problem is contained" },
+      { "id": "b", "text": "Recommendations consumes the whole pool, so payments calls fail for want of a thread — before any breaker has tripped" },
+      { "id": "c", "text": "The load balancer shifts traffic to another checkout instance" },
+      { "id": "d", "text": "Nothing: breakers are per dependency, so recommendations can only hurt recommendations" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Breakers are per dependency; threads are not. Slow-but-succeeding calls may never raise the error rate at all, so the recommendations breaker has nothing to trip on while its calls quietly occupy every thread in the shared pool. Option (d) is the near miss and states the intent of the pattern correctly — it is just a claim about failures, and a resource the dependencies share is a path between them that no breaker is watching. A bulkhead is what makes (d) true."
+  },
+  {
+    "id": "circuit-breakers-q5",
+    "prompt": "A dependency can serve about 60% of its normal load. The breaker opens, load drops, the probe succeeds, the breaker closes, full load returns, the dependency falls over, the breaker opens. What stops this?",
+    "options": [
+      { "id": "a", "text": "A longer cooldown, so the dependency has more time to recover" },
+      { "id": "b", "text": "A higher error-rate threshold, so the breaker tolerates the partial failure" },
+      { "id": "c", "text": "Letting traffic back gradually from half-open — a few percent, ramping — rather than all of it on one successful probe" },
+      { "id": "d", "text": "Removing the breaker, since it is causing the oscillation" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The oscillation comes from a control loop whose only feedback is one probe and whose only outputs are all or nothing; ramping gives the loop a proportional response and lets the system settle at the rate the dependency can actually serve. Option (a) is the near miss and is the usual first attempt: a longer cooldown lengthens the period of the oscillation and makes the outage windows longer, but it does not change that the dependency is slammed with 100% of the load the instant one probe succeeds."
+  },
+  {
+    "id": "circuit-breakers-q6",
+    "prompt": "Which of these is the right default fallback for a tripped breaker in front of a fraud-scoring service, during checkout?",
+    "options": [
+      { "id": "a", "text": "The last known score for that customer, served from cache" },
+      { "id": "b", "text": "A default score of zero, so the order proceeds" },
+      { "id": "c", "text": "An error to the caller: the order cannot be completed right now" },
+      { "id": "d", "text": "Omit the fraud field from the response and let the client decide" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Approving an order you could not check is not degraded service, it is a different and worse product decision made by an outage, and the honest error is the only answer that does not lie about what happened. Option (a) is the near miss and is a reasonable instinct — a cached score is a real signal, and for a returning customer it may even be close to right — but fraud scoring exists precisely to catch the request that differs from the last one, so the cached answer is least trustworthy exactly when it matters. Note that this is a business decision, not a technical one; the right venue for it is a design review with whoever owns the fraud loss."
+  }
+]

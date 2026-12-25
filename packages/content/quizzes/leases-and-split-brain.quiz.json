@@ -1,0 +1,77 @@
+[
+  {
+    "id": "leases-and-split-brain-q1",
+    "prompt": "A node holds a 10-second lease, pauses for 6 seconds in garbage collection starting at second 7, and resumes at second 13. What is the correct description of what happened?",
+    "options": [
+      { "id": "a", "text": "The lock service released the lease incorrectly and should have waited" },
+      {
+        "id": "b",
+        "text": "Everything behaved as designed: the holder stopped renewing, the lease expired, and the holder is now acting without one and does not know it"
+      },
+      { "id": "c", "text": "The node crashed and recovered, so its in-flight work was discarded" },
+      { "id": "d", "text": "The lease should have been renewed automatically by the runtime" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "No component malfunctioned, which is what makes this hard to find: the lock service saw no renewal and freed the lease, and the paused process has no way to observe that time passed. Option (a) is the near miss and is the instinct to blame the lock service — but there is no renewal it could have waited for, and waiting longer would only make a genuine crash block everyone for longer."
+  },
+  {
+    "id": "leases-and-split-brain-q2",
+    "prompt": "Where must a fencing token be checked for it to prevent a stale write?",
+    "options": [
+      { "id": "a", "text": "At the lock service, when the lease is renewed" },
+      { "id": "b", "text": "In the client library, before issuing the write" },
+      {
+        "id": "c",
+        "text": "At the resource being written to, which must remember the highest token it has accepted and reject anything lower"
+      },
+      { "id": "d", "text": "At the load balancer in front of the resource" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "By the time the stale write is in flight the lock service is no longer involved, so only the thing receiving the write can refuse it. Option (b) is the near miss and is what many designs actually do — the client checks whether it still holds the lease and then writes — which leaves a gap between the check and the write that no amount of timing closes."
+  },
+  {
+    "id": "leases-and-split-brain-q3",
+    "prompt": "A team proposes deriving the fencing token from the holder's wall-clock time at acquisition. What is wrong with that?",
+    "options": [
+      { "id": "a", "text": "Timestamps are too large to store in a token field" },
+      {
+        "id": "b",
+        "text": "The tokens are no longer guaranteed to increase, because two holders' clocks can disagree — so a later holder may present a lower token and be rejected, or a stale one a higher token and be accepted"
+      },
+      { "id": "c", "text": "Wall-clock values repeat every 24 hours" },
+      { "id": "d", "text": "Nothing; this is the standard implementation" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The entire mechanism rests on a single monotonic source, and a timestamp from the holder's own clock is neither single nor monotonic across hosts. Option (c) is the near miss in the sense that it also describes a non-monotonic value, but it is factually wrong about epoch timestamps and misses the real problem, which is skew between two different machines rather than wrap-around."
+  },
+  {
+    "id": "leases-and-split-brain-q4",
+    "prompt": "A service already uses `UPDATE rows SET ... WHERE id = ? AND version = ?` for its writes, and takes a lease from etcd before doing work. How much fencing does it have?",
+    "options": [
+      { "id": "a", "text": "None, until it adds an explicit fencing token field" },
+      {
+        "id": "b",
+        "text": "Effectively the same protection, provided the version it supplies comes from the read it based its work on — a stale holder's update fails because someone else moved the version"
+      },
+      { "id": "c", "text": "More than fencing, because the database also enforces isolation" },
+      { "id": "d", "text": "None, because compare-and-set does not involve the lock service" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A conditional write on a version column is fencing by another name: the resource arbitrates and the stale writer's update affects zero rows. Option (d) is the near miss and inverts the lesson — the lock service's non-involvement is precisely why this works, since the check lives where the write lands. The caveat in the correct answer is the real one: it only holds where the compare value is tied to what the work was based on."
+  },
+  {
+    "id": "leases-and-split-brain-q5",
+    "prompt": "A clustered filesystem cannot check tokens on writes. Two nodes are partitioned and both believe they are the primary. Which approach applies?",
+    "options": [
+      { "id": "a", "text": "Fencing tokens, issued by a consensus store" },
+      { "id": "b", "text": "Longer leases, so the partition expires before either node acts" },
+      {
+        "id": "c",
+        "text": "STONITH — the node taking over forcibly powers off or cuts the storage access of the other before it starts, since it needs no cooperation from the node being isolated"
+      },
+      { "id": "d", "text": "Last-write-wins on file modification time" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "When the resource can check nothing, the only remaining lever is to stop the other node existing as a writer, which is what power-cycling it or revoking its storage access achieves — and it works precisely because it does not require the isolated node to agree or even to be running correctly. Option (a) is the near miss and would be the better answer in general; it is unavailable here because the premise is that the resource cannot enforce it."
+  }
+]

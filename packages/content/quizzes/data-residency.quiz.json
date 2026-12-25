@@ -1,0 +1,92 @@
+[
+  {
+    "id": "data-residency-q1",
+    "prompt": "A team is told \"customer data must stay in the European Union\" and immediately begins designing a per-region architecture. What step did they skip?",
+    "options": [
+      { "id": "a", "text": "Choosing a cloud provider with EU regions" },
+      {
+        "id": "b",
+        "text": "Classifying the data, so the expensive regional design applies to the subset the rule names rather than to everything"
+      },
+      { "id": "c", "text": "Getting legal sign-off on the architecture" },
+      { "id": "d", "text": "Nothing; regional architecture is always the first step" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Residency obligations cover defined categories — personal data, health records, payment details — and a running system contains a great deal besides, which can stay global at a fraction of the cost. Option (c) is the near miss and is genuinely necessary, but legal review of an unclassified design produces the same over-application: counsel cannot tell you which of your tables hold personal data, and that is the question that determines the architecture."
+  },
+  {
+    "id": "data-residency-q2",
+    "prompt": "Customer names are stored in an in-region database, and a global search index is built from them for cross-region search. What is the status of that index?",
+    "options": [
+      { "id": "a", "text": "It is fine, because the authoritative copy is still in region" },
+      {
+        "id": "b",
+        "text": "It is a copy of the regulated data in another region, because the obligation follows the information rather than the table it started in"
+      },
+      { "id": "c", "text": "It is fine as long as the index is encrypted at rest" },
+      { "id": "d", "text": "It is fine because an index is derived data, not original data" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Derived copies are the band that catches teams out: an index, an analytics table or a cache built from regulated data carries the same obligation as the source. Option (d) is the near miss and states the common rationalisation explicitly — \"derived\" is a statement about how the data got there, not about whether it identifies someone. Encryption at rest protects against disk theft and does not change which jurisdiction the bytes sit in, since the operator holds the key."
+  },
+  {
+    "id": "data-residency-q3",
+    "prompt": "In a region-partitioned system, why does the account-to-region lookup have to be globally available?",
+    "options": [
+      { "id": "a", "text": "Because it is read on every request and must be fast" },
+      {
+        "id": "b",
+        "text": "Because routing has to happen before the request's subject is known to be in any particular region, so no single region can hold the answer"
+      },
+      { "id": "c", "text": "Because regulations require routing tables to be replicated" },
+      { "id": "d", "text": "It does not; each region can hold its own accounts' entries" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The lookup is the chicken-and-egg piece: a request arrives somewhere and must be sent to the right region before anything in-region can be consulted. Option (d) is the near miss and would work if every request already arrived at the right region, which is exactly what the lookup exists to arrange. Latency matters too, but it is a consequence of the ordering problem rather than the reason for it — and the lookup is kept to an account identifier and a region precisely so that replicating it globally is acceptable."
+  },
+  {
+    "id": "data-residency-q4",
+    "prompt": "An erasure request arrives for a customer whose data is also in a backup that is immutable and retained for seven years. Which approach gives a defensible answer?",
+    "options": [
+      { "id": "a", "text": "Set a deletion flag on the row and exclude it from all reads" },
+      {
+        "id": "b",
+        "text": "Encrypt each subject's data under a key unique to them and destroy the key, so the ciphertext in the backup becomes unrecoverable"
+      },
+      { "id": "c", "text": "Delete the backup" },
+      { "id": "d", "text": "Wait for the retention period to expire" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Crypto-shredding is the only one of these that addresses data you genuinely cannot rewrite, which is why it has to be designed in from the start rather than adopted during an incident. Option (d) is the near miss and is sometimes acceptable for short retention windows, but seven years is not a defensible timeline for an erasure request. Deleting the backup violates the retention obligation that required it, and a deletion flag hides data from the application without erasing anything."
+  },
+  {
+    "id": "data-residency-q5",
+    "prompt": "What does pseudonymisation achieve, and what does it not?",
+    "options": [
+      { "id": "a", "text": "It makes data anonymous, removing it from the obligation entirely" },
+      {
+        "id": "b",
+        "text": "It reduces exposure by keeping the mapping in region, but the data is not anonymous while the mapping exists, and a wide enough dataset re-identifies people without it"
+      },
+      { "id": "c", "text": "It is a form of encryption that satisfies residency by itself" },
+      { "id": "d", "text": "It only applies to names, not to other identifiers" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Replacing identifiers with stable tokens is a genuine reduction in exposure and a useful tool for moving data about, and it is routinely overclaimed as an exit from the obligation. Option (a) is the near miss and is the overclaim: regulators treat pseudonymous data as personal data precisely because the mapping exists somewhere, and quasi-identifiers in a wide table re-identify individuals even when it does not."
+  },
+  {
+    "id": "data-residency-q6",
+    "prompt": "A residency design supports two regions, with code paths like `if (region === 'eu') { ... }`. What is the main problem?",
+    "options": [
+      { "id": "a", "text": "String comparison is slow on the request path" },
+      {
+        "id": "b",
+        "text": "Adding a third region becomes an architectural change rather than a configuration change, so every new jurisdiction costs another project"
+      },
+      { "id": "c", "text": "The region name might change" },
+      { "id": "d", "text": "There is no problem if there are only ever two regions" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Branching on a named region means every path that mentions it has to be found and extended for each new jurisdiction, and the ones that are missed fail in production. Option (d) is the near miss and is the assumption that makes the branch look reasonable at the time: customers in a third country are a commercial decision that arrives with a deadline, not a hypothetical. A region should be a parameter — and note that some obligations differ in kind, such as requiring local staff or operators, which configuration alone will not satisfy."
+  }
+]

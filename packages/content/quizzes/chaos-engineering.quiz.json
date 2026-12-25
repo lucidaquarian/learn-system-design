@@ -1,0 +1,74 @@
+[
+  {
+    "id": "chaos-engineering-q1",
+    "prompt": "A team's steady-state hypothesis is \"all pods remain ready and CPU stays under 70%\". What is wrong with it?",
+    "options": [
+      { "id": "a", "text": "It should include memory as well" },
+      { "id": "b", "text": "It is phrased in internal health, so the experiment cannot disprove it in exactly the case where everything is ready and nothing is being served" },
+      { "id": "c", "text": "Pod readiness is not measurable during an experiment" },
+      { "id": "d", "text": "Nothing: these are standard reliability signals" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The hypothesis has to be a statement a user would recognise — success rate, latency on a journey that matters — because the failures worth finding are the ones that leave the infrastructure looking fine. Option (d) is the near miss: these are genuinely standard signals and worth watching during the experiment, they are just not what the experiment is testing, and using them as the hypothesis makes the thread-pool exhaustion failure from the circuit-breaker lesson invisible."
+  },
+  {
+    "id": "chaos-engineering-q2",
+    "prompt": "Why must the abort condition be decided and wired up before the experiment starts?",
+    "options": [
+      { "id": "a", "text": "Because regulations require a documented rollback plan" },
+      { "id": "b", "text": "Because an experiment whose stop button is a person watching a dashboard runs for as long as that person takes to decide" },
+      { "id": "c", "text": "Because the abort must be tested as part of the experiment" },
+      { "id": "d", "text": "Because the fault injection tool cannot be stopped manually" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The bound on the damage is the bound on how fast the experiment ends, and a human deciding under ambiguity is slow — slower at 02:00, and slower still when they are hoping the graph recovers on its own. Option (c) is the near miss and is a good practice in its own right — testing the abort path is worth doing deliberately — but it is a separate experiment, not the reason this one needs a wired stop."
+  },
+  {
+    "id": "chaos-engineering-q3",
+    "prompt": "Why is injected latency usually more valuable than injected errors, per unit of risk?",
+    "options": [
+      { "id": "a", "text": "Latency is less likely to cause user-visible failure" },
+      { "id": "b", "text": "Because slow is the failure mode controls handle worst: error-rate breakers do not trip on slow successes, timeouts turn out longer than anyone remembers, and thread pools fill" },
+      { "id": "c", "text": "Because errors are already covered by unit tests" },
+      { "id": "d", "text": "Because latency injection does not require production access" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Most of the cascading failures in this module start with something slow rather than something down, and slow is precisely what an error-rate breaker cannot see — the calls are succeeding, just not in time. Option (c) is the near miss: unit tests do exercise error paths, and that is exactly why injected errors find less than injected latency, because the error path is the one somebody already thought about."
+  },
+  {
+    "id": "chaos-engineering-q4",
+    "prompt": "A service runs at a 95% cache hit rate. You remove the cache in an experiment. What happens to the database?",
+    "options": [
+      { "id": "a", "text": "Load rises by 5%, since that is the share that was missing" },
+      { "id": "b", "text": "Load rises roughly twentyfold, because it was serving 5% of traffic and now serves all of it" },
+      { "id": "c", "text": "Load is unchanged if the cache is read-through" },
+      { "id": "d", "text": "Load doubles, since both reads and writes now reach it" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The database was sized for the misses, so removing the cache multiplies its load by one over the miss rate — twenty here — which is why cache-removal experiments are so consistently worse than teams expect. Option (a) is the near miss and is the intuition that causes the surprise: 5% is the share currently reaching the database, not the increment being added to it."
+  },
+  {
+    "id": "chaos-engineering-q5",
+    "prompt": "An experiment disproves the hypothesis. An engineer says \"we already know about that, there's a ticket\". What is the correct response?",
+    "options": [
+      { "id": "a", "text": "Close the experiment as having found nothing new" },
+      { "id": "b", "text": "Treat it as a finding: a known problem is still present, is severe enough to break a stated hypothesis, and now reproduces on demand — which contradicts whatever prioritisation put it behind other work" },
+      { "id": "c", "text": "Escalate the ticket's priority automatically" },
+      { "id": "d", "text": "Re-run the experiment with a weaker hypothesis so it passes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A reproducible demonstration is in a different position from a backlog entry, because the argument for deferring it rested on an estimate of severity that the experiment has now measured. Option (c) is the near miss and is often where this should end up, but doing it automatically skips the step that matters: someone has to look at the evidence and decide, otherwise the practice becomes a priority-inflation machine and stops being believed."
+  },
+  {
+    "id": "chaos-engineering-q6",
+    "prompt": "What do game days find that automated fault injection does not?",
+    "options": [
+      { "id": "a", "text": "Deeper software bugs, because humans explore more creatively" },
+      { "id": "b", "text": "Failures in the response: runbooks referencing renamed dashboards, escalation paths naming people who left, knowledge held by one person, and two teams each assuming the other owns the mitigation" },
+      { "id": "c", "text": "Performance regressions under sustained load" },
+      { "id": "d", "text": "Configuration drift between environments" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An automated injection tests the system; a game day tests the system plus the alerting, the runbook, the permissions and the people, and the human parts are usually what determine how long an incident actually lasts. Option (a) is the near miss and inverts the comparison: automated injection is better at finding software bugs because it can be run constantly, which is exactly why the human findings are what the scheduled exercise is for."
+  }
+]

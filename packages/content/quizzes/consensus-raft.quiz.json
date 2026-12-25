@@ -1,0 +1,89 @@
+[
+  {
+    "id": "consensus-raft-q1",
+    "prompt": "Why does Raft randomise each node's election timeout instead of using one fixed value?",
+    "options": [
+      { "id": "a", "text": "To spread the heartbeat load evenly across the cluster" },
+      {
+        "id": "b",
+        "text": "To break the symmetry between identical followers, so one times out first instead of all of them campaigning in the same term and splitting the vote"
+      },
+      { "id": "c", "text": "To make the leader's identity unpredictable to an attacker" },
+      { "id": "d", "text": "To allow nodes with slower disks a longer window before standing" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With identical timeouts every follower becomes a candidate at the same instant, each votes for itself, nobody reaches a majority, and the round repeats — a split vote that can recur indefinitely. Randomisation makes one node reliably first, which usually ends the election in a single round. Option (d) is the near miss and sounds sensible, but Raft draws the timeout at random per election rather than tuning it per node's hardware; the asymmetry has to be fresh each time, not fixed."
+  },
+  {
+    "id": "consensus-raft-q2",
+    "prompt": "A five-node Raft cluster is partitioned 3-2. Three nodes are on one side, two on the other, and the old leader is in the group of two. What happens?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Both sides elect a leader and the cluster serves writes from both until the partition heals"
+      },
+      {
+        "id": "b",
+        "text": "The group of three elects a new leader in a higher term and keeps committing; the old leader cannot commit anything because it cannot reach a majority"
+      },
+      { "id": "c", "text": "The whole cluster stops until an operator intervenes" },
+      {
+        "id": "d",
+        "text": "The old leader keeps committing because it was already leader before the partition"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A leader's authority is not a stored flag, it is the ability to get a majority to acknowledge each entry — so the old leader stays up, accepts nothing, and steps down the moment it hears the higher term. Option (d) is the near miss and is the intuition worth killing: being leader confers nothing without a majority behind each write. Option (a) is what would happen in a system without the majority rule, and is exactly the split-brain it exists to prevent."
+  },
+  {
+    "id": "consensus-raft-q3",
+    "prompt": "A leader appends entry 7 and two of its four followers write it to disk. The leader then crashes. Can a client that was waiting on entry 7 assume it was committed?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yes — two followers plus the leader is three copies, which is durable"
+      },
+      {
+        "id": "b",
+        "text": "No — the client was never told it committed, and whether entry 7 survives depends on whether the next leader's log contains it"
+      },
+      { "id": "c", "text": "Yes, because entries are never removed from a Raft log" },
+      { "id": "d", "text": "No, because a crashed leader's entries are always discarded" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Three of five did hold the entry, so it very likely survives — but the client was not acknowledged, so it may not assume anything, and that is the honest answer. Option (a) is the near miss and confuses two different facts: the entry may well be durable, yet \"durable\" and \"committed and acknowledged\" are separate states, and only the second is a promise. Option (d) overstates it in the other direction: a new leader whose log contains entry 7 will commit it in the new term."
+  },
+  {
+    "id": "consensus-raft-q4",
+    "prompt": "What does adding two more nodes to a three-node Raft cluster buy you?",
+    "options": [
+      { "id": "a", "text": "Roughly 1.7 times the write throughput" },
+      {
+        "id": "b",
+        "text": "Tolerance of two simultaneous failures instead of one, at the cost of a wider majority to wait for on every write"
+      },
+      { "id": "c", "text": "Faster elections, because more nodes are available to vote" },
+      { "id": "d", "text": "Lower read latency, because reads can be served by any node" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every write still goes through one leader and now waits for three acknowledgements instead of two, so throughput does not rise and the write path gets slower; what you buy is surviving two failures. Option (d) is the near miss because some deployments do serve reads from followers — but that is a separate decision that gives up linearizability, and it is available at three nodes just as much as at five."
+  },
+  {
+    "id": "consensus-raft-q5",
+    "prompt": "A team proposes storing per-user session data in etcd \"because it is strongly consistent\". What is the strongest objection?",
+    "options": [
+      {
+        "id": "a",
+        "text": "etcd cannot store values that large"
+      },
+      {
+        "id": "b",
+        "text": "Every session write would cost a majority round trip and a disk flush on each member, and the cluster's write ceiling is one leader's — so session traffic will saturate it long before the data does"
+      },
+      { "id": "c", "text": "Strong consistency is never required for session data" },
+      { "id": "d", "text": "etcd does not support expiry, so sessions could not be timed out" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Consensus buys agreement at a fixed, high per-write price, so it fits small slow-changing metadata and not a high-rate data path; sessions are the archetypal thing that should live in a store which replicates without a majority round trip. Option (c) is the near miss and overreaches — some products genuinely want a session revocation to be immediately visible everywhere — but that requirement is satisfiable without putting every session write through Raft."
+  }
+]

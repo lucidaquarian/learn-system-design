@@ -1,0 +1,122 @@
+[
+  {
+    "id": "push-vs-pull-q1",
+    "prompt": "A notification stream is written roughly 40 times per user per day and read when the user opens the app, about once a day. Which fan-out strategy fits?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Fan out on write, because notifications must be instantly available when the app opens"
+      },
+      {
+        "id": "b",
+        "text": "Fan out on read, because the item is read less than once per write, so precomputing it is work that is mostly discarded"
+      },
+      {
+        "id": "c",
+        "text": "Fan out on write, because the audience for each notification is exactly one user"
+      },
+      {
+        "id": "d",
+        "text": "Either: with a single recipient the two are identical"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Fan-out on write is an amortisation bet — pay once at publish time, recoup it over many reads. At fewer than one read per write the bet loses, and most of the precomputed work is never looked at. Option (c) is the near miss and cites a real property: a bounded audience of one is exactly when write fan-out is cheapest per item. But cheap is not free, and the read-to-write ratio is the term that decides, not the audience size on its own."
+  },
+  {
+    "id": "push-vs-pull-q2",
+    "prompt": "A feed service fans out on write. An account with 40 million followers posts. What is the primary operational damage?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Storage: 40 million extra timeline rows"
+      },
+      {
+        "id": "b",
+        "text": "The burst saturates the write path, so every ordinary user's fan-out queues behind it and the system's latency is set by its most extreme account"
+      },
+      {
+        "id": "c",
+        "text": "The post appears out of order in followers' timelines"
+      },
+      {
+        "id": "d",
+        "text": "Followers' caches are invalidated simultaneously, causing a thundering herd on reads"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The cost that hurts is temporal rather than spatial: 40 million inserts issued at once occupy the distribution path, and a user with 200 followers now waits behind them. Option (a) is the near miss — the rows are real and they are expensive — but storage degrades gradually and can be trimmed, whereas the burst degrades everyone's experience immediately. This is why the fix is to stop distributing those posts at all and merge them at read time."
+  },
+  {
+    "id": "push-vs-pull-q3",
+    "prompt": "A team implements the hybrid: accounts above 100,000 followers are merged at read time, everyone else is fanned out on write. Which account still breaks the write path?",
+    "options": [
+      {
+        "id": "a",
+        "text": "An account with 99,000 followers that posts 400 times a day"
+      },
+      {
+        "id": "b",
+        "text": "An account with 101,000 followers, because it sits just above the threshold"
+      },
+      {
+        "id": "c",
+        "text": "An account with 50 followers that is followed by other large accounts"
+      },
+      {
+        "id": "d",
+        "text": "None: the threshold bounds the per-post cost completely"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The cost of fan-out on write is followers multiplied by posting rate, and a threshold on followers alone bounds only one factor. 99,000 followers times 400 posts is 39.6 million inserts a day — the same bill as a celebrity, issued by an account the rule classifies as ordinary. Option (b) is the near miss and inverts the logic: an account just above the threshold is handled by the read path and is precisely the case the hybrid covers. The threshold has to be expressed in both terms."
+  },
+  {
+    "id": "push-vs-pull-q4",
+    "prompt": "A dashboard shows a value that changes up to 40 times a minute, but users only care about the current figure. The team is choosing between a WebSocket push and polling every 5 seconds. Which argument favours polling?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Polling uses less total bandwidth in all cases"
+      },
+      {
+        "id": "b",
+        "text": "Polling coalesces intermediate values, so the client receives roughly 12 updates a minute instead of 40 it would mostly discard"
+      },
+      {
+        "id": "c",
+        "text": "Polling guarantees ordering, which a push channel cannot"
+      },
+      {
+        "id": "d",
+        "text": "Polling has lower latency for the values that matter"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "When only the latest value matters, the sampling interval is a feature: polling collapses the intermediate states that a push channel would deliver and the client would throw away. Option (a) is the near miss and is true here but not in general — poll an idle endpoint often enough and you send far more than a push channel that stays quiet. The honest statement is about coalescing and about the held connection, not about bandwidth as a rule."
+  },
+  {
+    "id": "push-vs-pull-q5",
+    "prompt": "A fan-out worker was down for an hour. What is the most important property of the backfill that repairs the affected timelines?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Speed: it should rebuild all affected timelines as fast as possible to limit user impact"
+      },
+      {
+        "id": "b",
+        "text": "Idempotency and rate-limiting, with a sampled verification against the source, since a rebuild is a self-inflicted load spike and the drift is otherwise undetectable"
+      },
+      {
+        "id": "c",
+        "text": "That it runs automatically whenever the worker restarts"
+      },
+      {
+        "id": "d",
+        "text": "That it preserves the original insertion order of the missing entries"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The failure mode is silence: the read path cannot tell a timeline with a missing hour from a complete one, so without sampled verification nobody learns about the drift except a user. And a rebuild of millions of timelines aimed at a system that has just recovered is a traffic spike of your own making. Option (a) is the near miss and is the instinct under incident pressure; running the backfill at full speed is the most common way a recovery turns into a second outage."
+  }
+]

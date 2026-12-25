@@ -1,0 +1,95 @@
+[
+  {
+    "id": "cap-and-pacelc-q1",
+    "prompt": "A team says their new service is \"CA — we don't need partition tolerance, our nodes are all in one datacentre.\" What is wrong with that?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing, as long as the nodes share a rack; CAP only applies across regions"
+      },
+      {
+        "id": "b",
+        "text": "Partition tolerance is not something you opt out of — a switch reboot or a dropped link inside one datacentre is a partition, and the system will do something when it happens whether or not that was designed"
+      },
+      {
+        "id": "c",
+        "text": "CA is impossible because consistency and availability are mutually exclusive"
+      },
+      { "id": "d", "text": "They would need at least five nodes for CAP to apply" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "P is an event, not a property you implement: the network either drops messages or it does not, and intra-datacentre partitions are common. Declaring CA means the behaviour during a partition is whatever the code happens to do — usually both halves serving and silently diverging. Option (c) is the near miss and is a widespread misreading: consistency and availability are perfectly compatible while the network is healthy, which is most of the time, and that is exactly what PACELC's else-clause is about."
+  },
+  {
+    "id": "cap-and-pacelc-q2",
+    "prompt": "A five-node etcd cluster is split 3-2 by a network fault. What happens on the side holding two nodes?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It elects its own leader and continues serving reads and writes"
+      },
+      {
+        "id": "b",
+        "text": "It serves reads from its local copy but refuses writes"
+      },
+      {
+        "id": "c",
+        "text": "It refuses both reads and writes, because it cannot establish that it holds a majority"
+      },
+      { "id": "d", "text": "It shuts down its processes and must be restarted manually" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "etcd is CP: the minority side cannot confirm anything with the majority, so it declines rather than answering from possibly-stale state, and the three-node side carries on serving normally. Option (b) is the near miss, and it is what an AP store would do — serving a stale read is exactly the thing a linearizable store is refusing to do, because a read that may be behind is not consistent even though it is only a read. The processes stay up (d); they just return errors."
+  },
+  {
+    "id": "cap-and-pacelc-q3",
+    "prompt": "Which situation does PACELC describe that CAP does not?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A partition that lasts longer than the failure detector's timeout"
+      },
+      {
+        "id": "b",
+        "text": "The healthy network, where the trade is between read latency and reading the most recent write"
+      },
+      { "id": "c", "text": "Partial failures where only some nodes are affected" },
+      { "id": "d", "text": "The cost of running replicas in more than two regions" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The else-clause is the whole addition: with no partition at all you still choose between answering from the nearest replica in 2 ms and confirming against the authoritative copy for a cross-region round trip. That choice is present on every request, so users feel it far more than they feel the partition. Option (a) is the near miss but is still inside CAP's if-clause — a long partition is a partition, and the failure detector's timeout changes when you notice, not what the choice is."
+  },
+  {
+    "id": "cap-and-pacelc-q4",
+    "prompt": "An inventory service serves \"3 left in stock\" from a replica that is 400 ms behind the leader. A reviewer calls this an AP design. Are they right?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yes — serving stale data is the definition of choosing availability over consistency"
+      },
+      {
+        "id": "b",
+        "text": "No — nothing is partitioned, so this is the else-clause: a latency-over-consistency choice, which would still be a separate decision from what happens during a partition"
+      },
+      { "id": "c", "text": "Yes, because a 400 ms lag exceeds any reasonable consistency window" },
+      { "id": "d", "text": "No, because reads cannot violate consistency, only writes can" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A stale read on a healthy network is EL, not PA. The distinction matters operationally: this service might still refuse to serve at all during a partition, or might not, and nothing about its lag tells you which. Option (a) is the near miss and conflates the two clauses — it is true that both involve stale data, but CAP's availability is specifically about answering when you cannot reach your peers, which is not what is happening here."
+  },
+  {
+    "id": "cap-and-pacelc-q5",
+    "prompt": "You are asked to write down the CAP position of a seat-booking service in a design review. Which statement is the most useful form of the answer?",
+    "options": [
+      { "id": "a", "text": "\"We are an AP system with eventual consistency.\"" },
+      {
+        "id": "b",
+        "text": "\"During a region partition, users in the cut-off region can still book, two people may get the same seat, and we refund one of them within a day.\""
+      },
+      { "id": "c", "text": "\"We use a quorum of 3 out of 5 and a 10-second failure detector timeout.\"" },
+      { "id": "d", "text": "\"Consistency is tunable per request, so the question does not have one answer.\"" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The theorem only becomes useful once it is a sentence about what a user experiences and what the business then owes them, because that is the form in which someone other than the database owner can agree or disagree with it. Option (d) is the near miss and is often literally true — most stores are tunable — but it is an evasion in a review: the service has a default for the booking path, and naming it is the point. Option (c) describes the mechanism without saying what anyone sees."
+  }
+]

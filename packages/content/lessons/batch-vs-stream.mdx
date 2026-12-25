@@ -1,0 +1,137 @@
+---
+slug: batch-vs-stream
+title: Batch and Stream Processing
+module: m4-async-systems
+order: 9
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [queues-vs-streams, kafka-internals]
+go_deeper: [analytical-storage, event-sourcing-and-cqrs]
+video: batch-vs-stream
+widgets: [QueueVsStream]
+quiz: batch-vs-stream.quiz.json
+exercise: batch-vs-stream.exercise.md
+glossary_terms: [event time, processing time, watermark, tumbling window, late data, event stream]
+summary: Batch and stream are the same computation over different definitions of "all the data". A batch job knows its input is complete; a stream job never does, which is why it needs windows, event time and a watermark - a decision about when to stop waiting and be wrong on purpose.
+---
+
+import { QueueVsStream } from '@course/diagram-kit';
+
+Count the orders placed in each hour, by region. Two implementations.
+
+The batch one runs at 02:00, reads yesterday's orders from storage, groups by
+hour and region, and writes 24 rows per region. The streaming one reads an
+<Term>event stream</Term>, keeps a running count per hour and region, and
+updates as orders arrive.
+
+They compute the same function. The difference is not the code and it is
+certainly not the technology — it is that the batch job *knows when its input is
+complete* and the streaming job never does. Almost everything else follows from
+that.
+
+<QueueVsStream />
+
+## Bounded and unbounded
+
+A batch job's input is bounded: the files for 3 March exist, the job reads all
+of them, and when it has read the last one it is finished. This gives you three
+things worth naming, because each is a real engineering advantage.
+
+**Correctness is simple.** There is one answer and the job produced it.
+
+**Failure is cheap.** The input is immutable and still there, so a crashed job
+is rerun. No partial state to reconcile, no "where was I".
+
+**Code changes are retroactive.** Fix a bug on Tuesday and rerun Monday's job,
+and Monday's numbers are now right. For a streaming job, fixing a bug fixes the
+future.
+
+A stream has no end. There is no moment at which all the data has arrived, so
+"count the orders in each hour" has to be redefined as "count the orders in each
+hour, *as far as I can tell so far*", and the system needs a rule for when that
+is good enough.
+
+## Two clocks
+
+<Term>Event time</Term> is when something happened, carried on the record: the
+order was placed at 13:58. <Term>Processing time</Term> is when your system saw
+it: 14:06, after a mobile client regained signal, a broker retried and a
+consumer caught up.
+
+Grouping by processing time is easy and almost always wrong, because it makes
+the answer depend on your infrastructure. Replay yesterday's stream through a
+rebuilt consumer and every record lands in the same processing-time bucket,
+destroying the shape of the day. Any result that has to match a batch job, a
+finance report or a customer's own records must be grouped by event time.
+
+Windows are the unit of grouping. A <Term>tumbling window</Term> is fixed-length
+and non-overlapping — every record falls in exactly one — which is what "per
+hour" means. Sliding windows overlap, so a record is in several (a five-minute
+count, recomputed every minute). Session windows are bounded by gaps rather than
+by the clock, which is how you measure a visit.
+
+<Callout kind="insight" title="The whole difficulty in one sentence">
+Records arrive in processing-time order and must be grouped in event-time order,
+so a window for 13:00-14:00 can receive a record long after 14:00 has passed.
+</Callout>
+
+## Watermarks
+
+A <Term>watermark</Term> is the system's claim that it has seen everything up to
+a given event time. When the watermark passes 14:00, the 13:00-14:00 window is
+closed and its result emitted.
+
+The watermark is an estimate, usually the maximum event time seen minus a
+tolerance. Choosing the tolerance is the real decision, and it is a straight
+trade:
+
+- **A short tolerance** emits results quickly and declares windows complete
+  before stragglers arrive, so more records become <Term>late data</Term>.
+- **A long tolerance** catches nearly everything and makes every result
+  correspondingly late. A one-hour tolerance on hourly windows means the 13:00
+  figure appears at 15:00.
+
+There is no setting that is both fast and complete, because the information
+needed to be complete has not arrived yet. The honest framing is: **a watermark
+is a decision about when to stop waiting and be wrong on purpose.**
+
+Then decide what happens to the records that arrive after the window closed.
+Three options, all legitimate: drop them, and record how many, so the
+undercounting is measured rather than invisible; emit a correction, which
+requires consumers that can handle a revised figure; or keep the window open
+beyond the watermark for a defined grace period, which combines the two and
+costs state.
+
+## When batch is the right answer
+
+Streaming has a reputation as the modern choice, which is a bad reason to pick
+it. Batch is correct when:
+
+- **Nobody acts on the result before the next run.** A report read at 09:00
+  gains nothing from being 40 milliseconds fresh.
+- **The computation needs the whole set.** Deciles, global ranks, a model
+  trained on the full history, "the median order value" — these are not
+  incremental, and forcing them into a streaming shape means approximating them.
+- **The input is genuinely periodic.** A daily file from a payment provider is a
+  batch, however it is processed.
+- **Correctness must be exactly reproducible.** Audit, regulatory reporting,
+  billing. Rerunning a batch job gives the same answer; replaying a stream
+  through a watermark gives a similar one.
+
+The honest default: use batch unless someone acts on the answer within minutes.
+Streaming's cost is not CPU, it is that every operational problem — a stalled
+consumer, a late partition, a bad deploy — becomes a correctness problem,
+because the state lives in the job rather than in the input.
+
+## The usual real answer
+
+Most mature systems run both over the same stream, which is less of a compromise
+than it sounds. The streaming job produces the fast, approximate figure that
+dashboards and alerts read, and a batch job recomputes the same window from
+stored events once the data is complete, overwriting the approximation.
+
+The crucial detail is that both read the same event-time-stamped records, so the
+batch result is a *correction* of the streaming one rather than a second,
+differently-wrong number. Store the raw events, compute them twice, and let the
+slower answer win.

@@ -1,0 +1,154 @@
+---
+slug: retries-and-timeouts
+title: Retries, Jitter, Timeouts, and Retry Storms
+module: m6-reliability-and-ops
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [circuit-breakers]
+go_deeper: [chaos-engineering, graceful-degradation]
+video: retries-and-timeouts
+widgets: [RetryStorm]
+quiz: retries-and-timeouts.quiz.json
+exercise: retries-and-timeouts.exercise.md
+glossary_terms:
+  [exponential backoff, jitter, retry budget, retry storm, idempotency key, deadline propagation]
+summary: A retry is a bet that the failure was transient, and you place it at the exact moment the system is least able to take another request. This lesson sets a timeout from a latency distribution rather than a round number, shows what a synchronised cohort of retries does to a recovering service, explains why jitter is the part everybody omits, and gets deadlines propagating down a call chain so the caller does not give up before the callee has finished.
+---
+
+import { RetryStorm } from '@course/diagram-kit';
+
+A service serving 1,000 requests a second starts refusing connections. The
+blip lasts five seconds.
+
+During those five seconds it is asked for nearly 4,000 requests a second.
+Five thousand requests failed, every one of their callers retried, and every
+caller started its clock at the same moment — the moment the answers stopped.
+A dependency that was briefly over capacity is now being held there by the
+clients trying to get through it, and if it was merely overloaded rather than
+dead, that extra load is what decides whether it comes back in five seconds or
+in forty minutes.
+
+## A timeout is a claim about the tail
+
+Before the retry there is a timeout, and the timeout is where most of the
+damage gets decided.
+
+A timeout answers "how long should I wait before I conclude this is not coming
+back?" The answer is not a round number. It is a number read off the
+dependency's latency distribution: a little above the p99, or the p99.9 if you
+care about the tail more than you care about threads. One second is not a
+timeout, it is a shrug — for a dependency whose p99 is 40 ms it is twenty-five
+times too generous, and for one whose p99 is 1.1 seconds it is an error
+generator that will fire on healthy calls.
+
+Set it too high and you get the checkout outage from the last lesson: threads
+parked on a call that is never coming. Set it too low and you turn slow
+successes into failures and retry them, which adds load, which makes everything
+slower, which trips more timeouts.
+
+## The retry is a bet, and its odds change
+
+Retrying is right when the failure was transient and independent — a dropped
+packet, a single bad instance, a connection reset mid-flight. It is wrong when
+the failure is the dependency being overloaded, because then your retry is a
+second request to a system that could not handle the first one.
+
+From the caller's side those two look identical: a timeout tells you nothing
+about why.
+
+<RetryStorm />
+
+Try the policies against the same five-second failure. With no retries at all,
+every request that lands during it is simply lost, and the dependency is asked
+for exactly what it was asked for before. With immediate retries, the arrival
+rate rises to twice the dependency's healthy capacity during the window when
+it is serving nothing — and if the failure had been a slowdown rather than a
+blackout, that is the load it would have had to recover under.
+
+(Where the retries land depends on how the dependency fails. A service that
+refuses fast gets its retry storm during the outage, as modelled here. One that
+hangs until your timeout gets the whole cohort at once, a timeout after it
+comes back. The amplification is the same; only the arrival time moves.)
+
+## Backoff spreads the load, jitter spreads the cohort
+
+<Term>Exponential backoff</Term> waits longer between each attempt — 100 ms,
+200 ms, 400 ms. It reduces how much load one client generates over the window,
+and gives a recovering dependency quiet periods it would not otherwise have had.
+
+What it does not do is separate your clients from each other. A thousand
+callers that all failed at the same instant and all back off by exactly 200 ms
+will all retry at the same instant, 200 ms later. The spike is the same spike,
+moved.
+
+<Term>Jitter</Term> is the fix, and it is the part people omit. Instead of
+waiting exactly 200 ms, wait a random duration between zero and 200 ms. The
+cohort that failed together now retries spread across the whole interval. The
+widget's inset shows this directly: with plain backoff, one cohort's retries
+land in two or three tall spikes; with full jitter they are spread across the
+window, and no instant carries more than a fraction of them.
+
+<Callout kind="insight" title="What jitter is for">
+Jitter is not about reducing total retry load — it barely changes that. It is
+about breaking the synchronisation between clients that a shared failure
+created. The enemy is the coincidence, not the volume.
+</Callout>
+
+## Retry budgets put a ceiling on the amplification
+
+Backoff and jitter shape *when* retries arrive. Neither puts a ceiling on *how
+many*. Three retries per request means a worst case of four times normal load,
+and the worst case is precisely the moment it arrives.
+
+A <Term>retry budget</Term> caps retries as a fraction of successful requests —
+say 10%. A client tracks its own recent successes and refuses to retry beyond
+that share. When almost everything succeeds the budget never binds, and retries
+work as expected. During an outage there are almost no successes, so the budget
+collapses to nearly nothing and the amplification is capped at a few percent
+rather than 300%: loose when you want it loose, tight exactly when you need it.
+
+The cost is real: requests that would have succeeded on a retry are not
+retried, so the success rate during a partial failure is lower than a
+backoff-and-jitter policy would achieve. You are trading some recovered
+requests for a guarantee that you will not be the reason the dependency stays
+down.
+
+## Only retry what is safe to retry twice
+
+A retry after a timeout is indistinguishable, from the callee's side, from a
+second request. If the first attempt actually succeeded and only the response
+was lost, the retry charges the card again.
+
+Reads are naturally safe. Writes are not, unless you make them so, and the
+standard way is an <Term>idempotency key</Term>: the caller generates a unique
+id per logical operation and sends it with every attempt; the callee records it
+and returns the first attempt's result for any repeat. The key must come from
+the caller and survive its retries, which means generating it before the first
+attempt, not per attempt.
+
+## Deadlines must shrink down the chain
+
+The last piece is the one that is usually missing entirely. A request arrives
+at the API gateway with a 3-second budget. The gateway calls orders with a
+3-second timeout; orders calls inventory with a 3-second timeout; inventory
+calls the database with 3 seconds.
+
+If inventory is slow, the gateway gives up at 3 seconds — and orders, inventory
+and the database all keep working on a request nobody is waiting for. Worse,
+orders may now retry inventory, spending work on an answer that can never be
+delivered.
+
+<Term>Deadline propagation</Term> fixes this: the caller passes the absolute
+time it will stop waiting, and each service subtracts the time it has already
+spent before calling the next. Orders, 400 ms in, calls inventory with 2.6
+seconds. Inventory, 200 ms later, calls the database with 2.4. When the
+deadline passes, everything in the chain stops at once, and a service that can
+see it has 80 ms left can decline to start a query that takes 300.
+
+Without it, timeouts down the chain must at least be *decreasing* — every
+callee's timeout strictly shorter than its caller's, with room for retries. If
+orders retries inventory three times at 1 second each, orders needs more than 3
+seconds of its own budget, or the gateway abandons it mid-retry and the retries
+are pure waste.

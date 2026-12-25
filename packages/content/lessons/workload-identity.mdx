@@ -1,0 +1,135 @@
+---
+slug: workload-identity
+title: Service Identity, mTLS, and Short-Lived Credentials
+module: m8-security-and-tenancy
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [secrets-and-keys]
+go_deeper: [supply-chain-security]
+video: workload-identity
+widgets: []
+quiz: workload-identity.quiz.json
+exercise: workload-identity.exercise.md
+glossary_terms:
+  [
+    workload identity,
+    mutual TLS,
+    certificate authority,
+    SPIFFE,
+    SPIRE,
+    attestation,
+    service mesh,
+    short-lived credential,
+    key rotation,
+    secret,
+  ]
+summary: 'Services need identity too, and the answer is not a password in an environment variable. What a mutual TLS certificate actually proves, how a workload gets one without a bootstrap secret, and why a credential that expires in an hour beats one you rotate every ninety days.'
+---
+
+Two services talk to each other over the network. The caller presents a shared
+token from its environment, the callee compares it to the one in its own
+environment, and if they match the request is allowed.
+
+That design has a property nobody chose: every service holding the token can
+impersonate every other service holding the token. The token also has no
+expiry, so the copy in a container image from eighteen months ago still works,
+and rotating it means coordinating a restart across everything that holds it.
+
+Service identity is a different problem from human identity, and it is easier
+in a way that is worth exploiting.
+
+## A different problem, with a different shape
+
+A person's identity has to survive a laptop replacement, a password reset and
+a four-week holiday. It is long-lived because the human is. The credential
+behind it is therefore something to be stored carefully, because it has to
+exist between uses.
+
+A <Term>workload identity</Term> has none of those constraints. A process
+starts, runs for hours or days, and exits. It can ask for a credential at
+start-up and ask again when the one it holds is nearly expired. Nothing has to
+persist between runs, which means nothing has to be stored.
+
+That is the whole opportunity. If the credential lives one hour, the copy
+someone found in a log is already useless, there is nothing to revoke, and
+rotation is not an operation anyone performs — it is what the system does
+continuously by default.
+
+## What a certificate proves
+
+<Term>Mutual TLS</Term> is the usual mechanism for service-to-service traffic.
+Ordinary TLS proves to the client that the server is who it claims; mutual TLS
+adds the other direction, so the server also demands and verifies a
+certificate from the client. Both ends end up with a verified name for the
+other, and an encrypted channel, from one handshake.
+
+Be precise about what that name means. A certificate proves that some
+<Term>certificate authority</Term> you trust was willing to assert this name
+for whoever holds the matching private key. It does not prove the holder is
+well behaved, that it has not been compromised, or that it should be allowed
+to do what it is asking. Authentication is all a certificate gives you.
+Authorization is a separate decision, made from that name, against a policy —
+`checkout` may call `payments.Charge`, and may not call `payments.Refund`.
+
+Two practical consequences follow. The certificate authority is now a
+critical component: everything trusting it must agree on what it signs and
+what it does not. And certificates expire, which is a feature that will take
+the system down the first time nobody noticed a renewal had stopped working.
+Short lifetimes force renewal to be automatic, which is exactly why they are
+safer than long ones.
+
+## Getting the first credential
+
+Every identity scheme has a bootstrapping problem: to ask for a credential,
+you have to already prove something. If the proof is a shared secret in the
+environment, you have rebuilt the original design one layer down.
+
+<Term>SPIFFE</Term> is a specification for workload identity that addresses
+this directly. An identity is a URI — `spiffe://acme.example/ns/prod/sa/checkout` —
+and a workload receives a short-lived certificate carrying that name.
+<Term>SPIRE</Term> is its reference implementation, and the part that matters
+is <Term>attestation</Term>: an agent on the node inspects properties the
+workload cannot forge about itself — which cloud instance it is on, which
+Kubernetes service account and namespace it runs under, the hash of its
+container image — and only issues an identity when those match a registration
+entry. The workload proves nothing; the platform proves things about the
+workload. That is what removes the bootstrap secret.
+
+Certificates are then issued with lifetimes measured in hours and renewed
+continuously in the background. A node that stops attesting stops receiving
+them, and its identity lapses on its own.
+
+## What a mesh does and does not do
+
+A <Term>service mesh</Term> can do most of this for you. A proxy beside each
+workload terminates TLS, presents the workload's certificate, verifies the
+peer's, and refuses connections that fail policy — without the application
+knowing that any of it happened. For a fleet of services in several languages,
+that is a large amount of correctness bought once rather than reimplemented
+per runtime.
+
+It leaves three things to you, and they are the three that get missed.
+
+The mesh authenticates the _service_, not the _user_ whose request it is
+carrying. It can tell `orders` that this call came from `checkout`; it cannot
+tell it that the call is on behalf of the customer who owns that order. That
+end-user context still has to travel in the request, signed or validated at
+each hop, and the authorization decision is still yours.
+
+Second, policy still has to be written. A mesh that authenticates everything
+and authorizes nothing has made a flat network out of a flat network, with
+better encryption. Default-deny between namespaces, and an explicit list of
+who may call what, is where the value is.
+
+Third, anything outside the mesh is outside all of it: your database, your
+message broker, the third-party API, the cron job on a virtual machine. Those
+connections are where the long-lived credentials will still be, and they are
+the ones to move to short-lived issuance next.
+
+The through-line is the same one from rotation. A credential you have to
+remember to replace will eventually not be replaced. A credential that expires
+in an hour replaces itself, and the only thing you have to keep working is the
+renewal — which, unlike a quarterly rotation, fails loudly and immediately
+when it breaks.

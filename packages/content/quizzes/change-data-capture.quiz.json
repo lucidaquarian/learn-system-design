@@ -1,0 +1,122 @@
+[
+  {
+    "id": "change-data-capture-q1",
+    "prompt": "A service updates a row and then publishes an event to a broker. Which failure is the most damaging, and why can retry logic not prevent it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The row is written and the publish fails: consumers miss a change, and a retry queue fixes it"
+      },
+      {
+        "id": "b",
+        "text": "The publish succeeds and the transaction rolls back: consumers hold a fact the owner denies, and no retry can un-publish it"
+      },
+      {
+        "id": "c",
+        "text": "Both fail: the user sees an error, which is the worst outcome"
+      },
+      {
+        "id": "d",
+        "text": "The publish is duplicated: consumers process the change twice"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A missed event is recoverable — the data is still in the database and can be republished. An event about something that never happened is not: consumers have acted on a fact that has no source, and the owning service cannot even detect the divergence. Option (a) is the near miss and is the failure teams design for, but a retry queue only works because the authoritative row exists; the reverse case has no authority to reconcile against. The remedy in both directions is to have only one write, with the event derived from it."
+  },
+  {
+    "id": "change-data-capture-q2",
+    "prompt": "A team syncs a `customers` table to a warehouse by polling `WHERE updated_at > ?` every 30 seconds. Which failure is caused by the difference between statement time and commit time?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Deletes are never seen, because a deleted row matches no query"
+      },
+      {
+        "id": "b",
+        "text": "A row written inside a long transaction can commit with an `updated_at` older than the last polled watermark, so it is skipped permanently"
+      },
+      {
+        "id": "c",
+        "text": "Rows updated twice between polls produce only one event"
+      },
+      {
+        "id": "d",
+        "text": "Rows whose write path forgot to set `updated_at` are invisible"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "`updated_at` is set when the statement executes, but the row only becomes visible when the transaction commits. A transaction that starts at 10:00:00 and commits at 10:02:00 makes a row visible after a poll that already advanced its watermark past 10:00:00, so that row is never collected. Option (c) is the near miss and is also a genuine limitation of polling, but it is caused by sampling frequency rather than by transaction timing, and it loses intermediate states rather than losing rows entirely. All four are real polling defects; only (b) comes from the commit-versus-statement gap."
+  },
+  {
+    "id": "change-data-capture-q3",
+    "prompt": "Another team wants to react when a customer changes their email address. Should you give them CDC on your `customers` table or publish a domain event from an outbox?",
+    "options": [
+      {
+        "id": "a",
+        "text": "CDC, because it needs no application code and cannot be forgotten"
+      },
+      {
+        "id": "b",
+        "text": "An outbox, because they want to know what happened, and only the application knows which column change means an email was changed"
+      },
+      {
+        "id": "c",
+        "text": "CDC, because it preserves ordering across all tables"
+      },
+      {
+        "id": "d",
+        "text": "Either: the two are equivalent, so pick whichever is easier to operate"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The consumer wants a domain fact, and a row diff is not one — it cannot distinguish a user changing their email from a support agent correcting a typo from a migration normalising case, and it exposes every other column too. An outbox lets the application name the event and keep the schema private. Option (a) is the near miss and states a real advantage of CDC that applies when the consumer wants your *data*, such as a warehouse; it is the wrong trade when the consumer wants your *events*, because it makes your table their interface."
+  },
+  {
+    "id": "change-data-capture-q4",
+    "prompt": "A CDC connector is started on a table with 10 million existing rows. What do consumers see, and what does the fix require of them?",
+    "options": [
+      {
+        "id": "a",
+        "text": "All 10 million rows, because the connector reads the log from the beginning"
+      },
+      {
+        "id": "b",
+        "text": "Only changes from the start position onward; a backfill must read the table directly, and its overlap with live changes means consumers should upsert by key rather than insert"
+      },
+      {
+        "id": "c",
+        "text": "Nothing until the first change, after which the connector automatically snapshots the table"
+      },
+      {
+        "id": "d",
+        "text": "All 10 million rows, but out of order, which consumers must sort by LSN"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The log holds recent changes, not history: by the time a connector starts, the rows that have not changed since are nowhere in it. The backfill reads the table and then hands over to the log, and a row changed during the snapshot legitimately appears from both sources — so an upserting consumer converges while an inserting one creates duplicates. Option (a) is the near miss and comes from imagining the write-ahead log as a complete history; it is a bounded recovery window, usually hours or days, and retention has already discarded the rest."
+  },
+  {
+    "id": "change-data-capture-q5",
+    "prompt": "A CDC pipeline streams `orders` and `order_lines` to two topics with independent consumers. A consumer occasionally sees an order line before its order. What is the correct characterisation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A connector bug: the write-ahead log is totally ordered, so the events must arrive in order"
+      },
+      {
+        "id": "b",
+        "text": "Expected: total order in the log is preserved only within a partition, so changes split across topics have no cross-topic ordering guarantee"
+      },
+      {
+        "id": "c",
+        "text": "Caused by the two rows being written in separate transactions, which correct code would avoid"
+      },
+      {
+        "id": "d",
+        "text": "A retention problem: the order event expired before the line event arrived"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The log is totally ordered at the source, and that ordering survives only as far as the first partitioned destination. Two topics with independent consumers are two independent clocks. Option (a) is the near miss because its premise is true — the log really is totally ordered — and the conclusion does not follow once the stream is split. The fixes are to key related changes into the same partition, or to make the consumer tolerate a child arriving before its parent, which is usually cheaper and also survives replay."
+  }
+]

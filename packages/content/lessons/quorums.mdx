@@ -1,0 +1,128 @@
+---
+slug: quorums
+title: Quorums and Tunable Consistency
+module: m5-distributed-theory
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [replication, consistent-hashing]
+go_deeper: [consistency-models, clocks-and-ordering]
+video: quorums
+widgets: [QuorumCalculator]
+quiz: quorums.quiz.json
+exercise: quorums.exercise.md
+glossary_terms: [quorum, read repair, sloppy quorum, hinted handoff, anti-entropy]
+summary: In a leaderless store you choose how many replicas must acknowledge a write and how many must answer a read. R + W > N forces the two sets to overlap, which is what makes a read see the newest write — and it is a weaker promise than it looks.
+---
+
+import { QuorumCalculator } from '@course/diagram-kit';
+
+A leaderless store has no leader to ask. Every replica accepts writes, and
+every replica can answer reads. So the client decides, per request, how many
+replicas have to take part.
+
+Three numbers. **N** is how many replicas hold each key. **W** is how many must
+acknowledge a write before the client is told it succeeded. **R** is how many
+must answer a read before the client gets a value.
+
+## The overlap rule
+
+If the W replicas that took the write and the R replicas that answer the read
+have no replica in common, the read can be served entirely by machines that
+never heard of it. To guarantee they share at least one, you need:
+
+```
+R + W > N
+```
+
+That is the entire <Term>quorum</Term> condition. With N = 5, `W=3, R=3` gives
+6 > 5 and overlaps. `W=2, R=2` gives 4, which does not — and it *looks* like a
+quorum, which is why it turns up in production.
+
+The overlap gives you one thing: at least one of the replicas that answered the
+read holds the newest version. It does **not** give you the newest value by
+itself. The client still has to pick, by version, from what came back — three
+replicas returning `v7, v6, v6` is a correct quorum read returning three
+different answers, and the client keeping `v7` is what makes it right.
+
+<QuorumCalculator />
+
+## Choosing R and W
+
+The three-number form is flexible, and the interesting settings are not the
+symmetric ones.
+
+`W=N, R=1` makes reads one hop and always current, at the price of writes that
+wait for the slowest replica and fail entirely if any replica is down. It suits
+data written rarely and read constantly — a configuration blob, a price list.
+
+`W=1, R=N` is the mirror and is almost always a mistake: reads now fail if any
+single replica is unavailable, which is the worst availability in the family.
+
+`W=3, R=3` on N=5 is the default because it is the cheapest setting that
+overlaps while still tolerating two replicas being down for writes *and* two
+for reads.
+
+And `W=1, R=1` is the one to be honest about. It does not overlap, it makes no
+promise at all, and it is the right answer for data where a stale read costs
+nothing and a fast write is the whole point — view counters, activity feeds,
+last-seen timestamps.
+
+<Callout kind="insight" title="Read your writes">
+A client that reads back its own write sees it only if its read set overlaps
+its write set. With `W=1, R=1` on five replicas, the chance a read hits the one
+replica that took the write is one in five. "I saved it and it was not there"
+is this configuration, not a bug.
+</Callout>
+
+## Repair, and how replicas catch up
+
+The quorum rule says nothing about how the replicas that missed a write ever
+get it. Three mechanisms do that.
+
+<Term>Read repair</Term>: when a read discovers that some replicas returned an
+older version, the coordinator writes the newer one back to them. Frequently
+read keys stay fresh for free; a key nobody reads is never repaired this way.
+
+<Term>Anti-entropy</Term>: a background process compares replicas — usually with
+Merkle trees, so a comparison costs a few hashes rather than a full scan — and
+copies across whatever is missing. This is what catches the keys read repair
+never reaches.
+
+<Term>Hinted handoff</Term>: when a replica is down, another node accepts the
+write on its behalf, holds it as a hint, and delivers it when the owner
+returns. This is what keeps writes available through a short outage.
+
+## Sloppy quorums
+
+Hinted handoff raises a question: did that write count toward W?
+
+In a strict quorum, no. W acknowledgements must come from the N replicas that
+own the key, and if fewer than W of them are reachable, the write fails.
+
+In a <Term>sloppy quorum</Term> — Dynamo's choice, and Cassandra's with
+`ANY` — yes. The write is accepted by whichever W nodes can be reached, owners
+or not, and the hints are delivered later. Writes stay available through
+outages that would stop a strict quorum dead.
+
+What it trades away is the overlap guarantee, and therefore the whole argument
+above. A read of the owning replicas can complete while the write sits in a
+hint on a node that does not own the key, so `R + W > N` holds arithmetically
+and means nothing. Sloppy quorums buy write availability with the one property
+the numbers were chosen for.
+
+## What a quorum is not
+
+A quorum is not linearizability. Two concurrent writes can both reach a quorum
+and the system has no way to order them, which is why these stores need the
+conflict resolution of the previous lesson. A read concurrent with a write may
+return the new value and a later read may return the old one, because the first
+read's set happened to include a replica the write had reached and the second's
+did not. Nothing about R + W > N prevents that; making it impossible needs read
+repair on *every* read, or a consensus protocol.
+
+So when you meet a configuration — `N=3, W=2, R=2, sloppy, last-write-wins` —
+read it as a sentence rather than a setting. **How many machines can be down
+before this stops? Can a read miss a write that was acknowledged? And when two
+writes race, who decides which survives?**

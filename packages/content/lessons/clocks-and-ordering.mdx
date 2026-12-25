@@ -1,0 +1,132 @@
+---
+slug: clocks-and-ordering
+title: Logical Clocks and Vector Clocks
+module: m5-distributed-theory
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [replication, cap-and-pacelc]
+go_deeper: [consistency-models, quorums]
+video: clocks-and-ordering
+widgets: [VectorClocks]
+quiz: clocks-and-ordering.quiz.json
+exercise: clocks-and-ordering.exercise.md
+glossary_terms: [happens-before, concurrent events, Lamport timestamp, vector clock, clock skew, last-write-wins]
+summary: Wall clocks on different machines disagree and sometimes run backwards, so a timestamp cannot tell you which of two events came first. Happens-before can, and vector clocks are how you record it — at the cost of a stamp that grows with the cluster.
+---
+
+import { VectorClocks } from '@course/diagram-kit';
+
+Two writes reach your database for the same key. One is stamped
+`10:00:02.400`, the other `10:00:03.000`. The later one wins.
+
+Except the second write was made on a machine whose clock is 1.4 seconds
+ahead, and in real time it happened *first*. You have just thrown away the
+newer value and kept the older one, and nothing anywhere logged an error.
+
+## Why the clock on the wall cannot help
+
+A machine's clock is a local guess at a global quantity. NTP keeps that guess
+within a few milliseconds of true on a healthy machine and within a few hundred
+on a busy or virtualised one, and that spread between two machines is
+<Term>clock skew</Term>. Two events a few milliseconds apart on different hosts
+cannot be ordered by their timestamps at all.
+
+Worse, a clock does not only drift — it is *corrected*. When NTP decides a
+machine is 1.4 seconds fast it can step the clock backwards, so the same
+process reads a later wall time, then an earlier one, for two events in the
+order it performed them. Code that assumes timestamps increase has just been
+given a counterexample by its own operating system. (A monotonic clock fixes
+that within one process, and tells you nothing about any other.)
+
+So: timestamps are good for humans reading logs, and bad for deciding which of
+two writes is newer. The thing you actually want to know is not *when* events
+happened but *whether one could have caused the other*.
+
+## Happens-before
+
+Leslie Lamport's 1978 definition is three rules. Event `a`
+<Term>happens-before</Term> event `b` if:
+
+1. they are on the same process and `a` came first;
+2. `a` is the sending of a message and `b` is its receipt;
+3. there is some `c` with `a` before `c` and `c` before `b`.
+
+That is all. It is the transitive closure of "same process, in order" and
+"message sent, message received" — and it is a *partial* order, which is the
+whole point. Two events with no chain of messages between them in either
+direction are <Term>concurrent</Term>: neither could have influenced the other,
+so there is no fact of the matter about which came first.
+
+Concurrency is not a measurement failure. It is a property of the execution,
+and a system that reports it honestly can hand the conflict to something that
+knows what to do with it.
+
+## Lamport timestamps: an order, but not the truth
+
+Give every process a counter. Increment it on every event. Put it on every
+message you send. On receiving a message, set your counter to
+`max(local, received) + 1`.
+
+That is a <Term>Lamport timestamp</Term>, and it has one property worth having:
+if `a` happens-before `b`, then `L(a) < L(b)`.
+
+Read the direction carefully, because the converse is false. `L(a) < L(b)` does
+*not* mean `a` happened before `b`. A counter is one number, so comparing two of
+them always gives an answer — and for concurrent events that answer is invented.
+Lamport timestamps give you a total order consistent with causality; they cannot
+tell you which parts of it were real.
+
+That is still useful when any consistent order will do: breaking ties
+deterministically, ordering operations in a log, giving every event a unique
+sortable id. It is not useful for deciding whether two writes conflict, because
+it will always say one came first.
+
+<VectorClocks />
+
+## Vector clocks: concurrency you can detect
+
+Keep a counter per process instead of one. Node A's stamp is
+`[a, b, c]`: its own count, plus its best knowledge of everyone else's.
+Increment your own entry on each event; on receiving a message, take the
+element-wise maximum and then increment your own. That is a
+<Term>vector clock</Term>.
+
+Comparison is now a partial order, which is what lets it tell the truth:
+
+- `V(a) ≤ V(b)` in every position, and they differ somewhere — `a` happened
+  before `b`.
+- Neither dominates — **concurrent**.
+
+In the diagram above, `a2` is `[2,0,0]` and `c1` is `[0,0,1]`. Two is greater
+than zero in the first position; one is greater than zero in the third. Neither
+dominates, so the pair is concurrent, which is exactly right.
+
+<Callout kind="tradeoff" title="What it costs">
+A vector clock carries one counter per node that has ever written, on every
+message and in every stored version. In a fixed five-node cluster that is
+nothing. With a counter per *client*, in a system where clients come and go, the
+vector grows without bound and needs pruning — and pruning is throwing away
+causality information, which can turn a detected conflict into a silent one.
+</Callout>
+
+## Where you meet this
+
+Leaderless stores are the main home. Riak stamps each stored value with a
+vector clock (strictly, a dotted version vector, which is the same idea with
+better pruning) and returns *both* values when a read finds two concurrent
+versions. The application resolves the conflict — a shopping cart unions its
+items, a counter adds. Amazon's Dynamo paper describes exactly this, and the
+cart example comes from it.
+
+The alternative almost everything else uses is <Term>last-write-wins</Term>:
+compare timestamps, keep the larger, drop the other. Cassandra does this by
+default. It is simple, it needs no application code, it bounds storage — and it
+silently discards a write whenever the clocks are wrong, which is the failure
+this lesson opened with.
+
+That is a legitimate trade, and the reason to understand the machinery is to
+make it deliberately. The question to ask of any store that resolves conflicts
+for you is: **when two concurrent writes meet, does this system know they were
+concurrent — and if it does, who decides what happens next?**

@@ -1,0 +1,135 @@
+---
+slug: leases-and-split-brain
+title: 'Leases, Fencing Tokens, and Split-Brain'
+module: m5-distributed-theory
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [consensus-raft, cap-and-pacelc]
+go_deeper: [distributed-locking, failure-detection]
+video: leases-and-split-brain
+widgets: []
+quiz: leases-and-split-brain.quiz.json
+exercise: leases-and-split-brain.exercise.md
+glossary_terms: [lease, fencing token, split-brain, STONITH, stop-the-world pause]
+summary: 'A lease is a lock that expires, which stops a dead holder blocking forever and introduces a worse problem - a holder that is merely paused does not know its lease is gone. Fencing tokens are the fix, and they only work if the resource does the rejecting.'
+---
+
+A lock held by a process that has died is held forever. Nothing releases it,
+because the thing that would have released it is gone. Every other process
+waits, and an operator eventually deletes a row by hand at three in the
+morning.
+
+So put an expiry on it. A <Term>lease</Term> is a lock with a deadline: hold it
+for ten seconds, renew it if you are still working, and if you stop renewing it
+becomes available again. A crashed holder now blocks everyone for ten seconds
+instead of forever.
+
+That is a real improvement, and it introduces a failure that is much harder to
+see.
+
+## The pause
+
+Node A takes a ten-second lease and begins a critical section: read a file from
+object storage, modify it, write it back.
+
+At second seven, A stops. Not a crash — a <Term>stop-the-world pause</Term>. A
+major garbage collection, a hypervisor live-migrating the VM, the kernel
+swapping the process out, a `SIGSTOP` from a debugger someone forgot about.
+From inside the process nothing has happened at all.
+
+At second ten the lease expires. The lock service is behaving perfectly: A
+stopped renewing, so the lease is free. Node B takes it, reads the file,
+modifies it, writes it back.
+
+At second thirteen A resumes. It has no way to know that six seconds passed. It
+finishes its critical section and writes the file.
+
+Two writers, one resource, and the second one wrote over work it never saw.
+Nothing crashed. The lock service was correct throughout.
+
+## Why a longer lease does not fix it
+
+The obvious reaction is to make the lease longer than any plausible pause. It
+is the wrong lever, for two reasons.
+
+A longer lease makes the window rarer, not absent — and pauses of several
+seconds are routine on a loaded machine. More importantly, the lease length is
+also how long everything waits after a genuine crash, so lengthening it trades
+a rare correctness bug for a certain availability cost on every real failure.
+
+The deeper problem is that this cannot be fixed by timing at all. Any scheme
+where A checks "do I still hold the lease?" and then acts has a gap between the
+check and the act, and no clock makes that gap zero.
+
+<Callout kind="insight" title="The move that actually works">
+Stop trying to prevent the late write. Let it arrive, and make the resource
+refuse it.
+</Callout>
+
+## Fencing tokens
+
+Every time the lock service grants the lease, it also returns a number that
+only ever increases. A gets token 33. When the lease expires and B takes it, B
+gets token 34. That number is a <Term>fencing token</Term>.
+
+The holder passes its token with every write. The resource remembers the
+highest token it has accepted, and rejects anything carrying a lower one.
+
+Now replay the failure. B writes with token 34; the resource records 34. A
+wakes up and writes with token 33; the resource sees 33 < 34 and refuses it. A
+gets an error, which is the correct outcome — it *has* lost its lease, and now
+it finds out.
+
+Two details carry all the weight.
+
+**The check has to be at the resource.** If the storage system accepts any
+write that arrives, no lock service can save you, because by the time A's write
+is in flight the lock service is no longer in the conversation. This is the
+part most designs get wrong: they buy a lock service and assume safety, when
+the component that must change is the database or the object store.
+
+**The token must come from a single monotonic source.** Two lock services each
+issuing tokens, or a token derived from a timestamp, reintroduces exactly the
+ambiguity it was meant to remove. A consensus store gives you this for free: a
+Raft log index, a ZooKeeper `zxid`, an etcd revision are all monotonic by
+construction.
+
+In practice the token is often not a separate field. A compare-and-set on a
+version column does the same job: `UPDATE ... WHERE version = 33` fails when
+someone has moved it to 34. If your resource supports conditional writes, you
+may already have fencing without calling it that.
+
+## Split-brain
+
+<Term>Split-brain</Term> is the same failure with the roles changed. A network
+partition leaves two nodes each believing it is the leader; both accept writes,
+and the two halves diverge. On reconnection something has to decide which
+half's work survives, and often both are real — orders taken, payments
+captured, messages sent.
+
+There are two families of answer.
+
+**Quorum.** A node may only act while it can confirm it holds a majority. The
+minority side refuses, so there is only ever one leader with authority. This is
+the consensus lesson's result applied as an operational rule, and it is the
+cleanest answer — but it costs a round trip to confirm, so systems serving a
+leader's local state often skip it on each operation and reintroduce the gap.
+
+**Fencing.** Let both believe what they like, and make the resources reject
+anything that is out of date. The two halves cannot both write because the
+storage layer arbitrates. This works when there is a small number of shared
+resources that can hold a token, and does not when the "resource" is an
+external system you do not control.
+
+<Term>STONITH</Term> — shoot the other node in the head — is the brutal
+relative of fencing: before taking over, the new leader forcibly powers off or
+isolates the old one, usually through a management interface or by revoking its
+storage access. It is used where the resource genuinely cannot check anything,
+which is most traditional clustered filesystems. It needs no cooperation from
+the node being shot, which is exactly why it works.
+
+The question to carry into any design with a lock in it is not "which lock
+service?" It is: **when a stale holder's write arrives anyway, which component
+rejects it — and what happens if the answer is that nothing does?**

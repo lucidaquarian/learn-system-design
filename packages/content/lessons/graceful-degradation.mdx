@@ -1,0 +1,157 @@
+---
+slug: graceful-degradation
+title: Graceful Degradation and Load Shedding
+module: m6-reliability-and-ops
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [circuit-breakers, rate-limiting]
+go_deeper: [cell-based-architecture, chaos-engineering]
+video: graceful-degradation
+widgets: []
+quiz: graceful-degradation.quiz.json
+exercise: graceful-degradation.exercise.md
+glossary_terms: [graceful degradation, brownout, priority class, admission control, static fallback]
+summary: When a system cannot serve everything, it will shed something — the only question is whether you chose what. This lesson works through deciding in advance which features may go, why rejecting early and cheaply beats timing out expensively, how to prioritise a paying checkout over a carousel, and how to make a degraded system visible to operators instead of letting it read as healthy.
+---
+
+Black Friday. Traffic is four times a normal peak and the site is up, in the
+sense that it is returning responses. Carts take 18 seconds. Payments
+intermittently time out. Nobody can complete an order, and the recommendation
+carousel is rendering perfectly on every page.
+
+Every request is being given an equal share of a capacity that is not enough
+for any of them. The system is not choosing. It is dividing.
+
+## Something gets shed either way
+
+A system past its capacity will fail to serve some of its load. That is
+arithmetic, not a design decision. The design decision is whether the system
+chooses what to drop, or whether the choice falls out of queueing and timeouts.
+
+Left to itself, the answer is roughly random: whichever requests happen to
+arrive when the queue is full. Random is the worst possible policy, because the
+requests are not equally valuable and not equally expensive. A checkout is
+worth more than a carousel, and a carousel is cheaper to produce.
+
+<Term>Graceful degradation</Term> is deciding, in advance and on purpose, what
+the system stops doing as load rises, so that what remains is the part that
+matters.
+
+## Decide the list before you need it
+
+The deliverable is unglamorous: a list of features, ranked, with a note on what
+each one looks like when it is off.
+
+For a commerce site it might run: complete a purchase; view a cart; search; see
+a product page; personalised recommendations; recently-viewed items; the
+"customers also bought" widget. The bottom four can be replaced by nothing, a
+cached generic list, or a hidden section, and almost nobody will notice.
+
+Two rules make the list useful. Each entry needs a *mechanism* — a flag, a
+timeout, a breaker threshold — that an operator can actually pull, not an
+intention. And each needs an owner outside engineering who has agreed that this
+degradation is acceptable, because "we hid the recommendations" is a product
+change that happened to be triggered by CPU.
+
+Write it down when nothing is on fire. The alternative is a tired engineer
+inventing the ranking at 03:00 from whatever they can reach, which is how
+companies end up having disabled the thing that was making the money.
+
+## Shed early, shed cheaply
+
+Rejecting a request costs something. The question is how much and when.
+
+A request that is accepted, queued for 18 seconds, dispatched to a worker,
+allowed to open a database connection and then abandoned at a timeout has
+consumed almost the full cost of a success and produced nothing. Worse, the
+client has been waiting all that time and will probably retry.
+
+<Term>Admission control</Term> is the other option: decide at the edge, before
+any real work, whether this request will be served, and if not say so
+immediately. A rejection that costs 1 ms instead of 2 seconds is not a small
+optimisation — it is the difference between a system that sheds load and one
+that is destroyed by the attempt.
+
+That is also why the queue in front of a saturated service should be short. A
+long queue does not add capacity; it adds latency, and converts work you cannot
+do into work you cannot do *later*, after the user has given up.
+
+The signal to shed on is usually concurrency or queue depth rather than CPU.
+CPU is a lagging indicator and sits at 100% for perfectly healthy reasons;
+queue depth tells you directly that arrivals exceed service.
+
+## Not all requests are equal
+
+Once you can reject, you need to choose whom.
+
+A <Term>priority class</Term> is a label a request carries from the edge:
+critical, standard, bulk. Under pressure you shed from the bottom. A checkout
+is critical; a product search is standard; an analytics export or a
+prefetch is bulk and can be refused first and for longest.
+
+Classification has to happen where the information is, which is at the edge —
+the service under load knows only that it has a request. Carry the class
+explicitly rather than inferring it: a hot internal endpoint that looks cheap
+may be the one serving checkout.
+
+Prioritisation is not only about users. Retries and health checks need to get
+through under exactly the conditions that make everything else fail, and a
+system that sheds its own health checks will be marked unhealthy and removed
+from rotation, concentrating the load on fewer instances. Give control traffic
+a reserved allowance.
+
+<Callout kind="tradeoff" title="Fairness against value">
+Shedding by priority is not fair, and it is meant not to be. If you also need
+fairness — so that one tenant cannot consume the critical class — you need
+per-tenant limits as well, which is rate limiting doing a different job in the
+same request path. Decide which one is the outer control.
+</Callout>
+
+## Degrade the response, not just the request
+
+Rejection is the blunt instrument. Often a cheaper version of the answer is
+available.
+
+A <Term>static fallback</Term> is a precomputed response served when the real
+one is unaffordable: a generic bestseller list instead of personalised
+recommendations, generated hourly and served from the edge for a fraction of
+the cost. A stale cached value, served past its TTL, is usually better than an
+error and always better than a 20-second wait — provided the data tolerates it,
+which is a judgement per field, not per service.
+
+A partial response is often the best of all: return the page without the
+recommendations block and say the block is missing, so the client can decide
+whether to retry it separately or leave it out.
+
+A <Term>brownout</Term> is the systematic version: a service that reduces its
+own work as load rises — fewer search results, lower-resolution images, a
+shorter recommendation list — rather than failing some requests entirely. Every
+user gets a slightly worse product instead of a few users getting nothing. That
+is sometimes right and sometimes exactly wrong: degrading everyone's checkout
+is worse than refusing a few analytics exports.
+
+## Make it visible, or it will be mistaken for health
+
+A degraded system is an odd shape on a dashboard. Latency is good, because the
+expensive work is not happening. Error rates may be low, because shed requests
+return a clean 503 and fallbacks return a clean 200. The service looks better
+than it did an hour ago.
+
+That is how degradation becomes permanent. Someone turns off the carousel
+during an incident, the metrics improve, and eighteen months later nobody knows
+why personalisation is disabled in production.
+
+Three things prevent it. Emit a metric per degradation, named for the feature
+and not for the mechanism, so "recommendations_disabled" appears on a dashboard
+rather than a drop in a generic call count. Make the degraded state visible in
+the response — a header, a field — so a client, a test, or an engineer looking
+at a single request can see it. And give every manual degradation an expiry, so
+that a flag flipped in an incident comes back on by itself, or at least pages
+someone to decide again.
+
+The SLO helps here too: if your indicator is "complete responses under 2
+seconds", a fallback that returns an incomplete response counts against the
+budget, and the degradation shows up in the number that matters rather than
+hiding inside a latency improvement.

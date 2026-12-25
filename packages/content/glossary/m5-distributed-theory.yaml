@@ -1,0 +1,56 @@
+# Owned by the m5-distributed-theory module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# A definition containing a colon has to be quoted, or the YAML parser reads it
+# as a nested mapping.
+network partition: A loss of connectivity that leaves a system's nodes in groups which can talk within a group but not between groups, while every node is otherwise healthy.
+CAP theorem: The result that during a network partition a system can preserve consistency or availability but not both, since partition tolerance is imposed by the network rather than chosen by the designer.
+PACELC: "An extension of CAP that adds the no-partition case: if there is a partition, choose availability or consistency, else choose latency or consistency."
+minority side: The group of nodes on one side of a partition that holds fewer than half the cluster, and so cannot form a quorum.
+consensus: An agreement protocol in which every node that decides decides the same value, no node decides twice, and progress continues as long as a majority of nodes can reach each other.
+term: A monotonically increasing counter in Raft that divides time into periods, each with at most one leader; a node seeing a higher term than its own steps down and adopts it.
+leader election: The process by which a follower whose election timer expires raises the term, votes for itself, and asks the other nodes for votes, becoming leader if a majority grant them.
+replicated log: An ordered sequence of entries that every node in the cluster holds a copy of and applies in the same order, so that identical state machines reach identical states.
+commit index: The position in a replicated log up to which entries have been stored by a majority and may therefore be applied.
+split vote: An election in which several candidates stand in the same term and none reaches a majority, so the term ends with no leader and another election is needed.
+happens-before: "The partial order on events in a distributed system: a happens-before b if they are on the same process and a came first, or a is a message send and b its receipt, or some chain of those relations connects them."
+concurrent events: Two events neither of which happens-before the other, so neither could have influenced the other and there is no fact about which came first.
+Lamport timestamp: A single counter per process, incremented on every event and carried on every message, set on receipt to one more than the larger of the local and received values.
+vector clock: One counter per process, carried in full, incremented in a process's own position on each event and merged element-wise on receipt, so that two stamps can be compared as before, after, or concurrent.
+clock skew: The difference between the readings of two machines' clocks at the same instant.
+last-write-wins: A conflict resolution rule that keeps whichever of two versions carries the larger timestamp and discards the other.
+quorum: A set of replicas large enough that any two such sets overlap, so that a read set and a write set are guaranteed to share at least one replica.
+read repair: Writing a newer version back to replicas that returned an older one during a read, so that frequently read keys converge without a background pass.
+sloppy quorum: A quorum counted against whichever nodes are reachable rather than the nodes that own the key, which keeps writes available through an outage and gives up the overlap guarantee.
+hinted handoff: Accepting a write on behalf of an unreachable replica, holding it as a hint, and delivering it when that replica returns.
+anti-entropy: A background comparison between replicas, usually by exchanging hashes of ranges, that copies across whatever one of them is missing.
+lease: A lock with an expiry. The holder renews it while it is working; if it stops renewing, the lock frees itself rather than being held forever by a dead process.
+fencing token: A number issued with each grant of a lease that only ever increases. The holder passes it with every write, and the resource rejects any write carrying a token lower than the highest it has accepted.
+split-brain: Two nodes each believing itself the leader, usually after a partition, both accepting writes and diverging.
+STONITH: "Shoot the other node in the head: forcibly powering off or isolating a node before taking over from it, used where the resource cannot check a fencing token itself."
+stop-the-world pause: An interval in which a process makes no progress and cannot observe that time has passed - a major garbage collection, a live migration, or the kernel swapping it out.
+transactional outbox: Writing an outgoing message into a table in the same transaction as the state change it describes, so that the two commit together, and publishing it afterwards from a separate process.
+outbox relay: The process that reads unpublished rows from an outbox table, sends each to the broker, and marks it published.
+poll-and-publish: Running an outbox relay as a loop that queries for unpublished rows on a short interval, rather than waiting on a notification from the database.
+saga: A sequence of local transactions across several services, where a failure part-way through is handled by running compensating transactions for the steps that already committed.
+compensating action: A new transaction that offsets the business effect of one that has already committed. It cannot erase the original, which stays visible in statements, audit logs and anything a user already saw.
+choreography: Running a saga by having each service react to the previous step's event and emit its own, with no central coordinator and no single place the sequence is written down.
+orchestration: Running a saga from a coordinator that holds the sequence as explicit state and calls each service in turn, so a stuck saga has somewhere to be inspected.
+semantic lock: An application-level flag marking a record as mid-saga so other operations refuse to act on it. It is honoured by convention rather than enforced by the database, and needs a timeout.
+linearizability: "The strongest practical consistency model: every operation appears to take effect instantaneously at a point between its call and its return, and all clients observe the same order, so the system behaves as a single copy."
+sequential consistency: "A model in which all clients agree on one order of operations and each client's own operations appear in the order it issued them, but that order need not match real time."
+causal consistency: A model that preserves the order of operations related by happens-before and lets concurrent operations be ordered differently on different replicas. It is the strongest model that stays available during a partition.
+eventual consistency: A model that promises only that replicas converge if writes stop, with no bound on when and no guarantee about what is read in the meantime.
+monotonic reads: A session guarantee that a client never sees a value older than one it has already seen, which is what stops content disappearing between two page loads.
+session guarantee: A promise made to one client about its own sequence of operations rather than to everyone about a global order, and therefore far cheaper than strengthening the global model.
+heartbeat: A small message sent on a fixed interval purely so that its absence can be noticed.
+failure detector: The component that decides whether a node should be treated as failed. Every one is a heuristic, because a dead node and a slow one are indistinguishable from the outside.
+phi-accrual: A failure detector that records the distribution of heartbeat intervals and reports a continuous suspicion level rather than a verdict, so each caller can choose the confidence it needs.
+gossip protocol: A protocol in which each node periodically exchanges what it knows with a few randomly chosen peers, so information spreads exponentially with no coordinator and a constant cost per node.
+membership: The set of nodes a cluster currently considers alive. Gossip makes it converge; it does not make every node agree on it at any one instant.
+mutual exclusion: The property that at most one actor is inside a critical section at a time. Within one process the kernel enforces it; across machines nothing does, so it has to be reconstructed from a grant plus a check.
+lock service: A system that grants and expires locks, such as etcd, ZooKeeper or Consul. It can only report who it believes holds a lock, never prevent a holder from acting after its grant has expired.
+Redlock: An algorithm for acquiring a lock on a majority of independent Redis nodes within a time bound, which removes the single point of failure and issues no fencing token.
+compare-and-set: A conditional write that applies only if the stored value still matches the one the caller read, which is fencing by another name when the compared value is a version.
+single-writer design: Routing every operation on an entity to one consumer, usually by hashing its id, so that mutual exclusion is structural rather than negotiated and no lock is needed.

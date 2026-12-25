@@ -1,0 +1,138 @@
+---
+slug: cap-and-pacelc
+title: CAP and PACELC
+module: m5-distributed-theory
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [replication]
+go_deeper: [consistency-models, quorums]
+video: cap-and-pacelc
+widgets: [CapTriangle]
+quiz: cap-and-pacelc.quiz.json
+exercise: cap-and-pacelc.exercise.md
+glossary_terms: [network partition, CAP theorem, PACELC, minority side]
+summary: CAP is not a standing choice between three properties. It is a question about one moment — what a node does when it cannot reach the others — and the answer is either refuse or answer alone. PACELC adds the question you face the rest of the time, where the trade is latency against consistency.
+---
+
+import { CapTriangle } from '@course/diagram-kit';
+
+Your service runs in two regions. At 03:14 a fibre cut drops every packet
+between them for nine minutes. Nothing crashed. Both regions have power, both
+are serving traffic, both databases are accepting connections. They simply
+cannot reach each other.
+
+A user in the east region asks for their account balance. The last write to
+that balance happened in the west, four seconds before the cut. East does not
+have it.
+
+What do you return?
+
+There are exactly two answers. Return the old balance, which is wrong. Or
+return an error, which is also wrong. That is the whole of CAP, and it is not a
+theorem about architecture — it is a question about one moment.
+
+## The theorem, stated the way it is proved
+
+The <Term>CAP theorem</Term> names three properties. **Consistency**: every read
+reflects the most recent completed write. **Availability**: every request to a
+non-failing node gets a non-error response. **Partition tolerance**: the system
+keeps operating when the network drops messages between nodes arbitrarily.
+
+A <Term>network partition</Term> is that message loss. The theorem says: during
+one, you can have consistency or availability, not both.
+
+Note what it does *not* say. It says nothing about the system when the network
+is healthy, which is almost all of the time. And it does not offer you three
+properties to choose two of, because P is not a property you implement. A
+partition is an event that happens to you. A fibre is cut, a switch reboots, a
+routing table is misconfigured, a network card starts dropping one packet in
+three. Your choice is only what the software does when it notices.
+
+## "Pick two" is a summary of nothing
+
+The triangle with CAP at its corners, and the instruction to pick two, is the
+most-drawn and least-useful diagram in distributed systems. It implies "CA" is
+a thing you can build. It is not an operating mode; it is a bet that the
+network will never fail, and that bet is settled against you a few times a year.
+
+Dropping the triangle, here is what the two real answers look like when they
+happen to you at 03:14.
+
+**CP — refuse.** The side that cannot establish it holds a majority stops
+answering. In the east region, reads and writes return errors. The west, which
+still has a majority of the cluster, carries on serving normally. Nothing is
+ever wrong; some requests simply do not get answered. This is what etcd,
+ZooKeeper and HBase do, and it is why losing a region can take down a service
+that was not even running there.
+
+**AP — answer alone.** Both sides keep serving from whatever they have. East
+returns the stale balance and accepts new writes into its own copy. Nothing
+fails, and the two sides now disagree. When the link comes back, something has
+to decide which version of the balance is real — last-write-wins, a merge
+function, or a human. That reconciliation is the price, and you pay it after
+the incident, not during it.
+
+<CapTriangle />
+
+<Callout kind="insight" title="The one sentence worth keeping">
+CP and AP are not architectures. They are the answer to "what does a node do
+when it cannot reach its peers" — refuse, or answer alone — and every system
+that stores data has to have one.
+</Callout>
+
+## PACELC: the question you face the other 364 days
+
+CAP's blind spot is that it only describes the partition. Daniel Abadi's
+PACELC extends it with the case that is actually common:
+
+```
+if (Partition) then (Availability or Consistency)
+else              (Latency     or Consistency)
+```
+
+Read the <Term>PACELC</Term> else-clause carefully, because it is the one you
+live with daily. With the network perfectly healthy, a read in the east can be
+answered from the local replica in 2 ms, or confirmed against the west for 71
+ms. The local answer may be behind by the replication lag. Nothing is broken;
+the value is just older.
+
+That is a latency-versus-consistency trade, and no partition is involved. It is
+also the one your users feel, because it is present on every request rather
+than during nine minutes a year.
+
+## Where real systems sit
+
+The usual placements: etcd, ZooKeeper and Spanner are PC/EC — they refuse on
+the <Term>minority side</Term> and pay for consistent reads when healthy.
+Cassandra, Riak and DynamoDB are usually described as PA/EL — both sides serve,
+and healthy reads come from whichever replica is nearest.
+
+Treat those labels as defaults rather than properties. Cassandra with
+`QUORUM` reads and writes behaves quite differently from Cassandra at `ONE`.
+DynamoDB offers strongly consistent reads per call. Spanner gives you stale
+reads at a chosen timestamp if you ask for them. In most real systems the
+corner is a flag on a query, which means your system is probably in several
+corners at once — and the interesting question is whether that was decided or
+inherited.
+
+## Making it a product question
+
+The theorem is only useful once you turn it into a sentence about a user.
+
+Not "we are a CP system" but: *during a region partition, users in the cut-off
+region cannot place orders, and see an error that says so.* Or: *they can place
+orders, two people may buy the last seat, and we will refund one of them.*
+
+Both are defensible. For stock levels on a retail page, serving a slightly
+stale count is obviously right. For the balance a payment is drawn against,
+refusing is obviously right. For seat booking the answer depends on what an
+oversell actually costs you, which is a question for whoever owns the revenue,
+not the database.
+
+So the version of CAP to carry into a design review is not the triangle. It is
+this: **when half your system cannot see the other half, which half keeps
+taking money, and what do the users on the other side see on their screen?** If
+nobody can answer that, the choice has still been made — it is just sitting in
+a default somewhere, waiting for 03:14.

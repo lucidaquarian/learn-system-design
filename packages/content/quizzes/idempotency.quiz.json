@@ -1,0 +1,122 @@
+[
+  {
+    "id": "idempotency-q1",
+    "prompt": "A mobile client generates a fresh UUID for every HTTP request it sends, including retries, and puts it in an `Idempotency-Key` header. The server stores keys for 24 hours. A payment is retried twice after timeouts. What happens?",
+    "options": [
+      {
+        "id": "a",
+        "text": "One charge: the server recognises the retries by their request body"
+      },
+      {
+        "id": "b",
+        "text": "Three charges: each attempt carries a different key, so none of them is recognised as a repeat"
+      },
+      {
+        "id": "c",
+        "text": "One charge: the 24-hour window covers all three attempts"
+      },
+      {
+        "id": "d",
+        "text": "Two charges: the first retry is deduplicated and the second is not"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The key has to identify the logical operation, not the attempt — it should be created when the user taps Pay and reused by every retry of that tap. A per-request UUID makes each retry a new operation and the whole mechanism inert, while looking correct in code review and in the request logs. Option (c) is the near miss and is the exact confusion this question is about: the window governs how long a key is remembered, and remembering three different keys perfectly still produces three charges."
+  },
+  {
+    "id": "idempotency-q2",
+    "prompt": "Which of these endpoints is idempotent as written, with no key or deduplication store?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`POST /accounts/{id}/credit` with a body of `{\"amount\": 50}`"
+      },
+      {
+        "id": "b",
+        "text": "`PUT /accounts/{id}/credit-limit` with a body of `{\"limit\": 5000}`"
+      },
+      {
+        "id": "c",
+        "text": "`POST /carts/{id}/items` with a body of `{\"sku\": \"A1\"}`"
+      },
+      {
+        "id": "d",
+        "text": "`POST /notifications` with a body of `{\"user\": 41, \"text\": \"Hi\"}`"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Setting a limit to 5,000 computes its result from the input alone: run it any number of times and the limit is 5,000. The other three accumulate — credit adds, adding an item appends, and a notification is sent again. Option (a) is the near miss because it names an amount and so looks declarative, but `credit` means `balance = balance + 50`, which depends on the current state. The test is not whether the body contains a number; it is whether the final state is a function of the request alone."
+  },
+  {
+    "id": "idempotency-q3",
+    "prompt": "A server receives a request with a known idempotency key while the original request is still being processed. What is the best response?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Process it: the stored result is not available yet, so there is nothing to return"
+      },
+      {
+        "id": "b",
+        "text": "Block until the first attempt finishes, then return its result"
+      },
+      {
+        "id": "c",
+        "text": "Return 409 Conflict, so the client knows an attempt is in flight and can retry later"
+      },
+      {
+        "id": "d",
+        "text": "Return 200 with an empty body, since the operation will succeed shortly"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The in-flight case is where most implementations go wrong, and the key store has to record a status before the work starts so that this case can be told apart from a first arrival. 409 is honest: it says an attempt exists and this one did nothing. Option (b) is the near miss and is tempting because it gives the client an answer, but it converts a retry into a held connection, so a slow first attempt is amplified into held threads on the server and timeouts on the client — a small outage turned into a large one. Option (d) is worse: it reports a success that has not happened."
+  },
+  {
+    "id": "idempotency-q4",
+    "prompt": "A service charges a card and then, in a separate statement after the HTTP call returns, writes the idempotency key to its database. The process is killed between the two. What is the consequence, and what fixes it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "No consequence: the retry will find the charge at the provider and skip it"
+      },
+      {
+        "id": "b",
+        "text": "The retry charges again, because no record of the key exists; writing the key before the call, with an in-flight status, fixes it"
+      },
+      {
+        "id": "c",
+        "text": "The retry is rejected, because the provider rejects a second charge for the same amount within a short period"
+      },
+      {
+        "id": "d",
+        "text": "The key write can simply be retried later from a background job, so the window is unaffected"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The key record is the only evidence the operation was attempted, so it has to be durable before the side effect, not after. Writing it first with an in-flight status means a retry finds something, even though it cannot yet know the outcome. Option (a) is the near miss and relies on the provider to deduplicate on your behalf, which it does only if you pass it a key of its own — the same problem moved one hop. Where the effect and the record cannot share a transaction, writing the record first is the only ordering that fails safe."
+  },
+  {
+    "id": "idempotency-q5",
+    "prompt": "A queue deduplicates on message id for 5 minutes. An operator replays 40 minutes of messages from a dead-letter queue after fixing a bug. What should the team expect?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing unusual: the dead-letter messages were never successfully processed, so none is a duplicate"
+      },
+      {
+        "id": "b",
+        "text": "Any replayed message that had in fact been processed before failing a later step is processed again, because the 5-minute window forgot it long ago"
+      },
+      {
+        "id": "c",
+        "text": "The replay is rejected, because the message ids are older than the deduplication window"
+      },
+      {
+        "id": "d",
+        "text": "The window extends automatically during a replay to cover the replayed range"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Operator-driven replay is the retry path teams forget when they size a deduplication window, and it is the longest one by far. A message lands in a dead-letter queue because *some* step failed, not because no step succeeded — so part of its work may already be done, and a window measured in minutes has no memory of it. Option (a) is the near miss and the assumption that makes replays dangerous. Either size the window to cover the replay, or make the consumer's effects idempotent by construction so the window stops mattering."
+  }
+]

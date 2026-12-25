@@ -1,0 +1,122 @@
+[
+  {
+    "id": "queues-vs-streams-q1",
+    "prompt": "An order service publishes \"order placed\" to a single SQS queue. Three services subscribe to that queue: fulfilment, analytics, and the customer email worker. All three are healthy. What do they each receive?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Each service receives every order, because all three are registered consumers"
+      },
+      {
+        "id": "b",
+        "text": "Each order goes to exactly one of the three, so each service sees roughly a third of the orders"
+      },
+      {
+        "id": "c",
+        "text": "Fulfilment receives every order and the other two receive copies only if they acknowledge faster"
+      },
+      {
+        "id": "d",
+        "text": "All three receive every order, but only the first acknowledgement is recorded"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "One queue with three consumers is competing consumers: the broker hands each message to one of them and deletes it on acknowledgement. Two thirds of the orders are never fulfilled, never counted, and never emailed about — and nothing errors, which is what makes this a bad afternoon. Option (a) is the behaviour of a stream, or of a queue per subscriber behind a fan-out topic, and the distinction is exactly the one this lesson is about: a queue divides work, it does not distribute copies. The fix is either a topic with one queue per service, or a stream each service reads independently."
+  },
+  {
+    "id": "queues-vs-streams-q2",
+    "prompt": "A consumer has been writing a derived table from a message broker. A bug shipped six hours ago and every row written since is wrong. The broker holds seven days of data. What is available to you on a stream that is not available on a queue?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Reprocessing: set the offset back to before the bad deploy and rebuild the table from the same records"
+      },
+      {
+        "id": "b",
+        "text": "Dead-lettering: move the six hours of bad messages aside and continue"
+      },
+      {
+        "id": "c",
+        "text": "Acknowledgement replay: ask the broker to re-send everything that was acknowledged"
+      },
+      {
+        "id": "d",
+        "text": "Nothing — both can re-deliver, because both retry messages that were not acknowledged"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The offset is a number the reader owns, and the records are still in the log, so moving the offset back makes the broker serve the same six hours again. Option (d) is the near miss and confuses two different mechanisms: both families re-deliver a message that was *not* acknowledged, which is about failure in flight. Replay is about records that were successfully processed and are wanted again, and only a store that did not delete them on acknowledgement can offer it. A queue has nothing left to re-send."
+  },
+  {
+    "id": "queues-vs-streams-q3",
+    "prompt": "A queue's backlog is growing and you add a fourth worker. A stream's consumers are healthy and you add a fourth reader. What does each addition do?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Both increase total throughput, because in both cases the work is divided across more consumers"
+      },
+      {
+        "id": "b",
+        "text": "The worker increases drain rate and divides the work; the reader adds an independent view of the same records and changes the existing readers' rate not at all"
+      },
+      {
+        "id": "c",
+        "text": "Both add an independent copy of the data, so both increase broker storage proportionally"
+      },
+      {
+        "id": "d",
+        "text": "The worker has no effect unless the queue is partitioned; the reader doubles the stream's throughput"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This is the fastest test for which family you are holding. On a queue, consumers compete, so the fourth worker takes a share of the same messages and the backlog drains faster. On a stream, readers are independent, so the fourth reader reads everything the others read and enables a new use rather than speeding up an old one. Option (a) is the near miss: it is right about the queue and wrong about the stream, and that half-rightness is the mistake that puts analytics on a work queue and then wonders why it only sees a third of the events."
+  },
+  {
+    "id": "queues-vs-streams-q4",
+    "prompt": "Two messages from the same upload flow: \"image uploaded by user 41\" and \"generate a 256-pixel thumbnail for image 9012\". Which belongs on a stream and which on a queue?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Both on a stream, since a thumbnail job is also a fact that happened"
+      },
+      {
+        "id": "b",
+        "text": "\"Image uploaded\" on a stream; \"generate a thumbnail\" on a queue"
+      },
+      {
+        "id": "c",
+        "text": "\"Image uploaded\" on a queue, because exactly one service should record the upload; \"generate a thumbnail\" on a stream, because several sizes are wanted"
+      },
+      {
+        "id": "d",
+        "text": "Both on a queue, since every message here results in work being done"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "\"Image uploaded\" is a fact: it is true whoever reads it, the thumbnailer and the moderation scanner and the storage quota service all want it, and a fourth consumer may want it next quarter. \"Generate a thumbnail\" is work: there is one correct number of times to do it, and once it is done the message has no further value. Option (d) is the near miss, and it is the common default — everything on queues, with a queue per consumer wired up by hand. It works until the fourth consumer arrives and the publisher has to be changed to know about it, which is precisely the coupling a stream removes."
+  },
+  {
+    "id": "queues-vs-streams-q5",
+    "prompt": "A colleague proposes: \"we can make our queue behave like a stream — just set the message retention to fourteen days instead of four hours.\" What does that change?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing useful: retention bounds how long an unconsumed message survives, but the message is still deleted when a consumer acknowledges it"
+      },
+      {
+        "id": "b",
+        "text": "It makes replay possible, because the messages are now kept for fourteen days"
+      },
+      {
+        "id": "c",
+        "text": "It makes fan-out possible, because consumers now have time to each take a copy"
+      },
+      {
+        "id": "d",
+        "text": "It makes the queue ordered, because messages are no longer expired out of sequence"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Retention on a queue bounds how long a message waits for a consumer; it says nothing about what happens once one arrives, which is that the message is deleted. Option (b) is the near miss and is the right mechanism attached to the wrong model: replay needs records that survive being read, and a longer expiry does not grant that. The defining difference is the consumption semantics — delete on acknowledge against advance an offset — and it is not a configuration setting on most queue products."
+  }
+]

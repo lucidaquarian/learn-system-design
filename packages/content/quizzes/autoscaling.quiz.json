@@ -1,0 +1,92 @@
+[
+  {
+    "id": "autoscaling-q1",
+    "prompt": "A service spends most of its time waiting on database calls. Its autoscaler is configured on CPU at 70%. Under load, latency climbs but the fleet never grows. Why?",
+    "options": [
+      { "id": "a", "text": "The cooldown is too long, so the scale-out is suppressed" },
+      {
+        "id": "b",
+        "text": "Workers blocked on I/O consume almost no CPU, so the metric never reaches the threshold even though the instance is saturated"
+      },
+      { "id": "c", "text": "CPU is averaged across the fleet, which hides the busy instances" },
+      { "id": "d", "text": "The database is the bottleneck, so no scaling signal could have helped" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Saturation here is concurrency — every worker holding a connection and waiting — and a waiting worker burns no CPU, so the signal the autoscaler watches is not the resource that ran out. Option (d) is the near miss and is sometimes true, but not here: if the database still has capacity, more instances would clear the queue, and the right signal (requests in flight, or worker pool utilisation) would have said so. Averaging (c) hides skew between instances, which is a real problem, but it is not what keeps a uniformly blocked fleet below 70%."
+  },
+  {
+    "id": "autoscaling-q2",
+    "prompt": "Demand quadruples over 90 seconds. Instances take 6 minutes from launch to serving traffic. What does a reactive autoscaler achieve?",
+    "options": [
+      { "id": "a", "text": "It absorbs the spike, because scaling decisions are evaluated every minute" },
+      {
+        "id": "b",
+        "text": "Very little: the new capacity arrives after the spike has passed, and is paid for anyway"
+      },
+      { "id": "c", "text": "It prevents the spike from reaching the database" },
+      { "id": "d", "text": "It works if the cooldown is set to zero" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The decision is fast and the capacity is not; the warm-up sets the floor on how quickly the fleet can change, and six minutes against a 90-second spike means the instances show up to an empty room. Option (d) is the near miss: shortening the cooldown makes the autoscaler decide more often, but deciding was never the slow part. The answers are headroom, a leading indicator, pre-warmed capacity, or shedding load at the edge."
+  },
+  {
+    "id": "autoscaling-q3",
+    "prompt": "Why should scale-in be more conservative than scale-out?",
+    "options": [
+      { "id": "a", "text": "Removing an instance is slower than adding one" },
+      {
+        "id": "b",
+        "text": "The two mistakes cost differently: an unnecessary instance costs instance-minutes, while removing one too early costs an outage plus a full warm-up before recovery"
+      },
+      { "id": "c", "text": "Cloud providers bill a minimum of one hour per instance" },
+      { "id": "d", "text": "Scale-in requires draining, which scale-out does not" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The asymmetry is in the consequences, not the mechanics: over-provisioning is a small, bounded, recoverable cost, and under-provisioning during a burst is user-visible errors you cannot fix for the length of a warm-up. Option (d) is the near miss and is true — scale-in does need draining — but draining is a reason to remove instances carefully, not a reason to remove them slowly. Per-hour billing (c) has not been the common model for years."
+  },
+  {
+    "id": "autoscaling-q4",
+    "prompt": "A fleet oscillates between 4 and 12 instances every ten minutes under steady load. What is the most likely cause?",
+    "options": [
+      { "id": "a", "text": "The maximum instance count is set too high" },
+      {
+        "id": "b",
+        "text": "The autoscaler acts again before the effect of its previous action shows up in the metric"
+      },
+      { "id": "c", "text": "The load balancer is routing unevenly between instances" },
+      { "id": "d", "text": "The scaling metric is sampled too infrequently" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This is a control loop acting on stale feedback: the instances it added are still warming when it re-reads the metric, sees it unchanged, and adds more, then overshoots and removes them. A cooldown and an evaluation window fix it by making the loop wait for its own effect. Option (d) is the near miss and points the wrong way — sampling more often makes an under-damped loop worse, not better, because it acts more frequently on feedback that is still catching up."
+  },
+  {
+    "id": "autoscaling-q5",
+    "prompt": "An autoscaler is given a maximum of 60 instances. Each instance opens 20 database connections; the database accepts 400. What happens during a large traffic event?",
+    "options": [
+      { "id": "a", "text": "The fleet scales to 60 and serves the traffic" },
+      {
+        "id": "b",
+        "text": "Beyond about 20 instances the new ones cannot get connections, and further scale-out makes the incident worse"
+      },
+      { "id": "c", "text": "The database automatically queues the extra connections" },
+      { "id": "d", "text": "The autoscaler detects the database limit and stops" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Twenty instances exhaust the 400 connections, and every instance after that either fails to start serving or steals connections from instances that were working — so the fleet grows while throughput falls. Option (d) is the near miss and is what people assume: the autoscaler has no visibility into a downstream limit, which is exactly why the maximum has to be derived from what the dependencies accept. A connection pooler in front of the database is the usual way to raise that ceiling."
+  },
+  {
+    "id": "autoscaling-q6",
+    "prompt": "A retail service has a sharp, reliable load step at 09:00 every weekday. Which policy fits best?",
+    "options": [
+      { "id": "a", "text": "Reactive scaling only, with a shorter evaluation window" },
+      {
+        "id": "b",
+        "text": "Scheduled scale-out shortly before 09:00, with reactive scaling left on underneath"
+      },
+      { "id": "c", "text": "Predictive scaling alone, since the pattern is reliable" },
+      { "id": "d", "text": "A fixed fleet sized for the 09:00 peak" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A known step is exactly what scheduled scaling is for — the capacity is in place before the load arrives, with no loop to converge — and reactive scaling stays on to handle everything the schedule does not predict. Option (c) is the near miss: predictive scaling would also put capacity in ahead of the step, but it is a forecast, so it is wrong on the launch day or the news event, and it should sit on top of a reactive policy rather than replace one. A fixed peak-sized fleet (d) works and pays for the peak all night."
+  }
+]

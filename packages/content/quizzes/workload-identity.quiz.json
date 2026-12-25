@@ -1,0 +1,92 @@
+[
+  {
+    "id": "workload-identity-q1",
+    "prompt": "Six services authenticate to each other with a single shared token held in each one's environment. What property did that design choose without anyone deciding it?",
+    "options": [
+      { "id": "a", "text": "Each service can only act as itself" },
+      {
+        "id": "b",
+        "text": "Any service holding the token can present itself as any other, so a compromise of the least important service is a compromise of all of them"
+      },
+      { "id": "c", "text": "The token is encrypted in transit" },
+      { "id": "d", "text": "Calls between services are slower than they need to be" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A shared credential cannot distinguish its holders, so the identity it conveys is \"something in this system\" rather than \"the checkout service\". Option (a) is the near miss and is what the design appears to do when you read a single call site, where the caller is in fact itself; the property only shows up when you ask what a compromised reporting service could do. Encryption in transit is a separate concern and TLS gives it either way."
+  },
+  {
+    "id": "workload-identity-q2",
+    "prompt": "Why is a credential that expires in one hour preferable to one rotated every ninety days?",
+    "options": [
+      { "id": "a", "text": "Short credentials are cryptographically stronger" },
+      {
+        "id": "b",
+        "text": "Expiry makes renewal continuous and automatic, so a leaked copy is already useless and there is nothing to revoke"
+      },
+      { "id": "c", "text": "It reduces the number of certificates the authority has to issue" },
+      { "id": "d", "text": "Ninety-day rotation is forbidden by most compliance regimes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The argument is operational, not cryptographic: a process that renews every half hour is exercised constantly and fails loudly when it breaks, whereas a quarterly rotation is a manual event that gets deferred and eventually skipped. Option (a) is the near miss and confuses lifetime with key strength — the same algorithm and key size are used either way. Short lifetimes increase issuance volume rather than reducing it, which is a cost the design accepts."
+  },
+  {
+    "id": "workload-identity-q3",
+    "prompt": "A service verifies its peer's mutual TLS certificate and the handshake succeeds. What has it established?",
+    "options": [
+      { "id": "a", "text": "That the peer is authorized to make this call" },
+      {
+        "id": "b",
+        "text": "That a certificate authority it trusts was willing to assert this name for whoever holds the matching private key — and nothing beyond that"
+      },
+      { "id": "c", "text": "That the peer has not been compromised" },
+      { "id": "d", "text": "That the request is on behalf of a legitimate end user" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Authentication answers who, and stops there. Option (a) is the near miss and is the most expensive mistake in mesh adoption: teams enable mutual TLS everywhere, see every connection verified, and never write the policy that says which verified name may call which method. A compromised workload still holds a perfectly valid certificate, and the end user behind the call is not in the certificate at all."
+  },
+  {
+    "id": "workload-identity-q4",
+    "prompt": "What does attestation contribute that a bootstrap secret does not?",
+    "options": [
+      { "id": "a", "text": "It encrypts the credential while it is in transit" },
+      {
+        "id": "b",
+        "text": "The workload proves nothing; an agent reports properties it cannot forge — instance, service account, image hash — and the platform decides, so there is no first secret to protect"
+      },
+      { "id": "c", "text": "It lets the workload choose its own identity name" },
+      { "id": "d", "text": "It removes the need for a certificate authority" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every identity scheme needs a way to establish the first credential, and attestation breaks the circle by making the claims come from the platform rather than from the thing being identified. Option (c) is the near miss and inverts the mechanism exactly: a workload that could name itself could name any other workload, which is the property being designed away. The certificate authority is still needed — it is what signs the identity once attestation has passed."
+  },
+  {
+    "id": "workload-identity-q5",
+    "prompt": "A team adopts a service mesh with mutual TLS everywhere. Which problem does the mesh NOT solve for them?",
+    "options": [
+      { "id": "a", "text": "Encrypting traffic between services" },
+      { "id": "b", "text": "Presenting and verifying each workload's certificate" },
+      {
+        "id": "c",
+        "text": "Knowing which end user a request is on behalf of, and deciding whether that user may do what is being asked"
+      },
+      { "id": "d", "text": "Renewing certificates before they expire" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The mesh operates on service identity: it can tell `orders` that a call came from `checkout`, and has no idea which customer's order it concerns. That context has to travel in the request and be validated at each hop, and the authorization decision stays in the application. Option (d) is the near miss — renewal is one of the things a mesh does handle, which is precisely why teams assume the rest is handled too."
+  },
+  {
+    "id": "workload-identity-q6",
+    "prompt": "After rolling out a mesh, where are the remaining long-lived credentials most likely to be?",
+    "options": [
+      { "id": "a", "text": "Between meshed services, which still fall back to tokens" },
+      {
+        "id": "b",
+        "text": "On the connections that leave the mesh: the database, the message broker, third-party APIs, and jobs running outside it"
+      },
+      { "id": "c", "text": "Nowhere; a mesh removes all of them" },
+      { "id": "d", "text": "In the certificate authority's own configuration" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A mesh covers the traffic it proxies and nothing else, and the uncovered edges are exactly the ones holding passwords today. Option (c) is the near miss and is the belief that makes those edges invisible: the dashboard shows every meshed connection authenticated, so the database password in a config map stops being counted. Meshed services do not fall back to tokens once mutual TLS is enforced, and the authority's own keys are a separate, deliberately protected case."
+  }
+]

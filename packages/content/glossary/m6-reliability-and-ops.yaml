@@ -1,0 +1,94 @@
+# Owned by the m6-reliability-and-ops module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content merges these fragments
+# and fails on two of them defining the same term differently.
+#
+# Deliberately NOT claimed here, because another module already owns them:
+# `rate limiting` (m1-networking-and-delivery), `admission control`,
+# `thundering herd`, `queueing delay`, `health check`, `failure domain`,
+# `single point of failure`, `tail latency`, `nines`, `availability`,
+# `failover`, `critical path` and `load shedding` (m4-async-systems, whose
+# definition covers the reliability sense too). `idempotent` belongs to
+# m4-async-systems and is explained inline in `retries-and-timeouts`.
+# `snapshot` is m4's as well, in its event-sourcing sense; the storage sense
+# this module means is a different thing, so it is explained inline in
+# `disaster-recovery` rather than claimed here. `blast radius` is claimed by
+# m8-security-and-tenancy in its security sense; the failure sense this module
+# means is explained in the prose of `cell-based-architecture`, and the two
+# senses want reconciling into one shared entry - see progress notes.
+
+# --- rate limiting --------------------------------------------------------
+token bucket: A limiter holding a balance of tokens that refills at a steady rate up to a maximum; each request spends one, and a request arriving with an empty bucket is refused. The bucket size is the burst it will tolerate.
+leaky bucket: A limiter that accepts requests into a queue and releases them at a constant rate, so a burst becomes delay rather than refusal until the queue is full.
+fixed window counter: A limiter that counts requests against a clock-aligned window and resets on the boundary, which lets a caller spend one window's allowance at the end of it and the next at the start.
+sliding window: A limiter that counts requests across the trailing period rather than a clock-aligned one, so the limit holds at every instant rather than only within a window.
+burst: A short run of requests arriving far faster than the long-run average the limit allows.
+retry-after: A response header giving the caller the number of seconds, or the date, after which the request may be repeated.
+
+# --- breakers and bulkheads -----------------------------------------------
+circuit breaker: A wrapper around calls to a dependency that counts failures and, past a threshold, stops making the calls at all for a while, failing immediately instead of waiting for each one to time out.
+half-open: The breaker state in which exactly one call is let through to find out whether the dependency has recovered, closing the breaker if it succeeds and reopening it if it does not.
+bulkhead: A fixed, separate pool of a shared resource per dependency or per class of work, so that one dependency becoming slow can exhaust its own pool and no more than that.
+fallback: What a caller returns when a dependency is unavailable - a cached value, a default, a partial response, or a declared error - decided in advance rather than at the moment of failure.
+fail fast: Refusing a request immediately when it is already known to be unservable, rather than accepting it and letting it wait for a timeout.
+
+# --- retries and timeouts -------------------------------------------------
+timeout: The longest a caller will wait for a response before giving up on it, which is a claim about the callee's latency distribution rather than a round number.
+exponential backoff: Waiting longer before each successive retry, usually doubling, so that a client that is failing repeatedly asks less and less often.
+jitter: A random component added to a retry delay, so that clients which failed at the same moment do not return at the same moment.
+retry budget: A cap on retries expressed as a share of successful requests, so that the extra load retries create can never be a multiple of the original load.
+retry storm: Load created by retries at the moment a dependency is least able to serve it, where each failure produces more attempts and those attempts produce more failures.
+timeout budget: The time a request has left to finish, passed down the call chain so that each callee's timeout is shorter than its caller's remaining allowance.
+deadline propagation: Passing the absolute time the caller will stop waiting down a call chain, so each hop subtracts the time already spent and the whole chain abandons the request at one moment rather than each hop outliving the one above it.
+
+# --- observability --------------------------------------------------------
+observability: How well the internal state of a system can be worked out from what it emits, judged by whether a question nobody anticipated can be answered without shipping new code.
+metric: A number measured over time, usually aggregated at collection, cheap to store and query and unable to tell you about any individual request.
+cardinality: The number of distinct label combinations a metric is broken down by, which multiplies out and is the reason a user id must never be a metric label.
+structured logging: Emitting log lines as fields rather than as sentences, so they can be filtered and joined by machine instead of matched by regular expression.
+correlation id: An identifier attached to a request at its entry point and carried through every service and log line it touches, which is what makes logs from separate services joinable.
+span: One timed operation inside a trace, carrying a name, a start, a duration, a parent, and whatever attributes the code attached to it.
+trace: The tree of spans belonging to one request as it crosses services, which is the only view that shows where a request's time actually went.
+context propagation: Passing the trace and span identifiers along with every outbound call, usually in headers, so the receiving service's spans join the same trace.
+sampling: Keeping only some traces rather than all of them, decided either at the start of the request or after it finishes and its outcome is known.
+self time: A span's duration minus the time it spent waiting for its children, which is the figure that attributes delay to a service rather than to a chain of them.
+opentelemetry: A vendor-neutral standard and set of libraries for emitting metrics, logs and traces, so instrumentation survives changing the system that stores them.
+
+# --- SLOs and error budgets -----------------------------------------------
+service level indicator: A measurement of one aspect of service quality, expressed as the share of events that were good - for example the share of requests served under 300 ms.
+service level objective: A target for an indicator over a stated window, chosen as the level below which users start to be unhappy rather than as the level the system currently reaches.
+service level agreement: A contract with a customer promising a level of service and specifying what is owed when it is missed, which is why it is always looser than the objective behind it.
+error budget: The failure an objective permits - one minus the target, over the window - treated as a quantity that can be spent, and whose exhaustion is a signal to stop shipping and start fixing.
+burn rate: How fast the error budget is being consumed, as a multiple of the rate that would exactly exhaust it over the window, which is what makes one alert work for both a sudden outage and a slow bleed.
+
+# --- degrading under load -------------------------------------------------
+graceful degradation: Continuing to serve a reduced version of the service when resources run short, by dropping features decided in advance rather than failing whatever happens to fail first.
+request priority: A class attached to a request that says what it is worth, so that shedding can drop the cheapest traffic rather than a random sample of all of it.
+brownout: A deliberate, partial reduction in what a service does - skipping personalisation, lowering result counts, serving cached values - used to stay inside capacity without refusing requests outright.
+head-based sampling: Deciding whether to keep a trace at the moment the request starts, before anything has happened, which is cheap and uniform and therefore throws away the rare slow request at the same rate as every other.
+
+# --- cells and blast radius -----------------------------------------------
+cell: A complete, self-contained copy of a service and its data, serving a fixed subset of traffic, with no runtime dependency on any other copy.
+shuffle sharding: Assigning each tenant a small random combination of workers out of a larger pool, so that two tenants rarely share their whole combination and one bad tenant degrades only the few who overlap with it.
+cell router: The thin layer that maps a request to the cell that owns it, which must stay far simpler than anything inside a cell because it is the one component every cell shares.
+control plane: The machinery that creates, configures and observes cells without serving user traffic itself, so that its failure stops changes rather than stopping the service.
+
+# --- chaos engineering ----------------------------------------------------
+chaos engineering: Deliberately injecting failure into a system to test a stated expectation about how it behaves, so that the properties you believe it has are properties you have observed.
+steady-state hypothesis: The measurable statement of normal that a chaos experiment tries to disprove, expressed in the metrics users feel rather than in internal health.
+fault injection: Introducing a specific failure - added latency, returned errors, a killed process, a filled disk, a severed dependency - on purpose and under control.
+game day: A scheduled exercise in which a team injects a failure and works the response, which tests the runbook, the alerting and the people at the same time.
+abort condition: The measurement that ends a chaos experiment immediately, decided and wired up before the experiment starts.
+
+# --- disaster recovery ----------------------------------------------------
+recovery point objective: How much recent data the business accepts losing in a disaster, stated as a span of time, which sets how often data must be copied somewhere else.
+recovery time objective: How long the business accepts being unable to serve after a disaster, which sets how much standby capacity has to exist and how automated the switch has to be.
+backup: A copy of data kept deliberately separate from the system that produced it, able to restore a state from the past, and therefore a defence against deletion and corruption as well as against hardware loss.
+point-in-time recovery: Restoring a backup and then replaying the change log up to a chosen moment, which is what turns a nightly copy into a recovery point measured in minutes.
+cold standby: Capacity in another location that is not running, so recovering means provisioning it, restoring data into it, and repointing traffic at it.
+warm standby: A smaller running copy of the stack in another location, kept current by replication, that can be promoted and scaled up rather than built.
+restore drill: A rehearsal of recovering from a backup into a usable system, timed and recorded, which is the only evidence that the backup and the runbook both work.
+
+# --- terms the lessons above lean on and no other module defines ---
+toil: Operational work that is manual, repetitive, automatable and scales with the size of the service, as distinct from engineering work that reduces the need for it.
+priority class: A label attached to a request or a feature saying how early it may be dropped when capacity is short, so that shedding is a stated policy rather than an accident of which component fails first.
+static fallback: A response served from something fixed or precomputed — a cached list, a bundled default, an empty state — when the system that would have produced a tailored one is unavailable.

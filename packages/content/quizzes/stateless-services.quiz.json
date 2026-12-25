@@ -1,0 +1,86 @@
+[
+  {
+    "id": "stateless-services-q1",
+    "prompt": "A team moves every session from instance memory into Redis. Which of these would still make the service stateful?",
+    "options": [
+      { "id": "a", "text": "Each instance keeps its own connection pool to the database" },
+      { "id": "b", "text": "Uploads are written to the handling instance's local disk and served from there later" },
+      { "id": "c", "text": "Each instance keeps a short-lived in-memory cache of product data" },
+      { "id": "d", "text": "The service holds the request it is currently processing in memory" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An upload written to one instance's disk can only be served by that instance, so the response depends on which instance answered — the exact property statelessness forbids. Option (c) is the near miss and the one most people pick: a local cache is per-instance state, but it is derived state. Any instance can rebuild it from the source of truth, so the response is the same wherever the request lands, just slower on a miss. Options (a) and (d) are per-instance too and also fine for the same reason: no later request depends on them."
+  },
+  {
+    "id": "stateless-services-q2",
+    "prompt": "What problem do sticky sessions leave unsolved?",
+    "options": [
+      { "id": "a", "text": "A user signing in on one instance and being signed out on the next request" },
+      {
+        "id": "b",
+        "text": "Losing the session whenever the pinned instance restarts, which a rolling deploy does to every instance in turn"
+      },
+      { "id": "c", "text": "The load balancer needing to parse a cookie" },
+      { "id": "d", "text": "Sessions growing too large to hold in memory" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Stickiness makes the session survive as long as the instance does, and no longer — so a deploy, a scale-in, or a crash still signs those users out, and a rolling deploy walks through every instance in turn. Option (a) is the near miss: stickiness genuinely does fix the immediate symptom, which is why it is tempting, and that is also why the remaining failure goes untested until a deploy at peak hour finds it."
+  },
+  {
+    "id": "stateless-services-q3",
+    "prompt": "A service uses signed tokens with a 30-minute lifetime and no server-side session. An administrator revokes a user's access. When does it take effect?",
+    "options": [
+      { "id": "a", "text": "On the user's next request, because the service checks the database" },
+      { "id": "b", "text": "Immediately, because the signing key is rotated" },
+      {
+        "id": "c",
+        "text": "Up to 30 minutes later, when the token the user already holds expires"
+      },
+      { "id": "d", "text": "Never, because a signed token cannot be revoked at all" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A token is a statement the service already signed, and the holder keeps using it until it expires; the revocation is real but the window is the token lifetime. Option (b) is the near miss and does work — rotating the signing key invalidates the token immediately — but it invalidates every other user's token at the same time, so it is an incident response, not a revocation mechanism. Option (d) overstates it: a deny-list revokes a specific token, at the cost of the per-request lookup the token was chosen to avoid."
+  },
+  {
+    "id": "stateless-services-q4",
+    "prompt": "A service scales from 4 instances to 40 under load and the database starts refusing connections, although its CPU is low. What is the most likely cause?",
+    "options": [
+      { "id": "a", "text": "Each instance opens its own connection pool, and the pools now exceed the database's connection limit" },
+      { "id": "b", "text": "The autoscaler scaled out faster than the database could replicate" },
+      { "id": "c", "text": "The instances are competing for the same rows and deadlocking" },
+      { "id": "d", "text": "Connection draining is not configured" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Pool size is per instance, so the fleet's total connection count scales with the fleet: twenty connections times forty instances is eight hundred, against a limit that is usually a few hundred. Low CPU with refused connections is the signature. Option (c) is the near miss — contention does rise with concurrency — but deadlocks surface as errors on queries that got a connection, not as refusals at connect time. The fix is a connection proxy or pooler in front of the database, not a bigger pool."
+  },
+  {
+    "id": "stateless-services-q5",
+    "prompt": "Which statement best describes what statelessness requires?",
+    "options": [
+      { "id": "a", "text": "The service holds nothing in memory between requests" },
+      {
+        "id": "b",
+        "text": "No later request's response depends on which instance handled an earlier one"
+      },
+      { "id": "c", "text": "All state is stored in a relational database rather than a cache" },
+      { "id": "d", "text": "The service exposes no session cookie" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Statelessness is a property of the request path, not an inventory of memory: the question is whether the answer would change had a different instance taken the request. Option (a) is the near miss and is the common over-reading — a stateless service holds open sockets, connection pools and caches in memory quite happily, because nothing later depends on them being in one particular process. Where the shared state lives (c) and whether a cookie exists (d) are both beside the point."
+  },
+  {
+    "id": "stateless-services-q6",
+    "prompt": "An instance is being removed during a deploy. What does connection draining do?",
+    "options": [
+      { "id": "a", "text": "Flushes the instance's in-memory cache to the shared store" },
+      {
+        "id": "b",
+        "text": "Stops new requests being routed to it while letting the requests it is already handling finish"
+      },
+      { "id": "c", "text": "Closes its database connections so the pool can be reused elsewhere" },
+      { "id": "d", "text": "Replays failed requests against the replacement instance" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Draining separates 'stop sending work here' from 'stop the process', so the requests in flight — the one piece of state that genuinely cannot be moved — complete rather than being cut off. Option (d) is the near miss: a retry at the client or the balancer can recover a severed request, but it is a different mechanism, it requires the request to be idempotent, and it turns one user-visible slow request into two. Draining avoids needing it."
+  }
+]

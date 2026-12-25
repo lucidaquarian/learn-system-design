@@ -1,0 +1,144 @@
+---
+slug: service-mesh
+title: Service Discovery and Service Mesh
+module: m7-scaling-compute
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [monolith-vs-microservices, load-balancers]
+go_deeper: [retries-and-timeouts, workload-identity]
+video: service-mesh
+widgets: []
+quiz: service-mesh.quiz.json
+exercise: service-mesh.exercise.md
+glossary_terms: [service discovery, service registry, sidecar, service mesh, data plane, health check]
+summary: Once instances come and go on their own, an address in a configuration file is a bug waiting for a deploy. Service discovery replaces it with a registry and a health check, and the choice between client-side and server-side discovery decides who holds that knowledge. A sidecar mesh then moves retries, timeouts, mutual TLS and telemetry out of every language's library and into a proxy beside each instance - buying consistency, and charging an extra hop, a new failure mode and a control plane to operate.
+---
+
+The checkout service calls the pricing service at `10.0.3.17:8080`, which is in
+a configuration file, which was right when somebody wrote it. Then the
+autoscaler replaced that instance at 02:00, and checkout has been calling a
+dead address ever since — without a deploy, without a code change, and without
+anything in the repository being wrong.
+
+This is the bill for the previous two lessons. Statelessness and autoscaling
+mean instances are created and destroyed constantly, and the moment that is
+true, an address written down anywhere is a stale address waiting to happen.
+
+## The registry, and the health check
+
+<Term>Service discovery</Term> replaces the written-down address with a lookup.
+A <Term>service registry</Term> holds, for each service name, the set of
+instances currently able to serve it. Instances register when they start and
+deregister when they stop; something runs a <Term>health check</Term> against
+each one and removes it when it stops passing.
+
+That last part does most of the work. A registry of addresses is a
+configuration file with extra steps; a registry of addresses *that answered a
+health check twelve seconds ago* is a different thing. Two numbers decide how
+well it behaves: how often the check runs, and how many consecutive failures
+remove an instance. Check too rarely and traffic goes to dead instances; check
+too eagerly and one slow garbage collection takes a healthy instance out of
+rotation during a traffic peak.
+
+The registry is itself a dependency on every request path that uses it, so it
+is replicated, and clients cache its answers. A cache means clients can be
+briefly wrong about who is alive, which is the thing retries exist for.
+
+## Who does the looking up
+
+**Server-side discovery.** The caller sends to one stable address — a load
+balancer, or a cluster DNS name backed by one — and that thing holds the
+instance list. The caller needs no library, no language support and no
+knowledge; it just makes an HTTP request. This is what a Kubernetes `Service`
+does, and for most systems it is enough.
+
+**Client-side discovery.** The caller asks the registry for the instance list
+and picks one itself. It costs a library in every language you use, and buys
+one network hop less and a say in the choice: the caller can prefer an instance
+in its own zone, route by a hash of the user id so a cache stays warm, or weigh
+instances by observed latency. A load balancer cannot do the zone-aware part
+well, because it does not know where the caller is standing.
+
+The trade is familiar: server-side puts the knowledge in one place that every
+language can use, client-side puts it in every caller and lets each caller be
+cleverer.
+
+<Callout kind="note" title="DNS is the discovery system you already have">
+It has a registry, health-based removal, caching and clients in every language.
+What it lacks is fast change: records are cached for their time-to-live, by
+resolvers you do not control, and some runtimes cache them forever. DNS is a
+fine discovery mechanism when instances change every few minutes and a poor one
+when they change every few seconds.
+</Callout>
+
+## The problem discovery does not solve
+
+Finding a healthy instance is one line of the call. Everything else around it —
+a connect timeout, a request timeout, a retry policy that does not retry a
+non-idempotent write, a circuit breaker, mutual TLS, a trace header propagated
+to the next hop, a metric per upstream — is the rest of it, and every service
+needs all of it.
+
+Put that in a library and you have it in Go, in Java, in Python and in the
+Node service one team wrote in a hurry, at four different versions, with four
+different defaults. The outage then comes from the service whose library is two
+years old and retries five times without a jitter.
+
+## The sidecar
+
+A <Term>sidecar</Term> is a proxy deployed beside each instance, in the same
+pod or on the same host, through which all of that instance's inbound and
+outbound traffic passes. The application makes a plain request to
+`http://pricing/` and the proxy does the discovery, the timeout, the retry, the
+mutual TLS and the telemetry.
+
+The set of those proxies is the <Term>data plane</Term>. Something has to
+configure them all, and that is the <Term>control plane</Term>: it watches the
+registry, computes the routing and policy, and pushes it to every proxy.
+Together they are a <Term>service mesh</Term>.
+
+What this buys is uniformity in a place that has to be uniform. Retry policy is
+now one policy, stated once, applied identically in every language. Encryption
+between services is on because the proxies negotiate it, not because every team
+remembered. Telemetry is consistent, because one component emits it. And you
+can change a timeout without redeploying a service, which during an incident is
+the difference between a configuration push and a release.
+
+## What it costs
+
+**Another hop, twice.** Every call now passes through the caller's proxy and
+the callee's proxy. Each adds a fraction of a millisecond at the median and
+more at the tail, so expect roughly one to three milliseconds added per call,
+and more under load. On a request path with several hops that is real.
+
+**Another failure mode.** The proxy can be misconfigured, out of memory, or
+slow to receive an update from the control plane — and when it is, the
+application is fine and the request still fails. Debugging gains a layer that
+is not in anyone's code.
+
+**Another thing to operate.** A control plane is a distributed system with
+upgrades, certificates, version skew against the proxies, and its own
+failure behaviour. Treat it as a production dependency, because it is one.
+
+**Resource cost.** A proxy per instance is memory and CPU per instance, which
+at a thousand instances is a meaningful fraction of a cluster.
+
+## When it is not worth it
+
+With fewer than roughly ten services, one language, and no regulatory
+requirement for encryption between services, a mesh is a large amount of
+machinery for problems you can solve with a shared library and a load balancer
+per service. The honest threshold is not a service count — it is the point
+where you cannot answer "what is the retry policy between these two services?"
+without reading two codebases.
+
+Adopt it in that order, too: mutual TLS and telemetry first, because they are
+the parts with the clearest payoff and the least blast radius, and traffic
+policy once the proxies are already there and understood.
+
+Before you add a mesh, ask:
+
+**which of these does a shared library and a load balancer not already give
+us?**

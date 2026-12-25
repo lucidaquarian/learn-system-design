@@ -1,0 +1,140 @@
+---
+slug: delivery-guarantees
+title: 'At-Most, At-Least, Exactly-Once'
+module: m4-async-systems
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [queues-vs-streams, kafka-internals]
+go_deeper: [idempotency, dead-letter-queues]
+video: delivery-guarantees
+widgets: [DeliveryGuarantees]
+quiz: delivery-guarantees.quiz.json
+exercise: delivery-guarantees.exercise.md
+glossary_terms:
+  [
+    at-most-once delivery,
+    at-least-once delivery,
+    exactly-once processing,
+    acknowledgement,
+    idempotency,
+    deduplication window,
+  ]
+summary: There are two honest delivery guarantees — retry and risk a duplicate, or do not retry and risk a loss. The third one, exactly-once, is not a property of delivery at all; it is at-least-once delivery plus a receiver that recognises what it has already done.
+---
+
+import { DeliveryGuarantees } from '@course/diagram-kit';
+
+A sender puts a message on a network and waits for an <Term>acknowledgement</Term>.
+It does not arrive. Exactly one question decides everything that follows: does
+the sender try again?
+
+It cannot tell which of two things happened. Either the message never arrived,
+or it arrived, was processed, and the acknowledgement was lost on the way back.
+Those two cases are indistinguishable from where the sender is standing, and no
+amount of extra messages makes them distinguishable — each extra message has the
+same problem.
+
+So the sender must choose a policy in advance, knowing it will sometimes be
+wrong.
+
+## Two honest options
+
+**Do not retry.** This is <Term>at-most-once delivery</Term>. Every message is
+delivered zero times or once; a message lost in transit is simply gone. Nothing
+is ever processed twice. Metrics pipelines and location pings are often run this
+way on purpose: one dropped sample is worth less than the cost of handling
+duplicates everywhere downstream.
+
+**Retry until acknowledged.** This is <Term>at-least-once delivery</Term>.
+Nothing is lost, because the sender keeps going until it hears back. But when
+the acknowledgement was the thing that got lost, the retry delivers a message
+the receiver has already processed. Duplicates are not an edge case here; they
+are the normal consequence of the guarantee working as designed.
+
+That is the whole trade: you choose which failure you are willing to have.
+
+<DeliveryGuarantees />
+
+## Why "exactly-once delivery" is not on the list
+
+It is not that nobody has built it yet. Over a channel that can lose messages,
+exactly-once *delivery* is not achievable, and the reason is the paragraph you
+have already read: the sender cannot distinguish a lost message from a lost
+acknowledgement. Whatever it decides to do, there is a failure pattern that
+makes that decision wrong — retry and you duplicate, do not retry and you lose.
+Adding a confirmation of the confirmation only moves the same ambiguity one hop
+further along.
+
+What *is* achievable is <Term>exactly-once processing</Term>: the message may be
+delivered more than once, and the second delivery changes nothing. The effect on
+the system's state is as if it arrived exactly once. Kafka's exactly-once
+semantics, SQS FIFO's deduplication, and every "exactly once" claim in a vendor
+datasheet are this — at-least-once delivery with a receiver that remembers.
+
+<Callout kind="insight" title="The sentence to keep">
+Exactly-once is not a delivery guarantee. It is at-least-once delivery plus a
+receiver that can recognise work it has already done.
+</Callout>
+
+## How a receiver recognises a repeat
+
+Two mechanisms, and they are not the same thing.
+
+<Term>Idempotency</Term> is the property that doing the operation twice leaves
+the same state as doing it once. Some operations have it for free: setting a
+status to `shipped`, adding a user to a set, writing a value at a key. Others do
+not: incrementing a counter, appending to a list, charging a card. When the
+operation is naturally idempotent, duplicates are already harmless and you need
+nothing else.
+
+Deduplication is the fallback for when it is not. The sender attaches an
+identifier, the receiver records which identifiers it has applied, and a second
+arrival carrying a known identifier is discarded. The catch is that the record
+cannot be kept forever, so there is a <Term>deduplication window</Term> — SQS
+FIFO's is five minutes, Kafka's producer deduplication covers the lifetime of a
+producer session. A retry that arrives after the window closes is, to the
+receiver, a new message. The window must therefore be longer than the longest
+retry your system will actually perform, which is a number most teams have never
+written down.
+
+## Where the guarantee is enforced
+
+"We use Kafka, so we have exactly-once" is a category error, because the
+guarantee is not one property of one component. It is a chain, and the weakest
+link sets it.
+
+- **Producer to broker.** A producer that gets no acknowledgement and retries
+  can append the same record twice. Kafka's idempotent producer fixes this
+  specific hop with a sequence number per producer session, and that is all it
+  fixes.
+- **Inside the broker.** Replication can acknowledge a record that a later
+  failure loses, if the in-sync set was allowed to shrink far enough. That is a
+  durability setting, not a delivery setting, and it is adjusted elsewhere.
+- **Broker to consumer.** A consumer that processes a batch and dies before
+  committing its offset will see that batch again. This is the hop most
+  duplicates come from, and no broker configuration prevents it.
+- **The consumer's own side effects.** If processing a message charges a card
+  or calls a third-party API, the broker's guarantees stop at your process
+  boundary. Kafka's transactions can make the read, the state change and the
+  produce atomic *within Kafka*; they cannot make an HTTP call part of that.
+
+So the practical rule: for anything whose effect leaves your broker, the
+guarantee you have is at-least-once, and the exactly-once part is code you
+write.
+
+## Choosing
+
+Compare the cost of a duplicate with the cost of a loss, for this message, and
+pick the failure you can live with.
+
+If a duplicate is worse — a second payout, a second notification at 3am, a
+double charge — use at-least-once and spend the effort on making the operation
+safe to repeat. That is the default for anything with money or customers in it.
+
+If a loss is cheaper than the complexity — one missing sample in a graph of ten
+million, one dropped cursor position — at-most-once is a legitimate engineering
+choice and not a failure to try hard enough.
+
+What is never a legitimate choice is not knowing which one you have.

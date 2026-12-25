@@ -1,0 +1,80 @@
+[
+  {
+    "id": "clocks-and-ordering-q1",
+    "prompt": "Two events on different machines carry timestamps 4 ms apart. What can you conclude about their order?",
+    "options": [
+      { "id": "a", "text": "The one with the smaller timestamp happened first" },
+      {
+        "id": "b",
+        "text": "Nothing reliable — ordinary clock skew between two hosts is comfortably larger than 4 ms, so the timestamps may be in the opposite order to reality"
+      },
+      { "id": "c", "text": "They happened at the same time, within measurement error" },
+      { "id": "d", "text": "They are concurrent, because 4 ms is below the resolution of a wall clock" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "NTP keeps a healthy host within a few milliseconds of true and a busy or virtualised one within far more, so a 4 ms difference carries no information about order. Option (d) is the near miss and misuses the word: concurrent is a statement about causality — no chain of messages either way — not a statement about clock resolution, and two events 4 ms apart may well be causally ordered by a message you cannot see in the timestamps."
+  },
+  {
+    "id": "clocks-and-ordering-q2",
+    "prompt": "Event a has Lamport timestamp 7 and event b has Lamport timestamp 9. What follows?",
+    "options": [
+      { "id": "a", "text": "a happened before b" },
+      {
+        "id": "b",
+        "text": "Only that b did not happen before a; a and b may be concurrent"
+      },
+      { "id": "c", "text": "They are on the same process" },
+      { "id": "d", "text": "Exactly one event occurred between them" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The Lamport property runs one way: a happens-before b implies L(a) < L(b). Taking the converse is the standard mistake, because a single counter always compares and so manufactures an order for events that have none. Option (a) is that mistake stated plainly; what you can take from L(a) < L(b) is the contrapositive — b cannot have happened before a — which is weaker and is often all you need."
+  },
+  {
+    "id": "clocks-and-ordering-q3",
+    "prompt": "A three-node system stamps versions with vector clocks. A read finds two versions, [3,1,0] and [2,2,0]. What should the store do?",
+    "options": [
+      { "id": "a", "text": "Keep [3,1,0], since 3 is the largest single component" },
+      { "id": "b", "text": "Merge them into [3,2,0] and store that as the value" },
+      {
+        "id": "c",
+        "text": "Report both: neither dominates the other, so they are concurrent and the conflict needs resolving"
+      },
+      { "id": "d", "text": "Discard both and re-read from a quorum" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Three beats two in the first position and two beats one in the second, so neither vector is greater-or-equal throughout — the definition of concurrent — and the honest action is to surface both versions. Option (b) is the near miss and is subtly wrong in an important way: taking the element-wise maximum is the right way to merge two *clocks*, but it says nothing about how to merge the two *values*, and doing it silently is last-write-wins with extra steps."
+  },
+  {
+    "id": "clocks-and-ordering-q4",
+    "prompt": "What is the main practical cost of vector clocks over Lamport timestamps?",
+    "options": [
+      { "id": "a", "text": "They require synchronised clocks across the cluster" },
+      {
+        "id": "b",
+        "text": "The stamp carries one counter per participating node, so it grows with the number of writers and needs pruning in systems where writers come and go"
+      },
+      { "id": "c", "text": "Comparison is O(n log n) rather than constant time" },
+      { "id": "d", "text": "They cannot be stored alongside the value" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Size is the real cost: in a fixed five-node cluster the vector is trivial, but with a counter per client in a system with churn it grows without bound, and pruning discards causality information — which can turn a detected conflict into a silent one. Option (c) is the near miss: comparison is O(n) in the number of entries, which is a real cost but a minor one next to carrying the vector on every message and in every stored version."
+  },
+  {
+    "id": "clocks-and-ordering-q5",
+    "prompt": "A team is choosing between last-write-wins and returning conflicting versions for a shopping cart. Which argument is the strongest reason to return both?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Last-write-wins is slower, because it has to compare timestamps on every read"
+      },
+      {
+        "id": "b",
+        "text": "A cart has a natural merge — the union of the items — so the information last-write-wins would throw away is information the application knows exactly what to do with"
+      },
+      { "id": "c", "text": "Vector clocks use less storage than timestamps" },
+      { "id": "d", "text": "Last-write-wins cannot be implemented without synchronised clocks" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The case for surfacing conflicts is strongest where the application has a resolution rule the store could not have guessed, and a cart is the canonical example from the Dynamo paper: adding an item on one device and another on a second device should produce both items, which no timestamp comparison can produce. Option (d) is the near miss and overstates a real concern — last-write-wins is implementable with skewed clocks, it just silently makes the wrong choice when they are wrong, which is the actual complaint."
+  }
+]

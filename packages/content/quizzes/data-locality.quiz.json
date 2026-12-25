@@ -1,0 +1,83 @@
+[
+  {
+    "id": "data-locality-q1",
+    "prompt": "A system partitions orders by the customer's home region. Finance asks for a daily revenue figure across all regions. What has this query become?",
+    "options": [
+      { "id": "a", "text": "A single query, since the schema is the same everywhere" },
+      {
+        "id": "b",
+        "text": "A distributed query: a fan-out to every region and a merge, with partial failure and a tail equal to the slowest region"
+      },
+      { "id": "c", "text": "Impossible without replicating the orders table everywhere" },
+      { "id": "d", "text": "A query against the largest region, extrapolated" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Partitioning makes local work cheap by making anything that spans partitions a distributed operation, and the costs it acquires — one region down means a partial answer, and the response is as slow as the slowest participant — are the whole price of the design. Option (c) is the near miss: replicating would indeed make it a single query, which is exactly the trade, but a nightly aggregate per region, combined afterwards, answers it without that cost."
+  },
+  {
+    "id": "data-locality-q2",
+    "prompt": "A page served from Sydney takes 40 ms of local work plus one synchronous permission check against a service in Frankfurt. What is the most effective fix?",
+    "options": [
+      { "id": "a", "text": "Cache the permission check result for 60 seconds in Sydney" },
+      { "id": "b", "text": "Carry the permissions in a signed token issued at sign-in, so no per-request lookup is needed" },
+      { "id": "c", "text": "Make the permission check asynchronous and render the page optimistically" },
+      { "id": "d", "text": "Move the whole application to Frankfurt" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Moving the decision takes the round trip out of the request path entirely and pays it once, at sign-in, which is the strongest of the three moves because there is no residual lookup at all. Option (a) is the near miss and is a genuine improvement — it moves the data, and would work — but it leaves a cold-cache request paying the full 250 ms, and it introduces a revocation delay that the token approach also has and must answer explicitly. Option (c) renders pages the user may not be allowed to see."
+  },
+  {
+    "id": "data-locality-q3",
+    "prompt": "Which statement about strict consistency between Frankfurt and Sydney is correct?",
+    "options": [
+      { "id": "a", "text": "It is impossible, because of the CAP theorem" },
+      {
+        "id": "b",
+        "text": "It is possible, and costs at least two one-way trips of 120 to 150 ms each, which no engineering removes"
+      },
+      { "id": "c", "text": "It is possible at no latency cost with a fast enough consensus protocol" },
+      { "id": "d", "text": "It depends entirely on the database engine chosen" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The floor is geography: 16,000 km of fibre is about 80 ms of light each way and 120 to 150 ms in practice, so any protocol requiring agreement before responding pays at least a round trip — which makes strict consistency a budget rather than an impossibility. Option (a) is the near miss and misstates CAP, which is about behaviour during a partition, not about a latency floor in healthy operation. Option (d) is wrong in the direction that matters: the engine changes the constant, not the physics."
+  },
+  {
+    "id": "data-locality-q4",
+    "prompt": "A system partitions user data by home region and maintains a global uniqueness index on email address, replicated to every region. What is the consequence people most often miss?",
+    "options": [
+      { "id": "a", "text": "Email lookups become slow" },
+      {
+        "id": "b",
+        "text": "Every region now absorbs the write volume of every other region, through the index, despite the data being partitioned"
+      },
+      { "id": "c", "text": "The index becomes stale" },
+      { "id": "d", "text": "Residency rules are violated by the data partition" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A replicated index inherits the write rate of all partitions, so the write isolation the partition was built for is undone by one index — which is why a design that successfully partitioned writes can still see every region absorbing every write. Option (c) is the near miss and would be the cost of a different choice: a separate searchable copy is stale, while a synchronously replicated index is current and expensive. Lookups (a) actually get faster, which is the point of replicating it."
+  },
+  {
+    "id": "data-locality-q5",
+    "prompt": "A team wants to serve reads from a local replica but users complain they cannot see edits they just made. What is the cheapest fix that addresses most of the complaints?",
+    "options": [
+      { "id": "a", "text": "Make all reads go to the home region" },
+      { "id": "b", "text": "Route a user back to the region they wrote to for a window after a write" },
+      { "id": "c", "text": "Reduce the replication lag" },
+      { "id": "d", "text": "Show a spinner until replication catches up" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Most perceived inconsistency is people not seeing their own actions, and sticky routing fixes exactly that case while leaving every other read local and fast. Option (c) is the near miss and helps in proportion to the reduction, but it is unbounded work against physics and still leaves a window in which the user's own write is missing. Option (a) solves it by abandoning the local reads entirely, which gives up what the replicas were for."
+  },
+  {
+    "id": "data-locality-q6",
+    "prompt": "Which dataset is the best candidate for replicating to every region rather than giving it a home region?",
+    "options": [
+      { "id": "a", "text": "Customer orders" },
+      { "id": "b", "text": "Chat messages" },
+      { "id": "c", "text": "The product catalogue and pricing rules" },
+      { "id": "d", "text": "Uploaded documents" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Catalogue and pricing data is small, slow-changing, read by everyone and owned by nobody in particular, so the write amplification of replicating it is negligible and the benefit is that every region can answer every question about it locally. Option (a) is the near miss, and is tempting because reports want orders everywhere — but orders are large, fast-changing, user-owned and often subject to residency rules, which is the exact profile for a home region plus an asynchronous reporting copy."
+  }
+]

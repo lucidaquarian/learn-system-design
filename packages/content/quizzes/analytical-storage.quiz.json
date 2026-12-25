@@ -1,0 +1,122 @@
+[
+  {
+    "id": "analytical-storage-q1",
+    "prompt": "An analytical query against a 60-column, 900-million-row table takes nine minutes on the primary. The team moves it to a read replica. What changes?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The query gets faster, because the replica has no write load competing with it"
+      },
+      {
+        "id": "b",
+        "text": "The blast radius changes — the checkout API is no longer affected — but the query still takes nine minutes, because the row-oriented layout is the cost"
+      },
+      {
+        "id": "c",
+        "text": "Nothing: replicas have the same contention as the primary"
+      },
+      {
+        "id": "d",
+        "text": "The query gets slower, because of replication lag"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The nine minutes come from reading every page of a row-oriented table to extract two of sixty columns, and that work is identical wherever it runs. Option (a) is the near miss: removing write contention does help a little, which is exactly why the replica feels like a fix and the team stops there. It addresses who gets hurt, not how much work is being done — a 30-fold reduction in bytes read needs a different layout, not a different server."
+  },
+  {
+    "id": "analytical-storage-q2",
+    "prompt": "Why does columnar storage compress so much better than row storage on the same data?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Columnar files use stronger compression algorithms"
+      },
+      {
+        "id": "b",
+        "text": "Values of one column are adjacent and of one type, so dictionary and run-length encoding have repeated, similar values to exploit"
+      },
+      {
+        "id": "c",
+        "text": "Columnar storage omits null values entirely"
+      },
+      {
+        "id": "d",
+        "text": "Columnar files are smaller because they store fewer columns"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Compression works on redundancy, and a column of region codes is a few hundred distinct values repeated millions of times, while a row interleaves a timestamp, a string, an integer and a boolean with nothing in common. The algorithms are the same ones; the data handed to them is far more compressible. Option (a) is the near miss and attributes to the codec what belongs to the layout — the same gzip or zstd applied to row pages gives 2-3x rather than 5-20x."
+  },
+  {
+    "id": "analytical-storage-q3",
+    "prompt": "A team says \"we use Iceberg\" to mean they write Parquet files into a prefix in object storage and query them with Trino. What are they actually missing?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing: that is what a table format is"
+      },
+      {
+        "id": "b",
+        "text": "The metadata layer that defines which files are the table, so they have no atomic commits, no snapshot isolation, and no way to change the schema without rewriting"
+      },
+      {
+        "id": "c",
+        "text": "Only the time-travel feature, which few teams need"
+      },
+      {
+        "id": "d",
+        "text": "Columnar statistics, which require Iceberg to be written"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Parquet describes how one file stores columns; a table format describes how a set of files behaves like a table, and that is entirely the metadata layer and its atomic pointer swap. Without it, a reader learns what exists by listing a prefix, two writers can interleave, and a reader mid-write sees a partial commit. Option (c) is the near miss because time travel is the most advertised feature and the least essential; the atomic commit is what makes the table trustworthy at all."
+  },
+  {
+    "id": "analytical-storage-q4",
+    "prompt": "What does the catalog contribute that the table format itself does not?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It stores the column statistics used for file skipping"
+      },
+      {
+        "id": "b",
+        "text": "It resolves a table name to the current metadata pointer and makes the swap atomic, which is what lets several engines read and write one copy of the data"
+      },
+      {
+        "id": "c",
+        "text": "It compresses the data files"
+      },
+      {
+        "id": "d",
+        "text": "It enforces the schema on write"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The metadata files describe a table; something still has to say which metadata version is current for a given name, and to change that pointer atomically so two writers cannot both win. That is the catalog, and because it is shared, Spark can write what Trino and DuckDB read without an export. Option (a) is the near miss: statistics do drive file skipping, but they live in the manifests the table format writes, not in the catalog — which is why the data files stay portable and a proprietary catalog is the real lock-in."
+  },
+  {
+    "id": "analytical-storage-q5",
+    "prompt": "A product team wants to show each seller a \"total sales this month\" figure on page load. Query latency against the lakehouse is around 800 milliseconds. What is the right design?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Query the lakehouse on page load and cache the result for five minutes"
+      },
+      {
+        "id": "b",
+        "text": "Compute the aggregate in the lakehouse on a schedule and write it back into the operational store as rows, which the page reads"
+      },
+      {
+        "id": "c",
+        "text": "Run the aggregate against the operational database instead, since it is a single-seller query"
+      },
+      {
+        "id": "d",
+        "text": "Add a columnar index to the operational database"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The lakehouse is built for scanning; a request path needs a point lookup, and 800 milliseconds plus a dependency on an analytics engine does not belong behind a page load. Precomputing the figure where scanning is cheap and serving it where lookups are cheap keeps each store doing what its layout makes cheap. Option (a) is the near miss and is the common compromise: the cache hides the latency for repeat views, but the first view of every seller still pays it, and a cold cache after a deploy points a wave of scan queries at the analytics cluster."
+  }
+]

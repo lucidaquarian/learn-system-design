@@ -1,0 +1,77 @@
+[
+  {
+    "id": "failure-detection-q1",
+    "prompt": "Why can no failure detector reliably distinguish a crashed node from a slow one?",
+    "options": [
+      { "id": "a", "text": "Because clocks are not synchronised between nodes" },
+      {
+        "id": "b",
+        "text": "Because the absence of a message is identical in both cases — a crash, a dropped packet and a long pause all produce exactly nothing to observe"
+      },
+      { "id": "c", "text": "Because TCP does not report connection loss promptly" },
+      { "id": "d", "text": "Because heartbeats can be reordered in transit" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "It is a property of asynchronous networks rather than a gap in any implementation, which is why every production detector is explicitly a heuristic. Option (c) is the near miss and describes a real nuisance that better transport settings genuinely improve — but even an instant connection-reset notification cannot distinguish a node that crashed from one whose network path failed while it kept running."
+  },
+  {
+    "id": "failure-detection-q2",
+    "prompt": "A cluster under heavy load begins evicting healthy nodes, which triggers rebalancing, which slows remaining nodes, which get evicted in turn. What is the root cause?",
+    "options": [
+      { "id": "a", "text": "The rebalancing algorithm is too aggressive" },
+      {
+        "id": "b",
+        "text": "A failure-detection timeout tuned against normal latency, which is exceeded routinely once queues are deep — so the false-positive rate rises exactly when eviction is most expensive"
+      },
+      { "id": "c", "text": "Heartbeat messages are being dropped by the network" },
+      { "id": "d", "text": "The nodes are genuinely failing under load" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The feedback loop is the symptom; the timeout chosen against the wrong latency distribution is the cause, which is why these outages begin with no hardware fault at all. Option (a) is the near miss and is worth fixing too — a gentler rebalance slows the loop — but it does not stop a detector that is mislabelling healthy nodes from continuing to do so."
+  },
+  {
+    "id": "failure-detection-q3",
+    "prompt": "What does a phi-accrual detector give you that a fixed timeout does not?",
+    "options": [
+      { "id": "a", "text": "Faster detection of genuine failures" },
+      {
+        "id": "b",
+        "text": "A continuous suspicion level derived from observed heartbeat intervals, so each caller picks its own threshold and the detector adapts to each link's normal variability"
+      },
+      { "id": "c", "text": "Guaranteed absence of false positives" },
+      { "id": "d", "text": "A way to distinguish a crash from a pause" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Separating measurement from decision is the whole contribution: one detector serves a load balancer that wants speed and an election that wants certainty. Option (a) is the near miss — phi-accrual often is faster on a steady link, because a short gap is already surprising there — but speed is a consequence of the adaptation, not the property being offered."
+  },
+  {
+    "id": "failure-detection-q4",
+    "prompt": "A 600-node cluster uses gossip for membership. The team proposes using the gossip view to decide which node is the primary for a shard. What is wrong with that?",
+    "options": [
+      { "id": "a", "text": "Gossip is too slow to converge at that cluster size" },
+      {
+        "id": "b",
+        "text": "Gossip makes membership converge but never guarantees a single view at an instant, so during propagation two nodes can each conclude they are the primary"
+      },
+      { "id": "c", "text": "Gossip messages are not ordered, so the view can regress" },
+      { "id": "d", "text": "Nothing; this is how Cassandra elects coordinators" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Convergence is not agreement, and anything requiring exactly one actor needs a protocol that produces a single decision rather than a view that settles. Option (a) is the near miss and is false in a useful way — gossip converges in a handful of rounds even at that size, which is exactly why teams trust it for a job it cannot do."
+  },
+  {
+    "id": "failure-detection-q5",
+    "prompt": "Which pairing of detector to decision is sound?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A low suspicion threshold for removing a node from a load balancer, and a high one for triggering a leader election"
+      },
+      { "id": "b", "text": "The same threshold for both, so the system has one consistent view" },
+      { "id": "c", "text": "A high threshold for the load balancer and a low one for the election" },
+      { "id": "d", "text": "No threshold for the load balancer; route on response time only" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Match the threshold to the cost of being wrong: removing a healthy node from rotation is cheap and self-correcting, while a spurious election risks two leaders. Option (b) is the near miss and sounds principled — one view, one truth — but it forces the cheap, reversible decision and the expensive, dangerous one to share a confidence level, so one of them is always wrong."
+  }
+]

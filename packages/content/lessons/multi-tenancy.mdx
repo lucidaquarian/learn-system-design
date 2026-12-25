@@ -1,0 +1,130 @@
+---
+slug: multi-tenancy
+title: Multi-Tenancy Isolation Models
+module: m8-security-and-tenancy
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [authn-vs-authz]
+go_deeper: [data-residency]
+video: multi-tenancy
+widgets: [TenancyModels]
+quiz: multi-tenancy.quiz.json
+exercise: multi-tenancy.exercise.md
+glossary_terms:
+  [
+    tenant,
+    multi-tenancy,
+    tenant isolation,
+    noisy neighbour,
+    row-level security,
+    silo model,
+    pool model,
+    per-tenant quota,
+    authorization,
+  ]
+summary: 'Four ways to separate tenants in one system — shared tables, a database-enforced boundary, a database each, a cluster each — and what each buys you in isolation, costs you per tenant, and does with a query that forgot its tenant filter.'
+---
+
+import { TenancyModels } from '@course/diagram-kit';
+
+A report page loads. It has the right customer's logo at the top and someone
+else's invoices in the table.
+
+The query behind it was `SELECT * FROM invoices WHERE created_at > ?`. It was
+correct in every way except one: it did not say which <Term>tenant</Term>'s
+invoices to return. Somebody wrote it during an incident, it passed review
+because the logic was right, and the page rendered without error because the
+database had no reason to object.
+
+That is the whole subject. Separating tenants is easy to _intend_ and easy to
+get wrong once, and getting it wrong once is a disclosure that you report to
+your customers. So the real design question is not "are tenants separated"
+but **which layer refuses the bad query** — and what you are willing to pay
+for that layer to be lower down.
+
+## Four shapes
+
+<TenancyModels />
+
+The models form a ladder. At the bottom, everything is shared: one
+application, one database, one set of tables, and a `tenant_id` column that
+every query is expected to filter on. This is the <Term>pool model</Term>. It
+is the cheapest to run and the cheapest to change — one migration, one backup,
+one upgrade, and spare capacity shared across every tenant's spiky hours.
+
+One rung up, the database enforces the boundary instead of the application.
+<Term>Row-level security</Term> attaches a predicate to the table that the
+database adds to every query, so a connection set to tenant 42 cannot see
+tenant 43's rows even if the application forgets to ask. A schema per tenant
+achieves something similar by giving each tenant its own tables.
+
+Above that, a database per tenant: shared application, separate stores. The
+connection you opened _is_ the boundary, so a missing filter can return the
+wrong rows only within one customer's data. At the top is a cluster per
+tenant, the <Term>silo model</Term>: separate compute, separate storage,
+separate everything. It is the only arrangement where a bad deploy reaches one
+customer rather than all of them.
+
+Nothing about this ladder is free. Each rung up multiplies the number of
+things you operate. Five hundred tenants on a pool model is one schema
+migration. Five hundred databases is five hundred migrations that can each
+fail separately, five hundred backup schedules, and a restore procedure that
+has to work on the one that broke. Five hundred clusters is that, plus five
+hundred of everything else, and a cost floor per tenant that very small
+customers cannot cover.
+
+## The noisy neighbour
+
+Sharing compute and storage means sharing their bad days. One tenant runs an
+unbounded export, saturates the connection pool, and every other tenant's
+requests queue behind it. This is the <Term>noisy neighbour</Term> problem,
+and it is the pool model's standing tax.
+
+The answer is <Term>per-tenant quota</Term>s rather than a global limit.
+A global rate limit protects the system from everyone at once; it does not
+stop one tenant from consuming the share of it that belonged to the other
+four hundred and ninety-nine. Account for work per tenant — requests, query
+time, rows scanned, connections held — and shed or queue the tenant that
+exceeds its allowance, not the next arrival regardless of who sent it.
+
+The same accounting is what tells you which tenants no longer fit the pool.
+A customer whose load is ten times the median is not a quota problem; it is a
+signal to move them up the ladder.
+
+## Making the bad query impossible
+
+Reviewing every query for a `tenant_id` predicate is a control that works
+until the day somebody is in a hurry. Better controls are structural.
+
+Set the tenant once, at the edge, from the authenticated principal — never
+from a request parameter, where a caller could supply someone else's. Carry it
+in a request-scoped context that the data layer reads for itself, so that
+writing a query without a tenant is not a thing the API lets you express.
+Underneath, turn on row-level security so the database applies the predicate
+whether or not the caller remembered. Then make a missing filter loud: a test
+that runs each repository method with two tenants' data present and fails if
+it returns a row belonging to the other.
+
+The principle is the one from <Term>authorization</Term> generally. A rule
+enforced in the layer that every path goes through holds; a rule enforced by
+convention holds until a new path appears.
+
+## Moving a tenant up the ladder
+
+Tenants grow, and a few of them will outgrow the model they signed up on. Plan
+the move before you need it.
+
+That mostly means not letting the shapes diverge: the same schema, the same
+application build, the same migration pipeline, whether a tenant sits in the
+shared pool or alone. If the silo is a fork, the move becomes a rewrite and
+nobody will authorise it. Keep the tenant's location in a lookup the routing
+layer reads, so moving a tenant is a data change rather than a deployment.
+Then the migration is the ordinary one — copy, catch up on changes, flip the
+lookup, keep the old copy readable until you are sure — and it is a day's work
+rather than a quarter's.
+
+Choose the rung that matches what you are protecting, and be honest that most
+products do not need the top of the ladder for most of their tenants. What
+they need is for the bottom rung to be structurally safe.

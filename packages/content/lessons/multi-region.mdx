@@ -1,0 +1,157 @@
+---
+slug: multi-region
+title: Multi-Region and Active-Active
+module: m7-scaling-compute
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 10
+prerequisites: [stateless-services, replication]
+go_deeper: [data-locality, disaster-recovery]
+video: multi-region
+widgets: [MultiRegionFailover]
+quiz: multi-region.quiz.json
+exercise: multi-region.exercise.md
+glossary_terms: [active-passive, active-active, data residency, split brain, write region]
+summary: Latency, availability and residency are three different reasons to run in more than one region, and each implies a different design - so the first question is which one you are buying. Active-passive keeps one write path and pays in recovery time; active-active serves everywhere and has to answer what happens when two regions accept conflicting writes. Failover is a routing change, which means DNS caching and in-flight work decide what a region loss actually costs.
+---
+
+"Let's go multi-region" is three different projects wearing the same name, and
+the first thing to settle is which one you are doing. The designs barely
+overlap.
+
+## Three reasons, three designs
+
+**Latency.** Users in Singapore wait 160 ms for every round trip to Virginia,
+and a page that makes four sequential calls spends most of a second in flight.
+Putting compute near them fixes this — but only for work that does not need the
+data in Virginia. A read replica nearby fixes reads; a write still crosses the
+ocean. This reason is satisfied by serving *reads* close, which is a much
+smaller project than it sounds.
+
+**Availability.** You want to survive the loss of a whole region. This one is
+about the write path and the data, not the compute, and it is the expensive
+one.
+
+**Residency.** A regulation says certain records must be stored, and sometimes
+processed, within a jurisdiction. This is not a performance decision at all. It
+is a partitioning requirement: some data may not leave, which constrains the
+design more tightly than either of the others, because "replicate everything
+everywhere" is the thing it forbids. <Term>Data residency</Term> is the reason
+most likely to be handed to you as a fixed constraint rather than a choice.
+
+A design that serves one of these well often serves the others poorly, so the
+sentence worth insisting on in a design review is "which of the three are we
+buying, and at what price?"
+
+## Active-passive, and what the recovery costs
+
+<Term>Active-passive</Term> keeps one region serving and another ready. All
+writes go to one place, so there is nothing to reconcile and the data model
+does not change.
+
+What varies is how ready the second region is, and the whole argument is about
+two numbers: how much recent data you lose, and how long you are down.
+
+<MultiRegionFailover />
+
+A cold standby is backups in another region and nothing running: cheap, and the
+recovery is a multi-hour sequence of provisioning, restoring and repointing —
+which, if it has never been rehearsed, is a document rather than a capability. A
+warm standby replicates continuously into a smaller running copy, so the data
+loss is the replication lag of a few seconds, and the recovery is a sum of
+parts: detect the failure, wait out the DNS time-to-live, promote the database,
+scale the fleet up to full size.
+
+That sum is the point. A recovery time is never one number; it is a list, and
+the longest item is usually either DNS caching or the scale-up, both of which
+you can shorten deliberately.
+
+## Active-active, and the write problem
+
+<Term>Active-active</Term> runs the full stack in every region, each serving
+its own users. Failure costs you one region's share of users rather than all of
+them, and routing is the only thing that has to change.
+
+Reads are the easy half. The question that decides the design is what happens
+to writes, and there are three honest answers.
+
+**One write region.** Every region serves reads locally and forwards writes to
+a single <Term>write region</Term>. You keep one source of truth and one
+ordering, and you pay a cross-region round trip on every write. This is
+active-active for reads and active-passive for writes, it is far more common
+than the name suggests, and for read-heavy systems it is usually the right
+answer.
+
+**Partitioned writes.** Each record has a home region that owns its writes —
+by user, by tenant, by account. There are no conflicts, because two regions
+never own the same row. The cost is that a user's writes must be routed to
+their home region, and moving a record between homes is a real operation rather
+than a config change. This is also the shape that residency requires, which is
+why the two decisions are usually made together.
+
+**Accept writes anywhere.** Two regions may accept conflicting writes to the
+same record, and something must resolve them. Last-write-wins is simple and
+silently discards data. Conflict-free replicated data types work for structures
+that can be merged — counters, sets, text — and not for the ones that cannot.
+Application-level merging is correct and expensive, because every conflicting
+type needs a rule somebody agrees with.
+
+<Callout kind="warning" title="Last-write-wins is a decision to lose writes">
+It is a legitimate choice for a cache entry or a presence marker, and a bad one
+for a balance or an inventory count. The failure is silent: no error, no alert,
+just the other region's write gone. If you adopt it, say in writing which
+records it applies to.
+</Callout>
+
+## Failover is a routing change
+
+Whatever the topology, failing over means pointing users at a different place,
+and the mechanism decides the recovery time.
+
+**DNS** is the usual answer: change the record, and clients follow as their
+cached entries expire. It works everywhere and it is bounded by a time-to-live
+you only partly control, because some resolvers and some runtimes ignore it.
+Short time-to-live values shorten failover and raise the lookup rate, which is
+a trade you make deliberately.
+
+**<Term>Anycast</Term>** announces the same address from several locations, so
+withdrawing a route moves traffic in seconds without anything being cached.
+That is faster than DNS by an order of magnitude, and it gives you less control
+over where a given user lands.
+
+<Callout kind="tradeoff" title="Health checks decide more than the mechanism does">
+Detection sits in front of both. A check that is too slow leaves users on a
+dead region; one that is too eager fails over on a blip and may fail back
+immediately. The common cause of a bad failover is not the routing layer — it
+is a detector tuned without asking what a false positive costs.
+</Callout>
+
+## What a region loss actually costs
+
+Two things are easy to leave out of the plan.
+
+**In-flight work.** Requests being served when the region goes are lost, along
+with anything in a queue that has not been replicated and any job that was
+mid-run. If the work was idempotent and retried from outside, this is
+invisible; if it was not, this is where duplicate charges and half-finished
+jobs come from.
+
+**Writes accepted just before.** Anything committed in the last few seconds and
+not yet replicated is gone. That is the replication lag, and it is not an
+abstract number: it is specific rows, which somebody will later ask about.
+Knowing which writes they were — a log of accepted-but-unreplicated work —
+is worth more during an incident than shaving a second off the lag.
+
+There is also the opposite failure, which is worse: both regions believe they
+are in charge. <Term>Split brain</Term> happens when the network between
+regions fails but both are healthy, and in active-passive it means the standby
+promotes itself while the original is still accepting writes. Two divergent
+sources of truth are harder to repair than an outage. This is why promotion
+should be arbitrated by something with a quorum rather than by each region
+deciding for itself.
+
+Before building any of this, ask:
+
+**which of latency, availability and residency are we buying — and what is the
+write path in the design we chose?**

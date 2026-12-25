@@ -1,0 +1,140 @@
+---
+slug: idempotency
+title: Idempotency Keys and Deduplication
+module: m4-async-systems
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [delivery-guarantees]
+go_deeper: [dead-letter-queues, change-data-capture]
+video: idempotency
+widgets: []
+quiz: idempotency.quiz.json
+exercise: idempotency.exercise.md
+glossary_terms:
+  [idempotency, idempotency key, natural idempotency, deduplication window, at-least-once delivery]
+summary: Anything retried can arrive twice, so the receiver has to decide what a repeat means. Some operations are safe by construction; the rest need a key the client generates, a record of what that key already did, and a window long enough to outlast the longest retry the system can make.
+---
+
+A customer taps "Pay". The request reaches your server, the charge succeeds,
+and the response is lost on the way back. The app sees a timeout and does the
+sensible thing: it retries.
+
+Now there are two charges. Nobody wrote a bug. Every component behaved exactly
+as designed, and the customer is on the phone.
+
+## The property you want
+
+An operation is **idempotent** when applying it more than once leaves the same
+state as applying it once. <Term>Idempotency</Term> is a property of the
+operation, not of the network, and that is the useful thing about it: once an
+operation has it, the retry policy, the broker's guarantees and the number of
+times the message is delivered all stop mattering.
+
+The reason it comes up now is the previous lesson's conclusion. Anything that
+retries is <Term>at-least-once delivery</Term>, and at-least-once means
+duplicates are normal rather than exceptional. Idempotency is how a receiver
+survives that.
+
+## Some operations already have it
+
+<Term>Natural idempotency</Term> is idempotency you get from the shape of the
+operation, with no extra machinery:
+
+- `SET status = 'shipped'` — run it a hundred times, the status is `shipped`.
+- `PUT /documents/41` with a full body — the document is what the body says.
+- `SADD followers 9012` — adding to a set that already contains the member
+  changes nothing.
+- `DELETE /sessions/abc` — gone is gone; the second call has nothing to do.
+
+And some do not:
+
+- `balance = balance + 50` — run it twice and the balance is wrong by 50.
+- `INSERT INTO ledger (...)` — two rows.
+- `POST /charges` — two charges.
+- `LPUSH queue job` — two jobs.
+
+The pattern is that **assignment is idempotent and accumulation is not**. An
+operation that computes its result from the input alone can be repeated; one
+that computes its result from the current state plus the input cannot.
+
+This is worth running as a design pass, because the choice is often free. A
+counter that stores "the total as of event 4,812" rather than "add one" is
+idempotent and costs nothing extra at write time. An HTTP API that exposes
+`PUT /carts/{id}/items/{sku}` with a quantity rather than `POST
+/carts/{id}/add-item` is safe to retry by construction. Choosing the idempotent
+formulation when both are available is cheaper than every mechanism below.
+
+## When it does not come free
+
+For the rest, the receiver has to recognise a repeat, and the only reliable way
+to recognise one is for the sender to say so.
+
+An <Term>idempotency key</Term> is an identifier the **client** generates, once
+per logical operation, and sends with every attempt at it. The server stores
+what the key did. A request arriving with a key it has already seen does not
+re-run the work; it returns the recorded outcome.
+
+Four details decide whether this actually works.
+
+**The client generates it, not the server.** A server-generated id cannot help,
+because the retry happens when the client did not receive the response — which
+is exactly when it does not have the server's id.
+
+**It keys the logical operation, not the attempt.** A fresh UUID per HTTP
+request makes every retry a new operation and the mechanism does nothing. The
+key must be created where the *intent* is created: when the user taps Pay, not
+when the HTTP client sends bytes.
+
+**The record and the work commit together.** If the server performs the charge
+and then writes the key in a separate step, a crash between them loses the
+record and the retry charges again. The same transaction must cover both — and
+if the side effect is external, the record must be written *before* the call,
+marked in-flight, so a retry can tell "already done" from "possibly done".
+
+**A conflicting reuse is an error, not a cache hit.** If a key arrives with a
+different request body, that is a client bug, and the honest response is a 409
+rather than quietly returning someone else's result. Stripe's API behaves this
+way, and it is worth copying.
+
+<Callout kind="warning" title="The in-flight case">
+A retry that arrives while the first attempt is still running is the case most
+implementations get wrong. Returning "not found, so start work" duplicates;
+blocking forever hangs the client. Record the key with a status before the
+work starts, and answer a retry with 409 Conflict while that status is
+in-flight.
+</Callout>
+
+## Windows, and what expires
+
+A key store cannot grow forever, so it has a <Term>deduplication window</Term>:
+Stripe keeps keys for 24 hours, SQS FIFO deduplicates over 5 minutes, Kafka's
+idempotent producer covers one producer session.
+
+The rule that follows is simple and widely broken: **the window must be longer
+than the longest retry the system can make.** A 5-minute window with a retry
+schedule that backs off to 30 minutes means that every retry after the fifth
+minute is processed as new work, precisely during the long outages where
+retries pile up. The way to check this is to write down the maximum age of a
+retry — queue redelivery, client backoff, a replay from a dead-letter queue,
+an operator re-running yesterday's batch — and compare it with the window.
+Those last two are usually what blows the budget.
+
+## The payment endpoint, end to end
+
+Put it together for `POST /charges`:
+
+1. The app generates a key when the user taps Pay, and stores it with the
+   pending payment locally, so every retry of that tap reuses it.
+2. The server opens a transaction, inserts the key with status `in_flight`, and
+   relies on the primary key constraint: if the insert conflicts, this is a
+   retry.
+3. On conflict, read the row. `in_flight` returns 409. `done` returns the
+   stored response, unchanged, including the original charge id.
+4. On success, perform the charge, then within the same transaction store the
+   response and set the status to `done`.
+5. The key is kept for 24 hours — longer than any retry the app will make.
+
+The customer taps Pay twice, the network drops a response, the app retries
+three times: one charge.

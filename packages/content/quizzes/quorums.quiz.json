@@ -1,0 +1,78 @@
+[
+  {
+    "id": "quorums-q1",
+    "prompt": "A cluster runs N = 5, W = 2, R = 2. A client writes a value, gets a success, and immediately reads it back. What can happen?",
+    "options": [
+      { "id": "a", "text": "Nothing unusual — two plus two is a quorum on five replicas" },
+      {
+        "id": "b",
+        "text": "The read can return the previous value, because the two replicas that answer need not include either of the two that took the write"
+      },
+      { "id": "c", "text": "The read will fail, because the quorum condition is not met" },
+      { "id": "d", "text": "The read returns both versions and the client must choose" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "R + W = 4, which is not greater than 5, so the two sets can be disjoint and the read is served entirely by replicas that never saw the write. Option (c) is the near miss worth being precise about: nothing fails, and that is the problem — the store cannot tell that a particular read missed a particular write, so the configuration is silently wrong rather than loudly wrong."
+  },
+  {
+    "id": "quorums-q2",
+    "prompt": "With N = 5, W = 3, R = 3, a read returns v7 from one replica and v6 from two. What should the client conclude?",
+    "options": [
+      { "id": "a", "text": "v6, since two replicas agree and one does not" },
+      {
+        "id": "b",
+        "text": "v7 — the overlap guarantees at least one responder holds the newest version, and picking it by version rather than by vote is what makes the quorum work"
+      },
+      { "id": "c", "text": "The read is inconsistent and should be retried" },
+      { "id": "d", "text": "v7 and v6 are concurrent and must be merged" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A quorum read routinely returns disagreeing replicas; the guarantee is that the newest is among them, not that they agree. Option (a) is the near miss and is the intuitive one — majority vote — but it is exactly backwards, since the replicas that missed the write will always outnumber the one that has it when W is at its minimum."
+  },
+  {
+    "id": "quorums-q3",
+    "prompt": "What does a sloppy quorum give up compared with a strict one?",
+    "options": [
+      { "id": "a", "text": "Durability — the write is held in memory rather than on disk" },
+      {
+        "id": "b",
+        "text": "The overlap guarantee — a write may be acknowledged by nodes that do not own the key, so a read of the owners can complete without seeing it"
+      },
+      { "id": "c", "text": "Nothing; it is strictly better, which is why Dynamo uses it" },
+      { "id": "d", "text": "Read latency, because hints must be checked on every read" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A sloppy quorum accepts W acknowledgements from whatever nodes are reachable and delivers hints later, so R + W > N still holds arithmetically while meaning nothing about the sets that actually matter. Option (a) is the near miss — hints are usually durable on the node holding them, and durability is not what is traded; availability is bought with the overlap property specifically."
+  },
+  {
+    "id": "quorums-q4",
+    "prompt": "A configuration blob is written about twice a month and read on every request by every service. Which setting fits best on N = 5?",
+    "options": [
+      { "id": "a", "text": "W = 1, R = 5" },
+      { "id": "b", "text": "W = 3, R = 3" },
+      {
+        "id": "c",
+        "text": "W = 5, R = 1 — reads are a single hop and always current, and the slow fragile write happens twice a month"
+      },
+      { "id": "d", "text": "W = 1, R = 1" },
+      { "id": "e", "text": "W = 2, R = 4" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Pushing the cost onto the operation that happens rarely is the whole point of tunable consistency: a write that waits for the slowest replica, twice a month, in exchange for the cheapest possible read path. Option (b) is the near miss and is a perfectly safe answer — it overlaps and tolerates failures — but it makes every read wait for three replicas when the read path is the one under constant load."
+  },
+  {
+    "id": "quorums-q5",
+    "prompt": "Why does R + W > N not give linearizability?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because two concurrent writes can each reach a quorum, and the rule says nothing about which is newer"
+      },
+      { "id": "b", "text": "Because reads are not atomic at the replica level" },
+      { "id": "c", "text": "Because anti-entropy runs in the background" },
+      { "id": "d", "text": "It does, provided read repair is enabled" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The condition only forces the read and write sets to intersect; it provides no ordering between concurrent writes, and it also permits a read that sees a new value to be followed by one that sees the old, depending on which replicas each read happened to reach. Option (d) is the near miss and is nearly right in a specific case — repairing on every read closes the read-then-read anomaly — but it still does not order two writes that raced, which needs a conflict rule or a consensus protocol."
+  }
+]

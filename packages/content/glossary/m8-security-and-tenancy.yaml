@@ -1,0 +1,72 @@
+# Owned by the m8-security-and-tenancy module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+
+# --- authn-vs-authz ---------------------------------------------------------
+authentication: Establishing which principal a request is coming from, by checking something the caller holds or knows.
+authorization: Deciding whether a given principal may perform a given action on a given resource.
+principal: The named identity a request acts as once it has been authenticated - a user, a service, or a scheduled job.
+session: An authenticated identity held on the server under an opaque identifier, so that revoking it is a deletion and takes effect on the next request.
+bearer token: A signed credential that carries its own claims, so that whoever holds it is treated as the principal it names and no lookup is needed to validate it.
+role-based access control: Granting permissions to named roles and assigning principals to those roles, so a decision is a role membership check.
+attribute-based access control: Deciding access from attributes of the principal, the resource and the request, rather than from role membership alone.
+relationship-based access control: Deciding access by whether a path exists between principal and resource in a stored graph of relationships, such as membership of a team that owns a folder.
+confused deputy: A component that holds more authority than its caller and uses that authority on the caller's behalf without checking that the caller was entitled to the result.
+
+# --- oauth-and-oidc ---------------------------------------------------------
+delegated authorization: Granting an application a specific, limited and expiring permission to act on your behalf, without giving it your own credentials.
+authorization code flow: The OAuth 2 exchange in which the authorization server returns a short-lived code through the browser, which the application then redeems for tokens over a direct back-channel request.
+PKCE: Proof Key for Code Exchange - the application sends a hash of a secret it keeps when it starts the flow, and the original secret when it redeems the code, so a stolen code cannot be redeemed by anyone else.
+access token: A short-lived credential presented to an API, which states what the bearer may do rather than who the bearer is.
+refresh token: A long-lived credential whose only use is obtaining new access tokens, held where it can be protected rather than in a browser.
+ID token: A signed statement from an OpenID Connect provider saying who signed in, when, and how, intended for the application that requested it and not for an API.
+scope: The specific permission an application asked for and the user granted, such as reading a calendar rather than reading everything.
+audience: The service a token was issued for, checked by that service against itself so a token cannot be replayed somewhere it was never meant for.
+redirect URI: The address the authorization server sends the browser back to with the code, which must be matched exactly against a pre-registered value.
+
+# --- secrets-and-keys -------------------------------------------------------
+secret: Any value whose possession grants access - a password, an API key, a signing key, a connection string - which is therefore only as safe as the number of places it exists.
+secret manager: A service that stores secrets and hands them to workloads that authenticate to it, so that reads are logged and access is a policy change rather than a redeploy.
+key rotation: Replacing a credential with a new one on a schedule, so that any copy taken without your knowledge stops working.
+envelope encryption: Encrypting data with its own key, then encrypting that key with a second key held in a key management service, so the small key can be rotated without touching the data.
+data encryption key: The key that actually encrypts a piece of data, stored next to the ciphertext in encrypted form.
+key encryption key: The key that encrypts data encryption keys, held in a key management service and never released in plaintext.
+short-lived credential: A credential issued on demand with a lifetime of minutes or hours, so that a copy found later has already expired and there is nothing to revoke.
+secret scanning: Automated searching of commits, logs and build output for strings matching known credential patterns, run early enough that a finding arrives before a merge.
+blast radius: How much a single compromise reaches - one record, one tenant, one region or everything - which is a property of the design rather than of the attacker.
+
+# multi-tenancy
+tenant: One customer or organisation whose data and configuration are kept separate from every other customer's inside a system that serves them all, usually an account or an organisation rather than an individual user.
+multi-tenancy: Serving many tenants from one system. The design question it raises is which layer refuses a request for another tenant's data - the application, the database, the connection or the deployment.
+tenant isolation: The property that one tenant cannot read, write or degrade another tenant's data or service. It is a property of the layer that enforces it, so a system isolated only by application code is isolated only as far as that code is correct.
+noisy neighbour: A tenant whose load degrades service for the tenants sharing its resources, usually by consuming a shared pool of connections, CPU or I/O that has no per-tenant accounting.
+row-level security: A database feature that attaches a predicate to a table which the database then adds to every query against it, moving the tenant boundary below the application so that a query omitting its tenant filter returns no extra rows.
+silo model: A tenancy model giving each tenant its own stack of compute, storage and deployment. It is the strongest isolation, the only model that contains a bad deploy, and the highest cost floor per tenant.
+pool model: A tenancy model in which tenants share the application and the database and are separated by a tenant identifier on each row. It is the cheapest to run and to change, and the model where a forgotten filter becomes a disclosure.
+per-tenant quota: An allowance of a shared resource such as requests, query time, connections or rows scanned, accounted for and enforced per tenant, so the tenant that exceeds its share is shed or queued rather than whichever request arrives next.
+
+# workload-identity
+workload identity: An identity belonging to a running process rather than to a person. Because a process can ask for a credential when it starts and again before the one it holds expires, a workload identity need not persist between runs and so need not be stored.
+mutual TLS: A TLS handshake in which both ends present and verify a certificate, so the client learns a verified name for the server and the server learns one for the client, over one encrypted channel.
+certificate authority: The component that signs certificates, and therefore the thing every party in a system has agreed to trust. What a certificate proves is exactly that this authority was willing to assert the name it carries.
+SPIFFE: A specification for workload identity in which an identity is a URI such as spiffe://example.org/ns/prod/sa/checkout, carried in a short-lived certificate issued to the workload.
+SPIRE: The reference implementation of SPIFFE. It attests workloads through an agent on each node and issues them short-lived certificates when the observed facts match a registration entry.
+attestation: Establishing a workload's identity from properties it cannot forge about itself, such as the instance it runs on, the service account it runs under or the hash of its image, reported by the platform rather than claimed by the workload. It is what removes the need for a bootstrap secret.
+
+# supply-chain-security
+software supply chain: Everything that goes into a running artifact which your team did not write, including direct dependencies, the far larger set of transitive ones, base images, and the build system itself.
+transitive dependency: A package you did not choose, installed because something you did choose depends on it. In most ecosystems transitive dependencies outnumber direct ones by a hundred to one, and they receive correspondingly less attention.
+lockfile: A file recording the exact resolved version and content hash of every package in a dependency tree, so that an install fetches the same bytes on every machine and in every build. It is the precondition for inventory, signing and auditing.
+reproducible build: A build in which the same source and the same dependencies produce byte-identical output on any machine, so anyone can rebuild an artifact and confirm it contains what the source says it does.
+software bill of materials: A list of every component in an artifact with versions and relationships, in a standard format. Generating one is the easy half; the value comes from keying it to an artifact digest and joining it to a record of what is deployed.
+provenance: A signed statement produced by the build system naming the source commit, the builder and the parameters that produced a specific artifact digest. It shifts trust from a publisher's key to the build service's attestation.
+artifact signing: Attaching a signature to an image or package so a consumer can verify who published it. It proves the publisher and nothing more, and it is worth nothing until something refuses to deploy an artifact that fails the check.
+typosquatting: Publishing a package whose name resembles a popular one, so that a typo or a careless copy installs the attacker's code. It works because almost nobody reads the names in a dependency tree.
+
+# data-residency
+data sovereignty: The stronger claim that data is subject to the laws of the country it sits in, which makes who operates the infrastructure, and under whose jurisdiction they can be compelled, part of the requirement. Satisfying residency does not satisfy sovereignty.
+data classification: Deciding which data an obligation applies to, usually in bands - the identified personal data the rule names, the derived copies that still identify someone, and everything else. Recorded where a system can read it rather than only in a document.
+regional partitioning: Running a full stack per region, holding each region's regulated data only in that region's stores, with a routing layer that sends each request to the region holding its subject's data.
+right to erasure: A person's right to have their data deleted. The rows are the straightforward part; replicas, indexes, caches, warehouses, logs and immutable backups are where the design is tested.
+crypto-shredding: Erasing data by destroying the key it was encrypted under, so that every copy of the ciphertext, backups included, becomes unrecoverable. It is the only approach that gives a defensible answer about a backup you cannot rewrite, and it requires a key hierarchy designed in from the start.
+pseudonymisation: Replacing an identifier such as a name with a stable token, keeping the mapping separate. It reduces exposure. It does not make the data anonymous while the mapping exists, and a wide enough dataset re-identifies people without it.
