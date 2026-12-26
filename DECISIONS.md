@@ -1102,3 +1102,83 @@ full render, the content review and the README. Anyone who does want the tree fo
 land it as its own commit and simply pay the re-render — and should **not** dodge it by touching
 the MP4 mtimes, which is only honest while nobody slips a real change into the same pass, and
 nothing enforces that.
+
+## D-043 — Cloudflare Workers can host this, and the obstacle is ours rather than theirs
+
+The question was whether the published site could run on Cloudflare. It can, on the Workers Paid
+plan, for roughly $5–20 a month with the videos costing nothing. Nothing has been migrated; this
+entry records the assessment so the next person does not repeat it, and so the parts that are
+genuinely untested are named as untested.
+
+**The expected blocker is not a blocker.** `packages/content/src/loader.ts` reads 477 files with
+`node:fs` at request time, and the obvious assumption is that Workers, having no filesystem, rule
+that out. They no longer do: Workers ship a read-only virtual filesystem at `/bundle`, default-on
+with `nodejs_compat` from compatibility date 2025-09-01. This was checked rather than read about —
+all 477 content files were copied into a Wrangler project and run on workerd, where
+`readFileSync('/bundle/content/lessons/consistent-hashing.mdx')` returned the real 7,282-byte
+lesson and `readdirSync` returned 155 entries, synchronously, which is what every call site in
+`loader.ts` needs. Worker size is 64 MiB uncompressed and the content tree is 3.01 MB across 477
+files (993 KB gzipped), so it fits with room to spare.
+
+One trap sits in our own code if that route is ever taken. `packages/content/src/paths.ts` derives
+`CONTENT_ROOT` from `import.meta.url`, which inside a bundle resolves to `file:///bundle/index.js`,
+making the root `/` and `LESSONS_DIR` `/lessons`. Because `lessonFiles()` returns `[]` when that
+directory is missing, the site would render **zero lessons silently** rather than failing.
+
+**The real blocker is `new Function`.** `next-mdx-remote/rsc` evaluates compiled MDX with the
+Function constructor, which Workers forbid. `allow_eval_during_startup` has been default-on since
+2025-06-01, so compiling at module scope looks like an escape hatch — but 155 lessons at a measured
+median 9.9 ms of compile each is about 1.5 seconds against a 1-second startup budget, and a lazy
+per-request compile still runs inside the handler, where the ban applies. Compiling MDX at build
+time is therefore mandatory, not an optimisation. It also deletes ~517 KB of compiler from the
+bundle, removes the dominant per-request cost, and makes most of the `/bundle` filesystem work
+unnecessary — which is why that work is described above and not recommended.
+
+**What actually forces all of this is one line of ours.** `getTrack()` in `apps/web/lib/learner.ts`
+calls `cookies()`, and that defeats `generateStaticParams`: a production build writes zero
+prerendered `.html` files and registers zero lesson routes in `prerender-manifest.json`, despite
+the `●` SSG badge in the build summary. The same URL then returns 116 KB of HTML for
+`course_track=foundations` and 301 KB for `staff`. Everything else follows from that — the
+per-request MDX compile, the per-request content reads, 60–90 ms of server work per lesson
+(measured warm against `next start`; median 74 ms over 20 repeats), and the Workers Paid
+requirement, since the free plan allows 10 ms of CPU per request. Prerendering one variant per
+track and selecting at the edge would make lesson HTML a static asset, which Cloudflare serves free
+and unlimited, and reduce the Worker to auth and the two server actions.
+
+**The shape of the migration, if it is ever done:** compile MDX at build time; use the OpenNext
+adapter, not vinext, bumping `next` from 15.5.25 to ≥ 15.5.31 to clear OpenNext's peer floor;
+memoise `loadGlossary()`, which re-parses 24 YAML fragments per request at ~15 ms, over the entire
+free-plan budget by itself; move the 281 MB of video to R2 behind a custom domain on a hostname
+distinct from the app's, since a Worker route on the same hostname takes precedence; and either
+ship with no database — every `getDb()` caller already handles null, sign-in still works on JWT
+sessions, and track and theme ride on cookies — or swap `postgres` for `pg` behind Hyperdrive with
+query caching disabled, because Cloudflare's current documentation states that drizzle paired with
+postgres-js over Hyperdrive is not supported, and because Hyperdrive does not invalidate cached
+reads on write, which this app does on every progress ping.
+
+vinext is Cloudflare's recommended path for Next.js generally and the wrong one here: its own
+checker marks `next-auth` unsupported and proposes a rewrite to better-auth, its compatibility
+dashboard has no Next.js 15 matrix, and its React peer floor is above our pinned 19.3.0.
+
+**Costs.** R2 is $0: 0.29 GB against a 10 GB-month free tier, with egress free and Range requests
+answered as 206, which `<video>` depends on. Workers Paid is $5 a month minimum, about $5.80 at a
+million lesson views and $18.40 at ten million. Cloudflare Stream would be about $169 a month at
+that volume for features that 90-second silent screencasts with burned-in captions do not use.
+
+**Two problems Cloudflare cannot solve, and neither can configuration.** `pnpm render` drives
+headless Chromium through Remotion for about 4.5 hours and emits 281 MB; Workers Builds has no
+browser and no home for that payload, so any deploy is two-phase — render and push media from a
+machine with Chromium, then build and deploy the Worker. And `pnpm run ci`, the only gate, needs
+Chromium in three of its eight stages, while this project forbids adding remote CI; connecting the
+repository to Workers Builds would be exactly that. The gate is also blind to the thing that would
+ship: `pnpm smoke` exercises `next start`, never `.open-next/worker.js`, so none of the failures
+above — the `new Function` ban, the `CONTENT_ROOT` collapse, a missing binding — would turn it red.
+A migration needs a `wrangler dev` stage running the same Playwright spec, or the claim that the
+local gate is the only gate stops being true of the artifact that actually serves users.
+
+**What is not verified.** Nobody ran `npx @opennextjs/cloudflare build` against this workspace.
+`outputFileTracingRoot` is unset, three workspace packages ship raw TypeScript through
+`transpilePackages`, and OpenNext's `copyTracedFiles` has to walk pnpm's symlinked store. That is
+the most likely place a migration breaks first and it is cheap to find out, so it should be the
+first step rather than a late surprise. The `/bundle` result above was also proven on a hand-built
+Wrangler project, not through the OpenNext pipeline that the same assessment recommends.
