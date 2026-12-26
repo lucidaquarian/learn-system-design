@@ -6,6 +6,7 @@ import {
   FONT,
   Label,
   MONO_STACK,
+  Region,
   Server,
   Stage,
   easeInOut,
@@ -571,19 +572,17 @@ function FailoverScene() {
 
       {/* ---- the failover unit ---- */}
       <g opacity={unit}>
-        <rect
-          x={64}
+        {/* Dashed, per D-030: which state moves together is a grouping this
+            design chose, not an edge it cannot redraw — the same reading
+            `boxes-and-arrows` teaches for a failure domain. */}
+        <Region
+          x={CONTENT.left}
           y={110}
           width={496}
           height={330}
-          rx={14}
-          fill={withAlpha(palette.data, 0.07)}
-          stroke={palette.data}
-          strokeWidth={1.6}
+          label="One failover unit"
+          color={palette.data}
         />
-        <Label x={88} y={140} size={16} weight={650} color={palette.data} anchor="start">
-          {'One failover unit'}
-        </Label>
         {UNIT_PARTS.map((part, i) => (
           <g key={part.key}>
             <rect

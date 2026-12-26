@@ -84,41 +84,6 @@ const focus = (
   return rest + (1 - rest) * Math.max(0, up - down);
 };
 
-/**
- * A node's label drawn outside the primitive. `Database`'s focus ring ends ten
- * pixels above the baseline of the label the primitive draws for itself, so a
- * highlighted cylinder has its ring struck through its own name. Both
- * cylinders in this lesson are highlighted, so both take their label from here
- * instead, clear of the ring. Same type as the primitive's: 15px, weight 600,
- * body colour, baseline at `y`.
- */
-function NodeLabel({
-  x,
-  y,
-  children,
-  dimmed = false,
-}: {
-  x: number;
-  y: number;
-  children: string;
-  dimmed?: boolean;
-}) {
-  const palette = usePalette();
-  return (
-    <Label
-      x={x}
-      y={y}
-      size={15}
-      weight={600}
-      baseline="auto"
-      color={palette.text}
-      opacity={dimmed ? 0.32 : 1}
-    >
-      {children}
-    </Label>
-  );
-}
-
 function SceneFrame({ heading, children }: { heading: string; children: ReactNode }) {
   const palette = usePalette();
   return (
@@ -366,20 +331,16 @@ function PipelineScene() {
         label="waiting"
         highlight={strain * (0.4 + 0.6 * pulse(frame, 32))}
       />
-      {/* Label drawn below, not by the primitive: see NodeLabel. The ring ends
-          at PIPE_Y + 94; this baseline is eight pixels clear of it. */}
       <Database
         x={1065}
         y={PIPE_Y}
         width={170}
         height={170}
+        label="database"
         color={strain > 0.5 ? palette.danger : palette.data}
         status={strain > 0.5 ? 'danger' : undefined}
         highlight={strain}
       />
-      <NodeLabel x={1065} y={PIPE_Y + 113}>
-        {'database'}
-      </NodeLabel>
 
       {[0, 10, 20].map((offset) => (
         <Packet
@@ -1371,20 +1332,16 @@ function ThumbScene() {
       />
       <Server x={830} y={186} width={180} height={96} label="app 1" dimmed={appCovered} />
       <Server x={830} y={338} width={180} height={96} label="app 2" />
-      {/* Label drawn below, not by the primitive: see NodeLabel. The ring ends
-          at NODE_Y + 73; this baseline is eight pixels clear of it. */}
       <Database
         x={1090}
         y={NODE_Y}
         width={150}
         height={128}
+        label="one database"
         dimmed={dbCovered && !settled}
         color={dbCovered ? palette.danger : palette.data}
         highlight={dbCovered ? 0.4 + 0.6 * pulse(frame, 30) : 0}
       />
-      <NodeLabel x={1090} y={NODE_Y + 92} dimmed={dbCovered && !settled}>
-        {'one database'}
-      </NodeLabel>
 
       {/* ---- the verdict for every box, complete from the first frame ---- */}
       {VERDICTS.map((verdict, i) => {

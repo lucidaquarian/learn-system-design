@@ -44,9 +44,12 @@ export function Region({
         strokeWidth={STROKE.thin}
         strokeDasharray={solid ? undefined : '8 7'}
       />
+      {/* The label renders as the caller wrote it. Sentence case is the house
+          rule for every label and heading, boundary captions included, so this
+          must not re-case what it is handed. */}
       {label ? (
         <text x={x + 16} y={y + 22} fontSize={FONT.sublabel} fontWeight={600} fill={stroke}>
-          {label.toUpperCase()}
+          {label}
         </text>
       ) : null}
       {children}

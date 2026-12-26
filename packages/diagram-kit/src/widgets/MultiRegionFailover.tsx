@@ -210,8 +210,8 @@ export function MultiRegionFailover({
             color={colour}
             solid
           />
-          {/* Region uppercases its own label, so the name is drawn here instead:
-              sentence case, per the course's type rules. */}
+          {/* Drawn here rather than as Region's own corner caption: a site id is
+              the subject of this widget and wants the larger register. */}
           <Label
             x={siteX(i) + 14}
             y={L.sitesTop + fs(22)}

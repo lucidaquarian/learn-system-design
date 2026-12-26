@@ -191,8 +191,8 @@ function CopiesAndSlicesScene() {
           const x = CONTENT.centreX - (3 * w + 2 * 24) / 2 + i * (w + 24);
           return (
             <Region key={i} x={x} y={406} width={w} height={136} color={palette.route} solid>
-              {/* Region uppercases its own label, so the name is drawn here
-                  instead: sentence case, per the type rules. */}
+              {/* Drawn here at 16px rather than as Region's 12px corner caption:
+                  the shard names are the subject of this scene. */}
               <Label x={x + 54} y={428} size={16} weight={650} color={palette.route}>
                 {`Shard ${i + 1}`}
               </Label>

@@ -124,11 +124,14 @@ cache, and it may ask a database.
 
 <RequestLifecycle />
 
-Toggle the cache hit and watch what happens to the total. Removing a single hop
-removes the largest bar on the chart — which is the entire argument for caching,
-made in one gesture. The millisecond figures are representative of a warm
-service in one region rather than measurements of any real system; what to take
-from them is the *relative* size of each step, not the absolute numbers.
+Toggle the cache hit and watch what happens to the total. One hop disappears and
+thirty milliseconds go with it: the database is by far the largest piece of the
+work the service does, and the only large piece a cache can remove. What no
+cache can remove is the first two hops — getting connected costs more than
+everything after it put together, and a fresh connection pays it again. The
+millisecond figures are representative of a warm service in one region rather
+than measurements of any real system; what to take from them is the *relative*
+size of each step, not the absolute numbers.
 
 Every one of those hops gets its own lesson later. For now, notice only this:
 most of the time in a fresh request is not spent running your code.

@@ -109,6 +109,9 @@ and Vitest. Next does not resolve the `./x.js` form that Node's ESM resolver wan
 well-formed email and no password, JWT sessions, and no adapter. The `TODO(auth)` block names
 exactly what has to change before deployment.
 
+**Amended by D-036.** That provider is now absent from a production build, and a production
+build without `AUTH_SECRET` refuses to start, so the thinness is confined to development.
+
 Separately, `getDb()` returns `null` when `DATABASE_URL` is unset and every caller handles that.
 The app builds, renders, and passes its smoke test with no Postgres running — which is what lets
 `pnpm ci` run anywhere — while `docker compose up -d` turns persistence on.
@@ -709,3 +712,129 @@ using `ConsistentHashRing` would walk straight into.
 **And the general lesson: a video is not verified until a frame has been pulled
 out of the encoded file.** Stills verify composition. Only the MP4 verifies the
 render.
+
+---
+
+## D-033 — the focus ring struck through the node's own label, and the ring could not move
+
+`NodeFrame` drew the standard focus ring as a rect inset 7px outside the node box
+and put the node's label on a baseline 18px below the box. The ring's bottom
+stroke therefore occupied `height/2 + 6` to `height/2 + 8`. Measured in the render
+browser with canvas `actualBoundingBoxAscent` against the real `FONT_STACK`, the
+tallest ink at `FONT.label` 15px/600 rises 12px above its baseline — so the tops of
+"links", "instance", "client" and every digit landed at `height/2 + 6`, inside the
+stroke. Rendered frames of `add-a-cache` at 16s, 30s and 77s and of
+`spotting-the-bottleneck` at 14s and 78s all show the ring running through the
+glyphs it was meant to frame.
+
+The obvious fix is to tighten the ring, because that moves no text. The arithmetic
+refuses it: to clear a 12px ascender with any gap at all, the inset would have to
+go below the node's own border, so the "ring" would be drawn inside the box. So the
+label moved instead, from `height / 2 + 18` to `height / 2 + 24`.
+
+That is the higher-risk option and it is taken with eyes open: it moves every node
+label and sublabel in all 155 videos. Fifteen after-frames across five lessons and
+six node shapes were rendered and measured pixel row by pixel row against freshly
+rendered before-frames, with an automated check for label ink newly landing on
+saturated diagram content. No new collision. The tightest gap left anywhere is a
+sublabel descender 3px above a card border in `reading-a-request-path` — clear,
+with nothing to spare.
+
+Two lessons had hand-rolled their way around this bug. `spotting-the-bottleneck`
+carried a local `NodeLabel` helper whose comment said, correctly, that "`Database`'s
+focus ring ends ten pixels above the baseline of the label the primitive draws for
+itself". With the root cause fixed, both call sites went back to the primitive's own
+label and the helper is gone.
+
+**The general lesson: a primitive that two separate lessons quietly worked around
+is not a lesson-level quirk. The workaround comment is the bug report.**
+
+---
+
+## D-034 — `Region` shouted, the house rule says it should not, and the labels stay lower case
+
+`Region` rendered every boundary caption through `.toUpperCase()`, so a lesson that
+drew "availability zone a" got "AVAILABILITY ZONE A". CLAUDE.md is explicit — sentence
+case for every label and heading, no tracked-out capitals — and the primitive had been
+breaking that rule in all 24 labelled region mounts across nine lessons.
+
+The `.toUpperCase()` is gone. The 24 literals were left exactly as their authors wrote
+them, which means they now render lower case rather than with a capital first letter.
+That is deliberate: every frame that draws a labelled region already carries lower-case
+annotations beside it — "copies of the database", "arrives unprompted", "a different
+city, a different grid" — and node labels are `label="client"`, `label="gateway"`. A
+capitalised boundary caption would have been the one shouted word in its own frame.
+"Sentence case" in the house rules is the instruction not to track out capitals, not a
+requirement to capitalise a two-word annotation.
+
+`multi-region-payments` had hand-drawn its boundary as a plain `rect` plus a `Label`
+precisely to keep its caption in sentence case; it now uses the real primitive, and
+takes the dashed default, because which state moves together in a failover is a
+grouping the design chose (D-030).
+
+Six other local workarounds survive, and they are being kept. Each draws its caption at
+14-16px where `Region`'s own corner caption is 12px — "Trust boundary" in
+`authn-vs-authz`, "Key management service" in `secrets-and-keys`, the shard names in
+`sharding`. Those are the subject of their scenes, not an annotation on them, so
+collapsing them onto `label=` would shrink six lessons' captions to make a diff
+smaller. Their comments, which all claimed `Region` uppercases its label, were rewritten
+to say what is actually true.
+
+---
+
+## D-035 — `RequestLifecycle` called the database the largest hop, and its own bars said otherwise
+
+The widget draws a request hop by hop — DNS 20ms, TCP + TLS 60ms, load balancer 2ms,
+application 8ms, cache 1ms, database 30ms — and then printed "the database is the largest
+single hop". It is not. TCP + TLS is twice it, and DNS is close behind. A learner reading
+the bars could see the widget pointing at the third-largest one and calling it the
+biggest. The doc comment repeated the error, and `clients-and-requests` repeated it in
+prose: "Removing a single hop removes the largest bar on the chart."
+
+The honest framing turned out to be the more interesting one, and it is now two lines on
+a miss: getting connected costs 80 of the 121ms and no cache can remove any of it; the
+database is 30 of the remaining 41ms and is the one large hop a cache _can_ remove. The
+cache-hit line is unchanged, with a second line saying what the cache does not touch.
+
+Of the five lessons that embed the widget, only `clients-and-requests` had to change.
+`reading-a-request-path` was already correct and became the model for the new framing —
+it had been saying "the largest bar is not the database" beside a widget insisting it was.
+
+**The general lesson: when a widget computes its own numbers, its captions are claims
+about those numbers and go stale silently. Nothing in the gate compares a sentence to
+the arithmetic beside it.**
+
+---
+
+## D-036 — the dev sign-in cannot reach production, and the exercise rubric now does something
+
+Two deferred items in `apps/web`, taken together because both were promises the code did
+not keep.
+
+**Auth.** `lib/auth.ts` accepted any well-formed email with no password and fell back to a
+secret committed to this repository. It documented itself as dev-only, but nothing
+enforced that: a production build ran exactly as development did. The policy now lives in
+`lib/auth-policy.ts`, deliberately free of `next-auth` and of anything that reaches the
+database so it can be imported and tested directly. In production an unset `AUTH_SECRET`
+throws at module load, naming what to set; the dev credentials provider is simply absent
+from the provider list, with no env var that can switch it back on, and `/signin` renders
+a notice instead of a form that would post nowhere. `pnpm smoke` generates a throwaway
+secret for its production build, because that build now genuinely requires one. This
+supersedes the second paragraph of D-010.
+
+**Grading.** `submitExerciseAction` stored every staff-track submission with
+`rubricScores: null` and told the learner "rubric grading is not wired up yet", while the
+five-criterion rubric sat on screen above the box, parsed and validated and unused. Model
+grading is still the eventual intent and is still not possible here. Rather than fake it,
+the learner now scores their own answer against each criterion on the 0-3 scale after
+submitting. The scores are validated server-side against that lesson's own criterion names
+— a wrong name, a 4, a 2.5 or a missing criterion is rejected — and written to the
+existing `rubricScores` column, with the total out of 15 shown and labelled as
+self-assessment rather than grading. At staff level, judging your own design against a
+rubric is part of the skill. The `TODO(grading)` and its criterion-to-0-3 interface are
+untouched, so the model grader still drops in without touching anything else.
+
+A related loose end closed with it: the mobile smoke test that checks the rubric renders
+as cards rather than a cramped table selected `lessons[0]`, which is a foundations lesson,
+so it had skipped every run since it was written. It now picks a staff-track lesson and
+runs.

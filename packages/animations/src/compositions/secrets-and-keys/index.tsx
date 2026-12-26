@@ -557,7 +557,8 @@ function EnvelopeScene() {
       </Label>
 
       {/* A management service boundary is a hard edge, so it is solid (D-030).
-          Region uppercases its own label; the name is drawn below instead. */}
+          The name is drawn below at 14px rather than as Region's 12px corner
+          caption, because it names the thing the scene is about. */}
       <Region x={90} y={112} width={530} height={108} color={palette.cache} solid />
       <Label x={112} y={134} size={14} weight={600} anchor="start" color={palette.cache}>
         {'Key management service'}

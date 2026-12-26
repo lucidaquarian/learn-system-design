@@ -226,7 +226,8 @@ export function CapTriangle({
           stroke={tint}
           strokeWidth={1.5}
         />
-        {/* Drawn as a Label rather than Region's own, which uppercases it. */}
+        {/* A 14px caption rather than Region's own 12px corner one: these two
+            names are the widget's subject, not an annotation on it. */}
         <Label x={r.x + 16} y={r.y + fs(22)} size={fs(14)} weight={650} color={tint} anchor="start">
           {name}
         </Label>

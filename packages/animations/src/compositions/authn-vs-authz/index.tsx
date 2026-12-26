@@ -849,8 +849,8 @@ function EnforcementScene() {
       </Label>
 
       {/* A trust boundary is a hard edge you cannot redraw, so it is solid
-          (D-030). Region uppercases its own label, so the name is drawn below
-          in sentence case. */}
+          (D-030). The name is drawn below at 14px rather than as Region's 12px
+          corner caption, to carry the weight the boundary has in this lesson. */}
       <Region x={322} y={186} width={756} height={344} color={palette.border} solid />
       <Label x={344} y={206} size={14} weight={600} anchor="start" color={palette.textMuted}>
         {'Trust boundary'}

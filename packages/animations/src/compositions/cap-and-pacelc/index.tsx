@@ -74,7 +74,8 @@ function PartitionScene() {
         stroke={tint}
         strokeWidth={1.6}
       />
-      {/* Region's own label uppercases itself, so the name is drawn here. */}
+      {/* A 16px caption rather than Region's own 12px corner one: the two region
+          names are what this scene is about, not an annotation on it. */}
       <Label x={x + 18} y={regionY + 24} size={16} weight={650} color={tint} anchor="start">
         {name}
       </Label>
