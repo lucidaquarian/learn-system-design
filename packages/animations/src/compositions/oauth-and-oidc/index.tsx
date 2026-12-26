@@ -547,8 +547,11 @@ function FlowScene() {
           color={palette.danger}
           width={2.2}
         />
-        {/* 17 characters at this size is the ceiling before the chip above. */}
-        <Label x={1206} y={438} size={17} weight={700} anchor="end" color={palette.danger} mono>
+        {/* Sits in the clear band between the authorization-server lifeline
+            (x=900) and the red drop line (x=1114), above the back-channel
+            region (y=404). 17 mono characters at this size run ~176px, so
+            anchoring the end at x=1100 is the ceiling here. */}
+        <Label x={1100} y={386} size={17} weight={700} anchor="end" color={palette.danger} mono>
           {'400 invalid_grant'}
         </Label>
       </g>

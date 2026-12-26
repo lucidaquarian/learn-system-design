@@ -596,8 +596,12 @@ function AdmissionScene() {
         />
       </g>
 
-      <Label x={340} y={344} size={16} color={palette.warn} opacity={0.4 + 0.6 * bound}>
-        {'bound it by predicted tokens, not by request count'}
+      {/* Shares a baseline with the replica's sublabel, which NodeFrame puts at
+       *  248 + 110/2 + 24 + 17 = 344 and centres on 592, so that grey run starts
+       *  at x=530. Centred on 300 and one word shorter, this ends near x=480 and
+       *  the two no longer read as a single line. Keep it under 47 characters. */}
+      <Label x={300} y={344} size={16} color={palette.warn} opacity={0.4 + 0.6 * bound}>
+        {'bound it by predicted tokens, not request count'}
       </Label>
 
       {/* The two overload behaviours, side by side. */}

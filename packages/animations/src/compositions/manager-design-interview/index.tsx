@@ -86,6 +86,7 @@ function EmBand({
       >
         {readout}
       </text>
+      {/* The note's second baseline is at top + 49.5, so two lines need height 60 at least. */}
       <Caption
         x={CONTENT.right - 24}
         y={top + 24}
@@ -515,7 +516,7 @@ function CapacityScene() {
           <g key={item.label}>
             <rect
               x={CONTENT.left + i * 388}
-              y={462}
+              y={454}
               width={376}
               height={72}
               rx={12}
@@ -525,7 +526,7 @@ function CapacityScene() {
             />
             <text
               x={CONTENT.left + i * 388 + 24}
-              y={508}
+              y={500}
               fontSize={32}
               fontWeight={700}
               fill={item.tone}
@@ -534,14 +535,14 @@ function CapacityScene() {
               {item.value}
             </text>
             {/* 250px at 15px takes about 30 characters. */}
-            <Label x={CONTENT.left + i * 388 + 110} y={500} size={15} color={palette.textMuted} anchor="start">
+            <Label x={CONTENT.left + i * 388 + 110} y={492} size={15} color={palette.textMuted} anchor="start">
               {item.label}
             </Label>
           </g>
         ))}
       </g>
 
-      <EmBand readout={band.readout} note={band.note} tone={palette.accent} top={548} height={48} />
+      <EmBand readout={band.readout} note={band.note} tone={palette.accent} top={538} height={62} />
     </Stage>
   );
 }

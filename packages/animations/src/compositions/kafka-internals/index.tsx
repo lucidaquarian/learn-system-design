@@ -484,8 +484,10 @@ function RebalanceScene() {
             stroke={palette.compute}
             strokeWidth={2}
           />
+          {/* Centred on this box (LOG_LEFT + 726, width 430), not on the frame:
+              the two boxes are not mirrored about CONTENT.centreX. */}
           <Label
-            x={CONTENT.centreX + 250}
+            x={LOG_LEFT + 941}
             y={consumerY - 8}
             size={18}
             weight={700}

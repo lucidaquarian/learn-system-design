@@ -536,14 +536,20 @@ function DataOwnershipScene() {
         sublabel="extracted in week 1"
         color={palette.compute}
       />
-      <Database x={330} y={292} width={128} height={86} label="310 tables" />
-      <Database x={950} y={292} width={128} height={86} label="carrier" />
+      {/* The cylinders sit at 308, not 292. A Server draws its sublabel at
+          y + height / 2 + 41 (= 254 here) and a Database's top ellipse peaks at
+          y - height / 2, so at 292 that arc struck through "nine other
+          capabilities" and "extracted in week 1" end to end. 308 puts the apex
+          at 265, clear of the sublabel's descenders, and still leaves 17px
+          between the cylinder's own label and the phase rail at 392. */}
+      <Database x={330} y={308} width={128} height={86} label="310 tables" />
+      <Database x={950} y={308} width={128} height={86} label="carrier" />
 
       {/* Writes reach both stores from the dual-write beat onward; the line is
           drawn at reduced emphasis before it, so the region is never blank. */}
       <Arrow
-        from={{ x: 394, y: 292 }}
-        to={{ x: 886, y: 292 }}
+        from={{ x: 394, y: 308 }}
+        to={{ x: 886, y: 308 }}
         progress={1}
         color={palette.queue}
         width={2.4}

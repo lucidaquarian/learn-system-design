@@ -151,10 +151,13 @@ function CascadeScene() {
 
   const poolW = 560;
   const poolY = 136;
-  const depY = (i: number) => 140 + i * 126;
+  // Pitch is 134, not the card height plus a caption: each card carries a node
+  // label (baseline at depY + 61) and a caption under it, and 126 put the
+  // caption's capitals through that label's descenders.
+  const depY = (i: number) => 136 + i * 134;
   // Where the payments arrow stops, so the cross sits on the broken call.
   const ARROW_FROM = { x: CONTENT.left + 560 + 24, y: 136 + 110 };
-  const ARROW_TO = { x: CONTENT.right - 230, y: 140 };
+  const ARROW_TO = { x: CONTENT.right - 230, y: depY(0) };
   const STOP = 0.72;
 
   const DEPS = [
@@ -227,9 +230,11 @@ function CascadeScene() {
         {`${parked} parked on payments`}
       </text>
 
+      {/* The queue's label is drawn at y + 51, so +316 keeps its baseline at
+          503 and its descenders 10px clear of the readout band at 516. */}
       <Queue
         x={CONTENT.left + poolW / 2}
-        y={poolY + 330}
+        y={poolY + 316}
         width={360}
         height={54}
         slots={6}
@@ -287,7 +292,7 @@ function CascadeScene() {
           />
           <Label
             x={CONTENT.right - 150}
-            y={depY(i) + 70}
+            y={depY(i) + 77}
             size={16}
             color={dep.down ? palette.danger : palette.textMuted}
           >

@@ -544,7 +544,7 @@ const FAMILIES = [
   {
     name: 'Dependency loss',
     example: 'remove a cache, a region, a provider',
-    finds: 'the most dramatic and the most expensive \u2014 worth it once the cheap ones stop finding things',
+    finds: 'most dramatic, most expensive \u2014 worth it once cheap ones stop finding things',
     value: 1,
     tone: 'danger',
   },
@@ -561,6 +561,9 @@ function InjectionScene() {
 
   const rowH = 72;
   const top = stackTop(4, rowH, 12) - 54;
+  // The rows end at top + 4*rowH + 3*12 = 436 and the readout band starts at
+  // 516, so the strip gets 448-510: its sub-labels clear the band's top edge.
+  const stripTop = top + 4 * (rowH + 12);
   const toneFor = (name: string) =>
     name === 'ok'
       ? palette.ok
@@ -639,7 +642,7 @@ function InjectionScene() {
             >
               {family.example}
             </Label>
-            {/* 62 characters is the ceiling on this line at 18px. */}
+            {/* 80 characters is the ceiling at 18px before the pips at x-94. */}
             <Caption
               x={CONTENT.left + 330}
               y={y + 44}
@@ -669,9 +672,9 @@ function InjectionScene() {
       <g opacity={active >= 3 ? 1 : 0.45}>
         <rect
           x={CONTENT.left}
-          y={top + 4 * (rowH + 12) + 16}
+          y={stripTop}
           width={CONTENT.right - CONTENT.left}
-          height={74}
+          height={62}
           rx={10}
           fill={withAlpha(palette.danger, 0.08)}
           stroke={active >= 3 ? palette.danger : palette.border}
@@ -686,7 +689,7 @@ function InjectionScene() {
           <g key={cell.label}>
             <text
               x={CONTENT.left + 92 + i * 288}
-              y={top + 4 * (rowH + 12) + 50}
+              y={stripTop + 30}
               textAnchor="middle"
               fontSize={28}
               fontWeight={700}
@@ -698,7 +701,7 @@ function InjectionScene() {
             {/* 30 characters is the ceiling on this line at 15px. */}
             <Caption
               x={CONTENT.left + 92 + i * 288}
-              y={top + 4 * (rowH + 12) + 72}
+              y={stripTop + 52}
               lines={[cell.label]}
               size={15}
               color={palette.textMuted}

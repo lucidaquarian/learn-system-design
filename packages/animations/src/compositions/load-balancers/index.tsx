@@ -371,7 +371,14 @@ function HealthScene() {
 
   const lbAt: Point = { x: 330, y: CONTENT.centreY + 10 };
   const instX = 760;
-  const instY = (i: number) => 172 + i * 118;
+  // 130px pitch, not 118: a node's status sublabel reaches 82px below its
+  // centre (38 box half-height + 24 label block + 17 sublabel + descender),
+  // while a 118 pitch puts the next box top at 80 — which landed "passing"
+  // and "failing 3 of 3 checks" on the top edge of the box below them. 130
+  // leaves 10px of background between the two; the stack starts higher so
+  // the extra height comes out of the empty band under the heading and the
+  // bottom row stays clear of the caption beside it.
+  const instY = (i: number) => 150 + i * 130;
   // In-flight requests on the removed instance, draining to zero.
   const inFlight = failed
     ? Math.max(

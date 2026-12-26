@@ -67,7 +67,12 @@ function AmbiguityScene() {
           />
         );
       })}
-      <Label x={740} y={242} size={16} weight={650} color={palette.danger}>
+      {/* A second line under node 3's own caption, not on top of it. The node
+          caption baseline is y + height / 2 + 24 = 241 (see NodeFrame), so 242
+          stacked the two strings on the same baseline and the glyphs
+          interleaved. 263 clears the caption by 10px and the cards below
+          (y = 296) by 32. */}
+      <Label x={740} y={263} size={16} weight={650} color={palette.danger}>
         {'silent'}
       </Label>
 

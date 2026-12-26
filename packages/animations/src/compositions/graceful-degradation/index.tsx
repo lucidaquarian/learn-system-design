@@ -107,6 +107,19 @@ function DividingScene() {
   const barY = 188;
   const barH = 92;
   const capacityShare = 25; // of the 100 units of demand, a quarter can be served
+  const capacityX = left + ((right - left) * capacityShare) / 100;
+
+  // The capacity stroke draws straight over whatever is beneath it, and the bar
+  // it crosses carries its share and its name centred almost exactly under it.
+  // A label the stroke would land in moves into the served side of its bar —
+  // the side with room — and every other label stays centred. Half-widths are
+  // estimated from the glyph count and checked on the rendered frames.
+  const clearOfCapacity = (centre: number, text: string, size: number, perChar: number) => {
+    const half = (text.length * size * perChar) / 2;
+    return capacityX > centre - half - 10 && capacityX < centre + half + 10
+      ? capacityX - half - 12
+      : centre;
+  };
 
   let offset = 0;
   const placed = FEATURES.map((f) => {
@@ -167,6 +180,8 @@ function DividingScene() {
       {placed.map((feature, i) => {
         const emphasised =
           (active === 1 && i < 2) || (active === 2 && i >= 4) || active === 0 || active === 3;
+        const nameSize = feature.w > 140 ? 17 : 15;
+        const centre = feature.x + feature.w / 2;
         return (
           <g key={feature.name} opacity={emphasised ? 1 : 0.4}>
             <rect
@@ -184,16 +199,16 @@ function DividingScene() {
             {/* The two narrowest bars get the lower row, or their names run
                 into each other. */}
             <text
-              x={feature.x + feature.w / 2}
+              x={clearOfCapacity(centre, feature.name, nameSize, 0.56)}
               y={barY + barH + (feature.w < 120 && i % 2 === 1 ? 46 : 24)}
               textAnchor="middle"
-              fontSize={feature.w > 140 ? 17 : 15}
+              fontSize={nameSize}
               fill={palette.textMuted}
             >
               {feature.name}
             </text>
             <text
-              x={feature.x + feature.w / 2}
+              x={clearOfCapacity(centre, `${feature.share}%`, 20, 0.68)}
               y={barY + barH / 2 + 8}
               textAnchor="middle"
               fontSize={20}
@@ -209,15 +224,15 @@ function DividingScene() {
 
       {/* What there is room for, drawn over the whole bar from frame 0. */}
       <line
-        x1={left + ((right - left) * capacityShare) / 100}
+        x1={capacityX}
         y1={barY - 6}
-        x2={left + ((right - left) * capacityShare) / 100}
+        x2={capacityX}
         y2={barY + barH + 56}
         stroke={palette.ok}
         strokeWidth={2.4}
       />
       <Label
-        x={left + ((right - left) * capacityShare) / 100 + 14}
+        x={capacityX + 14}
         y={barY + barH + 76}
         size={18}
         weight={700}

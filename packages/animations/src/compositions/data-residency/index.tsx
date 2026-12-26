@@ -730,11 +730,12 @@ function ParameterScene() {
         );
       })}
 
-      {/* The two that resist. */}
+      {/* The two that resist. Body lines are one unwrapped line in a 540-wide
+          panel inset 24 each side, so 492px: about 68 characters at 15px. */}
       {[
         {
           head: 'Different in kind',
-          body: 'processed only by staff in-country, or on hardware a local entity operates',
+          body: 'processed only by staff in-country, or on a local entity’s hardware',
         },
         {
           head: 'Physics',

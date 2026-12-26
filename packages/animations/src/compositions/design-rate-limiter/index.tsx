@@ -180,6 +180,7 @@ interface CounterPlace {
   at: number | null;
   name: string;
   how: string;
+  /** One line in a 312x46 pill at size 19 — 30 characters is the ceiling. */
   accuracy: string;
   accuracyTone: 'ok' | 'warn' | 'danger';
   costs: readonly string[];
@@ -206,7 +207,7 @@ const COUNTER_PLACES: readonly CounterPlace[] = [
     at: 26.5,
     name: 'Divide the limit by N',
     how: 'Each instance admits the limit over the instance count',
-    accuracy: 'Wrong whenever traffic is uneven',
+    accuracy: 'Wrong under uneven traffic',
     accuracyTone: 'danger',
     costs: ['Needs no coordination', 'A pinned caller gets one Nth', 'Traffic is never even'],
   },
@@ -392,28 +393,30 @@ function FailurePolicyScene() {
       </Label>
       <Caption
         x={leftX + leftW / 2}
-        y={y + 66}
+        y={y + 62}
         lines={[outcome]}
         size={17}
         color={palette.textMuted}
       />
-      <Client x={leftX + 90} y={y + 118} width={92} height={58} label="caller" />
+      {/* A node's sublabel hangs 70px below its centre, so the earlier +118 put
+          "unprotected" across the card's bottom border at +186. Hence +104. */}
+      <Client x={leftX + 90} y={y + 104} width={92} height={58} label="caller" />
       <Arrow
-        from={{ x: leftX + 142, y: y + 118 }}
-        to={{ x: leftX + 230, y: y + 118 }}
+        from={{ x: leftX + 142, y: y + 104 }}
+        to={{ x: leftX + 230, y: y + 104 }}
         color={palette.client}
         width={1.8}
       />
-      <Server x={leftX + 288} y={y + 118} width={108} height={58} label="limiter" color={tone} />
+      <Server x={leftX + 288} y={y + 104} width={108} height={58} label="limiter" color={tone} />
       <Arrow
-        from={{ x: leftX + 346, y: y + 118 }}
-        to={{ x: leftX + 432, y: y + 118 }}
+        from={{ x: leftX + 346, y: y + 104 }}
+        to={{ x: leftX + 432, y: y + 104 }}
         color={tone}
         width={1.8}
       />
       <Server
         x={leftX + 490}
-        y={y + 118}
+        y={y + 104}
         width={108}
         height={58}
         label={backendLabel}

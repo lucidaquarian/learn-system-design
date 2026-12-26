@@ -328,6 +328,23 @@ function ActivePassiveScene() {
   const BAR_W = 1012;
   const total = RTO_PARTS.reduce((sum, part) => sum + part.seconds, 0);
 
+  /* Segment widths are proportional to the seconds, except that none is
+     allowed to come out narrower than its own label: 30 s of 690 is 44 px and
+     "detect" needs 41 of them, so the word sat on both borders of its box.
+     Anything under MIN_SEGMENT_W is pinned to it and the shortfall comes off
+     the wider segments in proportion — the bar keeps its length and its
+     ordering, and every segment still prints its seconds underneath. */
+  const MIN_SEGMENT_W = 56;
+  const rawWidths = RTO_PARTS.map((part) => (part.seconds / total) * BAR_W);
+  const shortfall = rawWidths.reduce((sum, w) => sum + Math.max(0, MIN_SEGMENT_W - w), 0);
+  const roomy = rawWidths.reduce((sum, w) => (w > MIN_SEGMENT_W ? sum + w : sum), 0);
+  const partWidths = rawWidths.map((w) =>
+    w < MIN_SEGMENT_W ? MIN_SEGMENT_W : w * (1 - shortfall / roomy),
+  );
+  const partX = partWidths.map(
+    (_, i) => BAR_X + partWidths.slice(0, i).reduce((sum, w) => sum + w, 0),
+  );
+
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label x={CONTENT.centreX} y={CONTENT.top + 22} size={FONT.heading} color={palette.text}>
@@ -393,12 +410,12 @@ function ActivePassiveScene() {
           </g>
         ) : (
           RTO_PARTS.map((part, i) => {
-            const offset = RTO_PARTS.slice(0, i).reduce((sum, q) => sum + q.seconds, 0);
-            const w = (part.seconds / total) * BAR_W;
+            const x = partX[i] ?? BAR_X;
+            const w = partWidths[i] ?? 0;
             return (
               <g key={part.name}>
                 <rect
-                  x={BAR_X + (offset / total) * BAR_W}
+                  x={x}
                   y={448}
                   width={w - 3}
                   height={44}
@@ -408,7 +425,7 @@ function ActivePassiveScene() {
                   strokeWidth={1.5}
                 />
                 <Label
-                  x={BAR_X + (offset / total) * BAR_W + w / 2}
+                  x={x + w / 2}
                   y={464}
                   size={w > 120 ? 16 : 14}
                   weight={650}
@@ -417,7 +434,7 @@ function ActivePassiveScene() {
                   {part.name}
                 </Label>
                 <Label
-                  x={BAR_X + (offset / total) * BAR_W + w / 2}
+                  x={x + w / 2}
                   y={484}
                   size={13}
                   color={palette.textMuted}

@@ -575,17 +575,23 @@ function PresenceScene() {
         <Label x={rightX + rightW / 2} y={150} size={23} weight={700} color={palette.danger}>
           {'Presence: a thousand contacts, one flaky train'}
         </Label>
+        {/* Mono advances 0.6em, so at 44px only ~20 characters fit the 532px
+            band between this card's padding - 'per flap' went off the right of
+            the frame entirely. The unit sits on the line below, as in tier(). */}
         <text
           x={rightX + rightW / 2}
-          y={226}
+          y={214}
           textAnchor="middle"
           fontSize={44}
           fontWeight={700}
           fill={palette.danger}
           style={{ fontFamily: MONO_STACK }}
         >
-          {'1,000 notifications per flap'}
+          {'1,000 notifications'}
         </text>
+        <Label x={rightX + rightW / 2} y={250} size={19} color={palette.text}>
+          {'every time the connection flaps'}
+        </Label>
         <line
           x1={rightX + 40}
           y1={264}

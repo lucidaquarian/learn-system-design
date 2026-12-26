@@ -181,9 +181,27 @@ function TwoNumbersScene() {
             y={replicaY(i)}
             width={176}
             height={74}
-            label={`replica ${i + 1}`}
             color={damaged ? palette.danger : palette.data}
           />
+          {/*
+           * The replica labels sit to the right, not underneath.
+           * `Database` puts its own label 61px below centre (half its height
+           * plus the 24px focus-ring clearance), and the rows are 94px apart,
+           * so an under-label lands on the next cylinder's top rim: it reads
+           * struck through and appears to name the cylinder below it. The
+           * column right of x=872 is empty for the whole scene, and a label
+           * centred on its own row is unambiguous.
+           */}
+          <Label
+            x={replicaX + 102}
+            y={replicaY(i)}
+            size={FONT.label}
+            weight={600}
+            color={palette.text}
+            anchor="start"
+          >
+            {`replica ${i + 1}`}
+          </Label>
         </g>
       ))}
 

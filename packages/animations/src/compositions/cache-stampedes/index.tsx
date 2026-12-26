@@ -354,9 +354,14 @@ function ColdStartScene() {
       >
         {'hit rate'}
       </Label>
+      {/* Sits in the open gap between the two curves, 30px clear of the
+       * origin-share line it names. Near the top of the chart the rising
+       * hit-rate curve runs straight through the glyphs. At 16px bold the
+       * line is ~264px wide, so it must start left of x=900 to stay inside
+       * the plot: about 34 characters is the ceiling here. */}
       <Label
-        x={x(0.42)}
-        y={y(0.9) + 6}
+        x={x(0.5)}
+        y={y(1 - hitRateAt(0.5)) - 30}
         size={16}
         weight={700}
         color={palette.danger}

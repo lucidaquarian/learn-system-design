@@ -354,8 +354,25 @@ function KeyScene() {
         >
           {'idem_7f3a → done, ch_1'}
         </text>
-        <Label x={LANES[1]!.x + 262} y={storeY} size={14} color={palette.textMuted} anchor="start">
-          {'the outcome, stored by key'}
+        {/* Two lines: on one line this copy runs into the Card network lifeline
+            at x=1074. From x=902 at size 14 the ceiling is about 23 characters. */}
+        <Label
+          x={LANES[1]!.x + 262}
+          y={storeY - 10}
+          size={14}
+          color={palette.textMuted}
+          anchor="start"
+        >
+          {'the outcome,'}
+        </Label>
+        <Label
+          x={LANES[1]!.x + 262}
+          y={storeY + 10}
+          size={14}
+          color={palette.textMuted}
+          anchor="start"
+        >
+          {'stored by key'}
         </Label>
       </g>
 
@@ -474,7 +491,9 @@ function WindowScene() {
       <Label x={AX_RIGHT - 12} y={AX_Y - 60} size={15} weight={700} color={palette.ok} anchor="end">
         {'24-hour window runs off this axis'}
       </Label>
-      <Label x={AX_LEFT} y={AX_Y + 62} size={13} color={palette.textMuted} anchor="start" mono>
+      {/* Ends just left of the axis origin: start-anchored at AX_LEFT the label
+          runs under the leader dropping from the 1-minute tick at x = 197. */}
+      <Label x={AX_LEFT - 6} y={AX_Y + 62} size={13} color={palette.textMuted} anchor="end" mono>
         {'0 min'}
       </Label>
       <Label x={AX_RIGHT} y={AX_Y + 62} size={13} color={palette.textMuted} anchor="end" mono>

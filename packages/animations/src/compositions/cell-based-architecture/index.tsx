@@ -653,7 +653,7 @@ function WavesScene() {
     { what: 'a crash', when: 'seconds', ok: true },
     { what: 'a memory leak', when: 'hours', ok: false },
     { what: 'lock contention at peak', when: 'a full traffic cycle', ok: false },
-    { what: 'a migration corrupting data', when: 'longer than you will wait', ok: false },
+    { what: 'a migration corrupting data', when: 'longer than you wait', ok: false },
   ];
 
   return (
@@ -741,6 +741,7 @@ function WavesScene() {
             size={17}
             color={palette.text}
           />
+          {/* Mono at 19px in a 272px card: 22 characters is the ceiling, 20 is comfortable. */}
           <text
             x={CONTENT.left + i * 288 + 136}
             y={402 + 66}

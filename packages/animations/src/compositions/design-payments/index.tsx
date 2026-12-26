@@ -439,9 +439,14 @@ function IdempotencyScene() {
           sublabel="written before anything moves"
           color={palette.data}
         />
+        {/* Offset left of centre. A connector at serviceX drops straight through
+            the "Payment service" node label, whose baseline is at y + 66 and which
+            spans about x 579-701. The cylinder is 300 wide, so 96 to the left still
+            meets its top rim (y 287), and the left side keeps the reading order:
+            the store is written before the hop to the provider on the right. */}
         <Arrow
-          from={{ x: serviceX, y: y + 48 }}
-          to={{ x: serviceX, y: 290 }}
+          from={{ x: serviceX - 96, y: y + 48 }}
+          to={{ x: serviceX - 96, y: 290 }}
           color={palette.data}
           width={1.6}
         />

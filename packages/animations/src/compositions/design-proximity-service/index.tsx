@@ -632,9 +632,11 @@ function SkewScene() {
         );
       })}
 
+      {/* Sits in the gap between the two cell boxes (300..740, centred 520), so the
+          panel never overlaps the Montana box; longest caption line is ~242px wide. */}
       <g opacity={fixes}>
         <rect
-          x={460}
+          x={340}
           y={150}
           width={360}
           height={212}
@@ -643,11 +645,11 @@ function SkewScene() {
           stroke={palette.accent}
           strokeWidth={1.6}
         />
-        <Label x={640} y={186} size={20} weight={700} color={palette.accent}>
+        <Label x={520} y={186} size={20} weight={700} color={palette.accent}>
           {'It shows up twice'}
         </Label>
         <Caption
-          x={640}
+          x={520}
           y={226}
           lines={[
             'In the query: nine cells return 20',

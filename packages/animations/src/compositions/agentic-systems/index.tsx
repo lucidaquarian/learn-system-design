@@ -81,12 +81,17 @@ function LoopScene() {
         stroke={palette.border}
         strokeWidth={1.6}
       />
+      {/* The marker rides the ring behind the nodes: drawn before them, and each
+          pill has an opaque backing, so it passes behind a label instead of parking
+          on it — at the top of the ring it sat on the final letter of "plan". */}
+      <Packet at={{ x: CENTRE.x + Math.cos(t) * R, y: CENTRE.y + Math.sin(t) * R }} size={13} color={palette.accent} />
       {RING.map((node, i) => {
         const a = angleOf(i);
         const x = CENTRE.x + Math.cos(a) * R;
         const y = CENTRE.y + Math.sin(a) * R;
         return (
           <g key={node.label}>
+            <rect x={x - 68} y={y - 21} width={136} height={42} rx={9} fill={palette.bg} />
             <rect
               x={x - 68}
               y={y - 21}
@@ -103,7 +108,6 @@ function LoopScene() {
           </g>
         );
       })}
-      <Packet at={{ x: CENTRE.x + Math.cos(t) * R, y: CENTRE.y + Math.sin(t) * R }} size={13} color={palette.accent} />
       <Label x={CENTRE.x} y={CENTRE.y + R + 56} size={17} color={palette.textMuted}>
         {'until the model says it is done \u2014 or until you stop it'}
       </Label>

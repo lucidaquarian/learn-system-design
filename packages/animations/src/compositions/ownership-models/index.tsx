@@ -877,8 +877,10 @@ function RecordScene() {
       <Label x={CONTENT.left + 724} y={452} size={16} color={palette.ok} anchor="start">
         {'whose job on that page is to find the fault and escalate'}
       </Label>
+      {/* Starts at x=788 inside a panel ending at x=1216: ~55 characters at 15px
+          is the ceiling here before the text crosses the panel border. */}
       <Label x={CONTENT.left + 724} y={482} size={15} color={palette.textMuted} anchor="start">
-        {'Only fair if they can see the whole path, which is what tracing is for'}
+        {'Only fair if tracing shows them the whole path'}
       </Label>
 
       <OwnerBand readout={band.readout} note={band.note} tone={palette.accent} />

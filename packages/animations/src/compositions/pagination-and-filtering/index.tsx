@@ -238,10 +238,15 @@ function TableScene() {
         20 rows
       </Label>
 
-      <Label x={BAR_X0 + 16} y={BAR_Y + 20} size={13} color={palette.textMuted} anchor="start">
+      {/* Above the bar, not inside it. The twenty-row block rests on the bar's
+          left edge at page 1 and just inside it at page 500, and an opaque
+          accent block over 13px muted text ate the start of "newest". The bar
+          top is BAR_Y - 10 once the block's overhang is counted, so these clear
+          it by about 7px. */}
+      <Label x={BAR_X0} y={BAR_Y - 24} size={13} color={palette.textMuted} anchor="start">
         newest
       </Label>
-      <Label x={BAR_X1 - 16} y={BAR_Y + 20} size={13} color={palette.textMuted} anchor="end">
+      <Label x={BAR_X1} y={BAR_Y - 24} size={13} color={palette.textMuted} anchor="end">
         oldest
       </Label>
       {discardedW > 150 && !keyset ? (
