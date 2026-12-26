@@ -195,8 +195,32 @@ export function QuorumCalculator({
       text: string,
       above: boolean,
     ) => {
-      const x1 = nodeX(from) - G.nodeW / 2 - fs(10);
-      const x2 = nodeX(to) + G.nodeW / 2 + fs(10);
+      const spanX1 = nodeX(from) - G.nodeW / 2 - fs(10);
+      const spanX2 = nodeX(to) + G.nodeW / 2 + fs(10);
+      // The band is sized from the replicas it covers, but its label is one
+      // unwrappable line: R = 1 would draw a one-replica box around a twenty
+      // character string, and the text ran out of both ends of it. Widen the
+      // band to its own text where the span is the smaller of the two. 0.58em
+      // is a deliberate over-estimate of the average advance at weight 650.
+      const minWidth = text.length * fs(16) * 0.58 + fs(20);
+      const centre = (spanX1 + spanX2) / 2;
+      const margin = fs(8);
+      let x1 = Math.min(spanX1, centre - minWidth / 2);
+      let x2 = Math.max(spanX2, centre + minWidth / 2);
+      // A widened band at either end of the row would hang off the stage, so
+      // slide it back on. The ticks below still tie it to its own replicas.
+      if (x2 > G.width - margin) {
+        const shift = x2 - (G.width - margin);
+        x1 -= shift;
+        x2 -= shift;
+      }
+      if (x1 < margin) {
+        const shift = margin - x1;
+        x1 += shift;
+        x2 += shift;
+      }
+      x1 = Math.max(margin, x1);
+      x2 = Math.min(G.width - margin, x2);
       return (
         <g>
           <rect

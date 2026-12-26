@@ -347,9 +347,14 @@ export function OutboxPattern({
                     { x: L.width - fs(22), y: L.app.y - fs(8) },
                     { x: L.width - fs(22), y: L.broker.y + L.broker.h / 2 },
                   ]
-                : [
-                    { x: L.app.x + L.app.w / 2, y: L.db.y - fs(44) },
-                    { x: L.broker.x + L.broker.w / 2, y: L.db.y - fs(44) },
+                : // Arrow puts its label at the path midpoint, so the height of
+                  // this rail decides where "publish" lands. At fs(44) the rail
+                  // sat on the subtitle's line and the label was drawn over the
+                  // end of it; fs(24) keeps the label clear and still leaves the
+                  // rail well above the database box.
+                  [
+                    { x: L.app.x + L.app.w / 2, y: L.db.y - fs(24) },
+                    { x: L.broker.x + L.broker.w / 2, y: L.db.y - fs(24) },
                   ]
             }
             progress={crashed ? Math.min(publishT, 0.45) : publishT}
@@ -477,9 +482,12 @@ export function OutboxPattern({
           </g>
         ))}
 
+        {/* On its own line under the stats. It used to share the baseline of
+            the stat values (statsY + fs(18)) and, being anchored to the right
+            edge, it was drawn straight across the third stat's value. */}
         <Label
           x={L.width - L.marginX}
-          y={L.statsY + fs(18)}
+          y={L.statsY + fs(50)}
           size={fs(12)}
           color={palette.textMuted}
           anchor="end"

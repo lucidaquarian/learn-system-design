@@ -311,6 +311,11 @@ export function VectorClocks({
           const compared = COMPARED.includes(event.id);
           const tone = compared ? palette.accent : palette.text;
           const stepBack = mode === 'wall' && event.note !== undefined;
+          // The stamp below the dot is centred on x, and SVG lays nothing out for
+          // us, so a note beside it has to clear the stamp's own half-width or it
+          // is drawn straight through the last glyphs. MONO_STACK advances about
+          // 0.6em per character, so "04.900" at fs(14) is roughly 50 units wide.
+          const noteX = x + (stampOf(event).length * fs(14) * 0.6) / 2 + fs(8);
           return (
             <g key={event.id}>
               {compared ? (
@@ -343,7 +348,7 @@ export function VectorClocks({
                   would land on the tile row below. */}
               {stepBack ? (
                 <Label
-                  x={x + fs(16)}
+                  x={noteX}
                   y={y + fs(28)}
                   size={fs(12)}
                   weight={600}
