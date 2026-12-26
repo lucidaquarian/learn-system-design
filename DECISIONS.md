@@ -1102,3 +1102,26 @@ full render, the content review and the README. Anyone who does want the tree fo
 land it as its own commit and simply pay the re-render — and should **not** dodge it by touching
 the MP4 mtimes, which is only honest while nobody slips a real change into the same pass, and
 nothing enforces that.
+
+## D-043 — the Playwright half of `scripts/lib/chromium.ts` is deleted, not guarded
+
+`findPlaywrightChromium()` had no caller. A repo-wide grep found only its own definition: the
+three scripts that import the module — `render-lesson.ts`, `coverage.ts` and `stills.ts` — take
+`CHROMIUM` and nothing else, and `apps/web/playwright.config.ts` resolves a provided Chromium
+itself, building the candidate path and guarding it with `existsSync` before handing it to
+`launchOptions`. D-023 split the discovery two ways because both renderers needed it; only the
+Remotion side ever consumed this module.
+
+It was also broken. `findHeadlessShell()` opens with `if (!existsSync(BROWSER_ROOT)) return
+null;` and `findPlaywrightChromium()` did not, so after the `chromium` symlink check missed it
+called `readdirSync(BROWSER_ROOT)` on a directory that need not exist — on any machine where
+`PLAYWRIGHT_BROWSERS_PATH` is unset and there is no `/opt/pw-browsers`, which is every normal
+development machine. Run with that variable pointed at a nonexistent directory it throws
+`ENOENT: no such file or directory, scandir ...` rather than returning null. Nothing called it,
+so nothing crashed; the defect was latent, and the live config next door had the guard.
+
+Adding the missing `existsSync` would have left two resolvers for one job, the unused one
+correct by inspection and exercised by nothing. Deleting it leaves one, in the file Playwright
+actually reads. `CHROMIUM` and `findHeadlessShell()` are untouched: the empty-string fallback is
+load-bearing in all three render scripts, which read it as "let Remotion resolve its own
+browser".
