@@ -172,9 +172,13 @@ function RequestScene() {
           color={verdict > 0.5 ? palette.danger : palette.ok}
           width={2.2}
         />
+        {/* Under the return arrow, not over it: at y=306 this sat on top of the
+            'gateway' and 'invoice service' labels, which hang at about 294. The
+            gap between the arrow (324) and the ledger (352) is the only clear
+            band on this row. */}
         <Label
           x={560}
-          y={306}
+          y={338}
           size={17}
           weight={600}
           color={verdict > 0.5 ? palette.danger : palette.ok}
