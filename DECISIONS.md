@@ -912,3 +912,58 @@ asserted — and it was the number that was wrong. The test now asserts 28.4% ag
 Module workers may not edit `packages/diagram-kit/**`, so the appliers reported widget
 changes rather than making them and those landed in their own commit ahead of the content,
 per the rule at the top of this file about shared visuals invalidating renders.
+
+## D-039 — `sublabel` stays 17px under the label, tight and measured rather than moved
+
+The 875-frame legibility sweep raised a question it could not answer: in `circuit-breakers` at
+five seconds, three node labels sit directly above their sublabels, and the descenders of the
+label look like they touch the ascenders of the line beneath. `node-base.tsx` draws a sublabel
+at `textDy + 17` with `FONT.sublabel` 12 against `FONT.label` 15, so if that gap is wrong it is
+wrong in all 37 compositions that pass a `sublabel`, and the fix is one line.
+
+It was measured before it was changed. Profiling the ink rows of that frame put white label
+glyphs at rows 191-203 and red sublabel glyphs at rows 202-216 — a two-row interleave, and the
+interleave is a descender stem crossing distant ascender stems rather than one string sitting on
+another. Both strings read cleanly at 400%. None of the sweep's second readers flagged it, which
+is the right call against the standard they were given.
+
+So the offset stays. The reasoning is worth recording because the measurement cut both ways:
+17px is genuinely tight and a future lesson with a long descender over a tall ascender could
+lose a glyph to it. What settles it is cost, not comfort — `node-base.tsx` is a diagram-kit
+primitive, so a one-line change there is a separate commit that invalidates all 155 renders and
+costs a four-hour re-render pass. Tight-but-readable does not buy that. If a composition ever
+does collide there, the fix is `labelDy` on that node, which the primitive already accepts.
+
+The general rule this is an instance of: **measure the image before changing a primitive.** The
+first report of this defect, written from the frame but without profiling it, called it three
+labels with subtitles on their descenders and a single root cause in the primitive. It was
+neither. The actual defect in that frame is the summary panel guillotining "requests waiting for
+a thread", which is local to the composition and was fixed there.
+
+## D-040 — 44 nearly-empty frames are one closing card, and the convention stays
+
+The sweep's single largest finding class was `frame-nearly-empty`: 44 confirmed, across 44
+different lessons, which read as the worst systemic defect in the course until the frames were
+grouped. Every one of the 44 is the _last_ sampled frame of its lesson. Each lesson ends on a
+sparse statement card — a short line of text on a mostly empty field, held under the closing
+narration — and the sweep sampled every other cue, so it caught that card once per lesson and
+never caught it anywhere else.
+
+That is one deliberate device reported 44 times, not 44 bugs, and the device earns its place:
+the frame before it is a full diagram, and the course's own rule is that a scene must be
+composed at every frame. A closing card is the one place where blank space is the composition —
+the viewer is being left with a sentence, not asked to read a diagram. Rewriting 44 endings to
+raise their pixel coverage would be following a metric off a cliff.
+
+Two consequences to live with:
+
+- `pnpm coverage --all` reports per-frame coverage against `THIN = 0.35` and will flag roughly
+  44 lessons on their final frames. That is expected output, not a regression. Judge a coverage
+  report by whether a _mid-scene_ frame is thin.
+- A reader given "more than two thirds blank" as a defect will report a closing card every time.
+  Any future sweep of this kind should exclude each lesson's last cue from the empty-frame check
+  and keep it for the collision checks, otherwise the real findings drown in it.
+
+The sweep's other 108 confirmed findings were collisions, and those were real: 42 distinct
+defects across 26 lessons, 13 of them blocking. Sorting the one convention out of the pile is
+what made the other number usable.
