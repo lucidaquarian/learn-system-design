@@ -705,9 +705,50 @@ renders alone. The composition already pushes `staticFrame` past the widget's
 entrance on every frame, so the remount replays no animation: the two remount
 frames, 41s and 66s, are both fully drawn rings.
 
-The widget gap stays open. It belongs in its own commit, landed before any new
-composition mounts this widget, and it is the kind of thing a second lesson
-using `ConsistentHashRing` would walk straight into.
+~~The widget gap stays open.~~ **Closed. The root fix is in, and the reason it was
+deferred was wrong when it was written.**
+
+`ConsistentHashRing` now takes the same split as its own sweep —
+
+```ts
+const nodeCount = presentation ? initialNodes : nodeCountState;
+const replicas = presentation ? initialReplicas : replicasState;
+```
+
+— and the `key=` remount is gone from `consistent-hashing`'s call site, because
+keeping a workaround that still works would hide the next regression of this
+class. All five pieces of the widget's state are bypassed or inert under
+`presentation`, so the remount had nothing left to do.
+
+**The deferral was costed wrong.** The paragraph above says a diagram-kit change
+"invalidates all 155 renders" and would "cost hours of compute". That was already
+false when it was written: `1383396` landed before this entry and gave
+`renderIsFresh` the `widgetMtimeFor` path, which resolves a composition's named
+imports to the widget files it actually reaches. Only `consistent-hashing`
+imports `ConsistentHashRing`. The real bill was **one video and 102 seconds**.
+The mistake was reading the `--changed` log line as the true count — it still
+printed "shared diagram-kit or animation code changed - rendering every
+composition" for this fix, then rendered exactly one. D-041 and the CLAUDE.md
+fan-out section now both warn about that line.
+
+**Verified the only way this defect can be verified.** The re-rendered MP4 is
+byte-identical to the one the `key=` produced, which is the result that proves
+the root fix reproduces the workaround exactly. Frames pulled out of the encoded
+file at video-seconds 30, 45 and 70 — the three beats — read "4 nodes, 1 position
+each" over four arcs, "5 nodes, 1 position each" over five, and "5 nodes, 128
+positions each" over several hundred, with the busiest-node figure, the server
+list and the headline agreeing in each. 70s is the frame this entry opened on.
+
+**No regression test, and the reason is worth stating.** A test that could catch
+this has to re-render one mounted instance with changed props: a fresh mount
+always looks right, which is exactly why `pnpm stills` never saw it. That needs a
+DOM — jsdom or happy-dom plus a client renderer — and the test environment is
+`node`, with `vitest.config.ts` saying in a comment that Playwright owns anything
+that renders. Playwright, though, drives the lesson *pages*, where the widget is
+interactive and this bug cannot appear; it is a presentation-mode defect and so
+lives only in the video. Adding a DOM test environment is a dependency decision
+outside the decided stack, not something to slip into this commit. Until someone
+takes it, the frame sweep is the check.
 
 **And the general lesson: a video is not verified until a frame has been pulled
 out of the encoded file.** Stills verify composition. Only the MP4 verifies the

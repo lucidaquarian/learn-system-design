@@ -1158,15 +1158,16 @@ function RingSequence() {
         >
           <ConsistentHashRing
             /*
-             * Remounted when the configuration changes. The widget seeds its
-             * node and replica counts into state, so new props alone do not
-             * reach it: in a video render React keeps one instance for the
-             * whole scene, and the ring held the first beat's four nodes for
-             * all 62 seconds — under a headline about virtual nodes, beside a
-             * panel reading "4 nodes, 1 position each". Stills hid it, because
-             * each still is a fresh mount. The key makes both agree.
+             * No `key` here, deliberately. This used to be remounted on every
+             * configuration change, because the widget seeded its node and
+             * replica counts into state and new props never reached the one
+             * instance React keeps for the whole scene — the ring held the
+             * first beat's four nodes for all 62 seconds, under a headline
+             * about virtual nodes. The widget now reads both counts straight
+             * from the prop under `presentation`, the same split it already
+             * applied to its sweep, so the remount has nothing left to do and
+             * keeping one would only hide the next regression of that class.
              */
-            key={`${beat.nodes}x${beat.replicas}`}
             presentation
             /*
              * Past the widget's own entrance on every frame. The scene cuts in
