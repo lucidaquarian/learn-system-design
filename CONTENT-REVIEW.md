@@ -321,6 +321,17 @@ things to live with: `pnpm coverage --all` will flag those lessons on their fina
 frames as a matter of course, and any future sweep should exclude each lesson's last
 cue from the empty-frame check so that real findings are not buried under it.
 
+`pnpm coverage --all` has since been run over all 155 compositions — roughly 4,900
+rendered stills, sampled every 3 seconds from 3s to the end — and it settles the
+question by a method with no reader in it. It warns on 111 of the 155 lessons, 269
+thin frames in total. **All 269 fall inside the last 8 seconds of their video.** Not
+one lesson has a thin frame mid-scene, which is the case the check exists to catch:
+its own header calls a run of low frames in the middle of a lesson "a scene still
+assembling itself while the viewer watches". The automated pixel-grid measure and the
+two waves of human frame-reading therefore agree on both halves of the finding — the
+closing cards are sparse by design, and nothing else in the course is sparse at all.
+The lowest median coverage of any lesson is 78% of the content area.
+
 ### The 89 real collisions, and where they actually lived
 
 The rest were genuine: **89 collisions across 41 lessons** — a label drawn across

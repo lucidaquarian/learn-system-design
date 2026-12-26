@@ -957,9 +957,12 @@ raise their pixel coverage would be following a metric off a cliff.
 
 Two consequences to live with:
 
-- `pnpm coverage --all` reports per-frame coverage against `THIN = 0.35` and will flag roughly
-  44 lessons on their final frames. That is expected output, not a regression. Judge a coverage
-  report by whether a _mid-scene_ frame is thin.
+- `pnpm coverage --all` reports per-frame coverage against `THIN = 0.35` and flags these cards.
+  Measured on the finished course, it warns on **111 of the 155 lessons, 269 thin frames in
+  total, and every one of the 269 falls inside the last 8 seconds of its video** — not one
+  mid-scene frame in any lesson. That is expected output, not a regression. Judge a coverage
+  report by whether a _mid-scene_ frame is thin; across 155 compositions and roughly 4,900
+  sampled stills, none is.
 - A reader given "more than two thirds blank" as a defect will report a closing card every time.
   Any future sweep of this kind should exclude each lesson's last cue from the empty-frame check
   and keep it for the collision checks, otherwise the real findings drown in it.
@@ -967,6 +970,20 @@ Two consequences to live with:
 The sweep's other 108 confirmed findings were collisions, and those were real: 42 distinct
 defects across 26 lessons, 13 of them blocking. Sorting the one convention out of the pile is
 what made the other number usable.
+
+**Two of this entry's own numbers were wrong.** It was written between the two waves of the
+sweep and before the digest bug in `CONTENT-REVIEW.md` was found, and both errors are corrected
+here rather than edited away above.
+
+- "the sweep's other 108 confirmed findings were collisions" conflates two figures. 108 was the
+  first wave's confirmed *total* before the digest was corrected; the real total is 103, of
+  which 44 were this closing card and 59 were collisions.
+- Across both waves: 218 claims, 72 refuted, 146 confirmed — 57 closing cards and 89 collision
+  findings, resolving to 72 distinct defects across 41 lessons, 17 of them blocking.
+
+The closing card was the last sampled frame of its lesson in all 57 cases, in the two waves
+independently, and its count grew in step with the videos sampled rather than clustering
+anywhere. That proportionality is the evidence that it is a convention and not a defect.
 
 ## D-041 — a widget is not a primitive, and the ban on editing diagram-kit was too wide
 
@@ -1012,3 +1029,35 @@ compositions, not 155. (`sharedVisualsChanged()` in `scripts/lib/git.ts` is coar
 `--changed` to every composition on any diagram-kit edit, but the per-slug freshness filter in
 the render loop narrows it again, so the cost is a misleading log line and not an actual
 four-hour re-render.)
+
+## D-042 — the tree is left unformatted, because formatting it buys a two-hour no-op
+
+`pnpm format:check` fails on 205 files: 103 under `packages/animations/src/compositions`
+(spanning 73 composition directories), 5 diagram-kit widgets, most of the quiz JSON, 8 progress
+notes, 2 scripts and one test file. Prettier is configured in `packages/config` and both
+`format` and `format:check` exist, but `format:check` is deliberately not a stage of the gate —
+`scripts/ci.ts` lists what is, and this is not on it.
+
+Leaving 205 files unformatted looks like neglect, so the reason belongs on the record. Prettier
+rewrites a composition's source file, and `renderIsFresh` in `scripts/render-lesson.ts` decides
+staleness by comparing the video's mtime against the newest mtime in that composition's
+directory. A whitespace-only commit therefore marks **73 compositions stale** and makes the next
+`pnpm render --changed` — which the gate runs — re-render all of them, about two hours at the
+measured ~100 seconds a video. (Only one of the five dirty widgets is imported by any
+composition, `monolith-vs-microservices`, and it is already inside the 73, so the widgets add
+nothing to the bill. `widgetMtimeFor` is what keeps that honest; see D-041.)
+
+That re-render cannot change a single frame, and this is measured rather than assumed.
+`kafka-internals` was reformatted — one `<Label>` collapsed from seven lines to one, with
+identical props and children — then re-rendered with `--force`. The MP4 came back as
+`2aed94fa83a7480c20bb90fd1d5b806110589184e7fb09addc3643f01ef2fbed`: byte for byte the file that
+was already there. Remotion's output is a function of the compiled render tree, and Prettier
+does not touch it. The source was then reverted and that one composition re-rendered, so the
+tree is clean and all 155 videos are current.
+
+So the trade is two hours of compute that provably reproduces the same 155 files, against a
+`format:check` that stays red. That was not worth spending inside Phase 4, whose scope is the
+full render, the content review and the README. Anyone who does want the tree formatted should
+land it as its own commit and simply pay the re-render — and should **not** dodge it by touching
+the MP4 mtimes, which is only honest while nobody slips a real change into the same pass, and
+nothing enforces that.
