@@ -98,7 +98,7 @@ const MODES: Mode[] = [
     ],
     roundTrips: 1,
     verdict:
-      'A ticket from an earlier session removes the TLS round trip. Early data is replayable, so it is for safe, repeatable requests only.',
+      'A ticket from an earlier session plus early data removes the TLS round trip. Early data is replayable, so it is for safe, repeatable requests only.',
   },
   {
     id: 'quic',

@@ -47,9 +47,9 @@ interface ClockEvent {
  * from inside the process.
  */
 export const CLOCK_EVENTS: readonly ClockEvent[] = [
-  { id: 'a1', process: 0, at: 1.0, wall: '01.200', lamport: 1, vector: [1, 0, 0] },
+  { id: 'a1', process: 0, at: 1.0, wall: '01.000', lamport: 1, vector: [1, 0, 0] },
   { id: 'a2', process: 0, at: 2.4, wall: '02.400', lamport: 2, vector: [2, 0, 0] },
-  { id: 'a3', process: 0, at: 5.8, wall: '06.100', lamport: 6, vector: [3, 2, 3] },
+  { id: 'a3', process: 0, at: 5.8, wall: '05.800', lamport: 6, vector: [3, 2, 3] },
   { id: 'b1', process: 1, at: 1.5, wall: '01.800', lamport: 2, vector: [1, 1, 0] },
   { id: 'b2', process: 1, at: 3.0, wall: '03.300', lamport: 3, vector: [1, 2, 0] },
   { id: 'b3', process: 1, at: 3.8, wall: '04.100', lamport: 4, vector: [1, 3, 0] },
@@ -99,7 +99,7 @@ export const CLOCK_COPY: Record<ClockMode, ModeCopy> = {
     rightTone: 'danger',
     size: '8 bytes',
     footer: [
-      'C reads 03.000 when A reads 02.400, because its clock is ahead.',
+      'c1 is stamped 03.000 and a2 02.400, yet c1 happened first.',
       'And c3 reads earlier than c2, because NTP corrected it in between.',
     ],
   },

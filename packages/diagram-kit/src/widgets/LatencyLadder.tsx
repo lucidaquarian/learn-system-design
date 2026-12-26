@@ -168,7 +168,7 @@ export function fitsInBudget(ns: number, budgetMs: number, label: string): strin
 }
 
 /**
- * The latency ladder: six operations, five orders of magnitude, on a log scale
+ * The latency ladder: six operations, eight orders of magnitude, on a log scale
  * because a linear one would draw the first five rungs as a single pixel.
  *
  * The human-scale column is the teaching move. Nobody has an intuition for

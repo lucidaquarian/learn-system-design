@@ -175,7 +175,7 @@ export function raftStateAt(scenario: RaftScenario, frameInput: number): RaftSta
       }),
       candidate: null,
       phase: 'Node 5 has a majority and is leader for term 5',
-      tiles: ['5', '4 of 5 granted', 'yes — 3 of 4 live nodes'],
+      tiles: ['5', '4 of 5 granted', 'yes — 3 of 5 acknowledge'],
       tones: ['ok', 'ok', 'ok'],
       splitBefore: null,
       footer: [

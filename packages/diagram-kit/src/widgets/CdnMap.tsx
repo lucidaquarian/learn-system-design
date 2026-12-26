@@ -35,7 +35,7 @@ const MODES: { id: Mode; label: string; blurb: string }[] = [
     id: 'miss',
     label: 'Edge miss',
     blurb:
-      'The edge has to fetch from the origin first, so a miss costs slightly more than no CDN at all. Which is why hit rate, not presence, is the number that matters.',
+      'The edge has to fetch from the origin first, so a miss on a warm connection costs slightly more than no CDN at all. Which is why hit rate, not presence, is the number that matters.',
   },
 ];
 

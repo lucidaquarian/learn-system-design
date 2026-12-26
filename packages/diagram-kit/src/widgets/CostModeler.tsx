@@ -68,7 +68,7 @@ export const COST_MODEL_COMMITMENTS: readonly CostModelCommitmentTerms[] = [
     id: 'spot',
     label: 'Spot-heavy',
     computeFactor: 0.35,
-    flexibility: 'Capacity can be reclaimed at minutes of notice.',
+    flexibility: 'Capacity can be reclaimed at 30 seconds to two minutes of notice.',
   },
 ];
 
@@ -309,9 +309,7 @@ export function CostModeler({ staticFrame, presentation = false, inputs }: CostM
     restartKey: change,
   });
 
-  const active: CostModelInputs = presentation
-    ? { ...COST_MODEL_DEFAULTS, ...inputs }
-    : state;
+  const active: CostModelInputs = presentation ? { ...COST_MODEL_DEFAULTS, ...inputs } : state;
   const result = costModel(active);
   const dominant = costModelDominant(result);
 
@@ -580,7 +578,7 @@ export function CostModeler({ staticFrame, presentation = false, inputs }: CostM
       presentation={presentation}
       ratio={COST_MODEL_WIDE.width / COST_MODEL_WIDE.height}
       compactRatio={COST_MODEL_COMPACT.width / COST_MODEL_COMPACT.height}
-      caption="Change one assumption and watch the order of the bars change. Which line is biggest is a property of the workload, not of the provider: a 4 KB response makes this a compute bill, an 800 KB one makes it a bandwidth bill, and a low utilisation makes it a bill for capacity nobody used."
+      caption="Change the assumptions and watch the order of the bars change. Which line is biggest is a property of the workload, not of the provider: an 800 KB response makes this a bandwidth bill, and 2 TB stored with 4 KB responses at 15% utilisation makes it a bill for capacity nobody used."
       controls={
         <>
           {REQUEST_CHOICES.map((value) => (

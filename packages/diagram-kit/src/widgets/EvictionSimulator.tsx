@@ -567,7 +567,7 @@ export function EvictionSimulator({
               setWorkload('scan');
               setRun((n) => n + 1);
             }}
-            title="The same hot set, interrupted by a scan of twelve one-off keys"
+            title="The same hot set, twice interrupted by a scan of ten one-off keys"
           >
             Hot set + scan
           </WidgetButton>

@@ -146,7 +146,7 @@ const RETRY_STORM: IncidentScenario = {
     {
       at: 12,
       by: 'system',
-      label: 'Attempts at 3.6x capacity',
+      label: 'Attempts at 2.2x capacity',
       detail: [
         'The deploy has finished and the fleet is whole again,',
         'and it still cannot serve one request in twenty.',
@@ -176,7 +176,7 @@ const RETRY_STORM: IncidentScenario = {
       label: 'Retries back on, with jitter',
       detail: [
         'Re-enabled behind a retry budget of 10% of requests and',
-        'full jitter, so a repeat cannot reach 3.6x again.',
+        'full jitter, so a repeat cannot reach 2.2x again.',
       ],
     },
   ],
@@ -184,7 +184,7 @@ const RETRY_STORM: IncidentScenario = {
     {
       id: 'attempts',
       unit: 'attempts / s',
-      max: 4600,
+      max: 2800,
       reference: { value: 1200, label: 'capacity 1,200 / s' },
       series: [
         {
@@ -193,8 +193,8 @@ const RETRY_STORM: IncidentScenario = {
           tone: 'client',
           fill: true,
           points: [
-            900, 910, 895, 905, 900, 915, 980, 1750, 2600, 3400, 4100, 4300, 4350, 4300, 4250, 4300,
-            4200, 2600, 1500, 1050, 950, 930, 915, 905, 900,
+            900, 910, 895, 905, 900, 915, 980, 1600, 2150, 2500, 2650, 2690, 2700, 2680, 2660, 2680,
+            2620, 1900, 1300, 1050, 950, 930, 915, 905, 900,
           ],
         },
         {
@@ -301,8 +301,8 @@ const THUNDERING_HERD: IncidentScenario = {
       by: 'system',
       label: 'Cache refills, hit rate climbs',
       detail: [
-        'The herd is still arriving; it is simply being served',
-        'now, which was always within capacity.',
+        'The herd is still arriving; the cache absorbs it now,',
+        'so what reaches the page fits inside capacity.',
       ],
     },
     {
@@ -547,21 +547,21 @@ const CONFIG_CHANGE: IncidentScenario = {
       ],
     },
     {
-      at: 8,
-      by: 'human',
-      label: 'Rollback attempted',
-      detail: [
-        'The console that serves configuration runs on the fleet',
-        'it just killed. There is nothing left to serve the undo.',
-      ],
-    },
-    {
       at: 11,
       by: 'human',
       label: 'Cause found in the audit log',
       detail: [
         'Seven minutes spent on the binary, which had not changed.',
         'Configuration was not on the list of things that deploy.',
+      ],
+    },
+    {
+      at: 12,
+      by: 'human',
+      label: 'Rollback attempted',
+      detail: [
+        'The console that serves configuration runs on the fleet',
+        'it just killed. There is nothing left to serve the undo.',
       ],
     },
     {

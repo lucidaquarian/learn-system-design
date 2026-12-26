@@ -108,7 +108,7 @@ export const STRATEGIES: readonly Strategy[] = [
       { from: 'app', to: 'cache', text: 'store it for next time' },
     ],
     write: [{ from: 'app', to: 'db', text: 'write the origin only' }],
-    risk: 'A just-written key is not cached, so the next read of it is always a miss.',
+    risk: 'A just-written key is not cached; if it was already cached, that copy is now stale.',
     fits: 'Write-heavy data that is rarely read back, so caching writes would only evict.',
   },
 ];
