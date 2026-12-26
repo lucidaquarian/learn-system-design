@@ -655,3 +655,57 @@ the expensive one to notice late, because fixing it re-renders the video.
 `pnpm validate` now compares all three and fails on a mismatch, so the
 convention is enforced rather than merely observed. Verified by breaking one
 title and watching both errors fire.
+
+## D-032 — a stateful widget in a long scene froze, and the fix is a key at the call site
+
+The frame review of the re-composed Phase 2 videos turned up a defect no check
+in this repository could see. In the delivered `consistent-hashing.mp4`, the
+62-second ring scene drew the first beat's four nodes for all 62 seconds. At 70s
+the headline read "Virtual nodes: many small arcs each" and the sub-head "128
+positions per server, so the arcs average out", over a panel reading **"4 nodes,
+1 position each"**, a busiest-node figure of 1.94x, the verdict "lopsided — add
+virtual nodes", and a four-arc ring. The video spent the back half of its main
+scene arguing for a change it never drew.
+
+`ConsistentHashRing` seeds its configuration into state —
+`useState(initialNodes)`, `useState(initialReplicas)` — and reads the state, not
+the props. In the browser that is right: the buttons drive it. In a video render
+React keeps one instance for the whole `<Scene>`, so new props never reach it.
+
+Three things hid it. `pnpm stills` could not see it, because every still is a
+fresh mount and therefore always correct. `pnpm coverage` could not see it,
+because the frame is completely full — it is the _wrong_ full frame. And
+`pnpm validate` does not look at pixels at all. Only a frame pulled out of the
+encoded MP4 shows it.
+
+A scan of all 155 compositions found 26 widget mounts, and `ConsistentHashRing`
+is the only widget in the library that reads a composition-driven prop
+exclusively through state. The other twenty-five either pass literals or use the
+convention the rest of the library follows:
+
+```ts
+const activePattern = presentation ? pattern : patternState;
+```
+
+`ConsistentHashRing` applies that split to `sweepRing` and `handover` and not to
+`nodeCount` and `replicas`. That is the whole bug.
+
+The root fix is to give those two the same split. It was not taken, because a
+change under `packages/diagram-kit/src/` sets `sharedVisualsChanged()` and
+invalidates all 155 renders for a defect with exactly one live instance. The
+videos are gitignored apart from this one lesson's, so that re-render would cost
+hours of compute and change nothing that is pushed.
+
+So the fix is a remount at the call site — `key={`${beat.nodes}x${beat.replicas}`}`
+— which gives the widget fresh seeds on each beat and leaves the other 154
+renders alone. The composition already pushes `staticFrame` past the widget's
+entrance on every frame, so the remount replays no animation: the two remount
+frames, 41s and 66s, are both fully drawn rings.
+
+The widget gap stays open. It belongs in its own commit, landed before any new
+composition mounts this widget, and it is the kind of thing a second lesson
+using `ConsistentHashRing` would walk straight into.
+
+**And the general lesson: a video is not verified until a frame has been pulled
+out of the encoded file.** Stills verify composition. Only the MP4 verifies the
+render.

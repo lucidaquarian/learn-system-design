@@ -1523,9 +1523,13 @@ function RaceScene() {
 
       <Server x={290} y={300} width={160} label="instance 1" />
       <Server x={290} y={440} width={160} label="instance 2" />
+      {/* Both Servers are 160x74 on their centre, so box 1 ends at 337 and its
+          "instance 1" caption sits on the baseline at 355. The divider starts
+          below the descenders at 362, which also centres the dash run in the
+          358..403 gap rather than ruling through the label. */}
       <line
         x1={290}
-        y1={340}
+        y1={362}
         x2={290}
         y2={400}
         stroke={palette.border}
@@ -1544,18 +1548,20 @@ function RaceScene() {
         opacity={shared}
       />
 
+      {/* The hop to the database is data purple in every other scene; keep it
+          purple here so one relationship does not change colour mid-video. */}
       <Arrow
         from={{ x: 374, y: 300 }}
         to={{ x: 724, y: 348 }}
         progress={1}
-        color={palette.compute}
+        color={palette.data}
         opacity={0.75}
       />
       <Arrow
         from={{ x: 374, y: 440 }}
         to={{ x: 724, y: 392 }}
         progress={1}
-        color={palette.compute}
+        color={palette.data}
         opacity={0.75}
       />
 
@@ -1563,10 +1569,13 @@ function RaceScene() {
         {'the only thing both touch'}
       </Label>
       <Database x={800} y={370} width={140} height={118} label="links" />
+      {/* 700..900, centred under the 140-wide Database at 800, so the chip
+          clears the answer panels at x=920 by 20px. The label measures 174px,
+          which leaves 13px of padding: 23 characters is the ceiling here. */}
       <rect
-        x={676}
+        x={700}
         y={458}
-        width={248}
+        width={200}
         height={32}
         rx={8}
         fill={withAlpha(palette.data, 0.12)}

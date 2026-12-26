@@ -56,6 +56,14 @@ const toneOf = (palette: Palette, tone: Tone): string => palette[tone];
 const COL = { client: 175, app: 500, cache: 800, db: 1090 } as const;
 /** Half-widths of the four node shapes, so arrows meet their edges. */
 const HALF = { client: 54, app: 74, cache: 70, db: 66 } as const;
+/**
+ * Where a routed leg drops out of the underside of the Server box.
+ *
+ * Not the box's centre: NodeFrame centres the node's label directly under it,
+ * so a leg leaving at `COL.app` descends through the middle of the word
+ * "instance". 56px left of centre is still 18px inside the 148px box.
+ */
+const APP_TAP = COL.app - 56;
 
 /** A bordered block. Panels are drawn at frame 0; only their contents dim. */
 function Panel({
@@ -277,21 +285,33 @@ interface Step {
   tone: Tone;
 }
 
+/*
+ * Scene-local beats, in seconds, keyed to the narration this scene runs under.
+ * The lookup leaves the instance as "Look in the cache" is spoken and lands
+ * `LOOK_FRAMES` later; that arrival — not the departure — is the moment the
+ * miss is known, so the Miss badge and the `if url is null` line light with it.
+ */
+const LOOK = 5.5;
+const LOOK_FRAMES = 22;
+const MISS = LOOK + LOOK_FRAMES / FPS;
+const FETCH = 11;
+const STORE = 16.5;
+
 const STEPS: Step[] = [
   { code: 'url = cache.get(code)', indent: 0, note: '1. look', at: 0.6, tone: 'cache' },
-  { code: 'if url is null:', indent: 0, note: '2. a miss', at: 5.5, tone: 'warn' },
+  { code: 'if url is null:', indent: 0, note: '2. a miss', at: MISS, tone: 'warn' },
   {
     code: 'url = db.lookup(code)',
     indent: 1,
     note: '3. fetch from the source',
-    at: 11,
+    at: FETCH,
     tone: 'data',
   },
   {
     code: 'cache.set(code, url, ttl=60s)',
     indent: 1,
     note: '4. store, with an expiry',
-    at: 16.5,
+    at: STORE,
     tone: 'cache',
   },
 ];
@@ -303,24 +323,23 @@ function CacheAsideScene() {
   const palette = usePalette();
 
   const rowY = 272;
-  const MISS = 5.5;
-  const FETCH = 11;
-  const STORE = 16.5;
   const stored = frame >= STORE * FPS;
   const active = beatIndex(frame, STEP_BEATS);
 
-  /* Routed under the row and up the far side of the cylinder: in cache-aside
-   * the cache never talks to the database, and a leg up the middle would run
-   * straight through the database's own label. */
+  /* Routed out of the instance, under the row and up the far side of the
+   * cylinder: in cache-aside the cache never talks to the database, and a leg
+   * up the middle would run straight through the database's own label. It
+   * leaves at APP_TAP rather than the box's centre, which is where NodeFrame
+   * puts the word "instance". */
   const missPath: Point[] = [
-    { x: COL.app, y: rowY + 37 },
-    { x: COL.app, y: 392 },
+    { x: APP_TAP, y: rowY + 37 },
+    { x: APP_TAP, y: 392 },
     { x: 1184, y: 392 },
     { x: 1184, y: rowY },
   ];
   const missEnd: Point = { x: COL.db + HALF.db + 4, y: rowY };
 
-  const lookHop = packetTravel(frame, 0.9 * FPS, 22, [
+  const lookHop = packetTravel(frame, LOOK * FPS, LOOK_FRAMES, [
     { x: COL.app + HALF.app, y: rowY },
     { x: COL.cache - HALF.cache, y: rowY },
   ]);
@@ -481,10 +500,16 @@ function CacheAsideScene() {
       <Label x={788} y={444} size={15} color={palette.textMuted} anchor="start">
         {'What the pattern does not do'}
       </Label>
+      {/* Not a restatement of the heading: what the application is left
+       * holding, which is what scene 5 then charges it for. ~52 characters
+       * at 15px is the ceiling inside this panel. */}
       <Caption
         x={788}
         y={478}
-        lines={['The cache never talks to the database.', 'The application is in charge of both.']}
+        lines={[
+          'It does not notice a write to the database.',
+          'The application is in charge of both copies.',
+        ]}
         size={15}
         color={palette.text}
         anchor="start"
@@ -638,8 +663,8 @@ function HitRateScene() {
         x={rightX + 24}
         y={552}
         lines={[
-          'Keys too specific, an expiry too short, or a working',
-          'set too big: a low hit rate is a diagnosis, not a dead end.',
+          'Keys too specific, an expiry too short, or a working set',
+          'too big: a low hit rate is a diagnosis, not a dead end.',
         ]}
         size={15}
         color={palette.textMuted}
@@ -864,9 +889,11 @@ function StalenessScene() {
   const tools = beat(frame, TOOLS_AT, 0.4);
   const rowY = 220;
 
+  /* Same routing as the miss path in scene 2, and leaving the box at APP_TAP
+   * for the same reason: the centred "instance" label sits under COL.app. */
   const writePath: Point[] = [
-    { x: COL.app, y: rowY + 37 },
-    { x: COL.app, y: 340 },
+    { x: APP_TAP, y: rowY + 37 },
+    { x: APP_TAP, y: 340 },
     { x: 1184, y: 340 },
     { x: 1184, y: rowY },
   ];
@@ -937,8 +964,10 @@ function StalenessScene() {
         sublabel={written ? 'now example.com/new' : 'example.com/old'}
         status={written ? 'ok' : 'idle'}
       />
+      {/* No label on the packet: it rides the y=340 run, where its label would
+       * share a baseline with the arrow's own "only the database is written". */}
       {writeHop.visible ? (
-        <Packet at={writeHop.point} size={14} color={palette.data} trail={18} label="write" />
+        <Packet at={writeHop.point} size={14} color={palette.data} trail={18} />
       ) : null}
 
       {/* ---- the window you just agreed to ---- */}
@@ -1038,6 +1067,18 @@ function NowScene() {
   const rowY = 250;
   const settle = progress(frame, 0, 16, easeInOut);
 
+  /* The leftover 20 /s leaves the *instance*, not the cache: the scene before
+   * this one spends twenty-two seconds on the fact that in cache-aside the
+   * cache never talks to the database, and the closing card is the picture the
+   * viewer is left with. Same routing as that scene's miss path. */
+  const missPath: Point[] = [
+    { x: APP_TAP, y: rowY + 37 },
+    { x: APP_TAP, y: 372 },
+    { x: 1184, y: 372 },
+    { x: 1184, y: rowY },
+  ];
+  const missEnd: Point = { x: COL.db + HALF.db + 4, y: rowY };
+
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
@@ -1060,12 +1101,14 @@ function NowScene() {
       />
       <Cache x={COL.cache} y={rowY} width={140} height={92} label="cache" sublabel="96% hit rate" />
       <Arrow
-        from={{ x: COL.cache + HALF.cache, y: rowY }}
-        to={{ x: COL.db - HALF.db, y: rowY }}
+        from={missPath[0] as Point}
+        to={missEnd}
+        via={missPath.slice(1)}
         color={palette.data}
         width={2.4}
         dashed
         label="20 /s"
+        labelOffset={-14}
       />
       <Database x={COL.db} y={rowY} width={132} height={112} label="links" />
 

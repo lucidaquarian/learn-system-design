@@ -190,6 +190,26 @@ const RESPONSE_LINES = [
 
 const PAIR_BEATS = [0, 4.6, 10.1, 15.1] as const;
 
+/*
+ * The rail above the two messages. The cue on the third beat is a rule about
+ * GET, and GET was nowhere in the picture: the only ringed token was POST, the
+ * one method on screen that does change something, so the ring read as putting
+ * GET's promise on POST. Both methods state their own promise here, and the
+ * ring marks the one the narration is talking about.
+ *
+ * It spans the wire rather than the whole content area, because the client and
+ * server boxes on either side of it reach down to y 192: a full-width bar here
+ * runs under both of them.
+ */
+const RAIL = { left: 196, right: 1072, top: 186, height: 38 } as const;
+/** Mono at 16px runs ~9.7px a character; 16 characters of GET chip is 155px. */
+const RAIL_TEXT = { y: RAIL.top + RAIL.height / 2, size: 16 } as const;
+const RAIL_MID = (RAIL.left + RAIL.right) / 2;
+const GET_CHIP = { x: RAIL.left + 24, width: 155 } as const;
+const POST_CHIP = { x: RAIL_MID + 24, width: 116 } as const;
+/** Sans at 16px runs ~7.8px a character. 28 is the ceiling for a promise. */
+const CHIP_GAP = 24;
+
 const PAIR_BAND: readonly BandBeat[] = [
   {
     readout: 'one asks, one answers',
@@ -337,8 +357,9 @@ function PairScene() {
   const asking = packetTravel(frame, sec(0.3), 36, requestLane);
   const answering = packetTravel(frame, sec(2.2), 36, responseLane);
 
-  // The method ring, on the POST token of the first request line. It steps
-  // back rather than vanishing once the response takes the beat.
+  const method = beat(frame, 10.1, 0.45, 16);
+  // The method ring, on the GET chip in the rail — the method the cue names.
+  // It steps back rather than vanishing once the response takes the beat.
   const ring = ramp(frame, 10.1, 16) * (1 - 0.5 * ramp(frame, 15.1, 16));
 
   return (
@@ -376,6 +397,76 @@ function PairScene() {
         <Packet at={answering.point} size={14} color={palette.ok} trail={22} heading={180} />
       ) : null}
 
+      {/* ---- what each method promises, side by side above the messages ---- */}
+      <g opacity={method}>
+        <rect
+          x={RAIL.left}
+          y={RAIL.top}
+          width={RAIL.right - RAIL.left}
+          height={RAIL.height}
+          rx={10}
+          fill={palette.surface}
+          stroke={palette.border}
+          strokeWidth={1.4}
+        />
+        <line
+          x1={RAIL_MID}
+          y1={RAIL.top + 8}
+          x2={RAIL_MID}
+          y2={RAIL.top + RAIL.height - 8}
+          stroke={palette.border}
+        />
+        <rect
+          x={GET_CHIP.x - 8}
+          y={RAIL_TEXT.y - 14}
+          width={GET_CHIP.width + 16}
+          height={28}
+          rx={6}
+          fill={withAlpha(palette.accent, 0.14)}
+          stroke={palette.accent}
+          strokeWidth={2}
+          opacity={ring}
+        />
+        <Label
+          x={GET_CHIP.x}
+          y={RAIL_TEXT.y}
+          size={RAIL_TEXT.size}
+          anchor="start"
+          color={palette.text}
+          mono
+        >
+          {'GET /orders/8817'}
+        </Label>
+        <Label
+          x={GET_CHIP.x + GET_CHIP.width + CHIP_GAP}
+          y={RAIL_TEXT.y}
+          size={RAIL_TEXT.size}
+          anchor="start"
+          color={palette.textMuted}
+        >
+          {'reads it, changes nothing'}
+        </Label>
+        <Label
+          x={POST_CHIP.x}
+          y={RAIL_TEXT.y}
+          size={RAIL_TEXT.size}
+          anchor="start"
+          color={palette.text}
+          mono
+        >
+          {'POST /orders'}
+        </Label>
+        <Label
+          x={POST_CHIP.x + POST_CHIP.width + CHIP_GAP}
+          y={RAIL_TEXT.y}
+          size={RAIL_TEXT.size}
+          anchor="start"
+          color={palette.textMuted}
+        >
+          {'creates an order, every time'}
+        </Label>
+      </g>
+
       {/* ---- the two messages ---- */}
       <MessagePanel
         x={REQUEST_X}
@@ -396,20 +487,6 @@ function PairScene() {
         content={beat(frame, 15.1, 0.5)}
         footer="Created — and Location says where it now lives."
       />
-
-      {/* The method, ringed where it sits on the wire. */}
-      <g opacity={ring}>
-        <rect
-          x={REQUEST_X + WIRE_INSET - 6}
-          y={PANEL.top + 80 - 13}
-          width={61}
-          height={28}
-          rx={6}
-          fill={withAlpha(palette.accent, 0.14)}
-          stroke={palette.accent}
-          strokeWidth={2}
-        />
-      </g>
 
       <BeatBand beat={band} />
     </Stage>
@@ -884,7 +961,7 @@ const SILENCE_BAND: readonly BandBeat[] = [
     readout: 'all four look the same',
     note: [
       'No header separates them and no timeout value does.',
-      'In three of the four, the work already happened.',
+      'In three of the four, the work already started.',
     ],
     tone: 'accent',
   },
@@ -902,9 +979,19 @@ function TimeoutScene() {
     { x: 221, y: 158 },
     { x: 1044, y: 158 },
   ];
-  const sent = packetTravel(frame, sec(0.4), 38, lane);
+  const sent = packetTravel(frame, sec(0.3), 26, lane);
   const silence = beat(frame, 3.2, 0.0, 18);
   const identical = ramp(frame, 25, 18);
+
+  /*
+   * Beat 1 is the world where the request never arrived, and the caption, the
+   * band and the ringed row all say so. The line has to say it too: it stops
+   * short of the provider for that beat instead of landing its head on the
+   * box, and goes back to full length for the three worlds where the request
+   * did get there. Both ramps land on the beat rather than starting on it, so
+   * the line and the band never disagree on the frame the caption changes.
+   */
+  const delivered = 1 - 0.55 * (ramp(frame, 4.67, 10) - ramp(frame, 9.67, 10));
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
@@ -930,17 +1017,32 @@ function TimeoutScene() {
       </Label>
 
       {/* ---- the exchange that did not finish ---- */}
-      <Client x={150} y={192} width={130} height={120} label="your service" />
+      {/*
+       * The point the roles scene just made, drawn rather than restated: your
+       * service keeps the compute shape it had there and takes the client
+       * colour, because on this hop it is the one asking. Drawing it as the
+       * browser silhouette would hand that shape two meanings across one cut.
+       */}
+      <Server
+        x={150}
+        y={192}
+        width={130}
+        height={120}
+        label="your service"
+        color={palette.client}
+      />
       <Server x={1130} y={192} width={160} height={120} label="payment provider" />
 
       <Arrow
         from={lane[0] as Point}
         to={lane[1] as Point}
+        progress={delivered}
         color={palette.client}
         width={2.4}
-        label="charge the card"
-        labelOffset={-14}
       />
+      <Label x={632} y={144} size={FONT.sublabel} color={palette.textMuted} baseline="auto">
+        {'charge the card'}
+      </Label>
       {sent.visible ? <Packet at={sent.point} size={14} color={palette.client} trail={22} /> : null}
 
       <Arrow
@@ -949,7 +1051,7 @@ function TimeoutScene() {
         progress={0.34}
         color={palette.danger}
         width={2.4}
-        opacity={beat(frame, 1.6, 0.4, 14)}
+        opacity={beat(frame, 1.4, 0.0, 14)}
         dashed
       />
       <text

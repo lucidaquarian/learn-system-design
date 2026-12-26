@@ -34,6 +34,25 @@ export { cues };
 
 const sec = (seconds: number) => Math.round(seconds * FPS);
 
+/**
+ * Blends two #rrggbb tokens.
+ *
+ * Only ever used to tell apart two things of the SAME kind — two threads, three
+ * tasks — inside the one hue that kind owns. The course fixes a colour per
+ * concept, and this video spends teal on the accept queue in scenes 1 and 5, so
+ * neither teal nor client blue is free to mean "the other thread" in between.
+ */
+const channelOf = (hex: string, i: number): number => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+
+const mix = (from: string, to: string, t: number): string =>
+  `#${[0, 1, 2]
+    .map((i) =>
+      Math.round(channelOf(from, i) + (channelOf(to, i) - channelOf(from, i)) * t)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+
 /*
  * Every scene draws into the same two bands: panels across the content area,
  * and a readout strip along the bottom that changes with the narration. The
@@ -291,7 +310,9 @@ const PUZZLE_BAND: readonly BandCopy[] = [
   },
   {
     readout: 'a bigger machine?',
-    note: ['Twice the cores, still three per cent used.', 'The ceiling is the worker count.'],
+    // Agrees with the "3% -> 1.5%" box 60px above it: doubling the cores does
+    // halve the utilisation, and changes nothing that matters.
+    note: ['Twice the cores, half the utilisation.', 'The ceiling is still the worker count.'],
     tone: 'warn',
   },
 ];
@@ -314,7 +335,9 @@ const DASHBOARD = [
   {
     label: 'Accept queue',
     readout: 'full',
-    value: 0.92,
+    // Full is full: the bar matches its readout and the five-of-five queue
+    // drawn beside it.
+    value: 1,
     tone: 'warn' as Tone,
     note: 'and growing while you watch',
   },
@@ -727,19 +750,33 @@ function ProcessScene() {
 }
 
 /* ------------------------------------------------------------------ scene 3
- * The lost increment. Six slots are drawn as outlines from frame 0 so the trace
- * fills a shape the viewer is already looking at; thread A takes slots 0, 2 and
- * 4 on its own cue, and thread B drops into the gaps between them on the next.
- * The order is the whole point, so these genuinely arrive.
+ * The lost increment. Six slots are drawn from frame 0, each already carrying
+ * its thread name and step number, so the arriving text fills a slot the viewer
+ * has been reading rather than an anonymous dashed box.
+ *
+ * The rows fill strictly top to bottom, which is the whole point: the viewer
+ * watches the two threads interleave instead of watching thread A finish and
+ * then having its history rewritten around it. Filling in row order also keeps
+ * the memory cell honest — thread B's read lands while the cell still holds 41.
  */
 const TRACE = [
-  { who: 'thread A', op: 'read count', result: '-> 41', at: 6.0, tone: 'client' as const },
-  { who: 'thread B', op: 'read count', result: '-> 41', at: 12.0, tone: 'queue' as const },
-  { who: 'thread A', op: 'add 1', result: '-> 42', at: 6.9, tone: 'client' as const },
-  { who: 'thread B', op: 'add 1', result: '-> 42', at: 12.7, tone: 'queue' as const },
-  { who: 'thread A', op: 'write count', result: '= 42', at: 7.8, tone: 'client' as const },
-  { who: 'thread B', op: 'write count', result: '= 42', at: 13.4, tone: 'queue' as const },
-];
+  { thread: 'A', step: 1, op: 'read count', result: '-> 41', at: 6.0 },
+  { thread: 'B', step: 1, op: 'read count', result: '-> 41', at: 6.9 },
+  { thread: 'A', step: 2, op: 'add 1', result: '-> 42', at: 7.8 },
+  { thread: 'B', step: 2, op: 'add 1', result: '-> 42', at: 8.7 },
+  { thread: 'A', step: 3, op: 'write count', result: '= 42', at: 9.6 },
+  { thread: 'B', step: 3, op: 'write count', result: '= 42', at: 10.5 },
+] as const;
+
+/** Frames a row takes to fill. */
+const FILL_FRAMES = 10;
+
+/*
+ * The cell changes on the first write row, half a fill after it starts, so it
+ * turns over exactly as that row becomes legible. Derived from TRACE rather
+ * than typed again, so the readout cannot drift away from the trace.
+ */
+const FIRST_WRITE_AT = TRACE[4].at + FILL_FRAMES / 2 / FPS;
 
 const STEPS = ['1. read count', '2. add one', '3. write it back'];
 
@@ -773,9 +810,20 @@ function RaceScene() {
   const traceRight = 700;
   const rightX = 720;
   const slotTop = stackTop(TRACE.length, 44, 6);
-  const stored = seconds >= 7.8 ? 42 : 41;
+  const stored = seconds >= FIRST_WRITE_AT ? 42 : 41;
   const lost = beat(frame, 15.2, 0, 18);
+  /* The halfway mark of that blend, and the one thing the cell's border, its
+   * figure and its caption all key off, so the three turn on the same frame. */
+  const lostLanded = lost > 0.5;
   const steps = beat(frame, 6.0, 0.4, 14);
+
+  /*
+   * Both threads run on the same core doing the same kind of work, so both are
+   * the compute hue. A lighter tint of that green, a hollow step mark and the
+   * label itself carry the difference between them.
+   */
+  const threadA = palette.compute;
+  const threadB = mix(palette.compute, palette.text, 0.46);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
@@ -822,13 +870,16 @@ function RaceScene() {
         </g>
       ))}
 
-      {/* six slots, outlined from the first frame and filled in order */}
+      {/* six slots, labelled from the first frame and filled top to bottom */}
       {TRACE.map((row, i) => {
         const y = slotTop + i * 50;
-        const filled = fadeIn(frame, sec(row.at), 10);
-        const tone = palette[row.tone];
+        const filled = fadeIn(frame, sec(row.at), FILL_FRAMES);
+        const tone = row.thread === 'A' ? threadA : threadB;
+        /* The slot's own label is never blank: it holds at 45% and takes the
+         * foreground when the step it names actually runs. */
+        const held = 0.45 + 0.55 * filled;
         return (
-          <g key={`${row.who}-${row.op}`}>
+          <g key={`${row.thread}-${row.step}`}>
             <rect
               x={CONTENT.left}
               y={y}
@@ -841,50 +892,75 @@ function RaceScene() {
               strokeDasharray="6 6"
               opacity={0.75 - 0.75 * filled}
             />
-            <g opacity={filled}>
-              <rect
-                x={CONTENT.left}
-                y={y}
-                width={traceRight - CONTENT.left}
-                height={44}
-                rx={8}
-                fill={palette.surface}
-                stroke={tone}
-                strokeWidth={1.4}
-                strokeOpacity={0.55}
-              />
-              <rect x={CONTENT.left} y={y} width={4} height={44} rx={2} fill={tone} />
-              <text
-                x={CONTENT.left + 26}
-                y={y + 29}
-                fontSize={17}
-                fontWeight={700}
-                fill={tone}
-                style={{ fontFamily: MONO_STACK }}
-              >
-                {row.who}
-              </text>
-              <text
-                x={CONTENT.left + 170}
-                y={y + 29}
-                fontSize={18}
-                fill={palette.text}
-                style={{ fontFamily: MONO_STACK }}
-              >
-                {row.op}
-              </text>
-              <text
-                x={traceRight - 22}
-                y={y + 29}
-                textAnchor="end"
-                fontSize={18}
-                fontWeight={700}
-                fill={palette.textMuted}
-                style={{ fontFamily: MONO_STACK }}
-              >
-                {row.result}
-              </text>
-            </g>
+            <rect
+              x={CONTENT.left}
+              y={y}
+              width={traceRight - CONTENT.left}
+              height={44}
+              rx={8}
+              fill={palette.surface}
+              stroke={tone}
+              strokeWidth={1.4}
+              strokeOpacity={0.55}
+              opacity={filled}
+            />
+            <rect x={CONTENT.left} y={y} width={4} height={44} rx={2} fill={tone} opacity={held} />
+            {/* filled mark for thread A, hollow for thread B - the hue is the
+                same because the concept is the same */}
+            <circle
+              cx={CONTENT.left + 28}
+              cy={y + 22}
+              r={11}
+              fill={row.thread === 'A' ? withAlpha(tone, 0.24) : 'none'}
+              stroke={tone}
+              strokeWidth={1.4}
+              opacity={held}
+            />
+            <text
+              x={CONTENT.left + 28}
+              y={y + 27}
+              textAnchor="middle"
+              fontSize={13}
+              fontWeight={700}
+              fill={tone}
+              opacity={held}
+              style={{ fontFamily: MONO_STACK }}
+            >
+              {String(row.step)}
+            </text>
+            <text
+              x={CONTENT.left + 50}
+              y={y + 29}
+              fontSize={17}
+              fontWeight={700}
+              fill={tone}
+              opacity={held}
+              style={{ fontFamily: MONO_STACK }}
+            >
+              {`thread ${row.thread}`}
+            </text>
+            <text
+              x={CONTENT.left + 206}
+              y={y + 29}
+              fontSize={18}
+              fill={palette.text}
+              opacity={filled}
+              style={{ fontFamily: MONO_STACK }}
+            >
+              {row.op}
+            </text>
+            <text
+              x={traceRight - 22}
+              y={y + 29}
+              textAnchor="end"
+              fontSize={18}
+              fontWeight={700}
+              fill={palette.textMuted}
+              opacity={filled}
+              style={{ fontFamily: MONO_STACK }}
+            >
+              {row.result}
+            </text>
           </g>
         );
       })}
@@ -897,7 +973,7 @@ function RaceScene() {
         height={164}
         rx={12}
         fill="none"
-        stroke={lost > 0.5 ? palette.danger : palette.accent}
+        stroke={lostLanded ? palette.danger : palette.accent}
         strokeWidth={1.8}
       />
       <Label x={(rightX + CONTENT.right) / 2} y={206} size={14} color={palette.textMuted}>
@@ -909,29 +985,25 @@ function RaceScene() {
         textAnchor="middle"
         fontSize={68}
         fontWeight={700}
-        fill={lost > 0.5 ? palette.danger : palette.text}
+        fill={lostLanded ? palette.danger : palette.text}
         style={{ fontFamily: MONO_STACK }}
       >
         {String(stored)}
       </text>
+      {/* One Label, not two cross-faded ones. A stacked pair on this box renders
+          both texts legibly over each other for the 0.6s of the blend and the
+          frame reads "one cell, expected 43 threads" - the same defect as the
+          worker chips in scene 5, and the same fix. The caption swaps once, on
+          the frame the border and the figure turn red. Ceiling at size 15 for
+          this box: 40 characters. */}
       <Label
         x={(rightX + CONTENT.right) / 2}
         y={322}
-        size={15}
-        color={palette.textMuted}
-        opacity={1 - lost}
+        size={lostLanded ? 17 : 15}
+        weight={lostLanded ? 700 : 500}
+        color={lostLanded ? palette.danger : palette.textMuted}
       >
-        {'one cell, shared by both threads'}
-      </Label>
-      <Label
-        x={(rightX + CONTENT.right) / 2}
-        y={322}
-        size={17}
-        weight={700}
-        color={palette.danger}
-        opacity={lost}
-      >
-        {'expected 43'}
+        {lostLanded ? 'expected 43' : 'one cell, shared by both threads'}
       </Label>
 
       {/* the three conditions, and the fact that losing one ends it */}
@@ -972,8 +1044,7 @@ function RaceScene() {
  * left one switches, which is a thing that moves rather than a thing that
  * arrives — and the strip underneath carries the third beat.
  */
-const TASK_TONES = ['client', 'route', 'edge'] as const;
-const TASK_NAMES = ['task A', 'task B', 'task C'] as const;
+const TASK_LETTERS = ['A', 'B', 'C'] as const;
 
 const CONCURRENCY_BEATS = [0, 6, 12.5] as const;
 
@@ -1016,6 +1087,17 @@ function ConcurrencyScene() {
   const sliceCount = 12;
   const active = Math.floor(seconds / 0.45) % sliceCount;
 
+  /*
+   * All three tasks are compute work, so all three are the compute hue - blue,
+   * indigo and pink each mean something else course-wide. The letter stamped on
+   * every slice is what makes the sequence scannable; the tints only group it.
+   */
+  const taskTones = [
+    palette.compute,
+    mix(palette.compute, palette.text, 0.55),
+    mix(palette.compute, palette.bg, 0.34),
+  ];
+
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
@@ -1044,15 +1126,19 @@ function ConcurrencyScene() {
         const current = i === active;
         return (
           <g key={i}>
-            <rect
-              x={x}
-              y={196}
-              width={38}
-              height={56}
-              rx={5}
-              fill={palette[TASK_TONES[i % 3] as (typeof TASK_TONES)[number]]}
-              opacity={current ? 0.95 : 0.5}
-            />
+            <g opacity={current ? 1 : 0.62}>
+              <rect x={x} y={196} width={38} height={56} rx={5} fill={taskTones[i % 3]} />
+              <text
+                x={x + 19}
+                y={230}
+                textAnchor="middle"
+                fontSize={16}
+                fontWeight={700}
+                fill={palette.bg}
+              >
+                {TASK_LETTERS[i % 3]}
+              </text>
+            </g>
             {current ? (
               <rect
                 x={x - 3}
@@ -1108,19 +1194,28 @@ function ConcurrencyScene() {
         );
       })}
 
-      {TASK_NAMES.map((name, i) => (
-        <g key={name}>
+      {TASK_LETTERS.map((letter, i) => (
+        <g key={letter}>
           <rect
             x={leftX + 32 + i * 172}
             y={356}
             width={18}
             height={18}
             rx={4}
-            fill={palette[TASK_TONES[i] as (typeof TASK_TONES)[number]]}
-            opacity={0.85}
+            fill={taskTones[i]}
           />
+          <text
+            x={leftX + 41 + i * 172}
+            y={370}
+            textAnchor="middle"
+            fontSize={12}
+            fontWeight={700}
+            fill={palette.bg}
+          >
+            {letter}
+          </text>
           <text x={leftX + 58 + i * 172} y={371} fontSize={14} fill={palette.textMuted}>
-            {name}
+            {`task ${letter}`}
           </text>
         </g>
       ))}
@@ -1154,9 +1249,17 @@ function ConcurrencyScene() {
               width={rightW - 114}
               height={36}
               rx={6}
-              fill={palette[TASK_TONES[i] as (typeof TASK_TONES)[number]]}
-              opacity={0.85}
+              fill={taskTones[i]}
             />
+            <text
+              x={rightX + 103}
+              y={216 + i * 50}
+              fontSize={15}
+              fontWeight={700}
+              fill={palette.bg}
+            >
+              {`task ${TASK_LETTERS[i]}`}
+            </text>
           </g>
         ))}
         {[
@@ -1267,6 +1370,8 @@ const BLOCKED_BAND: readonly BandCopy[] = [
 
 const WORKER_COLS = 4;
 const WORKER_ROWS = 4;
+/** Right edge the database's two figures are anchored to, so they line up. */
+const FIGURE_RIGHT = 1180;
 const WAITING = ['request 17', 'request 18', 'request 19', 'request 20'] as const;
 
 function BlockedScene() {
@@ -1293,8 +1398,10 @@ function BlockedScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
+      {/* Driven from the same `parked` count as the readout under the grid, so
+          the heading can never claim a state the picture has not reached. */}
       <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
-        {'Sixteen workers, all parked'}
+        {`${parked} of 16 workers parked`}
       </Label>
 
       {/* one strip, three section titles */}
@@ -1361,27 +1468,19 @@ function BlockedScene() {
           const x = gridLeft + c * (chipW + chipGap) + chipW / 2;
           const y = rowTop + r * 66 + 27;
           const t = progress(frame, sec(parkAt(i)), 10, easeOut);
+          /* One chip, not two cross-faded ones: a stacked pair renders both
+             words legibly on top of each other for a third of a second. The box
+             blends across the hue and the word swaps once, at the halfway mark. */
           return (
-            <g key={`${r}-${c}`}>
-              <Chip
-                x={x}
-                y={y}
-                width={chipW}
-                height={54}
-                label="free"
-                color={palette.compute}
-                opacity={1 - t}
-              />
-              <Chip
-                x={x}
-                y={y}
-                width={chipW}
-                height={54}
-                label="waiting"
-                color={palette.warn}
-                opacity={t}
-              />
-            </g>
+            <Chip
+              key={`${r}-${c}`}
+              x={x}
+              y={y}
+              width={chipW}
+              height={54}
+              label={t > 0.5 ? 'waiting' : 'free'}
+              color={mix(palette.compute, palette.warn, t)}
+            />
           );
         }),
       )}
@@ -1408,6 +1507,8 @@ function BlockedScene() {
 
       <Database x={900} y={216} width={136} height={104} label="database" status="warn" />
 
+      {/* Label left, figure right-anchored on a shared x. SVG collapses runs of
+          spaces, so padding a mono string does not line the numerals up. */}
       <text
         x={996}
         y={198}
@@ -1416,7 +1517,18 @@ function BlockedScene() {
         fill={palette.warn}
         style={{ fontFamily: MONO_STACK }}
       >
-        {'query time  2,000 ms'}
+        {'query time'}
+      </text>
+      <text
+        x={FIGURE_RIGHT}
+        y={198}
+        textAnchor="end"
+        fontSize={16}
+        fontWeight={700}
+        fill={palette.warn}
+        style={{ fontFamily: MONO_STACK }}
+      >
+        {'2,000 ms'}
       </text>
       <text
         x={996}
@@ -1425,7 +1537,17 @@ function BlockedScene() {
         fill={palette.textMuted}
         style={{ fontFamily: MONO_STACK }}
       >
-        {'last week       5 ms'}
+        {'last week'}
+      </text>
+      <text
+        x={FIGURE_RIGHT}
+        y={228}
+        textAnchor="end"
+        fontSize={16}
+        fill={palette.textMuted}
+        style={{ fontFamily: MONO_STACK }}
+      >
+        {'5 ms'}
       </text>
       <text x={996} y={258} fontSize={14} fill={parked > 0 ? palette.warn : palette.textMuted}>
         {`${parked} calls blocked right now`}

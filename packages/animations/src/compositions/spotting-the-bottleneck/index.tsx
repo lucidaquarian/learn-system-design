@@ -84,6 +84,41 @@ const focus = (
   return rest + (1 - rest) * Math.max(0, up - down);
 };
 
+/**
+ * A node's label drawn outside the primitive. `Database`'s focus ring ends ten
+ * pixels above the baseline of the label the primitive draws for itself, so a
+ * highlighted cylinder has its ring struck through its own name. Both
+ * cylinders in this lesson are highlighted, so both take their label from here
+ * instead, clear of the ring. Same type as the primitive's: 15px, weight 600,
+ * body colour, baseline at `y`.
+ */
+function NodeLabel({
+  x,
+  y,
+  children,
+  dimmed = false,
+}: {
+  x: number;
+  y: number;
+  children: string;
+  dimmed?: boolean;
+}) {
+  const palette = usePalette();
+  return (
+    <Label
+      x={x}
+      y={y}
+      size={15}
+      weight={600}
+      baseline="auto"
+      color={palette.text}
+      opacity={dimmed ? 0.32 : 1}
+    >
+      {children}
+    </Label>
+  );
+}
+
 function SceneFrame({ heading, children }: { heading: string; children: ReactNode }) {
   const palette = usePalette();
   return (
@@ -227,10 +262,18 @@ function PipelineScene() {
   const index = beatIndex(frame, PIPE_BEATS);
   const band = PIPE_BAND[index] as BeatBand;
 
-  // The backlog is drawn filling, not switched on: the readout above it goes
-  // to full on the same cue, so the picture has to catch up quickly.
-  const backing = progress(frame, at(9.6), 38, easeOutCubic);
-  const filled = Math.round(backing * 5);
+  // Three readouts assert a backlog from the 4.6s beat onward — the band note
+  // ("the other fifteen hundred wait"), the "+1,500 / s backing up" panel above
+  // the queue and the stage note below it — so the box labelled "waiting"
+  // carries depth from the scene's first frame and then fills under them,
+  // rather than standing empty while all three say it is not. Linear: a queue
+  // growing at a flat 1,500 / s grows at a flat rate. Two slots at the start,
+  // full by the beat that says to go and find it.
+  const backlog = 0.4 + 0.6 * progress(frame, at(4.6), 150);
+  const filled = Math.round(backlog * 5);
+  // The constraint turns over on its own beat. The cylinder is drawn complete
+  // from frame 0; this is emphasis moving, not an element arriving.
+  const strain = progress(frame, at(9.6), 38, easeOutCubic);
   const idle = progress(frame, at(14.6), 16, easeOutCubic);
 
   const legs: Record<string, Point[]> = {
@@ -321,18 +364,22 @@ function PipelineScene() {
         height={96}
         filled={filled}
         label="waiting"
-        highlight={backing * (0.4 + 0.6 * pulse(frame, 32))}
+        highlight={strain * (0.4 + 0.6 * pulse(frame, 32))}
       />
+      {/* Label drawn below, not by the primitive: see NodeLabel. The ring ends
+          at PIPE_Y + 94; this baseline is eight pixels clear of it. */}
       <Database
         x={1065}
         y={PIPE_Y}
         width={170}
         height={170}
-        label="database"
-        color={backing > 0.5 ? palette.danger : palette.data}
-        status={backing > 0.5 ? 'danger' : undefined}
-        highlight={backing}
+        color={strain > 0.5 ? palette.danger : palette.data}
+        status={strain > 0.5 ? 'danger' : undefined}
+        highlight={strain}
       />
+      <NodeLabel x={1065} y={PIPE_Y + 113}>
+        {'database'}
+      </NodeLabel>
 
       {[0, 10, 20].map((offset) => (
         <Packet
@@ -1186,8 +1233,14 @@ interface Verdict {
   covered: string;
   tag: string;
   fatal: boolean;
-  /** Scene-local seconds this box is the one under the thumb. */
-  from: number;
+  /**
+   * Scene-local seconds this box is the one under the thumb. `from: null` is a
+   * box no beat covers on its own: app 2 is the reason covering app 1 is
+   * survivable, so its cell holds the pair's verdict at rest while app 1's
+   * lights. Lighting both would say two boxes are covered at once, which is
+   * the one reading that makes "still served" wrong.
+   */
+  from: number | null;
   to: number | null;
 }
 
@@ -1225,8 +1278,8 @@ const VERDICTS: readonly Verdict[] = [
     covered: 'still served',
     tag: 'not the constraint',
     fatal: false,
-    from: 1,
-    to: 2.6,
+    from: null,
+    to: null,
   },
   {
     id: 'database',
@@ -1318,21 +1371,25 @@ function ThumbScene() {
       />
       <Server x={830} y={186} width={180} height={96} label="app 1" dimmed={appCovered} />
       <Server x={830} y={338} width={180} height={96} label="app 2" />
+      {/* Label drawn below, not by the primitive: see NodeLabel. The ring ends
+          at NODE_Y + 73; this baseline is eight pixels clear of it. */}
       <Database
         x={1090}
         y={NODE_Y}
         width={150}
         height={128}
-        label="one database"
         dimmed={dbCovered && !settled}
         color={dbCovered ? palette.danger : palette.data}
         highlight={dbCovered ? 0.4 + 0.6 * pulse(frame, 30) : 0}
       />
+      <NodeLabel x={1090} y={NODE_Y + 92} dimmed={dbCovered && !settled}>
+        {'one database'}
+      </NodeLabel>
 
       {/* ---- the verdict for every box, complete from the first frame ---- */}
       {VERDICTS.map((verdict, i) => {
         const x = CELL_X(i);
-        const emphasis = focus(frame, verdict.from, verdict.to, 0.5);
+        const emphasis = verdict.from === null ? 0.5 : focus(frame, verdict.from, verdict.to, 0.5);
         const lit = emphasis > 0.75;
         const tone = verdict.fatal ? palette.danger : palette.ok;
         return (

@@ -163,7 +163,10 @@ const LOOP_STEPS = [
     label: 'write the response',
     call: 'write()',
     note: 'status, headers, body - then round again',
-    at: 15.0,
+    // 14.6, not 15.0: LOOP_BEATS[3] turns the band over here, and the ring
+    // has to move with it. The response packet still leaves at 15.0, so the
+    // emphasis lands first and the packet follows it.
+    at: 14.6,
   },
 ] as const;
 
@@ -682,13 +685,20 @@ function PortsScene() {
  * And the other way round: one name in front of many machines. The fleet is
  * complete at frame 0 — the cue brings the routing forward, it does not build
  * the grid one machine at a time.
+ *
+ * Six across, four down. The narration says "dozens" three times over this
+ * scene and the band beside the grid says it too, so a four-by-three grid had
+ * the picture asserting twelve underneath all of it. Two dozen boxes is the
+ * drawing carrying the claim rather than contradicting it, and the region is
+ * wide enough for them at 88 units with a 21-unit gutter.
  */
-const FLEET_COLS = 4;
-const FLEET_ROWS = 3;
 const FLEET_X = CONTENT.left + 480;
 const FLEET_W = CONTENT.right - FLEET_X;
-const FLEET_NODE_W = 128;
-const FLEET_ROW_Y = [200, 308, 416] as const;
+const FLEET_NODE_W = 88;
+const FLEET_NODE_H = 58;
+const FLEET_ROW_Y = [188, 272, 356, 440] as const;
+const FLEET_COLS = 6;
+const FLEET_ROWS = FLEET_ROW_Y.length;
 
 const fleetCentre = (col: number): number =>
   FLEET_X + 20 + FLEET_NODE_W / 2 + col * ((FLEET_W - 40 - FLEET_NODE_W) / (FLEET_COLS - 1));
@@ -820,7 +830,7 @@ function FleetScene() {
         color={palette.compute}
       />
       <Label x={FLEET_X + 20} y={BODY_TOP + 26} size={14} color={palette.compute} anchor="start">
-        {'twelve machines here, the same program, the same port'}
+        {'twenty-four machines here, the same program, the same port'}
       </Label>
 
       {Array.from({ length: FLEET_COLS * FLEET_ROWS }, (_, i) => {
@@ -830,10 +840,11 @@ function FleetScene() {
         const y = FLEET_ROW_Y[row] as number;
         return (
           <g key={`node-${i}`}>
-            <Server x={x} y={y} width={FLEET_NODE_W} height={58} />
+            <Server x={x} y={y} width={FLEET_NODE_W} height={FLEET_NODE_H} />
+            {/* Baseline 44 below centre: 15 under this box, 11 above the next one. */}
             <text
               x={x}
-              y={y + 46}
+              y={y + 44}
               textAnchor="middle"
               fontSize={13}
               fill={palette.textMuted}
@@ -850,7 +861,7 @@ function FleetScene() {
           <Arrow
             key={y}
             from={{ x: LB_POINT.x + 82, y: LB_POINT.y }}
-            to={{ x: fleetCentre(0) - 70, y }}
+            to={{ x: fleetCentre(0) - 52, y }}
             color={palette.route}
             width={2}
           />
@@ -880,7 +891,6 @@ const STATES = [
     status: 'danger' as const,
     dimmed: true,
     reach: 1,
-    dashed: false,
     broken: false,
   },
   {
@@ -894,7 +904,6 @@ const STATES = [
     status: 'warn' as const,
     dimmed: false,
     reach: 1,
-    dashed: false,
     broken: false,
   },
   {
@@ -908,7 +917,6 @@ const STATES = [
     status: undefined,
     dimmed: true,
     reach: 0.6,
-    dashed: true,
     broken: false,
   },
   {
@@ -922,7 +930,6 @@ const STATES = [
     status: 'ok' as const,
     dimmed: false,
     reach: 0.34,
-    dashed: true,
     broken: true,
   },
 ] as const;
@@ -1010,7 +1017,14 @@ function DownScene() {
         const on = activeRow === i;
         const start = DOWN_CLIENT_X + 32;
         const end = DOWN_SERVER_X - 42;
-        const xBreak = start + (end - start) * 0.58;
+        /*
+         * The break mark has to sit where the line actually stops. `reach`
+         * truncates the arrow, so anchoring the cross to any other fraction
+         * of the client-to-server span leaves it floating in clean
+         * background past the arrowhead — which is what a hardcoded 0.58
+         * did to row four, whose line is only drawn to 0.34.
+         */
+        const xBreak = start + (end - start) * state.reach;
 
         return (
           <g key={state.name} opacity={beat(frame, state.at)}>
@@ -1065,7 +1079,7 @@ function DownScene() {
               progress={state.reach}
               color={tone}
               width={2.2}
-              dashed={state.dashed}
+              head={!state.broken}
             />
             {state.broken ? (
               <g>

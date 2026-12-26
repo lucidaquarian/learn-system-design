@@ -198,7 +198,7 @@ const LAPTOP_FACTS = [
   { label: 'port', value: ':3000 on 127.0.0.1', late: false },
   { label: 'can reach it', value: 'you', late: true },
   { label: 'restarts it', value: 'nothing', late: true },
-  { label: 'name in dns', value: 'none', late: true },
+  { label: 'name in DNS', value: 'none', late: true },
 ] as const;
 
 const LAPTOP_MISSING = [
@@ -448,7 +448,7 @@ const STEPS = [
     key: 'name',
     name: 'Name',
     where: 'DNS, then the router',
-    missing: 'Everyone needs an address that changes.',
+    missing: 'Everyone must use an address that changes.',
     at: 25.5,
   },
 ] as const;
@@ -1088,11 +1088,18 @@ const CHECKS = [
   },
 ] as const;
 
-/** Scene-local seconds a probe leaves the router, matching the policy below. */
-const PROBE_STARTS = [0.3, 5.3, 10.3] as const;
+/**
+ * Scene-local seconds a probe leaves the router, one every two seconds to
+ * match the policy card. The verdict lands at HEALTH_BEATS[1] = 6s, so three
+ * probes have already made the trip to instance 2 and gone unanswered by the
+ * time it drops out — which is what "out after 3 misses" claims. The probes
+ * after the verdict keep the router asking, which is what "back after 1 pass"
+ * is waiting for.
+ */
+const PROBE_STARTS = [0.3, 2.3, 4.3, 6.3, 8.3, 10.3] as const;
 
 const PROBE_POLICY = [
-  { label: 'every', value: '5s' },
+  { label: 'every', value: '2s' },
   { label: 'timeout', value: '1s' },
   { label: 'out after', value: '3 misses' },
   { label: 'back after', value: '1 pass' },
@@ -1109,8 +1116,17 @@ function HealthScene() {
   const leftW = 536;
   const rightX = CONTENT.left + leftW + 16;
   const routerX = 700;
-  const routerY = PANEL_TOP + 175;
+  const routerY = PANEL_TOP + 158;
   const instanceX = 960;
+  // The policy card sits under the router, whose probe it describes. It used
+  // to sit between the two instance verdicts, where it read as part of one of
+  // them, and this corner of the panel was dark on every frame instead.
+  const policyX = rightX + 20;
+  const policyY = PANEL_TOP + 228;
+  // 164 wide keeps the card's top-right corner clear of the probe packet
+  // running down the instance-2 arrow, which crosses x = 800 at y = 298.
+  const policyW = 164;
+  const policyH = 116;
   const instances = [
     { key: 'one', y: PANEL_TOP + 80, label: 'instance 1', healthy: true },
     { key: 'two', y: PANEL_TOP + 270, label: 'instance 2', healthy: false },
@@ -1252,9 +1268,22 @@ function HealthScene() {
               dashed={failed}
               opacity={failed ? 0.6 : 0.9}
             />
+            {/*
+             * Indigo is the routing colour, so an indigo packet on the failed
+             * arrow reads as the traffic the band says has just stopped. From
+             * the verdict on, the probes down that arrow go muted: the router
+             * is still asking — that is what "back after 1 pass" waits for —
+             * but it is a health check, not a request being served.
+             */}
             {probes.map((probe, k) =>
               probe.visible ? (
-                <Packet key={k} at={probe.point} size={15} color={palette.route} trail={16} />
+                <Packet
+                  key={k}
+                  at={probe.point}
+                  size={15}
+                  color={failed ? palette.textMuted : palette.route}
+                  trail={16}
+                />
               ) : null,
             )}
             <Server
@@ -1291,30 +1320,37 @@ function HealthScene() {
 
       {/* the policy the probe runs under: on screen for the whole scene */}
       <rect
-        x={1046}
-        y={routerY - 50}
-        width={150}
-        height={118}
+        x={policyX}
+        y={policyY}
+        width={policyW}
+        height={policyH}
         rx={10}
         fill={palette.surfaceAlt}
         stroke={palette.border}
         strokeWidth={1.3}
       />
-      <Label x={1062} y={routerY - 28} size={13} color={palette.textMuted} anchor="start">
+      <Label x={policyX + 16} y={policyY + 20} size={13} color={palette.textMuted} anchor="start">
         {'probe policy'}
       </Label>
       {PROBE_POLICY.map((row, i) => (
         <g key={row.label}>
           <Label
-            x={1062}
-            y={routerY - 4 + i * 22}
+            x={policyX + 16}
+            y={policyY + 44 + i * 20}
             size={12}
             color={palette.textMuted}
             anchor="start"
           >
             {row.label}
           </Label>
-          <Label x={1180} y={routerY - 4 + i * 22} size={12} color={palette.text} anchor="end" mono>
+          <Label
+            x={policyX + policyW - 16}
+            y={policyY + 44 + i * 20}
+            size={12}
+            color={palette.text}
+            anchor="end"
+            mono
+          >
             {row.value}
           </Label>
         </g>
@@ -1323,7 +1359,7 @@ function HealthScene() {
       {/* 67 characters at 13px is the ceiling across this panel. */}
       <Caption
         x={rightX + 20}
-        y={PANEL_BOTTOM - 36}
+        y={PANEL_BOTTOM - 34}
         lines={[
           'Written badly: a static handler proves only the process is up.',
           'Checking every dependency turns a blip into a total outage.',
@@ -1331,7 +1367,7 @@ function HealthScene() {
         size={13}
         anchor="start"
         color={palette.warn}
-        lineHeight={1.7}
+        lineHeight={1.6}
       />
 
       <Band

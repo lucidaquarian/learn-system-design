@@ -363,16 +363,30 @@ function HopsScene() {
   const palette = usePalette();
   const seconds = frame / FPS;
 
-  const stops: Point[] = COLUMNS.map((_, i) => ({ x: colX(i), y: NODE_Y }));
-  const departure = (i: number) => at((HOPS[i] as Column).cue - 1.2);
+  // The packet rests where the connector ends, just outside the node it has
+  // reached, never on the node's own artwork: parked on a centre it reads as
+  // part of the shape — a slider thumb inside the client's browser mock, a
+  // block across the database's ellipses — instead of as a request in flight.
+  const stops: Point[] = COLUMNS.map((_, i) => ({ x: colX(i) - 70, y: NODE_Y }));
+  // 18 frames of travel ending on the cue, so the packet arrives as the line
+  // naming that hop begins rather than half a second ahead of it.
+  const departure = (i: number) => at((HOPS[i] as Column).cue - 0.6);
 
   // The packet sits at the last hop it reached, so the request is always
   // somewhere on the chain rather than blinking out between beats.
   let point = stops[0] as Point;
+  // The trail is a motion cue and nothing else. Drawn on a parked packet it is
+  // an 11px capsule reaching 29px to the packet's left, and the client rests at
+  // x=69 with no connector behind it, so a standing trail ran out to x=39 —
+  // past CONTENT.left and past the left end of the heading rule. It swells and
+  // falls with each leg instead: none at rest, and none at a standing start.
+  let trail = 0;
   for (let i = 0; i < HOPS.length; i += 1) {
     const start = departure(i);
     if (frame >= start) {
-      point = packetTravel(frame, start, 18, [stops[i] as Point, stops[i + 1] as Point]).point;
+      const leg = packetTravel(frame, start, 18, [stops[i] as Point, stops[i + 1] as Point]);
+      point = leg.point;
+      trail = leg.visible ? 24 * Math.sin(Math.PI * leg.t) : 0;
     }
   }
 
@@ -471,7 +485,7 @@ function HopsScene() {
         );
       })}
 
-      <Packet at={point} size={20} color={palette.packet} trail={24} />
+      <Packet at={point} size={20} color={palette.packet} trail={trail} />
 
       <BeatBand frame={frame} beats={HOP_BEATS} />
     </Stage>
@@ -715,6 +729,16 @@ function BudgetScene() {
  */
 const WATERFALL_STEP = 194;
 const WATERFALL_W = 180;
+/* The strip's own geometry. The playhead measures the six boxes, so it runs to
+ * the last box's right edge rather than to the content margin, and it runs on
+ * the rule *below* the strip: a vertical marker at this height crosses the
+ * "hop n" and "10 ms" glyphs it is supposed to be measuring. */
+const STRIP_RIGHT = CONTENT.left + 5 * WATERFALL_STEP + WATERFALL_W;
+const BOX_TOP = 132;
+const BOX_H = 58;
+const ELAPSED_Y = 206;
+const STRIP_RULE_Y = 214;
+const CARET_W = 7;
 const AVAILABILITY = [
   { hops: '1', path: '99.9%', down: '43 min' },
   { hops: '3', path: '99.7%', down: '2 h 9 min' },
@@ -748,7 +772,11 @@ function ChainScene() {
   const palette = usePalette();
 
   const sweep = progress(frame, 18, 126, easeInOut);
-  const sweepX = CONTENT.left + sweep * (CONTENT.right - CONTENT.left);
+  const sweepX = CONTENT.left + sweep * (STRIP_RIGHT - CONTENT.left);
+  // The playhead retires the moment the sweep lands, so it never sits parked
+  // on the last box's edge reading as a second, heavier border.
+  const playhead = 0.9 * (1 - progress(frame, 144, 18, easeInOut));
+  const caretX = Math.min(sweepX, CONTENT.right - CARET_W);
   const latency = beat(frame, 5.5, 0.55);
   const uptime = beat(frame, 11, 0.55);
   const uptimeRing = ring(frame, 11);
@@ -767,34 +795,23 @@ function ChainScene() {
         const reached = Math.max(0, Math.min(1, (sweepX - x) / WATERFALL_W));
         return (
           <g key={i}>
-            <text
-              x={x + WATERFALL_W / 2}
-              y={112}
-              textAnchor="middle"
-              fontSize={14}
-              fill={palette.textMuted}
-              opacity={0.4 + 0.6 * reached}
-              style={{ fontFamily: MONO_STACK }}
-            >
-              {`waited ${(i + 1) * 10} ms`}
-            </text>
             <rect
               x={x}
-              y={132}
+              y={BOX_TOP}
               width={WATERFALL_W}
-              height={64}
+              height={BOX_H}
               rx={10}
               fill={withAlpha(palette.accent, 0.1 + 0.16 * reached)}
               stroke={palette.accent}
               strokeWidth={1.6}
               opacity={0.55 + 0.45 * reached}
             />
-            <Label x={x + WATERFALL_W / 2} y={154} size={17} color={palette.text}>
+            <Label x={x + WATERFALL_W / 2} y={BOX_TOP + 20} size={17} color={palette.text}>
               {`hop ${i + 1}`}
             </Label>
             <text
               x={x + WATERFALL_W / 2}
-              y={184}
+              y={BOX_TOP + 48}
               textAnchor="middle"
               fontSize={18}
               fill={palette.textMuted}
@@ -802,27 +819,50 @@ function ChainScene() {
             >
               {'10 ms'}
             </text>
+            {/* The running total sits under the box it belongs to and inside
+                the strip. Above the heading rule it read as a header for the
+                hop below it — "60 ms" over a box that says "10 ms" — and
+                "elapsed" says outright that the number is cumulative. */}
+            <text
+              x={x + WATERFALL_W / 2}
+              y={ELAPSED_Y}
+              textAnchor="middle"
+              fontSize={14}
+              fill={palette.textMuted}
+              opacity={0.4 + 0.6 * reached}
+              style={{ fontFamily: MONO_STACK }}
+            >
+              {`elapsed ${(i + 1) * 10} ms`}
+            </text>
           </g>
         );
       })}
       <line
-        x1={sweepX}
-        y1={126}
-        x2={sweepX}
-        y2={202}
-        stroke={palette.packet}
-        strokeWidth={3}
-        opacity={0.9 * (1 - progress(frame, 150, 18, easeInOut))}
-      />
-      <line
         x1={CONTENT.left}
-        y1={212}
+        y1={STRIP_RULE_Y}
         x2={CONTENT.right}
-        y2={212}
+        y2={STRIP_RULE_Y}
         stroke={palette.border}
         strokeWidth={1.6}
       />
-      <Label x={CONTENT.centreX} y={236} size={18} color={palette.textMuted}>
+      {/* The playhead: a filled length of the rule under the strip and a caret
+          at its head. The boxes brighten as it passes beneath them, so it still
+          reads as a sweep without a line crossing the type. */}
+      <g opacity={playhead}>
+        <line
+          x1={CONTENT.left}
+          y1={STRIP_RULE_Y}
+          x2={sweepX}
+          y2={STRIP_RULE_Y}
+          stroke={palette.packet}
+          strokeWidth={3.5}
+        />
+        <polygon
+          points={`${caretX},${STRIP_RULE_Y} ${caretX - CARET_W},${STRIP_RULE_Y + 10} ${caretX + CARET_W},${STRIP_RULE_Y + 10}`}
+          fill={palette.packet}
+        />
+      </g>
+      <Label x={CONTENT.centreX} y={240} size={18} color={palette.textMuted}>
         {'The caller is blocked for all sixty milliseconds'}
       </Label>
 
@@ -994,6 +1034,8 @@ const CALL_W = 190;
 const CALL_STEP = 240.5;
 const callX = (i: number) => CONTENT.left + CALL_W / 2 + i * CALL_STEP;
 const CALL_Y = 396;
+/** Baseline of the latency readout, centred in the gap under each call box. */
+const CALL_MS_Y = 476;
 const FAN_FROM: Point = { x: CONTENT.centreX, y: 288 };
 const FAN_PANEL_TOP = 136;
 const FAN_PANEL_BOTTOM = 276;
@@ -1137,6 +1179,11 @@ function FanOutScene() {
               color={mark > 0 ? palette.danger : palette.border}
               width={mark > 0 ? 3.5 : 2.5}
             />
+            {/* No status dot. These five are all healthy and the scene is not
+                about health: a green dot in the corner of every box is a second
+                green mark in a column that already carries one, saying
+                something else entirely. The slow one is marked in red four
+                other ways. */}
             <Server
               x={x}
               y={CALL_Y}
@@ -1144,35 +1191,24 @@ function FanOutScene() {
               height={62}
               label={call.name}
               color={tone}
-              status={mark > 0 ? 'danger' : 'ok'}
               opacity={mark > 0 ? 0.82 + 0.18 * pulse(frame, 30) : 1}
             />
-            {/* One pixel a millisecond on a common track, so the four fast
-                calls read as bars against the slow one and not as dots. */}
-            <rect
-              x={x - CALL_W / 2}
-              y={456}
-              width={CALL_W}
-              height={12}
-              rx={4}
-              fill={palette.surfaceAlt}
-            />
-            <rect
-              x={x - CALL_W / 2}
-              y={456}
-              width={Math.max(5, call.ms)}
-              height={12}
-              rx={4}
-              fill={tone}
-              opacity={0.9}
-            />
+            {/* No latency track. At one pixel a millisecond "ads" filled the
+                whole of it and the other four came out seven to twelve pixels
+                wide on a fourteen pixel track: a rounded mark taller than it
+                was wide, which reads as a status chip and not as a bar. The
+                scales that would have made those four into bars — a minimum
+                length, or a square root axis — both draw a bar that disagrees
+                with the number beside it, and this lesson is arithmetic. The
+                number is the measurement, so the number carries it, at a size
+                that can be read across the row. */}
             <text
               x={x}
-              y={490}
+              y={CALL_MS_Y}
               textAnchor="middle"
-              fontSize={20}
-              fontWeight={slowest ? 700 : 500}
-              fill={mark > 0 ? palette.danger : palette.textMuted}
+              fontSize={34}
+              fontWeight={slowest ? 700 : 600}
+              fill={mark > 0 ? palette.danger : palette.text}
               style={{ fontFamily: MONO_STACK }}
             >
               {`${call.ms} ms`}

@@ -76,10 +76,32 @@ const beatAt = (frame: number, beats: readonly number[]): number =>
 const held = (frame: number, cue: number, rest = 0.45, duration = 16): number =>
   heldEmphasis(frame, cue * FPS, rest, duration);
 
-/** A focus ring that comes on at `from` and, if given, leaves again at `until`. */
+/** The ring's handover: 8 frames of it, 6 of them before the cue. */
+const RING_RAMP = 8;
+const RING_LEAD = 6;
+
+/**
+ * A focus ring that comes on at `from` and, if given, leaves again by `until`.
+ *
+ * One card's `until` is the next card's `from`, so both ramps run over the same
+ * window and the handover is a crossfade: the pair sums to 1 at every frame and
+ * one of the two is always at half ring or better. Butting the ramps end to end
+ * instead — the outgoing one finishing on the exact frame the incoming one
+ * started — left a frame between every pair with no card ringed at all, and that
+ * frame was the one the readout flipped on: at 13.5s it read "purple = data"
+ * over seven cards in plain border grey.
+ *
+ * The lead and the ramp are short on purpose, because the other way to get this
+ * wrong is to have the frame disagree with the voice. Six frames of lead put the
+ * incoming ring at 88% on the cue itself and the outgoing at 12%, and the two
+ * cross two frames — under a tenth of a second — before it. Longer ramps looked
+ * smoother and left the next card plainly the brightest thing on screen while
+ * the readout and the caption still named the last one.
+ */
 function focus(frame: number, from: number, until?: number): number {
-  const on = progress(frame, from * FPS, 12, easeInOut);
-  const off = until === undefined ? 0 : progress(frame, until * FPS, 10, easeInOut);
+  const on = progress(frame, from * FPS - RING_LEAD, RING_RAMP, easeInOut);
+  const off =
+    until === undefined ? 0 : progress(frame, until * FPS - RING_LEAD, RING_RAMP, easeInOut);
   return Math.max(0, on - off);
 }
 
@@ -467,14 +489,38 @@ function ArrowScene() {
   const axis = BODY.centreY - 34;
   const app: Point = { x: CONTENT.left + 174, y: axis };
   const db: Point = { x: CONTENT.right - 170, y: axis };
+  // One height for both boxes, so the two danger halos end on the same line and
+  // the labels under them share a baseline. The labels are drawn here rather
+  // than handed to the primitives: a Database puts its own label at h/2 + 18,
+  // which is inside its h/2 + 8 halo — the halo's lower edge and the label's
+  // ascenders landed on the same pixel row — and 5px below where a Server of
+  // the same height puts its own.
+  const BOX_H = 215;
+  const nameY = axis + BOX_H / 2 + 20;
+  const roleY = nameY + 19;
   const lane: Point[] = [
     { x: app.x + 158, y: axis },
     { x: db.x - 134, y: axis },
   ];
   const laneMid = (lane[0] as Point).x / 2 + (lane[1] as Point).x / 2;
 
-  const request = packetTravel(frame, ASK, 34, lane);
-  const response = packetTravel(frame, ASK + 52, 52, [lane[1] as Point, lane[0] as Point]);
+  // The packets travel a shorter lane than the arrow draws. A Packet is 10px
+  // either side of its point, its label is wider still and its trail reaches
+  // 27px behind it, while the lane's own ends clear the boxes by only 8px: at
+  // t = 0 the "ask" square sat on the application's right outline with that
+  // outline drawn through the "a", and the returning "rows" did the same thing
+  // on the database's left edge.
+  const PACKET_INSET = 26;
+  const packetLane: Point[] = [
+    { x: (lane[0] as Point).x + PACKET_INSET, y: axis },
+    { x: (lane[1] as Point).x - PACKET_INSET, y: axis },
+  ];
+
+  const request = packetTravel(frame, ASK, 34, packetLane);
+  const response = packetTravel(frame, ASK + 52, 52, [
+    packetLane[1] as Point,
+    packetLane[0] as Point,
+  ]);
   const beat = ARROW_BEATS[
     beatAt(
       frame,
@@ -496,9 +542,7 @@ function ArrowScene() {
         x={app.x}
         y={axis}
         width={300}
-        height={215}
-        label="application"
-        sublabel="the caller"
+        height={BOX_H}
         status={appDown ? 'danger' : undefined}
         highlight={appDown ? 0.4 + 0.6 * pulse(frame, 30) : 0}
         color={appDown ? palette.danger : palette.compute}
@@ -507,13 +551,24 @@ function ArrowScene() {
         x={db.x}
         y={axis}
         width={250}
-        height={225}
-        label="database"
-        sublabel="the callee"
+        height={BOX_H}
         status={dbDown ? 'danger' : undefined}
         highlight={dbDown ? 0.4 + 0.6 * pulse(frame, 30) : 0}
         color={dbDown ? palette.danger : palette.data}
       />
+
+      <Label x={app.x} y={nameY} size={15} weight={600} color={palette.text}>
+        {'application'}
+      </Label>
+      <Label x={app.x} y={roleY} size={12} color={palette.textMuted}>
+        {'the caller'}
+      </Label>
+      <Label x={db.x} y={nameY} size={15} weight={600} color={palette.text}>
+        {'database'}
+      </Label>
+      <Label x={db.x} y={roleY} size={12} color={palette.textMuted}>
+        {'the callee'}
+      </Label>
 
       <Arrow
         from={lane[0] as Point}
@@ -555,12 +610,15 @@ function ArrowScene() {
         />
       ) : null}
 
-      {/* The dependency the direction creates, held low until it is the point. */}
+      {/* The dependency the direction creates, held low until it is the point.
+          The sentence turns with the application, not with the database: on
+          `dbDown` it claimed a failure the frame had not drawn yet, and the
+          application box was still healthy green underneath it. */}
       <g opacity={dependency}>
         <path
           d={`M ${bracketLeft} ${bracketY - 12} L ${bracketLeft} ${bracketY} L ${bracketRight} ${bracketY} L ${bracketRight} ${bracketY - 12}`}
           fill="none"
-          stroke={dbDown ? palette.danger : palette.textMuted}
+          stroke={appDown ? palette.danger : palette.textMuted}
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -570,9 +628,9 @@ function ArrowScene() {
           y={bracketY + 24}
           size={18}
           weight={600}
-          color={dbDown ? palette.danger : palette.textMuted}
+          color={appDown ? palette.danger : palette.textMuted}
         >
-          {dbDown
+          {appDown
             ? 'the database fails, so the application fails with it'
             : 'the application depends on the database'}
         </Label>
@@ -669,6 +727,12 @@ function FailureDomainScene() {
       </Label>
       {SHARED_FATE.map((row, i) => {
         const y = zoneTop + 78 + i * 50;
+        // Only the power feed fires, because that is the only event the
+        // narration names. Taking all four to danger lit "both unreachable"
+        // and "both shut down" as things that had just happened. The other
+        // three hold at a constant reduced emphasis: fates this boundary
+        // shares, not failures the frame has drawn.
+        const fired = failing && i === 0;
         return (
           <g key={row.shared}>
             <rect
@@ -677,7 +741,7 @@ function FailureDomainScene() {
               width={tableRight - tableLeft}
               height={38}
               rx={7}
-              fill={failing ? withAlpha(palette.danger, 0.14) : palette.surface}
+              fill={fired ? withAlpha(palette.danger, 0.14) : palette.surface}
             />
             {/* 23 characters at 16px is the ceiling before the verdict column. */}
             <text x={tableLeft + 16} y={y + 25} fontSize={16} fill={palette.text}>
@@ -689,8 +753,8 @@ function FailureDomainScene() {
               fontSize={15}
               textAnchor="end"
               fontWeight={600}
-              fill={failing ? palette.danger : palette.textMuted}
-              opacity={held(frame, FAILS, 0.4)}
+              fill={fired ? palette.danger : palette.textMuted}
+              opacity={fired ? held(frame, FAILS, 0.4) : 0.6}
             >
               {row.verdict}
             </text>
@@ -913,9 +977,11 @@ function GapsScene() {
       <PassRail active={3} />
       <SceneHeading>{'What the picture does not say'}</SceneHeading>
 
+      {/* All three the same height: a primitive hangs its label off h/2, so the
+          128-tall database dropped "database" 4px below the other two. */}
       <Client x={CONTENT.left + 136} y={chainY} width={200} height={120} label="client" />
       <Server x={CONTENT.centreX} y={chainY} width={200} height={120} label="service" />
-      <Database x={CONTENT.right - 106} y={chainY} width={190} height={128} label="database" />
+      <Database x={CONTENT.right - 106} y={chainY} width={190} height={120} label="database" />
       <Arrow
         from={{ x: CONTENT.left + 244, y: chainY }}
         to={{ x: CONTENT.centreX - 108, y: chainY }}

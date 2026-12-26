@@ -17,12 +17,13 @@ import {
   fadeIn,
   hash32,
   heldEmphasis,
-  interpolate,
   loadStats,
   moduloRemapFraction,
+  pointOnCircle,
   progress,
   pulse,
   remapFraction,
+  ringFraction,
   sampleKeys,
   stagger,
   usePalette,
@@ -77,6 +78,21 @@ const PEAK_MANY_POSITIONS = loadStats(RING_FIVE_VIRTUAL, RING_KEYS).peakToMean;
 const BUSIEST = [...STATS_FIVE.shares.entries()].sort((a, b) => b[1] - a[1])[0] as [string, number];
 const FAIR_SHARE = 1 / SERVERS.length;
 
+/*
+ * The crowded pair. The widget hashes the server names onto the ring, and two
+ * of them land within five degrees of each other: on the five-server ring
+ * node-a keeps a sliver that its own marker all but covers, and the two
+ * markers touch. The drawing cannot say that by itself — the frame reads as
+ * four arcs beside a rail that says five — so the scene names the pair and
+ * gives the share it costs. The names come from SERVERS and the figures from
+ * the same ring the widget draws, so neither can drift from the picture.
+ */
+const NODE_A = SERVERS[0] as string;
+const NODE_E = SERVERS[4] as string;
+const CROWDED_GAP = Math.abs(ringFraction(NODE_E) - ringFraction(NODE_A)) * 360;
+const SHARE_A_BEFORE = loadStats(RING_FOUR, RING_KEYS).shares.get(NODE_A) ?? 0;
+const SHARE_A_AFTER = STATS_FIVE.shares.get(NODE_A) ?? 0;
+
 const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 const keysOf = (fraction: number) => Math.round(fraction * RING_KEYS.length);
 
@@ -128,12 +144,17 @@ function FootBand({
   readout,
   tone,
   note,
+  noteEmphasis,
   notePlacement = 'right',
   opacity = 1,
 }: {
   readout: string;
   tone: string;
   note: readonly string[];
+  /** Per-line opacity, for a note line that holds and rises on a later cue.
+   *  The lines are drawn one by one rather than as one Caption so a single
+   *  line can take the foreground without the rest of the note moving. */
+  noteEmphasis?: readonly number[];
   /** 'below' when something else — scene 1's keyspace strip — holds the right
    *  of the band. */
   notePlacement?: 'right' | 'below';
@@ -141,6 +162,8 @@ function FootBand({
 }) {
   const palette = usePalette();
   const below = notePlacement === 'below';
+  const noteSize = below ? 14 : 15;
+  const noteTop = FOOT_TOP + (below ? 56 : 26);
   return (
     <g>
       <BandRect top={FOOT_TOP} height={FOOT_HEIGHT} />
@@ -156,15 +179,21 @@ function FootBand({
         >
           {readout}
         </text>
-        <Caption
-          x={below ? CONTENT.left + PAD : CONTENT.right - PAD}
-          y={FOOT_TOP + (below ? 56 : 26)}
-          lines={[...note]}
-          size={below ? 14 : 15}
-          anchor={below ? 'start' : 'end'}
-          color={below ? palette.textMuted : palette.text}
-          lineHeight={1.5}
-        />
+        {note.map((line, i) => (
+          <Label
+            key={line}
+            x={below ? CONTENT.left + PAD : CONTENT.right - PAD}
+            y={noteTop + i * noteSize * 1.5}
+            size={noteSize}
+            weight={400}
+            anchor={below ? 'start' : 'end'}
+            color={below ? palette.textMuted : palette.text}
+            opacity={noteEmphasis?.[i] ?? 1}
+            baseline="auto"
+          >
+            {line}
+          </Label>
+        ))}
       </g>
     </g>
   );
@@ -218,6 +247,11 @@ function ModuloScene() {
 
   const afterJoin = frame >= REROUTE;
   const serverCount = frame >= FIFTH_JOINS ? 5 : 4;
+  /** The fifth box fades in over 14 frames, so the count waits for it to be
+   *  visible: reading "5 cache servers" over four boxes and an empty slot is
+   *  the readout contradicting the picture beside it. */
+  const fifthVisible = fadeIn(frame, FIFTH_JOINS, 14);
+  const countShown = fifthVisible > 0.5 ? 5 : 4;
   const modulus = afterJoin ? 5 : 4;
   const sweep = progress(frame, REROUTE, 24, easeOutCubic);
   const tallied = frame >= TALLY;
@@ -265,7 +299,7 @@ function ModuloScene() {
         color={palette.textMuted}
         anchor="end"
       >
-        {`${serverCount} cache servers`}
+        {`${countShown} cache servers`}
       </Label>
 
       {/* The fifth slot is drawn empty from the first frame, so the join fills
@@ -281,12 +315,18 @@ function ModuloScene() {
         stroke={palette.border}
         strokeWidth={1.6}
         strokeDasharray="9 7"
-        opacity={0.75 * (1 - fadeIn(frame, FIFTH_JOINS, 14))}
+        opacity={0.75 * (1 - fifthVisible)}
       />
 
       {SERVERS.slice(0, serverCount).map((server, i) => {
         const isFifth = i === 4;
-        const appear = isFifth ? fadeIn(frame, FIFTH_JOINS, 14) : fadeIn(frame, stagger(i, 2), 10);
+        /* The four boxes that are there from the start are held at reduced
+           emphasis from the scene's first frame and come up over the first
+           half-second; only the fifth server genuinely arrives, and it fills
+           the dashed slot already on screen. Gating all five on a cue left the
+           right-hand column two boxes deep while the sentence that names four
+           servers was being spoken. */
+        const appear = isFifth ? fifthVisible : heldEmphasis(frame, stagger(i, 2), 0.45);
         return (
           <g key={server} opacity={appear}>
             <Server
@@ -325,7 +365,6 @@ function ModuloScene() {
          * a second, in the middle of the sentence that explains the change.
          */
         const swing = afterJoin ? progress(frame, REROUTE + stagger(i, 3), 20, easeInOut) : 0;
-        const drawn = interpolate(frame, [stagger(i, 1.5), stagger(i, 1.5) + 12], [0, 1]);
         // Arrowheads fan across the server's left edge so two keys landing on
         // one server do not stack their heads on the same pixel.
         const to: Point = {
@@ -334,7 +373,7 @@ function ModuloScene() {
         };
 
         return (
-          <g key={key} opacity={fadeIn(frame, stagger(i, 1.5), 10)}>
+          <g key={key} opacity={heldEmphasis(frame, stagger(i, 1.5), 0.45)}>
             <Packet at={{ x: CONTENT.left + 14, y: keyY(i) }} size={17} color={palette.client} />
             <Label
               x={CONTENT.left + 32}
@@ -346,10 +385,14 @@ function ModuloScene() {
             >
               {key}
             </Label>
+            {/* Whole from the scene's first frame. Drawing each arrow on left
+                its head hanging in the dark beside a server box that had not
+                arrived yet; the rows and the boxes are both there from frame
+                zero, so there is nothing for an entrance to explain. */}
             <Arrow
               from={from}
               to={to}
-              progress={drawn}
+              progress={1}
               color={movedNow ? palette.danger : serverColour(palette, after)}
               width={movedNow ? 2.6 : 1.8}
               opacity={movedNow ? 1 : 0.75}
@@ -480,9 +523,13 @@ function InputScene() {
       {chip(186, 'key', palette.client, 'chosen by the caller')}
       <g opacity={emphasis}>{chip(430, 'n', palette.danger, 'set by the cluster size')}</g>
 
+      {/* Each arrow lands on the token it names, measured off the rendered
+          frame rather than guessed: at 42px mono the glyphs of "key" run from
+          x 295 to 366 and the red "n" from 473 to 490. Pointing at the middle
+          of the box instead put the n chip's head over the "%". */}
       <Arrow
         from={{ x: 186, y: 214 }}
-        to={{ x: 248, y: 266 }}
+        to={{ x: 330, y: 272 }}
         progress={1}
         color={palette.client}
         width={1.8}
@@ -490,7 +537,7 @@ function InputScene() {
       />
       <Arrow
         from={{ x: 430, y: 214 }}
-        to={{ x: 400, y: 266 }}
+        to={{ x: 481, y: 272 }}
         progress={1}
         color={palette.danger}
         width={1.8}
@@ -661,6 +708,17 @@ function InputScene() {
 }
 
 /**
+ * A line of a beat's running text. `at` is the scene-local second it takes the
+ * foreground on; it is on screen at reduced emphasis from the beat's first
+ * frame either way, so a later cue has something to land on without any part
+ * of the frame waiting on it.
+ */
+interface BeatLine {
+  text: string;
+  at?: number;
+}
+
+/**
  * Scenes 3-6 of the script are one scene here, and the ring inside it is drawn
  * once.
  *
@@ -669,7 +727,8 @@ function InputScene() {
  * identical diagram just to swap a caption. A viewer following one arc lost it
  * four times. Driving the beats from inside one scene means the two moments the
  * lesson exists for — a server joining, and one server becoming many small arcs
- * — are things you watch happen rather than find already done.
+ * — happen to a ring that is already there and stays there: the arcs change on
+ * the frame the words about them change, rather than being rebuilt by a cut.
  */
 interface RingBeat {
   /** Seconds from the start of this scene. */
@@ -682,9 +741,11 @@ interface RingBeat {
   accent?: 'ok' | 'danger';
   /** The rail's running figures, and the foot band's verdict. */
   railTitle: string;
-  rail: readonly string[];
+  rail: readonly BeatLine[];
   readout: string;
-  note: readonly string[];
+  note: readonly BeatLine[];
+  /** Two lines inside the ring, marking the crowded pair of positions. */
+  callout?: readonly string[];
 }
 
 const RING_BEATS: readonly RingBeat[] = [
@@ -695,11 +756,14 @@ const RING_BEATS: readonly RingBeat[] = [
     headline: 'Bend the hash space into a circle',
     sub: 'A key belongs to the first server clockwise from its own position',
     railTitle: 'On the circle now',
-    rail: ['4 servers, one position each', `${RING_KEYS.length} keys placed by the same hash`],
+    rail: [
+      { text: '4 servers, one position each' },
+      { text: `${RING_KEYS.length} keys placed by the same hash` },
+    ],
     readout: 'no n in the rule',
     note: [
-      'The circle is the hash space: zero at the top, wrapping there.',
-      'A server joining or leaving never moves a key off its own point.',
+      { text: 'The circle is the hash space: zero at the top, wrapping there.' },
+      { text: 'A server joining or leaving never moves a key off its own point.' },
     ],
   },
   {
@@ -711,14 +775,26 @@ const RING_BEATS: readonly RingBeat[] = [
     headline: 'A fifth server takes only the arc behind it',
     sub: 'Keys shown in red are the ones that moved',
     railTitle: 'What the join cost',
+    /* The narration calls this "one fifth", and the measurement is 27.5%: one
+       arc out of five, on five points that do not divide the circle evenly.
+       Both figures are right, so the frame has to show them as the same claim
+       rather than leave a bare percentage under a spoken fraction. */
     rail: [
-      `${keysOf(MOVED_ON_RING)} of ${RING_KEYS.length} keys moved (${pct(MOVED_ON_RING)})`,
-      `modulo would have moved ${keysOf(MOVED_ON_MODULO)} (${pct(MOVED_ON_MODULO)})`,
+      {
+        text: `${keysOf(MOVED_ON_RING)} of ${RING_KEYS.length} moved — a fifth (${pct(MOVED_ON_RING)})`,
+      },
+      { text: `modulo would have moved ${keysOf(MOVED_ON_MODULO)} (${pct(MOVED_ON_MODULO)})` },
     ],
     readout: `${pct(MOVED_ON_RING)}, not ${pct(MOVED_ON_MODULO)}`,
     note: [
-      'Only the keys in the arc behind node-e change server.',
-      'Every other key keeps the server it already had.',
+      { text: `Only the keys in the arc behind ${NODE_E} change server.` },
+      {
+        text: `One arc in five — about a fifth — against ${pct(MOVED_ON_MODULO)}, four keys in five.`,
+      },
+    ],
+    callout: [
+      `${NODE_E} landed ${CROWDED_GAP.toFixed(1)}° behind ${NODE_A}`,
+      `and took its arc: ${pct(SHARE_A_BEFORE)} to ${pct(SHARE_A_AFTER)}`,
     ],
   },
   {
@@ -730,13 +806,19 @@ const RING_BEATS: readonly RingBeat[] = [
     sub: 'One position per server leaves the busiest holding far more than its share',
     railTitle: 'Why the arcs differ',
     rail: [
-      'Five random cuts, five unequal arcs',
-      `${BUSIEST[0]} holds ${pct(BUSIEST[1])}, fair is ${pct(FAIR_SHARE)}`,
+      { text: 'Five random cuts, five unequal arcs' },
+      { text: `${BUSIEST[0]} holds ${pct(BUSIEST[1])}, ${NODE_A} just ${pct(SHARE_A_AFTER)}` },
     ],
     readout: `${PEAK_ONE_POSITION.toFixed(2)}x fair share`,
     note: [
-      `Five random points cut the circle into five unequal arcs.`,
-      `The busiest server holds ${pct(BUSIEST[1])} of it, against a fair ${pct(FAIR_SHARE)}.`,
+      { text: `Five random points cut the circle into five unequal arcs.` },
+      {
+        text: `The busiest holds ${pct(BUSIEST[1])} of it, the quietest ${pct(SHARE_A_AFTER)}, against a fair ${pct(FAIR_SHARE)}.`,
+      },
+    ],
+    callout: [
+      `${NODE_A} and ${NODE_E} are ${CROWDED_GAP.toFixed(1)}° apart`,
+      `so ${NODE_A} keeps just ${pct(SHARE_A_AFTER)}`,
     ],
   },
   {
@@ -747,25 +829,43 @@ const RING_BEATS: readonly RingBeat[] = [
     headline: 'Virtual nodes: many small arcs each',
     sub: '128 positions per server, so the arcs average out',
     railTitle: 'With 128 positions each',
+    /* This beat runs for the last nineteen seconds of the diagram, and two
+       narration cues land inside it. Both have a line here that holds at
+       reduced emphasis from the beat's first frame and comes to the front as
+       it is spoken, so the frame answers the sentence being said instead of
+       standing still for a fifth of the video. */
     rail: [
-      `${RING_FIVE_VIRTUAL.length} positions on the circle`,
-      `busiest ${PEAK_MANY_POSITIONS.toFixed(2)}x fair, was ${PEAK_ONE_POSITION.toFixed(2)}x`,
+      { text: `${RING_FIVE_VIRTUAL.length} positions on the circle` },
+      {
+        text: `busiest ${PEAK_MANY_POSITIONS.toFixed(2)}x fair — within 15%, was ${PEAK_ONE_POSITION.toFixed(2)}x`,
+        at: 49.5,
+      },
     ],
     readout: `${PEAK_MANY_POSITIONS.toFixed(2)}x fair share`,
     note: [
-      'Many small arcs per server average out, so no single arc can be huge.',
-      'A server joining still takes only the arcs behind its own positions.',
+      { text: 'Many small arcs per server average out, so no single arc can be huge.' },
+      {
+        text: 'A server joining still takes only the arcs behind its own positions.',
+        at: 56,
+      },
     ],
   },
 ];
 
-/** Frames a beat's change takes to sweep across the ring. */
-const BEAT_SWEEP = 26;
 /** Frames in which the widget's own entrance finishes: arcs by 14, keys by 31,
  *  node markers by 28, the stats panel by 32. */
 const RING_SETTLED = 32;
-/** Frames the headline takes to clear, and to return on the next beat. */
+/** Frames the beat's words take to dip and come back as they change. */
 const BEAT_TEXT = 8;
+/**
+ * How far they dip. Not to nothing: at zero the headline, the sub-headline,
+ * the rail's figures and the whole foot band all went out on the same frame —
+ * and the burned-in caption cross-fades at exactly those seconds too, because
+ * every beat lands on a cue boundary. The frame carried no text at all for
+ * about a fifth of a second, three times. The words now dim and swap at the
+ * bottom of the dip, so both bands keep their line throughout.
+ */
+const BEAT_TEXT_FLOOR = 0.4;
 
 /**
  * The widget draws on an 800x450 grid: the ring is centred at (268, 225) with
@@ -774,14 +874,28 @@ const BEAT_TEXT = 8;
  * area instead of the middle of the frame — scale it to the room between the
  * two bands, then push it right until the panel ends on CONTENT.right, which
  * leaves the left of the frame for the rail.
+ *
+ * The panel's own right edge is not its widest point: "5 nodes, 128 positions
+ * each" is set from the panel's left and overran CONTENT.right by eight
+ * pixels, so the column is pulled back by RING_INSET. Scaling the widget down
+ * does not fix that — the panel's left edge is measured from its right, so the
+ * overrun scales with it — and the ring has 33px of clearance from the rail.
  */
 const RING_SCALE = 1.08;
+const RING_INSET = 10;
 const RING_BOX = {
   width: 800 * RING_SCALE,
   height: 450 * RING_SCALE,
-  left: CONTENT.right - 776 * RING_SCALE,
+  left: CONTENT.right - 776 * RING_SCALE - RING_INSET,
   top: 90,
 } as const;
+/** The ring's own centre and radius in frame coordinates, for anything this
+ *  scene draws over the widget. */
+const RING_CENTRE = {
+  x: RING_BOX.left + 268 * RING_SCALE,
+  y: RING_BOX.top + 225 * RING_SCALE,
+} as const;
+const RING_RADIUS = 148 * RING_SCALE;
 
 /** The rule, held on screen for the whole 62 seconds the ring is. */
 const RULE_STEPS = [
@@ -894,39 +1008,109 @@ function RingRail({ beat, swap }: { beat: RingBeat; swap: number }) {
         >
           {beat.railTitle}
         </Label>
-        <Caption
-          x={RAIL.left + PAD}
-          y={RAIL.top + 334}
-          lines={[...beat.rail]}
-          size={14}
-          anchor="start"
-          color={palette.text}
-          lineHeight={1.6}
-        />
+        {beat.rail.map((line, i) => (
+          <Label
+            key={line.text}
+            x={RAIL.left + PAD}
+            y={RAIL.top + 334 + i * 22.4}
+            size={14}
+            weight={400}
+            anchor="start"
+            color={palette.text}
+            opacity={line.at === undefined ? 1 : heldEmphasis(frame, line.at * FPS, 0.55)}
+            baseline="auto"
+          >
+            {line.text}
+          </Label>
+        ))}
       </g>
+    </g>
+  );
+}
+
+/**
+ * The two positions that land on top of each other, marked on the ring.
+ *
+ * With one position per server the five arcs are whatever the hash makes them,
+ * and here two servers come down under five degrees apart: the markers touch,
+ * the arc between them is a hairline, and the frame reads as four arcs beside
+ * a rail that says five. The names and the figures are the same ones the widget
+ * draws from, and the ring's own middle is empty, so the sentence goes there
+ * with a focus ring on the pair it is about.
+ */
+const PAIR_AT = pointOnCircle(
+  RING_CENTRE.x,
+  RING_CENTRE.y,
+  RING_RADIUS,
+  ((ringFraction(NODE_E) + ringFraction(NODE_A)) / 2) * 360,
+);
+/** Clear of both markers (9.7px and 7.6px) and inside the letters beyond them. */
+const PAIR_RING = 21;
+
+function CrowdedPair({ lines, opacity }: { lines: readonly string[]; opacity: number }) {
+  const palette = usePalette();
+  // 32 characters at 14px is the ceiling: the text sits inside the ring, and
+  // the keys are drawn on a circle 127px out from the same centre.
+  const anchor = { x: RING_CENTRE.x + 118, y: RING_CENTRE.y - 12 };
+  const span = Math.hypot(anchor.x - PAIR_AT.x, anchor.y - PAIR_AT.y) || 1;
+  const stub = {
+    x: PAIR_AT.x + ((anchor.x - PAIR_AT.x) / span) * PAIR_RING,
+    y: PAIR_AT.y + ((anchor.y - PAIR_AT.y) / span) * PAIR_RING,
+  };
+
+  return (
+    <g opacity={opacity}>
+      <circle
+        cx={PAIR_AT.x}
+        cy={PAIR_AT.y}
+        r={PAIR_RING}
+        fill="none"
+        stroke={palette.accent}
+        strokeWidth={1.6}
+        opacity={0.9}
+      />
+      <line
+        x1={stub.x}
+        y1={stub.y}
+        x2={anchor.x}
+        y2={anchor.y}
+        stroke={palette.accent}
+        strokeWidth={1.4}
+        opacity={0.75}
+      />
+      {lines.map((line, i) => (
+        <Label
+          key={line}
+          x={RING_CENTRE.x}
+          y={RING_CENTRE.y - 2 + i * 24}
+          size={14}
+          weight={i === 0 ? 600 : 400}
+          color={i === 0 ? palette.text : palette.textMuted}
+        >
+          {line}
+        </Label>
+      ))}
     </g>
   );
 }
 
 interface BeatState {
   beat: RingBeat;
-  previous: RingBeat | null;
-  sinceBeat: number;
-  /** 0 while the beat's words are changing, 1 while they are readable. */
+  /** BEAT_TEXT_FLOOR while the beat's words are changing, 1 while they are
+   *  readable. Never 0: see BEAT_TEXT_FLOOR. */
   swap: number;
 }
 
 /**
  * Which beat is on screen, and how far through its text swap it is.
  *
- * The headline clears before its beat ends and returns after the next begins,
- * so no frame holds two headlines in the same place. Every figure on the frame
- * swaps on the same schedule: running the foot band or the rail a few frames
- * behind the ring was tried, and it put "4 servers, one position each" beside
- * a panel already reading five — a readout contradicting the picture next to
- * it, which is worse than a quarter-second without a headline. The bands, the
- * rail's card and the three rule steps are up the whole time, so nothing goes
- * dark during the swap.
+ * The words dim, swap at the bottom of the dip and come back up, so no frame
+ * holds two headlines in the same place and no frame holds none. Every figure
+ * on the frame swaps on the same schedule as the ring beside it: running the
+ * foot band or the rail a few frames behind was tried, and it put "4 servers,
+ * one position each" beside a panel already reading five — a readout
+ * contradicting the picture next to it. The bands, the rail's card and the
+ * three rule steps are up the whole time regardless.
  */
 function beatState(frame: number): BeatState {
   const f = frame;
@@ -945,21 +1129,15 @@ function beatState(frame: number): BeatState {
 
   // The first beat has nothing to clear, so it is up at the scene's first
   // frame rather than eight frames into it.
-  return {
-    beat,
-    previous,
-    sinceBeat,
-    swap: clamp01(Math.min(previous ? sinceBeat / BEAT_TEXT : 1, untilNext / BEAT_TEXT, 1)),
-  };
+  const ramp = clamp01(Math.min(previous ? sinceBeat / BEAT_TEXT : 1, untilNext / BEAT_TEXT, 1));
+  return { beat, swap: BEAT_TEXT_FLOOR + (1 - BEAT_TEXT_FLOOR) * ramp };
 }
 
 function RingSequence() {
   const frame = useCurrentFrame();
   const palette = usePalette();
 
-  const { beat, previous, sinceBeat, swap } = beatState(frame);
-
-  const sweep = previous ? progress(sinceBeat, 0, BEAT_SWEEP, easeOutCubic) : 1;
+  const { beat, swap } = beatState(frame);
 
   const headlineColour =
     beat.accent === 'ok' ? palette.ok : beat.accent === 'danger' ? palette.danger : palette.text;
@@ -979,6 +1157,16 @@ function RingSequence() {
           }}
         >
           <ConsistentHashRing
+            /*
+             * Remounted when the configuration changes. The widget seeds its
+             * node and replica counts into state, so new props alone do not
+             * reach it: in a video render React keeps one instance for the
+             * whole scene, and the ring held the first beat's four nodes for
+             * all 62 seconds — under a headline about virtual nodes, beside a
+             * panel reading "4 nodes, 1 position each". Stills hid it, because
+             * each still is a fresh mount. The key makes both agree.
+             */
+            key={`${beat.nodes}x${beat.replicas}`}
             presentation
             /*
              * Past the widget's own entrance on every frame. The scene cuts in
@@ -989,16 +1177,19 @@ function RingSequence() {
              * this scene drives, not an entrance.
              */
             staticFrame={frame + RING_SETTLED}
+            /*
+             * No handover sweep. The widget's stats panel reads the ring it is
+             * sweeping *to*, so a 26-frame sweep put "5 nodes, 128 positions
+             * each", "640 positions", "1.13x" and "evenly spread" beside five
+             * big unequal arcs — the readout a full beat ahead of the drawing
+             * it describes. The arcs now change on the same frame as every
+             * number that describes them, which is the one thing this scene
+             * cannot be wrong about.
+             */
             initialNodes={beat.nodes}
             initialReplicas={beat.replicas}
             keyCount={RING_KEYS.length}
             {...(beat.comparedWith ? { comparedWith: beat.comparedWith } : {})}
-            {...(previous
-              ? {
-                  handoverFrom: { nodes: previous.nodes, replicas: previous.replicas },
-                  handoverProgress: sweep,
-                }
-              : {})}
           />
         </div>
       </AbsoluteFill>
@@ -1033,9 +1224,19 @@ function RingSequence() {
             </Label>
           </g>
 
+          {beat.callout ? <CrowdedPair lines={beat.callout} opacity={swap} /> : null}
+
           <RingRail beat={beat} swap={swap} />
 
-          <FootBand readout={beat.readout} tone={footColour} note={beat.note} opacity={swap} />
+          <FootBand
+            readout={beat.readout}
+            tone={footColour}
+            note={beat.note.map((line) => line.text)}
+            noteEmphasis={beat.note.map((line) =>
+              line.at === undefined ? 1 : heldEmphasis(frame, line.at * FPS, 0.5),
+            )}
+            opacity={swap}
+          />
         </Stage>
       </AbsoluteFill>
     </AbsoluteFill>

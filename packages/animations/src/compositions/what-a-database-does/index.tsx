@@ -191,33 +191,53 @@ function Slots({ x, width, rows }: { x: number; width: number; rows: readonly Sl
     <g>
       {rows.map((row, i) => {
         const y = SLOT_Y[i] as number;
+        /*
+         * The filled row crosses with the dashed placeholder rather than
+         * replacing it outright. The three rows fade in staggered, so hiding
+         * the placeholder the instant a row had text left a hole in the stack
+         * for the ten frames the fill was still at nothing.
+         */
+        const filled = row.text ? (row.opacity ?? 1) : 0;
         return (
           <g key={`${x}-${i}`}>
-            <rect
-              x={x}
-              y={y}
-              width={width}
-              height={SLOT_H}
-              rx={5}
-              fill={row.text ? palette.surfaceAlt : 'none'}
-              stroke={palette.border}
-              strokeWidth={1.2}
-              strokeDasharray={row.text ? undefined : '6 5'}
-              opacity={row.text ? (row.opacity ?? 1) : 0.75}
-            />
+            {filled < 1 ? (
+              <rect
+                x={x}
+                y={y}
+                width={width}
+                height={SLOT_H}
+                rx={5}
+                fill="none"
+                stroke={palette.border}
+                strokeWidth={1.2}
+                strokeDasharray="6 5"
+                opacity={0.75 * (1 - filled)}
+              />
+            ) : null}
             {row.text ? (
-              /* 10 characters at 15px is the ceiling inside the 184px copies. */
-              <text
-                x={x + 14}
-                y={y + 18}
-                fontSize={15}
-                fontWeight={600}
-                fill={row.tone ?? palette.text}
-                opacity={row.opacity ?? 1}
-                style={{ fontFamily: MONO_STACK }}
-              >
-                {row.text}
-              </text>
+              <g opacity={filled}>
+                <rect
+                  x={x}
+                  y={y}
+                  width={width}
+                  height={SLOT_H}
+                  rx={5}
+                  fill={palette.surfaceAlt}
+                  stroke={palette.border}
+                  strokeWidth={1.2}
+                />
+                {/* 10 characters at 15px is the ceiling inside the 184px copies. */}
+                <text
+                  x={x + 14}
+                  y={y + 18}
+                  fontSize={15}
+                  fontWeight={600}
+                  fill={row.tone ?? palette.text}
+                  style={{ fontFamily: MONO_STACK }}
+                >
+                  {row.text}
+                </text>
+              </g>
             ) : null}
           </g>
         );
@@ -500,7 +520,7 @@ const TORN_BAND: readonly BandCopy[] = [
     tone: 'accent',
   },
   {
-    readout: 'killed at 58%',
+    readout: 'killed mid-write',
     note: [
       'Not a disk failure. An eviction, an out-of-memory kill or a',
       'power cut are all the same to the file.',
@@ -691,7 +711,9 @@ function TornWriteScene() {
         color={killed ? palette.danger : palette.textMuted}
         weight={killed ? 700 : 500}
       >
-        {killed ? 'process killed — 58% of the file written' : 'writing the file...'}
+        {/* No percentage: the listing beside this shows the write stopping
+            inside record 44 of a file that goes on, which fixes no fraction. */}
+        {killed ? 'process killed part-way through' : 'writing the file...'}
       </Label>
 
       <Band {...band} />
@@ -784,12 +806,14 @@ function ScanScene() {
       {SCAN_ROWS.map((row, i) => {
         const read = scanned && sweep > i;
         const isTarget = i === TARGET_ROW;
-        const fill = isTarget
-          ? scanned
-            ? read
-              ? withAlpha(palette.ok, 0.45)
-              : palette.surfaceAlt
-            : withAlpha(palette.ok, 0.45)
+        /*
+         * Nothing is known about a row in the scanning half until the sweep
+         * reaches it. Marking the target from frame 0 handed the viewer the
+         * answer the half is meant to be unable to find.
+         */
+        const found = isTarget && (!scanned || read);
+        const fill = found
+          ? withAlpha(palette.ok, 0.45)
           : read
             ? withAlpha(palette.danger, 0.32)
             : palette.surfaceAlt;
@@ -820,8 +844,8 @@ function ScanScene() {
                 x={rowsX(panelX) + 180}
                 y={rowY(i) + 14}
                 fontSize={12}
-                fontWeight={isTarget ? 700 : 400}
-                fill={isTarget ? palette.ok : palette.textMuted}
+                fontWeight={found ? 700 : 400}
+                fill={found ? palette.ok : palette.textMuted}
                 style={{ fontFamily: MONO_STACK }}
               >
                 {row.sku}
@@ -833,7 +857,8 @@ function ScanScene() {
     </g>
   );
 
-  const scanned = Math.round(1_000_000 * Math.min(1, Math.max(0, sweep / SCAN_ROWS.length)));
+  const gaugeFill = Math.min(1, Math.max(0, sweep / SCAN_ROWS.length));
+  const scanned = Math.round(1_000_000 * gaugeFill);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
@@ -900,11 +925,13 @@ function ScanScene() {
         stroke={palette.border}
         strokeWidth={1.2}
       />
+      {/* Anchored to the bottom of the box: a block that grew down from the
+          top read as a tank draining rather than a count filling up. */}
       <rect
         x={137}
-        y={271}
+        y={271 + 112 * (1 - gaugeFill)}
         width={74}
-        height={Math.max(0, 112 * Math.min(1, sweep / SCAN_ROWS.length))}
+        height={112 * gaugeFill}
         rx={4}
         fill={withAlpha(palette.danger, 0.75)}
       />
@@ -948,6 +975,24 @@ function ScanScene() {
           {'one lookup, then read one row'}
         </Label>
         <line x1={672} y1={224} x2={1200} y2={224} stroke={palette.border} strokeWidth={1} />
+
+        {/* The other side of the bet. 26 characters at 13px is the ceiling
+            inside this 200px chip. */}
+        <g opacity={beat(frame, 17.0, 0.3)}>
+          <rect
+            x={1000}
+            y={176}
+            width={200}
+            height={32}
+            rx={8}
+            fill={palette.surface}
+            stroke={palette.warn}
+            strokeWidth={1.4}
+          />
+          <Label x={1100} y={192} size={13} color={palette.warn}>
+            {'on write: + 1 index update'}
+          </Label>
+        </g>
 
         <rect
           x={668}
@@ -1352,10 +1397,26 @@ function TransactionScene() {
 
   const moved = seconds >= 2.5;
   const crashed = seconds >= 6.5;
-  const rolledBack = seconds >= 13.5;
+  /*
+   * The band turns over to "all of them, or none" on the beat at local 12.0.
+   * Rolling back at 13.5 left the panel showing A 75 / B 65 and a crash chip —
+   * the one in-between state on screen — under a band already saying no crash
+   * can leave you in between. It turns over with the beat instead.
+   */
+  const rolledBack = seconds >= 12.0;
+  /**
+   * And it is drawn out rather than cut: the crash chip and the staged arrow
+   * cross the beat rather than popping off it, centred on the frame the
+   * numbers turn over so neither outlasts the state it belongs to.
+   */
+  const rollback = progress(frame, sec(11.9), 6, easeInOut);
   const index = beatIndex(seconds, MONEY_BEATS);
   const band = MONEY_BAND[index] as BandCopy;
   const committed = beat(frame, 12.0, 0.45);
+
+  const transfer = interpolate(frame, [sec(1.6), sec(2.5)], [0, 1]);
+  /** How far the leg that never ran has pulled back from the crash. */
+  const retract = progress(frame, sec(6.5), 10, easeInOut);
 
   const account = (x: number, name: string, value: string, tone: string, opacity = 1) => (
     <g opacity={opacity}>
@@ -1430,14 +1491,20 @@ function TransactionScene() {
             </Label>
             {account(x + 24, 'Account A', aValue, moved && debited ? landedTone : palette.text)}
             {account(x + 208, 'Account B', bValue, moved && !debited ? landedTone : palette.text)}
+            {/*
+             * At the crash the half of the transfer that never ran retreats,
+             * so the arrow stops asserting a movement the numbers below it say
+             * did not happen: debit first, the 25 leaves A and never arrives;
+             * credit first, it lands on B having never left A.
+             */}
             <Arrow
-              from={{ x: x + 170, y: 229 }}
+              from={{ x: x + 170 + (debited ? 0 : 16 * retract), y: 229 }}
               to={{ x: x + 202, y: 229 }}
-              progress={interpolate(frame, [sec(1.6), sec(2.5)], [0, 1])}
-              color={palette.accent}
+              progress={transfer * (debited ? 1 - 0.5 * retract : 1)}
+              color={crashed ? palette.danger : palette.accent}
               width={2.2}
             />
-            <Label x={x + 186} y={206} size={12} color={palette.accent}>
+            <Label x={x + 186} y={206} size={12} color={crashed ? palette.danger : palette.accent}>
               {'25'}
             </Label>
             {crashChip(x + 186, 'crash', beat(frame, 6.5, 0))}
@@ -1510,16 +1577,16 @@ function TransactionScene() {
           moved && !rolledBack ? '65' : '40',
           rolledBack ? palette.ok : palette.textMuted,
         )}
-        {rolledBack ? null : (
+        <g opacity={1 - rollback}>
           <Arrow
             from={{ x: 1014, y: 229 }}
             to={{ x: 1046, y: 229 }}
-            progress={interpolate(frame, [sec(1.6), sec(2.5)], [0, 1])}
+            progress={transfer}
             color={palette.accent}
             width={2.2}
           />
-        )}
-        {crashChip(1030, 'crash', rolledBack ? 0 : beat(frame, 6.5, 0))}
+        </g>
+        {crashChip(1030, 'crash', (1 - rollback) * beat(frame, 6.5, 0))}
         {[
           rolledBack
             ? '1.  A = 100   rolled back'

@@ -420,7 +420,7 @@ const DEFINITION_BEATS = [0, 5.5, 10.5] as const;
 
 const DEFINITION_BAND: readonly BandBeat[] = [
   {
-    readout: "somebody else's kit",
+    readout: 'somebody else’s kit',
     tone: 'accent',
     note: [
       'The machines did not go away. They moved into a',
@@ -468,7 +468,7 @@ function DefinitionScene() {
         width={CARD3_W}
         index="01"
         tone={palette.compute}
-        title="Somebody else's computers"
+        title={'Somebody else’s computers'}
         sub="the machines did not go away"
         facts={['a building you will never visit', 'you rent the time, not the floor']}
         opacity={beat(frame, 0.3, 0.42, 18)}
@@ -598,7 +598,7 @@ const BUYING_BAND: readonly BandBeat[] = [
   {
     readout: 'managed: they run it',
     tone: 'accent',
-    note: ['Backups, failover and patching become somebody', "else's job, and the price says so."],
+    note: ['Backups, failover and patching become somebody', 'else’s job, and the price says so.'],
   },
 ];
 
@@ -626,7 +626,7 @@ function BuyingScene() {
         facts={['4 vCPU, 16 GB', 'about $0.19 an hour', 'charged while it exists']}
         opacity={beat(frame, 0.3, 0.42, 18)}
       >
-        <Server x={card4X(0) + CARD4_W / 2} y={212} width={150} height={92} />
+        <Server x={card4X(0) + CARD4_W / 2} y={230} width={196} height={120} />
       </Card>
 
       <Card
@@ -639,7 +639,7 @@ function BuyingScene() {
         facts={['1 TB of objects', 'about $23 a month', 'plus a fee per request']}
         opacity={beat(frame, 5.0, 0.42, 18)}
       >
-        <Database x={card4X(1) + CARD4_W / 2} y={212} width={124} height={100} />
+        <Database x={card4X(1) + CARD4_W / 2} y={228} width={160} height={130} />
       </Card>
 
       <Card
@@ -651,17 +651,39 @@ function BuyingScene() {
         facts={['data in: free', 'data out: about $0.09 a GB', '1 TB out is about $90']}
         opacity={beat(frame, 9.0, 0.42, 18)}
       >
-        <Label x={785.75} y={160} size={15} weight={650} color={palette.ok}>
+        {/* The provider's boundary, drawn the same way round as the egress
+            card at 80s: in arrives on the left, out leaves on the right, so
+            "out" points the same way in both scenes. Without it both arrows
+            ran from nothing to nothing and neither direction had a referent.
+            102 wide, not the 132 it started at, because both labels hang
+            beside the box rather than under it: "out: billed" is 71px of ink
+            at 15px and will not clear the boundary in a narrower gutter. */}
+        <Region
+          x={734.75}
+          y={140}
+          width={102}
+          height={116}
+          label="provider"
+          color={palette.route}
+          solid
+        />
+        {/* 66 is the shortest a Server can be drawn before its vent lines
+            fall outside its own body. */}
+        <Server x={785.75} y={210} width={76} height={66} />
+        {/* 8 characters at 15px inside the 88px gutter beside the boundary. */}
+        <Label x={657} y={156} size={15} anchor="start" weight={650} color={palette.ok}>
           {'in: free'}
         </Label>
-        <Arrow from={{ x: 676, y: 186 }} to={{ x: 896, y: 186 }} color={palette.ok} width={2.2} />
+        <Arrow from={{ x: 657, y: 180 }} to={{ x: 729, y: 180 }} color={palette.ok} width={2.2} />
         <Arrow
-          from={{ x: 896, y: 242 }}
-          to={{ x: 676, y: 242 }}
+          from={{ x: 843, y: 244 }}
+          to={{ x: 914, y: 244 }}
           color={palette.danger}
           width={2.2}
         />
-        <Label x={785.75} y={268} size={15} weight={650} color={palette.danger}>
+        {/* Above its arrow and 24px clear of it, the spacing "in: free" uses
+            over its own arrow and the egress card uses over both of its. */}
+        <Label x={914} y={220} size={15} anchor="end" weight={650} color={palette.danger}>
           {'out: billed'}
         </Label>
       </Card>
@@ -679,8 +701,8 @@ function BuyingScene() {
         ]}
         opacity={beat(frame, 11.0, 0.42, 18)}
       >
-        <Database x={card4X(3) + CARD4_W / 2} y={206} width={124} height={100} highlight={0.9} />
-        <Label x={card4X(3) + CARD4_W / 2} y={282} size={15} weight={650} color={palette.ok}>
+        <Database x={card4X(3) + CARD4_W / 2} y={222} width={160} height={126} highlight={0.9} />
+        <Label x={card4X(3) + CARD4_W / 2} y={312} size={15} weight={650} color={palette.ok}>
           {'they run it'}
         </Label>
       </Card>
@@ -907,6 +929,9 @@ const ZONE_BAND: readonly BandBeat[] = [
 
 const ZONE_X = [96, 304, 512] as const;
 
+/** Zone letters, carried through from scene 1 — one naming scheme per lesson. */
+const ZONE_NAMES = ['a', 'b', 'c'] as const;
+
 function ZonesScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
@@ -949,7 +974,7 @@ function ZonesScene() {
               y={210}
               width={180}
               height={210}
-              label={down ? `zone ${i + 1} - down` : `zone ${i + 1}`}
+              label={down ? `zone ${ZONE_NAMES[i]} - down` : `zone ${ZONE_NAMES[i]}`}
               color={down ? palette.danger : palette.route}
               solid
             />
@@ -988,16 +1013,30 @@ function ZonesScene() {
           color={palette.border}
           solid
         />
+        {/* 180 wide, like the three zone boxes in the first region, and named
+            for its region: zone letters restart per region, so a bare "zone a"
+            would be the second box of that name in the same frame. 20
+            characters is the ceiling at this width. */}
         <Region
-          x={876}
+          x={940}
           y={210}
-          width={308}
+          width={180}
           height={210}
-          label="zone 1"
+          label="other region, zone a"
           color={palette.route}
           solid
         />
-        <Database x={1030} y={296} width={88} height={76} label="replica" status="ok" />
+        {/* No serving dot until this region is part of the picture: the band
+            is counting the first region's replicas until the twelve-second
+            beat, and a third green dot here contradicts its figure. */}
+        <Database
+          x={1030}
+          y={296}
+          width={88}
+          height={76}
+          label="replica"
+          status={seconds >= 12.0 ? 'ok' : 'idle'}
+        />
         <Label x={1030} y={474} size={16} color={palette.textMuted}>
           {'a different city, a different grid'}
         </Label>
@@ -1094,6 +1133,9 @@ function BillsScene() {
           color={palette.route}
           solid
         />
+        {/* The boundary needs something behind it: an empty bordered box read
+            as a placeholder beside the two filled cards. */}
+        <Server x={250} y={244} width={116} height={64} />
         <Label x={92} y={174} size={15} anchor="start" weight={650} color={palette.ok}>
           {'in: free'}
         </Label>
@@ -1171,21 +1213,31 @@ function BillsScene() {
         subSize={14}
         opacity={beat(frame, 10.0, 0.42, 18)}
       >
-        <Arrow from={{ x: 862, y: 156 }} to={{ x: 862, y: 330 }} color={palette.edge} width={2.2} />
-        {['IaaS', 'PaaS', 'SaaS'].map((name, i) => (
+        {/* SaaS at the top, widest bar at the top, arrow pointing up: the
+            service-model scene spends eighteen seconds putting hardware at
+            the bottom and data at the top, so "the higher you buy" has to
+            point the same way here. The axis carries a label because the
+            arrow is the only thing in the card asserting a direction. */}
+        <Arrow from={{ x: 884, y: 330 }} to={{ x: 884, y: 156 }} color={palette.edge} width={2.2} />
+        <g transform="rotate(-90 862 243)">
+          <Label x={862} y={243} size={14} weight={600} color={palette.edge}>
+            {'more locked in'}
+          </Label>
+        </g>
+        {['SaaS', 'PaaS', 'IaaS'].map((name, i) => (
           <g key={name}>
             <rect
-              x={880}
+              x={902}
               y={150 + i * 64}
-              width={150 + i * 65}
+              width={280 - i * 65}
               height={56}
               rx={8}
-              fill={withAlpha(palette.edge, 0.16 + i * 0.08)}
+              fill={withAlpha(palette.edge, 0.32 - i * 0.08)}
               stroke={palette.edge}
               strokeWidth={1.6}
             />
             <Label
-              x={898}
+              x={920}
               y={178 + i * 64}
               size={16}
               weight={650}
@@ -1219,7 +1271,7 @@ function ClosingScene() {
       <Caption
         x={CONTENT.centreX}
         y={284}
-        lines={['"Three replicas" says nothing', 'until you say where they are.']}
+        lines={['“Three replicas” says nothing', 'until you say where they are.']}
         size={38}
         color={palette.text}
         lineHeight={1.4}

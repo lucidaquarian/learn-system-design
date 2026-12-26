@@ -408,6 +408,11 @@ const ADDRESS_BAND = [
 
 const PORT_PANEL_WIDTH = 636;
 const TUPLE_PANEL_X = CONTENT.left + PORT_PANEL_WIDTH + 16;
+/* Both list panels share this height. 218 and not 204: the focus ring round
+ * the last port row ends at y=469, and at 204 the panel's own bottom border
+ * landed at y=470 underneath it, so ring and border merged into one thick
+ * line along the bottom of the list. */
+const LIST_PANEL_HEIGHT = 218;
 
 function AddressScene() {
   const frame = useCurrentFrame();
@@ -466,7 +471,7 @@ function AddressScene() {
           x={CONTENT.left}
           y={266}
           width={PORT_PANEL_WIDTH}
-          height={204}
+          height={LIST_PANEL_HEIGHT}
           rx={13}
           fill={palette.surface}
           stroke={palette.border}
@@ -529,14 +534,14 @@ function AddressScene() {
           x={TUPLE_PANEL_X}
           y={266}
           width={CONTENT.right - TUPLE_PANEL_X}
-          height={204}
+          height={LIST_PANEL_HEIGHT}
           rx={13}
           fill={palette.surface}
           stroke={palette.border}
           strokeWidth={1.7}
         />
         <Label x={TUPLE_PANEL_X + 24} y={294} size={16} anchor="start" color={palette.textMuted}>
-          {'One connection, four numbers'}
+          {'Four numbers name a connection'}
         </Label>
         {TUPLES.map((port, i) => (
           <text
@@ -837,7 +842,9 @@ function NatScene() {
           dashed
           head={false}
         />
-        <Label x={820} y={318} size={14} anchor="start" color={palette.danger}>
+        {/* Under the dashed line, not beside it: at y=318 this label ended
+         *  6px from the compute-green server box and read as its caption. */}
+        <Label x={832} y={372} size={14} anchor="start" color={palette.danger}>
           {'arrives unprompted'}
         </Label>
         <line

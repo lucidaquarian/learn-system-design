@@ -337,7 +337,7 @@ const UNKNOWNS = [
   {
     key: 'resource',
     title: 'First to give out',
-    note: 'Which of these four boxes runs out of headroom before the others.',
+    note: 'Which of these boxes runs out of headroom before the others.',
   },
 ] as const;
 
@@ -700,16 +700,18 @@ const RAMP_BAND = [
 /** Table geometry, measured off CONTENT.left. */
 const TABLE_RIGHT = 672;
 /* Mono at 19px is 11.4px a character, so "5,200 ms" is 91px wide and
- * "timeout" 80px: the columns are spaced to clear the widest value in each
- * with at least ten pixels, and the verdict column takes the slack. */
+ * "timeout" 80px. Every column starts at least 18px past the widest value in
+ * the column before it — wider than the 14px space inside "3,000 /s", so the
+ * last row's two "timeout" cells read as two values and not one. "the cliff"
+ * ends near 650, inside TABLE_RIGHT. */
 const TABLE_COLS = [
   { key: 'offered', head: 'Offered', x: 80 },
   { key: 'done', head: 'Completed', x: 190 },
   { key: 'p50', head: 'p50', x: 302 },
-  { key: 'p99', head: 'p99', x: 392 },
-  { key: 'errors', head: 'Errors', x: 498 },
+  { key: 'p99', head: 'p99', x: 404 },
+  { key: 'errors', head: 'Errors', x: 516 },
 ] as const;
-const VERDICT_X = 578;
+const VERDICT_X = 596;
 
 /** Charts, in the column beside the table. */
 const CHART_X = 688;
@@ -1296,8 +1298,12 @@ function BottleneckScene() {
       </g>
 
       <Panel x={COL2_X[1] as number} y={LOWER.top} width={COL2_W} height={LOWER.height} />
+      {/* Not "at the same offered rate": 1,975 is the most this system ever
+          completed, read at the 2,000 /s step, while the header badge and the
+          three cards above are read at 2,400 /s. Capacity is the honest word
+          for both bars, and it is the word the narration uses. */}
       <Label x={668} y={358} size={15} color={palette.textMuted} anchor="start">
-        {'Completed throughput, same offered rate'}
+        {'Capacity, one instance against two'}
       </Label>
       {[
         { key: 'one', label: 'one instance', y: 386, value: 1975, text: '1,975 /s', live: true },
@@ -1518,6 +1524,12 @@ function AverageScene() {
  */
 const USER_BEATS = [0, 4.6] as const;
 
+/** The client window is 128 tall centred on 250, and the Client primitive
+ *  draws its two content rules down to y=236, so the status glyph — spinner
+ *  first, then the error — is centred in the clear band between 236 and the
+ *  window's bottom edge at 314. A 26px arc centred any higher crosses them. */
+const STATUS_Y = 274;
+
 const USER_STEPS = [
   {
     key: 'spinner',
@@ -1585,7 +1597,7 @@ function UserScene() {
       <Panel x={CONTENT.left} y={PANEL.top} width={FULL_W} height={214} />
       <Client x={280} y={250} width={168} height={128} label="one person" />
       {frame < ERROR ? (
-        <g transform={`translate(280 254) rotate(${(frame * 7) % 360})`}>
+        <g transform={`translate(280 ${STATUS_Y}) rotate(${(frame * 7) % 360})`}>
           <path
             d="M 0 -26 A 26 26 0 1 1 -26 0"
             fill="none"
@@ -1595,7 +1607,7 @@ function UserScene() {
           />
         </g>
       ) : (
-        <Label x={280} y={254} size={34} weight={700} color={palette.danger}>
+        <Label x={280} y={STATUS_Y} size={34} weight={700} color={palette.danger}>
           {'error'}
         </Label>
       )}
