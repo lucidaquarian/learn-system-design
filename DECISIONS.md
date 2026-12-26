@@ -967,3 +967,48 @@ Two consequences to live with:
 The sweep's other 108 confirmed findings were collisions, and those were real: 42 distinct
 defects across 26 lessons, 13 of them blocking. Sorting the one convention out of the pile is
 what made the other number usable.
+
+## D-041 — a widget is not a primitive, and the ban on editing diagram-kit was too wide
+
+The brief given to every fix agent in the legibility sweep said: never touch
+`packages/diagram-kit/`. That is the rule from the top of this file, and for primitives and
+theme tokens it is right — they are drawn by all 155 compositions, so changing one invalidates
+every render and has to be its own commit landed first.
+
+Applied to **widgets** it is wrong, and four of the forty-one agents proved it. Each hit a
+defect whose root cause was inside a shared widget rather than inside the lesson, found no prop
+or wrapper that moved the offending text, and did the only thing the rule left open:
+
+- `change-data-capture` and `quorums` drew an overlay on top of the widget from the composition,
+  in the widget's own coordinate space, clearing a band and repainting the strings verbatim.
+- `retry-storm-postmortem` did the same over the incident playhead.
+- `clocks-and-ordering` went further and stopped compositing the widget at all, redrawing the
+  whole space-time diagram locally — 239 lines to fix one overlapping label.
+
+Every one of those works, in the video. Every one of them also ships the bug, because the same
+widget renders interactively on the lesson page, where no overlay drawn by a Remotion
+composition reaches it. Two of the four authors said so in their own notes. An overlay keyed to
+a widget's internal coordinates is also silently wrong the moment the widget's geometry moves —
+nothing fails, the repaint just lands somewhere else.
+
+All four were reverted and fixed at source instead: 44 lines across four widget files, against
+roughly 390 lines of workaround. `VectorClocks` had a note anchored inside the stamp it sat
+beside; `QuorumCalculator` sized a band from its replicas and not from its label; `OutboxPattern`
+put the verdict on the stat values' own baseline, and routed an arrow whose midpoint label landed
+on the subtitle; `IncidentReplay` drew the playhead after the phase ribbon, so the line crossed
+whichever label it was parked inside.
+
+**The rule, corrected.** Primitives (`primitives/`, `theme/`, `anim/`, `lib/`, `index.ts`) stay
+off limits to lesson work and change only in their own commit. Widgets (`widgets/`) are fixable
+where the defect is theirs — and a defect that reproduces on the lesson page is theirs by
+definition. Prefer the widget fix: it is almost always smaller, and it is the only one that
+reaches both renderings.
+
+The render pipeline already drew this exact line and was ahead of the brief. `renderIsFresh`
+takes `diagramKitCoreMtime()`, which deliberately excludes `widgets/` — the comment there says
+so — and separately `widgetMtimeFor(slug)`, which parses the composition's named imports and
+resolves them to the widget files it actually reaches. So editing four widgets re-rendered 44
+compositions, not 155. (`sharedVisualsChanged()` in `scripts/lib/git.ts` is coarser and widens
+`--changed` to every composition on any diagram-kit edit, but the per-slug freshness filter in
+the render loop narrows it again, so the cost is a misleading log line and not an actual
+four-hour re-render.)

@@ -283,3 +283,58 @@ widget's own `costModel()`; `RaftElection` printed the majority threshold as
 "3 of 4 live nodes" directly above a footer written to reject that exact
 phrasing; `VectorClocks` gave two wall-clock readings for the process it labels
 "clock correct" that do not match that process's own event times.
+
+## The video sweep — 1,262 rendered frames, read as pictures
+
+Every check the repository had could pass on a frame whose labels were stacked on
+top of each other. `pnpm validate` reads narration timing, word counts and link
+resolution; `pnpm coverage` measures how much of the content area a frame reaches,
+which a collision does not reduce; the type checker and the linter never see the
+image at all. So the videos were swept the only way this class of defect can be
+caught: by rendering frames and looking at them.
+
+Two waves, 155 videos, one frame at the midpoint of every other narration cue —
+**1,262 frames**. A reader opened each one and reported what it could see; a second
+independent reader then re-examined only the flagged frames and tried to refute each
+claim from the image.
+
+|                              | wave 1 | wave 2 | total |
+| ---------------------------- | ------ | ------ | ----- |
+| videos                       | 108    | 47     | 155   |
+| frames read                  | 875    | 387    | 1,262 |
+| claims raised                | 152    | 66     | 218   |
+| refuted by the second reader | 49     | 23     | 72    |
+| confirmed                    | 103    | 43     | 146   |
+
+**A third of the claims did not survive a second look.** That is the number worth
+keeping: a single reader looking for collisions finds them, and roughly one in three
+is two elements that are merely close. Every confirmed finding in this file was
+checked twice against the pixels.
+
+### 57 of the 146 were one convention, not 57 defects
+
+The largest single class was `frame-nearly-empty`, 57 of them. Grouping the frames
+rather than counting them showed that **every one is the last sampled frame of its
+lesson** — 44 of 44 in the first wave, 13 of 13 in the second. Each lesson ends on a
+sparse statement card, deliberately. That is recorded as D-040, along with the two
+things to live with: `pnpm coverage --all` will flag those lessons on their final
+frames as a matter of course, and any future sweep should exclude each lesson's last
+cue from the empty-frame check so that real findings are not buried under it.
+
+### The 89 real collisions, and where they actually lived
+
+The rest were genuine: **89 collisions across 41 lessons** — a label drawn across
+another label, text running out of the shape meant to hold it, a label sitting on
+the line that crosses it. Seventeen were bad enough to make a word unreadable — `failure-detection` stamped "silent" across
+"node 3"; `design-chat` rendered a readout so large it broke out of its card on both
+sides and was clipped by the frame edge; `circuit-breakers` let a summary panel
+guillotine "requests waiting for a thread"; `service-mesh` drew every card's language
+label five pixels under its service name, so "inventory" and "Python" interpenetrated
+into one smeared string.
+
+**Eight of the 89 were not composition bugs at all.** They were drawn by four shared
+widgets — `VectorClocks`, `QuorumCalculator`, `OutboxPattern`, `IncidentReplay` — which
+means they also rendered, identically, in the interactive widget on the lesson page.
+Fixing those at source took 44 lines and repaired both renderings; the
+composition-side workarounds first written for them would have repaired only the
+video. That boundary is recorded as D-041.
