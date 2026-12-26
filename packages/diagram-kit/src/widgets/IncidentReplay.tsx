@@ -1029,10 +1029,15 @@ export function IncidentReplay({
           );
         })}
 
-        {/* ---- the playhead, across every chart ---- */}
+        {/* ---- the playhead, across every chart ----
+            It starts below the phase band, not at the top of it. The band is
+            drawn first and the playhead after, so a line through the band was
+            drawn over whichever phase label it was inside: "Trigger" lost the
+            stem of its "r", "Amplification" lost its "l". The marker above the
+            band and the line below it carry the position on their own. */}
         <line
           x1={x(head)}
-          y1={L.phaseY}
+          y1={L.phaseY + L.phaseH}
           x2={x(head)}
           y2={L.axisY - fs(14)}
           stroke={palette.accent}
