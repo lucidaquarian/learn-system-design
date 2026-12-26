@@ -119,10 +119,12 @@ function SetupScene() {
           <Database x={serviceX(i)} y={330} width={108} height={54} label="" />
           {/* Locks are only held by the two-phase-commit beat. Drawn under
               the database rather than across it: a pill on top of the cylinder
-              reads as a different primitive. */}
+              reads as a different primitive. The outer columns sit 98px
+              from the dashed border, so at 16px the label has room for
+              about 23 characters before it crosses it. */}
           <g opacity={index === 2 ? twoPhase : 0}>
             <Label x={serviceX(i)} y={374} size={16} weight={700} color={palette.danger}>
-              {'locked until all four answer'}
+              {'locked until all answer'}
             </Label>
           </g>
           <g opacity={index === 3 ? saga : 0}>

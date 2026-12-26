@@ -530,14 +530,26 @@ function LibraryDriftScene() {
               stroke={tone}
               strokeWidth={1.6}
             />
-            <Server x={cx} y={172} width={176} height={62} label={service.name} color={tone} />
-            <Label x={cx} y={232} size={15} color={palette.textMuted}>
-              {service.language}
-            </Label>
+            {/* The language goes in the primitive's sublabel slot, not a
+                hand-placed Label: the node's own label baseline is
+                height / 2 + 24 below centre (227 here), and a second 15px
+                string at y=232 ran straight through it. The slot draws at
+                244 at FONT.sublabel, which is the spacing every other
+                composition uses. The pill below moved from 248 to 256 to
+                clear the descenders of the new line. */}
+            <Server
+              x={cx}
+              y={172}
+              width={176}
+              height={62}
+              label={service.name}
+              sublabel={service.language}
+              color={tone}
+            />
 
             <rect
               x={cardX(i) + 26}
-              y={248}
+              y={256}
               width={CARD_W - 52}
               height={38}
               rx={7}
@@ -547,7 +559,7 @@ function LibraryDriftScene() {
             />
             <text
               x={cx}
-              y={273}
+              y={281}
               textAnchor="middle"
               fontSize={17}
               fontWeight={700}

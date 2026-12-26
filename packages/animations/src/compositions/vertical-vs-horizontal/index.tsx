@@ -572,9 +572,18 @@ function CurvesScene() {
           stroke={palette.route}
           strokeWidth={2}
         />
-        <Label x={X0 + 36} y={py(outCost(0)) + 30} size={21} anchor="start" color={palette.route}>
-          {'the work you pay before the second instance helps'}
-        </Label>
+        {/* Two lines, not one. On one line at size 21 this runs to x=748 and
+            the scale-up curve crosses it at x=610, through the glyphs. 26
+            characters is the ceiling here: it ends left of the curve at both
+            baselines. */}
+        <Caption
+          x={X0 + 36}
+          y={py(outCost(0)) + 30}
+          lines={['the work you pay before', 'the second instance helps']}
+          size={21}
+          color={palette.route}
+          anchor="start"
+        />
       </g>
 
       <Caption

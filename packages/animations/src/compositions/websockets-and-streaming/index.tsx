@@ -544,11 +544,13 @@ function CostScene() {
           color={cut ? palette.danger : palette.compute}
           {...(cut ? { status: 'danger' as const } : { status: 'ok' as const })}
         />
+        {/* The fan stops at x=640: the caption column to its right starts at
+            x~676, and a longer line struck through the opening word. */}
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <Arrow
             key={i}
             from={{ x: 404, y: CONTENT.bottom - 150 + i * 16 }}
-            to={{ x: cut ? 520 : 700, y: CONTENT.bottom - 150 + i * 16 }}
+            to={{ x: cut ? 520 : 640, y: CONTENT.bottom - 150 + i * 16 }}
             progress={1}
             color={cut ? palette.danger : palette.client}
             width={1.8}

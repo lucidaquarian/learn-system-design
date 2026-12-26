@@ -505,14 +505,70 @@ const DATA_PANELS = [
 
 type DataNodeKind = (typeof DATA_PANELS)[number]['top' | 'bottom'];
 
-function DataNode({ kind, x, y }: { kind: DataNodeKind; x: number; y: number }) {
+/** Label and box height per kind, so a label can be placed outside the shape
+ *  without asking the primitive where its own box ends. */
+const DATA_NODE_SPEC: Record<DataNodeKind, { label: string; height: number }> = {
+  'old-db': { label: 'Old database', height: 84 },
+  'new-db': { label: 'Own copy', height: 84 },
+  monolith: { label: 'Monolith', height: 72 },
+  service: { label: 'New service', height: 72 },
+};
+
+/** Both nodes sit on the panel's centre line, and so does the connector between
+ *  them — which is where the primitive puts a node's label, under the shape. The
+ *  cyan line ran straight down through "Old database", "Monolith" and "New
+ *  service". The upper node therefore carries its label above the shape, 8px
+ *  clear of it, leaving the whole run of the line free of text; the lower node
+ *  keeps the default placement, where nothing crosses it. */
+function DataNode({
+  kind,
+  x,
+  y,
+  labelAbove = false,
+}: {
+  kind: DataNodeKind;
+  x: number;
+  y: number;
+  labelAbove?: boolean;
+}) {
   const palette = usePalette();
-  if (kind === 'old-db')
-    return <Database x={x} y={y} width={104} height={84} label="Old database" />;
-  if (kind === 'new-db') return <Database x={x} y={y} width={104} height={84} label="Own copy" />;
-  if (kind === 'monolith') return <Server x={x} y={y} width={150} height={72} label="Monolith" />;
-  return <Server x={x} y={y} width={150} height={72} label="New service" color={palette.compute} />;
+  const spec = DATA_NODE_SPEC[kind];
+  const inner = labelAbove ? undefined : spec.label;
+
+  return (
+    <g>
+      {kind === 'old-db' || kind === 'new-db' ? (
+        <Database x={x} y={y} width={104} height={spec.height} label={inner} />
+      ) : (
+        <Server
+          x={x}
+          y={y}
+          width={150}
+          height={spec.height}
+          label={inner}
+          color={kind === 'service' ? palette.compute : undefined}
+        />
+      )}
+      {labelAbove ? (
+        <Label
+          x={x}
+          y={y - spec.height / 2 - 8}
+          size={FONT.label}
+          weight={600}
+          baseline="auto"
+          color={palette.text}
+        >
+          {spec.label}
+        </Label>
+      ) : null}
+    </g>
+  );
 }
+
+/** The upper node sits 10px below where it used to: that is the room its label
+ *  needs above the shape without crowding the panel title. */
+const DATA_TOP_Y = 252;
+const DATA_BOTTOM_Y = 392;
 
 function SharedDataScene() {
   const frame = useCurrentFrame();
@@ -560,11 +616,11 @@ function SharedDataScene() {
               {panel.title}
             </Label>
 
-            <DataNode kind={panel.top} x={cx} y={242} />
-            <DataNode kind={panel.bottom} x={cx} y={392} />
+            <DataNode kind={panel.top} x={cx} y={DATA_TOP_Y} labelAbove />
+            <DataNode kind={panel.bottom} x={cx} y={DATA_BOTTOM_Y} />
             <Arrow
-              from={{ x: cx, y: 242 + (topIsDb ? 46 : 38) }}
-              to={{ x: cx, y: 392 - (bottomIsDb ? 46 : 38) }}
+              from={{ x: cx, y: DATA_TOP_Y + (topIsDb ? 46 : 38) }}
+              to={{ x: cx, y: DATA_BOTTOM_Y - (bottomIsDb ? 46 : 38) }}
               progress={1}
               color={palette.queue}
               width={2.2}

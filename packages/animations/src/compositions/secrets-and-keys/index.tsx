@@ -616,7 +616,9 @@ function EnvelopeScene() {
           />
         </g>
       ))}
-      <Label x={424} y={250} size={15} anchor="start" color={palette.cache}>
+      {/* Right of the KEK-to-DEK-3 arrow, not on it: across this label's glyph
+          band (y 240-254) that line runs x 409-451, so the word starts at 472. */}
+      <Label x={472} y={250} size={15} anchor="start" color={palette.cache}>
         {'wraps'}
       </Label>
       <Label x={355} y={540} size={17} color={palette.textMuted}>

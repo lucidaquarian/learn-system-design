@@ -348,7 +348,10 @@ function TimeoutScene() {
 
   const left = CONTENT.left + 76;
   const right = CONTENT.right - 40;
-  const base = 390;
+  // The axis sits 20px above where the chart would otherwise end, so the tick
+  // labels below it (baseline base + 22) clear the top border of the "100 ms"
+  // candidate chip at y = 410 instead of being struck through by it.
+  const base = 370;
   const top = 128;
   const maxMs = BUCKETS.length * BUCKET_MS;
   const mx = (ms: number) => left + (ms / maxMs) * (right - left);

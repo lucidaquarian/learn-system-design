@@ -774,8 +774,18 @@ function CostCurveScene() {
         <Label x={x(crossing / 2)} y={PLOT.bottom - 28} size={17} weight={650} color={palette.accent}>
           {'spiky, intermittent'}
         </Label>
-        <Label x={x(crossing + 8)} y={PLOT.top + 34} size={17} weight={650} color={palette.compute}>
-          {'steady and high'}
+        {/* Anchored just right of the crossing guide, which used to run through
+            the middle of this label. About 14 characters fit at this size
+            before the functions line rises into the text. */}
+        <Label
+          x={x(crossing) + 14}
+          y={PLOT.top + 28}
+          size={17}
+          weight={650}
+          color={palette.compute}
+          anchor="start"
+        >
+          {'steady, high'}
         </Label>
       </g>
 

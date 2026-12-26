@@ -420,13 +420,10 @@ function AckScene() {
             r={10}
             fill={i === 0 ? palette.client : palette.data}
           />
-          <text
-            x={at(lane.at)}
-            y={laneY(i) - 18}
-            textAnchor="middle"
-            fontSize={14}
-            fill={palette.textMuted}
-          >
+          {/* Beside the dot, never centred on it: the acknowledgement line and
+              the risk region's borders land on exactly these x positions, and a
+              label centred here is cut through the middle. */}
+          <text x={at(lane.at) + 16} y={laneY(i) - 18} fontSize={14} fill={palette.textMuted}>
             {i === 0 ? 'sends' : 'has it'}
           </text>
         </g>

@@ -1034,8 +1034,17 @@ const CALL_W = 190;
 const CALL_STEP = 240.5;
 const callX = (i: number) => CONTENT.left + CALL_W / 2 + i * CALL_STEP;
 const CALL_Y = 396;
-/** Baseline of the latency readout, centred in the gap under each call box. */
-const CALL_MS_Y = 476;
+/**
+ * Baseline of the latency readout, in the gap under each call box.
+ *
+ * It clears the node label, which `Server` puts at `height / 2 + 24` — a
+ * baseline of 451 here, with the descenders of "profiles" and "ranking"
+ * reaching 455. At 476 the digit tops (34px mono, cap height 25) landed on
+ * 451 and the two rows of type merged into one blob: the "p" of "profiles"
+ * sat in the bowl of the "9". 490 puts the digit tops at 465 and leaves a
+ * clear 10px of background between the name and its number.
+ */
+const CALL_MS_Y = 490;
 const FAN_FROM: Point = { x: CONTENT.centreX, y: 288 };
 const FAN_PANEL_TOP = 136;
 const FAN_PANEL_BOTTOM = 276;

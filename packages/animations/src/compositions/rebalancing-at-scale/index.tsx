@@ -453,14 +453,12 @@ function ThrottleScene() {
         stroke={palette.warn}
         strokeWidth={1.8}
       />
-      <text
-        x={chartX(side) + chartW}
-        y={ceiling - 8}
-        textAnchor="end"
-        fontSize={14}
-        fill={palette.warn}
-      >
-        the p99 you will not exceed
+      {/* The fast curve overshoots the ceiling and then runs along it from about
+          x=300 to the right edge, so this label sits at the left end of the line,
+          where both curves are well below it. At 14px it has to stay under about
+          170px — 24 characters — to end before the fast curve climbs into it. */}
+      <text x={chartX(side)} y={ceiling - 14} fontSize={14} fill={palette.warn}>
+        p99 you will not exceed
       </text>
       <polyline
         points={series

@@ -666,12 +666,43 @@ function BurnRateScene() {
   ] as const;
 
   // Each curve is labelled on itself, at a day where the three are far apart;
-  // labelling them all at day 30 puts two of them on the same pixel.
+  // labelling them all at day 30 puts two of them on the same pixel. `labelDx`
+  // and `anchor` are per series because the leak climbs through its own anchor
+  // from lower left to upper right: its label hangs up and to the LEFT, where
+  // its own stroke stays below the text. To the right the line ran straight
+  // through 'a slow', in the same amber, and struck the word out.
   const SERIES = [
-    { points: onTarget, tone: palette.textMuted, label: 'on target', at: 0, labelDay: 25, dy: 24 },
-    { points: spike, tone: palette.danger, label: 'a sharp outage', at: 1, labelDay: 11, dy: -14 },
-    { points: leak, tone: palette.warn, label: 'a slow leak', at: 2, labelDay: 14, dy: -14 },
-  ];
+    {
+      points: onTarget,
+      tone: palette.textMuted,
+      label: 'on target',
+      at: 0,
+      labelDay: 25,
+      labelDx: 10,
+      dy: 24,
+      anchor: 'start',
+    },
+    {
+      points: spike,
+      tone: palette.danger,
+      label: 'a sharp outage',
+      at: 1,
+      labelDay: 11,
+      labelDx: 10,
+      dy: -14,
+      anchor: 'start',
+    },
+    {
+      points: leak,
+      tone: palette.warn,
+      label: 'a slow leak',
+      at: 2,
+      labelDay: 14,
+      labelDx: -12,
+      dy: -16,
+      anchor: 'end',
+    },
+  ] as const;
 
   const WINDOWS = [
     { label: '1 hour', rate: '\u2265 14.4\u00d7', action: 'page \u2014 the sharp outage', tone: palette.danger },
@@ -718,12 +749,12 @@ function BurnRateScene() {
             strokeLinejoin="round"
           />
           <Label
-            x={dx(series.labelDay) + 10}
+            x={dx(series.labelDay) + series.labelDx}
             y={by(series.points[series.labelDay]!.used) + series.dy}
             size={17}
             weight={650}
             color={series.tone}
-            anchor="start"
+            anchor={series.anchor}
           >
             {series.label}
           </Label>

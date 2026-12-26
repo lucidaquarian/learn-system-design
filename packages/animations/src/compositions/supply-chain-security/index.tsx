@@ -373,7 +373,8 @@ function SbomScene() {
         {'the build'}
       </Label>
       <Arrow from={{ x: 306, y: 163 }} to={{ x: 374, y: 163 }} color={palette.ok} width={1.8} />
-      <Label x={340} y={192} size={13} color={palette.ok}>
+      {/* Sits below both boxes: the gap between them is 80px, narrower than this label. */}
+      <Label x={340} y={218} size={13} color={palette.ok}>
         {'one command'}
       </Label>
       <rect
@@ -734,7 +735,8 @@ function DisclosureScene() {
             </Label>
           </g>
         ))}
-        <Label x={1104} y={412} size={16} anchor="end" color={palette.textMuted}>
+        {/* On the second row, clear of the full-width "present in an image" bar above it. */}
+        <Label x={1104} y={456} size={16} anchor="end" color={palette.textMuted}>
           {'If everything is urgent, nothing is.'}
         </Label>
       </g>

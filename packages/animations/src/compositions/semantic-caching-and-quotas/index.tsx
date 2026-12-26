@@ -264,11 +264,14 @@ function SemanticScene() {
         {'a miss'}
       </Label>
       <circle cx={falseHit.x} cy={falseHit.y} r={9} fill={palette.danger} opacity={0.35 + 0.65 * negation} />
+      {/* Label sits to the right of the dot, like the other two. To its left the
+       *  threshold arc passes through x≈237-247 at this height, and the label
+       *  was being struck through by the dashes. */}
       <Label
-        x={falseHit.x - 16}
+        x={falseHit.x + 18}
         y={falseHit.y + 2}
         size={15}
-        anchor="end"
+        anchor="start"
         color={palette.danger}
         opacity={0.35 + 0.65 * negation}
       >
