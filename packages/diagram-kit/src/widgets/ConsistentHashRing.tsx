@@ -60,9 +60,16 @@ const NODE_NAMES = ['node-a', 'node-b', 'node-c', 'node-d', 'node-e', 'node-f', 
 const REPLICA_CHOICES = [1, 8, 64] as const;
 
 export interface ConsistentHashRingProps extends StaticFrameProps {
-  /** How many physical nodes to start with. */
+  /**
+   * How many physical nodes to start with. Interactively this seeds the state
+   * the buttons then own; under `presentation` it is read live on every frame,
+   * so a composition can change it across narration beats. See D-032.
+   */
   initialNodes?: number;
-  /** Ring positions per physical node. 1 is the naive ring. */
+  /**
+   * Ring positions per physical node. 1 is the naive ring. Live under
+   * `presentation`, seed-only interactively, exactly as `initialNodes`.
+   */
   initialReplicas?: number;
   keyCount?: number;
   /**
@@ -124,8 +131,8 @@ export function ConsistentHashRing({
   handoverProgress,
 }: ConsistentHashRingProps) {
   const palette = usePalette();
-  const [nodeCount, setNodeCount] = useState(initialNodes);
-  const [replicas, setReplicas] = useState(initialReplicas);
+  const [nodeCountState, setNodeCount] = useState(initialNodes);
+  const [replicasState, setReplicas] = useState(initialReplicas);
   const [previousNodes, setPreviousNodes] = useState<string[] | null>(null);
   // Bumped by every control. The clock replays from zero on each change, so the
   // drawing is still until the reader does something, and then it moves.
@@ -141,6 +148,26 @@ export function ConsistentHashRing({
     settledFrame: 90,
     restartKey: change,
   });
+
+  /*
+   * The same presentation split `sweepRing` and `handover` take below, and for
+   * the same reason. Interactively the buttons own this configuration, so it
+   * has to live in state. But a composition keeps one instance of this widget
+   * mounted for a whole <Scene> and drives the configuration by prop, and
+   * state seeded from a prop never hears the second value: `useState` reads
+   * its argument once. Reading the prop directly under `presentation` is what
+   * lets one mounted ring follow several narration beats.
+   *
+   * D-032 has what that cost. The 62-second ring scene in `consistent-hashing`
+   * drew the first beat's four nodes for all 62 seconds, so the video spent the
+   * back half of its main scene arguing for virtual nodes over a panel reading
+   * "4 nodes, 1 position each". No check in this repository could see it:
+   * `stills` mounts fresh every frame and is always right, `coverage` sees a
+   * completely full frame that is simply the wrong one, and `validate` does not
+   * look at pixels. Only a frame pulled out of the encoded MP4 showed it.
+   */
+  const nodeCount = presentation ? initialNodes : nodeCountState;
+  const replicas = presentation ? initialReplicas : replicasState;
 
   const nodes = useMemo(() => NODE_NAMES.slice(0, nodeCount), [nodeCount]);
   const keys = useMemo(() => sampleKeys(keyCount), [keyCount]);
