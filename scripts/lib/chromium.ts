@@ -47,21 +47,3 @@ function findHeadlessShell(): string | null {
  * "let Remotion resolve its own browser" rather than failing outright.
  */
 export const CHROMIUM = process.env.REMOTION_CHROMIUM ?? findHeadlessShell() ?? '';
-
-/** The full browser, for Playwright. Same discovery problem, same fix. */
-export function findPlaywrightChromium(): string | null {
-  const symlink = join(BROWSER_ROOT, 'chromium');
-  if (existsSync(symlink)) return symlink;
-
-  const candidates = readdirSync(BROWSER_ROOT)
-    .filter((name) => name.startsWith('chromium-'))
-    .sort((a, b) => Number(b.split('-').pop()) - Number(a.split('-').pop()));
-
-  for (const dir of candidates) {
-    for (const subdir of ['chrome-linux64', 'chrome-linux']) {
-      const path = join(BROWSER_ROOT, dir, subdir, 'chrome');
-      if (existsSync(path)) return path;
-    }
-  }
-  return null;
-}
