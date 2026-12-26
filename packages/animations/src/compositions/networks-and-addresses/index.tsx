@@ -588,6 +588,17 @@ const LAYER_HEIGHT = 100;
 const LAYER_GAP = 14;
 const LAYER_TOP = stackTop(4, LAYER_HEIGHT, LAYER_GAP);
 
+/* The 'you see' column is the error the layer itself produces.
+ * Both of the routing errnos are raised by the IPv4 code, not by the link
+ * layer: a FIB miss becomes ENETUNREACH ("network is unreachable") in
+ * ip_route_output_key_hash_rcu (net/ipv4/route.c), and an unreachable route
+ * becomes EHOSTUNREACH ("no route to host") via fib_props[RTN_UNREACHABLE]
+ * (net/ipv4/fib_semantics.c). Both are confirmed by `ip route get`, which
+ * answers with them before a packet is sent. So both sit on the network row,
+ * and the link row carries a signal that is genuinely link-layer: a carrier
+ * loss, which `ip link` reports as NO-CARRIER / state LOWERLAYERDOWN.
+ * Measured on the render: the longest 'adds' (the link row) ends at x=728 and
+ * this column is anchored at x=1192, so ~48 characters at 17px is the ceiling. */
 const STACK = [
   {
     name: 'application',
@@ -612,7 +623,7 @@ const STACK = [
     proto: 'IP',
     adds: 'Adds an address, and one best effort to reach it.',
     refuses: 'Promises no arrival, no order, and no single copy.',
-    seen: 'no route to host',
+    seen: 'no route to host, network unreachable',
     at: 10.0,
     tone: 'route' as const,
   },
@@ -621,7 +632,7 @@ const STACK = [
     proto: 'Ethernet, Wi-Fi',
     adds: 'Adds a frame, carried to the next device on this wire.',
     refuses: 'Promises nothing at all beyond this one cable.',
-    seen: 'network is unreachable',
+    seen: 'no carrier, the link is down',
     at: 5.0,
     tone: 'queue' as const,
   },
@@ -988,12 +999,22 @@ function NatScene() {
  * The three signatures side by side. All three rows are drawn at frame 0 and
  * the cue walks the emphasis down them.
  */
+/* 'seen' is the error the operating system handed curl, not a line curl
+ * prints. Since curl 7.86.0 the failure line ends in curl_easy_strerror's
+ * "Couldn't connect to server" for every one of these (lib/connect.c swapped
+ * Curl_strerror for curl_easy_strerror there); the errno only shows up under
+ * `curl -v`, as "Immediate connect fail for <ip>: Network is unreachable".
+ * Verified on curl 8.5.0: all three cases were reproduced in a network
+ * namespace, and the exit codes below are the ones curl actually returned.
+ * Measured on the render: 'who answered' starts at x=1077 and this column at
+ * x=520, so ~45 characters at 18px mono is the ceiling; 'speed' at 15px has
+ * more room and tolerates ~70. */
 const CAUSES = [
   {
     cause: 'bound to 127.0.0.1',
     fix: 'fix: listen on 0.0.0.0, not loopback',
-    seen: 'curl: (7) Connection refused',
-    speed: 'instantly - a packet came back',
+    seen: 'connection refused',
+    speed: 'curl exits 7, instantly - a packet came back',
     answer: ["the server's", 'TCP stack'],
     tone: 'danger' as const,
     at: 0.4,
@@ -1001,8 +1022,8 @@ const CAUSES = [
   {
     cause: 'a firewall drops the packets',
     fix: 'fix: open the port, inbound',
-    seen: 'curl: (28) Connection timed out',
-    speed: 'after the timeout - nothing came back',
+    seen: 'connection timed out',
+    speed: 'curl exits 28, after the wait - nothing came back',
     answer: ['nobody at all,', 'so curl gave up'],
     tone: 'warn' as const,
     at: 5.0,
@@ -1010,8 +1031,8 @@ const CAUSES = [
   {
     cause: 'a private address, from outside',
     fix: 'fix: a public address, or a tunnel',
-    seen: 'curl: (7) No route to host',
-    speed: 'instantly - it never left your machine',
+    seen: 'network is unreachable',
+    speed: 'curl exits 7, instantly - nothing was sent',
     answer: ['your own', 'routing table'],
     tone: 'route' as const,
     at: 10.0,
@@ -1040,8 +1061,8 @@ const CAUSE_BAND = [
   {
     readout: 'no route at all',
     note: [
-      'It never left your machine. Nothing outside that one',
-      'network knows where a 192.168 address lives.',
+      'Your routing table had no entry for it, so nothing',
+      'was sent. With a default route you get a timeout.',
     ],
     tone: 'route' as const,
   },
@@ -1064,7 +1085,7 @@ function CausesScene() {
         {'the cause, and the fix'}
       </Label>
       <Label x={520} y={104} size={13} anchor="start" color={palette.textMuted}>
-        {'what curl prints, and how fast'}
+        {'the error underneath, and how fast'}
       </Label>
       <Label x={CONTENT.right - 24} y={104} size={13} anchor="end" color={palette.textMuted}>
         {'who answered'}

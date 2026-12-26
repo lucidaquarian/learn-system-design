@@ -124,26 +124,93 @@ The 40 ms session rebuild and the 8,000 rebuilds/second ceiling in the staff
 exercise remain invented scenario parameters, not measurements. They are
 internally consistent and the exercise asks the learner to derive from them.
 
-## Open — s1-designing-for-change
+## Closed — the eight claims that were open
 
-Written in wave 3, not yet verified by a second reader. Each was phrased
-conservatively in the lesson rather than left to sound certain.
+These were the claims a worker had phrased conservatively and nobody had since
+checked. Each went to a reader with web access and a primary-source requirement,
+and each verdict then to an adversarial reader told to overturn it. None was
+overturned, but two of the claims were wrong in a way the original note did not
+suspect, and both lessons changed.
 
-| Claim                                                                                                | Where                      | Why it is here                                                                                                                                                                            |
-| ---------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The strangler fig pattern is named after the plant and the name is Martin Fowler's                   | `strangler-fig`            | The attribution is standard. The date and original wording could not be checked offline, so no date is given and the phrasing does not quote him.                                         |
-| `Sunset` and `Deprecation` are standardised HTTP response headers                                    | `deprecation`              | Both are. RFC numbers are deliberately omitted rather than risk citing the wrong one; a reviewer with access should add them.                                                             |
-| Dated API versions with a compatibility layer that upgrades old requests on the way in               | `api-versioning`           | Described as a technique without naming the vendor that popularised it, because the details of that implementation are second-hand.                                                       |
-| Adding a column with a constant default no longer rewrites the table on current PostgreSQL and MySQL | `zero-downtime-migrations` | True on recent majors and false on older ones. The lesson says to check your own version rather than naming one, and the exercise rubric asks the candidate to verify rather than assume. |
-| `gh-ost` follows the binary log; `pt-online-schema-change` uses triggers                             | `zero-downtime-migrations` | Stated as fact and believed correct. Worth a check by someone who has run both.                                                                                                           |
-| `CREATE INDEX CONCURRENTLY` leaves an invalid index behind if it fails                               | `zero-downtime-migrations` | Believed correct for PostgreSQL. The remedy given (drop and rebuild) is the documented one.                                                                                               |
+**`strangler-fig` — the pattern's name is Martin Fowler's. Correct, and now
+dated.** His 2004 post was titled _Strangler Application_; he retitled it
+_Strangler Fig Application_ later, because the violence in the name had taken
+over from the botany. The lesson now carries the rename, which earns its words:
+older writing calls the same pattern the strangler, and a reader will meet it.
 
-## Open — b0-how-software-runs
+**`deprecation` — `Sunset` and `Deprecation` are standardised HTTP response
+headers. Half wrong, and corrected.** They do not share a standing. `Deprecation`
+is RFC 9745, March 2025, Standards Track. `Sunset` is RFC 8594, May 2019, and its
+own Status of This Memo says it is _not_ an Internet Standards Track
+specification. The blanket word "standardised" overstated the weaker one, and the
+note that put it here suspected a missing RFC number rather than a wrong claim.
+Both field names are permanent entries in IANA's HTTP field name registry; both
+specifications tell clients the dates are hints; the sunset date must never
+precede the deprecation date. The lesson now says all of that and separates the
+two.
 
-Raised by the frame review of the re-composed Phase 2 videos (December 2026),
-not by the worker who wrote the lesson.
+**`api-versioning` — dated versions with a compatibility layer that upgrades old
+requests on the way in. Correct, and now attributed.** The original note withheld
+the vendor because the details were second-hand. They are first-hand now: Stripe
+builds each response at the current version and walks it back through one change
+module per version change until it reaches the caller's date, and has kept every
+version since 2011 answering. The lesson names Stripe.
 
-| Claim                                                                                          | Where                                                   | Why it is here                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Connecting to a private address from outside its network returns `curl: (7) No route to host`  | `networks-and-addresses`, the three-causes scene at 82s | Stated more precisely than it can be. `curl: (7)` is `CURLE_COULDNT_CONNECT` and the text after it is the operating system's errno: `EHOSTUNREACH` prints "No route to host", `ENETUNREACH` prints "Network is unreachable". Which one you get depends on whether the kernel has no matching route at all or has one whose next hop will not resolve, so an unroutable private address commonly gives the second, not the first. The lesson prose at line 144 already hedges ("No route to host, or a timeout"); the frame does not. A reviewer who can run both cases should pin the message or soften the frame. |
-| "No route to host" belongs to the network layer and "network is unreachable" to the link layer | `networks-and-addresses`, the layers scene at 38s       | Both errnos are raised by the IP layer; neither is a link-layer message. The split is a teaching simplification that the lesson does not flag as one.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+**`zero-downtime-migrations` — adding a column with a constant default no longer
+rewrites the table. Correct, and under-stated.** PostgreSQL has not rewritten for
+a constant default since version 11, which keeps the value in the table's
+metadata; a volatile default is the exception and still rewrites the table and
+its indexes. InnoDB got there by a different route: `ALGORITHM=INSTANT` since
+MySQL 8.0.12, but the new column had to go last until 8.0.29, each instant add or
+drop spends one of a limited number of row versions (64 on MySQL 8.4) before the
+table has to be rebuilt anyway, and compressed and full-text tables are excluded
+outright. The lesson now carries both routes and their exclusions, which is more
+useful than "check your version" on its own.
+
+**`zero-downtime-migrations` — `gh-ost` follows the binary log,
+`pt-online-schema-change` uses triggers. Correct, and the cut-over difference
+added.** Verified from each project's own source rather than from either's
+documentation site: the `gh-ost` README and `doc/cut-over.md`, and the
+`pt-online-schema-change` POD read out of the percona-toolkit source after
+`docs.percona.com` failed to resolve. The difference worth teaching is the end,
+not the middle: pt-osc finishes with one atomic `RENAME TABLE`, while gh-ost
+holds a short lock and lets a blocked rename complete behind it — so a cut-over
+that times out leaves the original table in place to be retried, and can be
+postponed with a flag file.
+
+**`zero-downtime-migrations` — `CREATE INDEX CONCURRENTLY` leaves an invalid
+index behind if it fails. Correct.** Verbatim from the current ALTER/CREATE INDEX
+page, including the part the original note left out: a failure in the second scan
+leaves the invalid index still enforcing its uniqueness constraint. The
+documented recovery is to drop and retry _or_ `REINDEX INDEX CONCURRENTLY`,
+available since PostgreSQL 12, which the lesson now mentions as well.
+
+**`networks-and-addresses` — the frame at 82s shows `curl: (7) No route to
+host`. Confirmed on both halves, and the frame changed.** No version of curl
+prints that line. Since curl 7.86.0 the message ends in
+`curl_easy_strerror`'s "Couldn't connect to server" for every one of these cases
+— `lib/connect.c` swapped `Curl_strerror` for it there — and the errno appears
+only under `curl -v`. The two routing states were then reproduced on curl 8.5.0
+inside a network namespace: an empty routing table gives `ENETUNREACH`, an
+explicit unreachable route gives `EHOSTUNREACH`, and curl's default output is
+byte-identical in both. The scene depicts the no-matching-route case, so
+`ENETUNREACH` is the correct pin. The frame now shows the errno as what the
+operating system handed curl rather than as a line curl prints, and the
+composition records the measured character ceiling beside it.
+
+**`networks-and-addresses` — "No route to host" is the network layer and
+"network is unreachable" the link layer. Confirmed, and the frame corrected.**
+Both are manufactured by IPv4 code. `fib_props[RTN_UNREACHABLE].error` is
+`-EHOSTUNREACH` in `net/ipv4/fib_semantics.c`; the FIB-miss remap to
+`-ENETUNREACH` is in `net/ipv4/route.c`. `net/core/neighbour.c` contains neither
+errno, and even the ARP-failure path gets its errno from `ipv4_link_failure`,
+registered in the IPv4 code. So the network row now carries both messages, and
+the link row carries a signal that is genuinely link-layer: a carrier loss, which
+`ip link` reports as `NO-CARRIER`.
+
+Two of these stalled rather than finished. The readers for `strangler-fig` and
+`api-versioning` each tried to widen the container's network allowlist to reach
+a source, which needs a human to approve and nobody was watching, so both froze
+for ninety minutes without returning anything. Both claims were then settled from
+search results instead. Worth knowing before handing a background reader a task
+that depends on a site the container cannot reach.

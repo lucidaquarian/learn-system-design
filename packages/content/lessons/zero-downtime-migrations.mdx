@@ -89,15 +89,20 @@ transactions before any DDL, take a short lock timeout, and retry.
 ## Online schema change, and what it costs
 
 Some changes genuinely rewrite the table: changing a column's type, adding a
-column with a default on an engine that does not support it instantly. On a
-table of a few hundred million rows, that is hours of exclusive lock, which is
-not available.
+column with a default on a version that does not do it instantly. On a table of
+a few hundred million rows, that is hours of exclusive lock, which is not
+available.
 
 The answer is an <Term>online schema change</Term>: build a copy of the table in
 the new shape, copy the rows into it in batches, keep the copy current while the
 original keeps serving, and swap the two with a brief rename at the end. In the
 MySQL world this is what `gh-ost` and `pt-online-schema-change` do — the first
 by following the binary log, the second with triggers on the original table.
+They end differently too, which matters when you are the one watching:
+`pt-online-schema-change` finishes with a single atomic `RENAME TABLE` of both
+tables, while `gh-ost` holds a short lock and lets a blocked rename complete
+behind it — so a cut-over that times out leaves the original table in place to
+be retried, and can be postponed with a flag file until you are ready for it.
 
 What it costs is worth saying plainly, because it is often presented as free:
 roughly double the disk for the duration, a sustained write amplification while
@@ -106,12 +111,23 @@ a swap at the end that still takes a momentary lock. The throttle question from
 a backfill applies identically — the copy rate comes from live latency or
 replica lag, not from a schedule.
 
-PostgreSQL needs this less often, because adding a column with a constant
-default and most `ALTER`s that only change metadata do not rewrite the table on
-current versions — but check yours, because on older ones the same statement
-rewrites and locks for the duration. It has its own trap in exchange:
-`CREATE INDEX CONCURRENTLY` does not lock out writes, but if it fails it leaves
-an invalid index behind that serves nothing and must be dropped and rebuilt.
+Both engines need this less often than they used to, for adding a column at
+least, and they got there by unrelated routes. PostgreSQL has not rewritten the
+table for a constant default since version 11: the value is evaluated once and
+kept in the table's metadata. A volatile default is the exception and still
+rewrites the whole table and its indexes, because every row needs a different
+value. InnoDB has had `ALGORITHM=INSTANT` since MySQL 8.0.12, which touches only
+the data dictionary — but until 8.0.29 the new column had to go last, each
+instant add or drop spends one of a limited number of row versions (64 on MySQL
+8.4) before the table has to be rebuilt anyway, and compressed and full-text
+tables are excluded outright. Check your own version and its restrictions; the
+list moves with every release.
+
+PostgreSQL has a trap of its own in exchange. `CREATE INDEX CONCURRENTLY` does
+not lock out writes, but if it fails — a deadlock, a uniqueness violation — it
+leaves an invalid index behind that answers no query and still costs every
+write. The documented recovery is to drop it and run the statement again, or to
+rebuild it with `REINDEX INDEX CONCURRENTLY`.
 
 ## Backfilling without holding a lock
 

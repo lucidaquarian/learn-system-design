@@ -97,10 +97,18 @@ The announcement is the beginning of the process, not the process. What moves
 callers is a sequence that gets progressively harder to ignore, with the
 important property that every step before the last is reversible and watched.
 
-**In band, in the response.** HTTP has a standard `Sunset` header carrying the
-date the resource stops working, and a `Deprecation` header to say it already
-is. Put the date in the response body's metadata too. This is the only channel
-that reaches the running code rather than a mailing list.
+**In band, in the response.** Two HTTP response header fields carry this, and
+they do not have the same standing. `Deprecation` is standards track — RFC
+9745, March 2025 — and its value is the date the resource was or will be
+deprecated, which may be in the past or in the future; on its own it changes
+nothing about how the resource behaves. `Sunset` carries the date the resource
+is expected to stop responding, and RFC 8594 states that it is not an Internet
+Standards Track specification but Informational. Both field names are permanent
+entries in IANA's HTTP field name registry, both specifications tell clients to
+treat the dates as hints rather than guarantees, and the sunset timestamp must
+never be earlier than the deprecation one. Put the dates in the response body's
+metadata too. This is the only channel that reaches the running code rather
+than a mailing list.
 
 **Logs and dashboards.** A warning line on every deprecated call, and a
 dashboard with a countdown and remaining call volume *per caller* — which turns

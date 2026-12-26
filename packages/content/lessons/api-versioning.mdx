@@ -90,7 +90,10 @@ a log, easy to get wrong in a cache key, and impossible to type into a browser.
 The dated variant usually comes with a compatibility layer that translates an
 old date's request and response to and from the current internal shape, which
 concentrates the cost in one tested place instead of spreading it through the
-code.
+code. Stripe is the worked example: it builds each response at the current
+version and then walks it back through one module per version change until it
+reaches the date the caller asked for, which is how it has kept every version
+since 2011 answering.
 
 **Not at all** — one live version, and only compatible changes to it. No
 migration is ever required of a caller, which is the strongest thing you can
