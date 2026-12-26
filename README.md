@@ -15,6 +15,15 @@ pnpm install
 pnpm dev                 # http://localhost:3000
 ```
 
+Development sign-in accepts any well-formed email and no password. That provider is absent
+from a production build, which also refuses to start unless `AUTH_SECRET` is set — see
+`DECISIONS.md` D-036:
+
+```bash
+export AUTH_SECRET=$(openssl rand -base64 32)
+pnpm build
+```
+
 The app runs without a database; progress simply is not persisted. To turn persistence on:
 
 ```bash
