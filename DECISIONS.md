@@ -838,3 +838,44 @@ A related loose end closed with it: the mobile smoke test that checks the rubric
 as cards rather than a cramped table selected `lessons[0]`, which is a foundations lesson,
 so it had skipped every run since it was written. It now picks a staff-track lesson and
 runs.
+
+## D-037 — the caption band blinked at every cue change, and adjacent cues now cut
+
+`Captions.tsx` faded the band in and out at both ends of every cue:
+
+```ts
+const opacity = Math.min(1, (frame - start) / fadeFrames, (end - frame) / fadeFrames);
+```
+
+At `frame === start` the first term is exactly 0. Every cue therefore opened on one fully
+blank frame, and because the ramp is five frames wide at each end, the band dipped through
+zero for about ten frames around each boundary.
+
+That would be a small blemish if cues were separated by silence. They are not: a sweep of
+all 155 narration files found 2,423 cues and **2,268 cue-to-cue boundaries, every single
+one of them back to back**, with no gap anywhere in the course. So the blink fired 12 to 18
+times per video, in all 155 videos — the caption vanishing and returning under a diagram
+that had not changed.
+
+The fix is not a shorter fade. A fade at an internal boundary is the wrong effect
+altogether: nothing is arriving or leaving, one line of text is replacing another over a
+diagram that is still being drawn. The band now fades only where it genuinely empties — in
+at the first cue after the lead-in, out at the last cue into the tail, and either side of a
+gap if a narration ever leaves one — and **cuts between adjacent cues**. That is D-028's
+finding applied to text: a cut between two composed states reads as nothing at all, and a
+dissolve hand-rolled over the join reads worse than the join.
+
+Two smaller things came with it. The fade-out ramp is written against `end - 1` rather than
+`end`, because `end` is exclusive, so the last cue of a video used to pop from a fifth of
+full opacity to an empty band instead of reaching zero on screen. And the opacity is now a
+pure exported function, `captionOpacity` in `lib/narration.ts`, rather than three lines
+inside the component.
+
+**The general lesson: this defect was invisible to everything the project checks.**
+`pnpm validate` checks cue ordering and timing, and the cues were correctly ordered and
+timed. `pnpm coverage` samples the content area, which excludes the caption band. A still
+at any round second lands on a frame where the band is full. It was visible only at exactly
+the frame a cue began. So `captionOpacity` is pinned by `narration.test.ts`, and pinned
+twice: on fixtures, and as a property of the real corpus — every back-to-back boundary in
+all 155 narration files is asserted to render at full opacity, so a lesson added later that
+reintroduces the blink fails the gate rather than shipping.

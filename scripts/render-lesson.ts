@@ -7,7 +7,7 @@
  *   pnpm render --changed   lessons touched on this branch
  *
  * The Remotion bundle is built once and reused across slugs, which is what
- * makes a full 118-lesson render tractable.
+ * makes a full 155-lesson render tractable.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';

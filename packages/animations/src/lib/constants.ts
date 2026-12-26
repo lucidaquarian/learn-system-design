@@ -1,5 +1,5 @@
 /**
- * 1280x720 at 30fps. 720p keeps a 118-lesson full render tractable on modest
+ * 1280x720 at 30fps. 720p keeps a 155-lesson full render tractable on modest
  * hardware while staying sharp for diagram-heavy content — see DECISIONS.md (D-004).
  */
 export const FPS = 30;
