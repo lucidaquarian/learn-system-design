@@ -1,0 +1,144 @@
+---
+slug: consistency-models
+title: 'Linearizability, Sequential, Causal, Eventual'
+module: m5-distributed-theory
+order: 8
+layer: depth
+tracks: [core, staff]
+duration_minutes: 12
+prerequisites: [quorums, clocks-and-ordering]
+go_deeper: [consensus-raft, data-locality]
+video: consistency-models
+widgets: []
+quiz: consistency-models.quiz.json
+exercise: consistency-models.exercise.md
+glossary_terms:
+  [linearizability, sequential consistency, causal consistency, eventual consistency, read-your-writes, monotonic reads, session guarantee]
+summary: Every strengthening of a consistency model is paid for in round trips and in availability during a partition. The useful skill is naming the weakest model your product can actually tolerate, rather than defaulting to the strongest or to whatever the database happens to do.
+---
+
+The trade-off is this. Every step up the consistency ladder removes a class of
+anomaly your users could otherwise observe, and charges you for it in two
+currencies: latency, because more replicas must be consulted before answering,
+and availability, because a system that must consult them cannot answer when it
+cannot reach them.
+
+Neither end of the ladder is the right default. "Strongest available" buys
+guarantees most features do not need at a price paid on every request.
+"Whatever the database does" is not a decision at all. What follows is the
+ladder, what each rung costs, and how to pick a rung on purpose.
+
+## Two clients, one value
+
+Hold this example throughout. Alice and Bob both read a counter that currently
+reads 10. Alice writes 11. What may Bob see?
+
+<Term>Linearizability</Term> is the strongest useful model. Every operation
+appears to take effect instantaneously at some point between its invocation and
+its response, and every client sees one consistent order. Once Alice's write
+returns, every subsequent read by anyone returns 11. The system behaves as if
+there were a single copy of the data.
+
+This is the model people mean when they say "strong consistency", and it is the
+only one under which a distributed system is indistinguishable from a single
+machine. It is also the only one that composes: if two linearizable objects are
+used together, reasoning about the pair still works.
+
+<Term>Sequential consistency</Term> drops the real-time constraint and keeps
+the single order. All clients agree on the order of operations, and each
+client's own operations appear in the order it issued them — but that global
+order need not match wall-clock time. Bob may still read 10 for a while after
+Alice's write returned, as long as nobody ever observes an order in which the
+write came after a read that returned 11.
+
+<Term>Causal consistency</Term> keeps only the orderings that could have been
+caused. If Alice's write happened-before Bob's read, Bob sees it. If Alice and
+Bob wrote concurrently, different replicas may order those two writes
+differently and that is allowed. This is the strongest model that remains
+available during a partition, which is why it keeps appearing in the research
+and in systems that cannot afford to stop.
+
+<Term>Eventual consistency</Term> promises only that if writes stop, replicas
+converge. It says nothing about when, and nothing about what you see in the
+meantime: a read may return 10 after seeing 11, and a replica may serve a value
+older than one the same client read a moment ago.
+
+<Callout kind="tradeoff" title="What each rung costs">
+Linearizability needs a round trip to a quorum, or to a leader, on every
+operation — and refuses to answer on the minority side of a partition.
+Sequential consistency can serve reads from a replica, as long as all replicas
+apply writes in the same order. Causal consistency can serve from the nearest
+replica and stays up throughout a partition. Eventual consistency can serve
+from anywhere, immediately.
+</Callout>
+
+## Session guarantees
+
+The ladder is a coarse instrument, because it describes what *everyone* sees.
+Most user-visible anomalies are about what *one* user sees, and those can be
+fixed much more cheaply.
+
+<Term>Read-your-writes</Term>: a client always sees its own writes. This is the
+one whose absence generates support tickets — the user edits their profile, the
+page reloads from a replica that has not caught up, and the edit appears to
+have vanished. The fix is not a stronger global model; it is to route that
+user's reads to the replica that took their write for a few seconds, or to have
+the client send the version it last wrote and let the replica wait until it has
+caught up to it.
+
+<Term>Monotonic reads</Term>: a client never sees time go backwards. Without
+it, two reads load-balanced across two replicas can show a comment and then not
+show it. The fix is to pin a session to one replica, which costs nothing like a
+consensus round trip.
+
+Monotonic writes: a client's own writes are applied in the order it issued
+them. Writes-follow-reads: if you read a value and then write, your write is
+ordered after the one you read.
+
+These four are the <Term>session guarantee</Term>s, and between them they
+remove almost everything a single user can notice, on a system that is
+otherwise eventually consistent. For a great many features that is the correct
+answer: eventual consistency globally, with session guarantees for the client
+doing the work.
+
+## Choosing a rung
+
+Three questions, in order.
+
+**What does a user actually observe when this is stale?** Not "is the data
+wrong" but what appears on the screen. A follower count that is briefly low is
+invisible. A balance that is briefly high leads someone to spend money they do
+not have.
+
+**Is the anomaly visible to one user or to several?** If the damage is one
+user seeing their own action not take effect, session guarantees are the whole
+answer and the global model can stay weak. If two users must agree — a seat, a
+username, a limit — no session guarantee helps and you need a single point of
+decision for that item.
+
+**What happens during a partition?** This is where the choice becomes a product
+question rather than a technical one. Under linearizability, the minority side
+returns errors. Under causal or eventual consistency it keeps serving and you
+reconcile later. "Refuse to answer" and "answer and reconcile" are both
+defensible, and the right one differs per feature inside the same product.
+
+The common shape, once those questions are asked honestly, is a system that is
+mostly eventually consistent with session guarantees, with a small number of
+items — the ones where two users must agree — routed through something
+linearizable. Uniqueness checks, seat allocation, balance decrements and
+leader election are that small set in most products, and they are a small
+enough set that paying consensus prices for them is affordable.
+
+The failure mode to avoid is the opposite shape: one global setting chosen
+once, applied to everything, and defended on the grounds that it is the safe
+option. A system that is linearizable everywhere is not safer in practice,
+because the cost falls on availability, and an unavailable feature is wrong in
+a way that users notice immediately.
+
+## Saying it out loud
+
+The deliverable from this lesson is a sentence per feature, of the form: *this
+data is eventually consistent, with read-your-writes for the author, and during
+a partition the minority side keeps serving reads and queues writes.* If you
+cannot write that sentence for a feature, the decision has not been made — it
+has been inherited from whatever the storage layer does by default.

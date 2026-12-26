@@ -1,7 +1,7 @@
 # Owned by the b0-how-software-runs module worker. Terms shared with other
 # modules belong in _core.yaml instead; validate-content fails on two fragments
 # defining the same term differently.
-server: A program that waits for connections on a port and answers the requests that arrive on them.
+server: A program that claims a port and answers the requests that arrive on it.
 port: A number from 0 to 65535 that says which listening program on a machine an arriving connection is meant for.
 socket: The two-way connection a program reads from and writes to while talking to one client.
 process: One running copy of a program, with its own memory and its own handles on files and connections.

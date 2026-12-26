@@ -1,0 +1,84 @@
+# Owned by the m4-async-systems module worker. Terms shared with other modules
+# belong in _core.yaml instead; validate-content merges these fragments and
+# fails on two of them defining the same term differently.
+#
+# fan-out, queueing delay, replication lag, compaction and thundering herd are
+# defined by earlier modules; this module uses them rather than redefining them.
+# "The transactional outbox" is deliberately absent: m5-distributed-theory owns
+# the lesson that teaches it, and change-data-capture links to that lesson
+# instead of redefining the term here.
+
+# queues-vs-streams
+message queue: A broker that carries work. A producer enqueues a message, one consumer claims it, and the acknowledgement deletes it.
+event stream: An append-only log of records that readers read without consuming. Reading advances a reader's own position and removes nothing.
+offset: A reader's position in a partition of a log, as a record number. Advancing it is what "consuming" means on a stream.
+retention: The policy that decides how long a stream keeps a record - a time window, a size limit, or until a newer record for the same key supersedes it.
+competing consumers: Several consumers draining one queue, where each message goes to exactly one of them, so adding a consumer makes the work go faster rather than making it happen twice.
+replay: Reading records a second time by moving a reader's offset back to an earlier position, which a stream permits and a queue cannot.
+
+# kafka-internals
+topic: A named stream, divided into partitions, that producers append to and consumer groups read from.
+topic partition: One ordered, append-only shard of a topic. It is the unit of parallelism, the unit of ordering, and the unit of assignment to a consumer.
+consumer group: A set of consumers that share one topic between them. Every partition is assigned to exactly one member, so the group reads each record once however many members it has.
+partition rebalance: Reassigning a topic's partitions across the members of a consumer group after a member joins, leaves, or is presumed dead.
+consumer lag: The gap between the newest offset in a partition and the offset a consumer group has committed there, measured in records.
+log compaction: A retention policy that keeps only the most recent record for each key rather than discarding by age, so the log converges on a snapshot of current state.
+in-sync replica: A replica of a partition that is currently caught up with its leader, and so is eligible to take over from it without losing acknowledged records.
+
+# delivery-guarantees
+at-most-once delivery: Sending without retrying, so a message that is lost in transit is simply never processed.
+at-least-once delivery: Retrying until delivery is acknowledged, so a lost acknowledgement produces a second delivery of a message that was already processed.
+exactly-once processing: An end-to-end effect in which a duplicate delivery changes nothing, achieved by making the consumer discard work it has already applied rather than by delivering only once.
+acknowledgement: A consumer's signal that it has taken responsibility for a message, which is what lets the broker stop redelivering it.
+
+# idempotency
+idempotency: The property that applying an operation more than once leaves the same state as applying it once.
+idempotency key: A client-generated identifier sent with a request so that a server can recognise a retry of that exact request and return the original outcome instead of performing the work again.
+deduplication window: How long a system remembers the keys it has already processed. A retry that arrives after the window closes is indistinguishable from a new request.
+natural idempotency: Idempotency that follows from the operation itself - setting a value, or adding to a set - rather than from any key or stored record.
+
+# dead-letter-queues
+poison message: A message that fails every time it is processed, so retrying it makes no progress and consumes capacity indefinitely.
+dead-letter queue: A separate destination a message is moved to after a bounded number of failed attempts, so the consumer can make progress on everything behind it.
+redrive: Moving messages out of a dead-letter queue and back onto the main queue after the defect that stranded them has been fixed.
+delivery attempt count: How many times a broker has handed a given message to a consumer without an acknowledgement, which is the counter a retry limit is applied to.
+
+# backpressure
+backpressure: A signal that travels from an overloaded consumer back towards its producer, slowing the rate of arrival rather than absorbing it.
+bounded queue: A buffer with a fixed capacity, so that an arrival into a full buffer must either wait or be refused rather than growing the buffer.
+load shedding: Deliberately refusing some work so that the work that is accepted is still served acceptably.
+queue depth: The number of items waiting in a buffer, which, divided by the current drain rate, is the wait a newly arriving item is promised.
+
+# event-sourcing-and-cqrs
+event sourcing: Storing a sequence of immutable events as the system of record and deriving current state by replaying them, rather than storing current state and overwriting it.
+event store: The append-only store that holds those events, usually keyed by the entity whose history they describe.
+snapshot: A saved materialisation of an entity's state at a known position in its event history, kept so that a replay can start there instead of at the beginning.
+projection: A read-optimised view built by consuming events and writing a shape convenient for one query. Deleting and rebuilding it is routine.
+read model: The data a query is served from, when it is maintained separately from the model that writes accept.
+command query responsibility segregation: Separating the model that handles writes from the model that serves reads, so each can be shaped and scaled for its own job. Abbreviated CQRS.
+
+# change-data-capture
+change data capture: Deriving a stream of change events by reading a database's own replication log, rather than asking the application to publish them.
+log sequence position: The marker a log reader stores to record how far through the database's log it has got, so it resumes there after a restart.
+dual write: Writing to a database and publishing an event as two separate operations, which diverge whenever one succeeds and the other does not.
+backfill: Loading the history that a newly started stream does not contain, usually by reading the table directly before switching to the log.
+
+# batch-vs-stream
+event time: The time at which something happened, carried on the record itself.
+processing time: The time at which a system got round to handling a record, which may be seconds or days after its event time.
+watermark: A system's claim that it has seen all events up to a given event time, used to decide when a window's result can be emitted.
+tumbling window: A fixed-length, non-overlapping slice of event time that each record falls into exactly one of.
+late data: A record that arrives after the window its event time belongs to has already produced a result.
+
+# push-vs-pull
+fan-out on write: Doing the work of distribution when something is published, by writing a copy into each recipient's own view.
+fan-out on read: Doing the work of distribution when someone asks, by gathering from each source at query time.
+celebrity problem: The failure of fan-out on write when one publisher has a very large number of recipients, so a single publish becomes millions of writes.
+
+# analytical-storage
+online transaction processing: A workload of small, frequent reads and writes of individual rows, which is what an operational database is built for. Abbreviated OLTP.
+online analytical processing: A workload of large aggregate queries over many rows and few columns, which is what an analytical store is built for. Abbreviated OLAP.
+columnar storage: Storing each column's values together rather than each row's, so a query reads only the columns it names and compresses them well.
+open table format: A specification that turns a set of files in object storage into a table with schema, snapshots and atomic commits, readable by more than one engine. Apache Iceberg and Delta Lake are the common ones.
+lakehouse: An analytical store built from files in object storage plus an open table format and a catalog, intended to serve the queries a warehouse serves without first loading data into one.
+metastore: The catalog that records which version of each table is current, so independent engines agree on what they are reading.

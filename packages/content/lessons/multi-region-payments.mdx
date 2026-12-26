@@ -1,0 +1,203 @@
+---
+slug: multi-region-payments
+title: Take Payments Multi-Region
+module: s7-senior-capstones
+order: 3
+layer: depth
+tracks: [staff]
+duration_minutes: 15
+prerequisites: [multi-region, sagas]
+go_deeper: [data-residency, consistency-as-business-decision]
+widgets: [MultiRegionFailover, SagaOrchestrator]
+video: multi-region-payments
+quiz: multi-region-payments.quiz.json
+exercise: multi-region-payments.exercise.md
+glossary_terms: [failover unit, instrument token, indeterminate outcome, home region, fencing token]
+summary: 'A single-region payments platform has to serve three markets, two of which require payment data to stay in-country. Correctness is not negotiable, which rules out the arrangement everyone reaches for first: active-active writes to a shared ledger, where two regions can each pass a balance check that neither of them could have passed alone.'
+---
+
+import { MultiRegionFailover, SagaOrchestrator } from '@course/diagram-kit';
+
+A payments platform runs in one region and has to serve three. Two of the three
+markets require that payment instrument data is stored and processed inside the
+country. The ledger must balance to the cent, no payment may be charged twice,
+and no payment may be accepted and then silently lost.
+
+Those constraints are unusual in one specific way. Most multi-region work trades
+latency against consistency and the business picks a point on the line. Here one
+end of the line is unavailable. You may trade latency, availability, cost and
+complexity; you may not trade whether the money is right. That removes the
+answer most designs reach for — symmetric active-active — and the lesson is
+mostly about what you do instead.
+
+## Three buckets, and the test that sorts them
+
+Before any topology, sort the data. Every item goes in exactly one of three
+buckets, and the sorting question is *what breaks if two regions disagree about
+this for thirty seconds*.
+
+**Must stay in one country.** Card numbers, bank account details, and the
+personal data the local rules cover. These do not replicate out of their region
+at all. The usual shape is to keep the instrument in-country behind a vault and
+let everything else refer to it by an <Term>instrument token</Term> — an opaque
+reference that is meaningless outside the vault that issued it. The ledger then
+records a movement against a token, and the token's home is the only place the
+real value exists.
+
+**Must have exactly one writer.** The ledger. Balances, holds, and the
+idempotency keys that decide whether a request has already been processed. If
+two regions disagree about these for thirty seconds, money is wrong, and no
+later reconciliation fully undoes a customer being charged twice.
+
+**Can disagree for a while.** Merchant configuration, fee schedules, fraud model
+artefacts, FX rates with a stated staleness, and everything in reporting. These
+replicate asynchronously everywhere and the system is designed to tolerate the
+lag rather than to eliminate it.
+
+Most of the system is in the third bucket, and most of the engineering is in the
+second.
+
+<Callout kind="insight" title="Residency and a global ledger are not in conflict">
+The conflict people expect — "we cannot have one ledger if data must stay
+in-country" — dissolves once instrument data is separated from money movement.
+The vault is regional, the ledger entry is a token and an amount, and the two
+have different replication rules. Exactly which fields are in scope varies by
+jurisdiction and changes; the design question is the split, and the legal
+question is which side of it each field lands on.
+</Callout>
+
+## Why symmetric active-active is wrong here
+
+Active-active means every region accepts writes for every account. For a
+stateless API in front of eventually consistent data it is the right default.
+For a ledger it is a correctness bug with good marketing.
+
+Take an account with 100 in it. A withdrawal of 80 arrives in Frankfurt and
+another of 80 arrives in Virginia within the same second. Each region reads the
+balance it has, sees 100, checks that 80 is available, and commits. Both checks
+were correct against the state each region could see. The account is now at
+minus 60, and no single node ever observed a state in which that was allowed.
+
+The usual rescues do not rescue this. Last-write-wins picks a winner and
+discards a real payment. A conflict-free counter can merge concurrent additions
+safely, which is genuinely useful, but the operation here is not *add* — it is
+*add if the balance would stay above zero*, and that condition cannot be
+evaluated locally by two writers at once. A distributed transaction across
+regions would be correct and would put a cross-continent round trip, and a
+coordinator, on the critical path of every payment.
+
+So the ledger gets one writer per account. Each account has a
+<Term>home region</Term>; writes for that account are executed there, wherever
+they arrive. A payment presented in Singapore for a Frankfurt account is
+forwarded to Frankfurt, which costs a round trip and is the price of the
+guarantee. Reads are served locally with the staleness stated in the API, and
+anything that must be exact — "can this payment proceed" — is a read in the home
+region.
+
+<MultiRegionFailover />
+
+The arrangement above is worth reading as four numbers rather than as a picture:
+how many users one site failure reaches, what a site loss costs, how long
+recovery takes, and what the standby costs while nothing is wrong. A payments
+ledger usually ends up paying for the expensive end of that, because the cost of
+being wrong is not measured in latency.
+
+## Payments that span two homes
+
+A payment from an account homed in Frankfurt to a merchant homed in Virginia
+touches two single-writer ledgers. There is no transaction across them, so it
+becomes a sequence of local commits with a compensating action for each — a
+saga.
+
+<SagaOrchestrator />
+
+The worked example above is a travel booking rather than a payment, and the
+shape is what to take from it: four steps, each committing locally, each with a
+defined undo. Run the third ending. A step fails, the compensation for an
+earlier step is attempted, and *the compensation itself fails*. That is the case
+that matters for money, and it is the one most designs leave implicit.
+
+Three rules follow from it.
+
+**Every step is idempotent and every compensation is retried forever.** A
+compensation that can be abandoned is a hole in the ledger. It goes on a durable
+queue with no expiry, and the alert for it is a ticket, not a page.
+
+**Compensations are business operations, not rollbacks.** A refund is a new
+entry, not a deleted one. The ledger is append-only and the customer's statement
+shows both lines, which is correct: something did happen and then was reversed.
+
+**Some sagas end in neither success nor failure.** If the authorisation request
+reached the processor and the response did not come back, the outcome is
+unknown. An <Term>indeterminate outcome</Term> must never be resolved by
+guessing — not by retrying the charge, and not by assuming it failed. It is
+resolved by asking the processor, by reconciliation, or by a human, and until
+then the payment sits in a state the system has a name for.
+
+## Failover without charging anyone twice
+
+Failover changes which region is a set of accounts' home. Two things decide
+whether that is safe.
+
+**The <Term>failover unit</Term> is everything that must move together.** The
+ledger, the idempotency keys, the outbox of unsent events, and the saga state
+for in-flight payments are one unit. Splitting them is the subtle version of
+this failure: the ledger fails over, the idempotency key store does not, the
+client retries a request whose key is now invisible to the new home, and the
+payment is made twice. Keys and ledger live in the same store and fail over
+together, or the retry path is not safe.
+
+**Two regions must never both believe they are home.** This is the whole game.
+Automatic failover on a timeout gives you a split brain, and a split brain in a
+ledger is two writers, which is the problem from the previous section with extra
+steps. The arbitration has to come from something that cannot elect two winners:
+a lease held through a consensus group, handed out with a <Term>fencing
+token</Term> that increases on every handover. Every ledger write carries the
+token it was issued under, and the storage layer rejects a write carrying an
+older one. The old home can then be completely unreachable, completely
+convinced, and completely harmless.
+
+Where that machinery does not exist, failover is a human decision with a
+written runbook and a second pair of eyes — slower, and correct. A payments
+platform that fails over automatically without fencing has chosen availability
+over correctness while telling itself it has not.
+
+The last piece is replication. Within the failover unit, the ledger replicates
+synchronously to a second site in the same jurisdiction, so a failover loses
+nothing. That costs a round trip on every write, and it is the one place in this
+design where paying for synchronous replication is not a judgement call.
+
+<Callout kind="warning" title="Test the failover with money moving">
+A failover drill on an idle system proves the DNS changes. The interesting
+failures are all in flight: sagas half-done, compensations queued, idempotency
+keys written microseconds before the switch. Drill with live-like traffic in a
+staging environment that has the same failover unit, and check the ledger
+balances afterwards — that is the assertion, not whether the API came back.
+</Callout>
+
+## Who is awake, and who may decide
+
+Three regions means a rotation question, and payments makes it sharper than
+usual.
+
+The surfaces can be regional: the API, the vault, the fraud service, the local
+processor integrations. Each is owned by the team in that region, each is paged
+in local hours for its own surface, and that works because those failures are
+containable within a region.
+
+The ledger cannot be split that way. It is one system with one design and one
+set of invariants, so it has one owning team, and that team's rotation follows
+the sun or it carries nights. Whichever is chosen, the *authority to fail over*
+belongs to that team and nobody else, because a failover decision is a decision
+about correctness, and the person making it needs to know what is in flight.
+
+Two consequences worth stating in the design document. The regional teams need a
+documented way to get a ledger decision at three in the morning, with an
+escalation path and a target response time, or they will improvise one. And the
+ledger team's on-call needs to be the smallest group that can hold the whole
+invariant set in its head — a rotation of fifteen people across three continents
+sounds resilient and means nobody has handled this twice.
+
+So, before the second region is provisioned: **which data has exactly one
+writer, what proves that two regions can never both think they own it, and who
+is allowed to decide that they have swapped?**

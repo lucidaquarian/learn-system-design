@@ -1,22 +1,22 @@
 import { useCurrentFrame } from 'remotion';
 import { usePalette, withAlpha, FONT_STACK } from '@course/diagram-kit';
 import { CAPTION_BAND_HEIGHT, FPS, HEIGHT, WIDTH } from './constants';
-import { cueAt, cueFrames, type Cue } from './narration';
+import { captionOpacity, cueAt, type Cue } from './narration';
 
 /**
  * Burned-in captions. Every lesson video carries them: the course is watched
  * muted often enough that the animation has to be readable without audio.
+ *
+ * The band's opacity is `captionOpacity` in `./narration`, which is a pure function so that
+ * `narration.test.ts` can pin it. It is pinned because the defect it replaced was invisible to
+ * `pnpm validate` and to a still at any round second: the band blinked only on the single frame
+ * each cue began.
  */
 export function Captions({ cues }: { cues: readonly Cue[] }) {
   const frame = useCurrentFrame();
   const palette = usePalette();
   const cue = cueAt(cues, frame, FPS);
   if (!cue) return null;
-
-  const { start, end } = cueFrames(cue, FPS);
-  // Short cross-fade at both ends so lines do not snap in and out.
-  const fadeFrames = 5;
-  const opacity = Math.min(1, (frame - start) / fadeFrames, (end - frame) / fadeFrames);
 
   return (
     <div
@@ -31,7 +31,7 @@ export function Captions({ cues }: { cues: readonly Cue[] }) {
         justifyContent: 'center',
         padding: '0 96px',
         boxSizing: 'border-box',
-        opacity: Math.max(0, opacity),
+        opacity: captionOpacity(cues, frame, FPS),
       }}
     >
       <div

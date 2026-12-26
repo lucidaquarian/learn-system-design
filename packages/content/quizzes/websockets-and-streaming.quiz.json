@@ -1,0 +1,74 @@
+[
+  {
+    "id": "websockets-q1",
+    "prompt": "Why does long polling work through infrastructure you do not control, when WebSockets often does not?",
+    "options": [
+      { "id": "a", "text": "It uses less bandwidth" },
+      { "id": "b", "text": "To every proxy and middlebox in the path it is an ordinary slow HTTP request, so nothing has to understand anything new" },
+      { "id": "c", "text": "It does not keep a connection open" },
+      { "id": "d", "text": "It is newer and therefore better supported" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Long polling asks nothing of the network that HTTP did not already require, so every intermediary handles it by default; a WebSocket needs the upgrade to be forwarded, which some will not do. Option (c) is the near miss and is exactly wrong — long polling does hold a connection open, that is its whole mechanism. What it does not do is change what the connection is."
+  },
+  {
+    "id": "websockets-q2",
+    "prompt": "A naive long-polling implementation loses messages under load but passes every test. Where does the loss happen?",
+    "options": [
+      { "id": "a", "text": "Inside the thirty-second hold, when the server is busy" },
+      { "id": "b", "text": "In the window between the server responding and the client's next request arriving, when nothing is holding anything on the client's behalf" },
+      { "id": "c", "text": "During TLS renegotiation" },
+      { "id": "d", "text": "When the client's request times out" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Between the response and the next request the client is not listening, so anything produced in that window is lost unless the server buffers it. The window is tiny, which is why it is invisible in testing and appears under load. Option (d) is the near miss: a timed-out hold is the normal, designed case — the server answers with nothing and the client asks again, which is fine as long as the same buffering exists."
+  },
+  {
+    "id": "websockets-q3",
+    "prompt": "What does server-sent events give you that you would otherwise have to build?",
+    "options": [
+      { "id": "a", "text": "Bidirectional messaging without HTTP overhead" },
+      { "id": "b", "text": "Reconnection with resumption: each message carries an id, and on reconnect the client reports the last id it saw, so the server knows where to resume" },
+      { "id": "c", "text": "Binary framing" },
+      { "id": "d", "text": "Guaranteed exactly-once delivery" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Resumption is the hardest part of streaming, and SSE is the only one of the three where it is in the standard rather than invented per application. Option (d) is the near miss: the event id gives you the position you need to build at-least-once replay, but exactly-once is a property of how your application applies the messages, not something a transport can promise."
+  },
+  {
+    "id": "websockets-q4",
+    "prompt": "A service handles 12 requests per second and holds 10,400 WebSocket connections, and is at its capacity ceiling. What does this tell you?",
+    "options": [
+      { "id": "a", "text": "The request rate is being measured incorrectly" },
+      { "id": "b", "text": "Capacity here is bounded by connections held, which is a different number from requests per second and is not related to it" },
+      { "id": "c", "text": "The service needs faster request handling" },
+      { "id": "d", "text": "The load balancer is misconfigured" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each held connection costs a descriptor, kernel buffers, per-connection runtime state and a session entry whether or not a message is flowing, so a service can be full at a trivial message rate. Option (c) is the near miss and is the instinct the dashboard encourages — but optimising the handler changes the number that is not the constraint. Measure connections held as its own metric."
+  },
+  {
+    "id": "websockets-q5",
+    "prompt": "Why does connection draining not help when deploying a service that holds WebSocket connections?",
+    "options": [
+      { "id": "a", "text": "Draining is not supported for WebSocket connections by most balancers" },
+      { "id": "b", "text": "There is nothing in flight to finish — the connection is long-lived by design, so the deploy severs it rather than waiting for it to complete" },
+      { "id": "c", "text": "Connections are not pinned to an instance" },
+      { "id": "d", "text": "The balancer cannot see which connections are busy" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Draining works by letting in-flight requests complete, and a connection open for an hour has no completion to wait for; waiting out its natural life is not a deploy strategy. Option (d) is true and is a real second problem — a round-robin distribution of connections says nothing about which carry load — but it is not why draining fails. The consequence is that every connection on the instance reconnects at once."
+  },
+  {
+    "id": "websockets-q6",
+    "prompt": "Ten thousand clients are disconnected by a deploy and all retry immediately. What is the fix, and which part of it matters most?",
+    "options": [
+      { "id": "a", "text": "A fixed delay before retrying; the length of the delay matters most" },
+      { "id": "b", "text": "Exponential backoff with randomness added; the randomness matters most, because without it the clients stay synchronised and arrive as one wave" },
+      { "id": "c", "text": "Limiting retries to three attempts" },
+      { "id": "d", "text": "Reconnecting through a different load balancer" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Backoff alone keeps the clients in lockstep — they all wait one second, then two, then four, and arrive together each time. Randomness is what spreads them across the interval so the arrival rate is something a cold start can absorb. Option (a) is the near miss and fails for exactly that reason: a fixed delay is perfectly synchronised by construction."
+  }
+]

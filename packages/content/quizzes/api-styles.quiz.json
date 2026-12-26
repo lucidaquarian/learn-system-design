@@ -1,0 +1,107 @@
+[
+  {
+    "id": "api-styles-q1",
+    "prompt": "A team is designing a public API that many unknown third parties will integrate with over the next five years. Which property of REST over JSON matters most here?",
+    "options": [
+      { "id": "a", "text": "It produces smaller payloads than a binary encoding" },
+      {
+        "id": "b",
+        "text": "Intermediaries that have never heard of the API already know what its verbs mean, so caching, retrying and routing work without configuration"
+      },
+      { "id": "c", "text": "It lets the caller choose which fields come back" },
+      { "id": "d", "text": "It gives callers generated client code in their own language" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The value of a fixed verb set is that other people's software already understands it: a proxy knows GET is cacheable and POST is not, without anyone telling it about your API. Option (a) is the opposite of true — JSON repeats every field name on the wire, which is exactly what Protocol Buffers avoids. Option (d) is the gRPC argument, and it is a real one, but it assumes you can get your schema into every caller's build, which is the thing you cannot do with integrators you have never met."
+  },
+  {
+    "id": "api-styles-q2",
+    "prompt": "A service is moved from JSON over HTTP to gRPC. Which of these costs is most likely to be felt first?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Requests become slower, because Protocol Buffers are harder to parse than JSON"
+      },
+      {
+        "id": "b",
+        "text": "The wire is no longer readable, so logs, `curl` and the browser network tab stop being debugging tools"
+      },
+      { "id": "c", "text": "The service can no longer stream responses" },
+      { "id": "d", "text": "Field names must now be unique across the whole schema" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A binary encoding is the point and the price: nobody can read a request by eye any more, and the whole habit of debugging by pasting a `curl` command stops working until the team has reflection tooling or a proxy. Option (a) inverts the performance story — Protocol Buffers parse faster than JSON and produce smaller frames, which is one of the reasons to adopt them. Streaming, in (c), is something gRPC adds rather than removes."
+  },
+  {
+    "id": "api-styles-q3",
+    "prompt": "A GraphQL query asks for 50 orders and each order's customer. The server runs 51 database queries. What has happened?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The client's N+1 problem has become the server's: one query for the orders, then one per order from the customer resolver"
+      },
+      { "id": "b", "text": "GraphQL always issues one query per field in the response" },
+      { "id": "c", "text": "The query is too deeply nested and should be split into two queries" },
+      { "id": "d", "text": "The database is missing an index on the customer table" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Each field is backed by a resolver, and the customer resolver runs once per order with no knowledge of its 49 siblings — so the round trips the client stopped making are now database queries the server makes. The fix is batching: resolvers record what they were asked for and one query fetches all 50 customers by id. Option (d) is the tempting one because an index is the usual answer to a slow query, but 51 fast queries are still 51 round trips to the database; indexing makes each one quicker and leaves the count untouched."
+  },
+  {
+    "id": "api-styles-q4",
+    "prompt": "Why does moving a public API from REST to GraphQL usually weaken HTTP caching?",
+    "options": [
+      { "id": "a", "text": "GraphQL responses are too large to cache" },
+      {
+        "id": "b",
+        "text": "Every query is a POST to a single URL, so the URL no longer identifies the response and shared caches have nothing to key on"
+      },
+      { "id": "c", "text": "GraphQL servers set no-store on every response by specification" },
+      { "id": "d", "text": "GraphQL runs over HTTP/2, which does not support caching" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "HTTP caching keys on the method and the URL. With one endpoint and the query in a POST body, two different requests look identical to a CDN and two identical requests look uncacheable — which is why teams either cache inside the server or publish persisted queries that can be fetched by id. Option (d) sounds plausible because HTTP/2 changes a great deal about transport, but caching semantics are unchanged across HTTP versions; it is the method and the URL that moved, not the protocol's rules."
+  },
+  {
+    "id": "api-styles-q5",
+    "prompt": "Two internal services, both deployed by your team, exchange about 40,000 small messages a second. Which style fits best, and why?",
+    "options": [
+      { "id": "a", "text": "GraphQL, so each service can ask for only the fields it needs" },
+      {
+        "id": "b",
+        "text": "gRPC, because the costs of an opaque wire and a shared schema are cheap when you deploy both ends, and the frame savings are not"
+      },
+      {
+        "id": "c",
+        "text": "REST, because it is the industry default and the safest choice everywhere"
+      },
+      {
+        "id": "d",
+        "text": "gRPC, because it is the only style that can carry 40,000 messages a second"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "gRPC's costs — nobody can read the wire, and every caller needs your schema — are nearly free when both ends are yours, while its benefits scale with message count. Option (d) picks the right style for the wrong reason: REST over JSON handles 40,000 requests a second perfectly well, so the argument is about CPU, bytes and contract safety, not about a ceiling. Option (c) treats a default as a rule, which is the habit this lesson exists to break."
+  },
+  {
+    "id": "api-styles-q6",
+    "prompt": "Your REST API needs an operation to refund a payment. Which statement best describes the situation?",
+    "options": [
+      { "id": "a", "text": "A refund is not a noun, so REST is the wrong style for this API" },
+      {
+        "id": "b",
+        "text": "No expression is perfectly resource-shaped; most REST APIs grow a few action-shaped endpoints, and that is an acceptable tax on a model that pays elsewhere"
+      },
+      {
+        "id": "c",
+        "text": "The refund must be modelled as PATCH on the payment, because REST forbids new verbs"
+      },
+      {
+        "id": "d",
+        "text": "The operation should be hidden behind GraphQL so the verb problem disappears"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "`POST /refunds`, `PATCH /payments/42`, and `POST /payments/42/refund` are each slightly wrong in a different way, and real APIs pick one and move on; the fixed verb set still earns its keep on the other ninety per cent of the interface. Option (c) is the near miss: PATCH is a legitimate choice, but presenting it as the only permitted one mistakes a convention for a rule, and it hides a state machine behind a field assignment. GraphQL, in (d), has mutations with names and so has the same modelling question, not an escape from it."
+  }
+]

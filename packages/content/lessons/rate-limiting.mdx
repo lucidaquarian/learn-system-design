@@ -1,0 +1,152 @@
+---
+slug: rate-limiting
+title: Rate Limiting Algorithms
+module: m6-reliability-and-ops
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [api-gateways]
+go_deeper: [graceful-degradation, design-rate-limiter]
+video: rate-limiting
+widgets: [RateLimiterCompare]
+quiz: rate-limiting.quiz.json
+exercise: rate-limiting.exercise.md
+glossary_terms: [token bucket, leaky bucket, fixed window counter, sliding window, burst]
+summary: "\"Ten requests per ten seconds\" sounds like a specification until you ask what happens at the tenth second. This lesson works through the four algorithms behind that sentence, shows the one that quietly admits twice its stated limit, separates tolerating a burst from smoothing one, and then deals with the three decisions nobody writes in the documentation: where the counter lives, what you count, and what you tell the caller."
+---
+
+import { RateLimiterCompare } from '@course/diagram-kit';
+
+Your API documentation says ten requests per ten seconds. A customer reads it,
+writes a client that obeys it, and still takes a shard down.
+
+They did nothing wrong. They sent ten requests at 09:00:09 and ten more at
+09:00:10, which is twenty requests in two seconds. Both windows were within the
+limit. The sentence in the documentation was true and almost meaningless,
+because a rate limit is not a number. It is a number plus an algorithm, and the
+algorithm decides what the number promises.
+
+## Four ways to mean the same sentence
+
+A <Term>fixed window counter</Term> keeps one count per clock-aligned window and
+resets on the boundary. It is one integer per caller and it is the cheapest
+thing that works, which is why it is everywhere. It is also what let the
+customer above send twenty requests in two seconds: the boundary is a cliff, and
+a caller who finds it gets double the limit over any span that straddles it.
+
+A <Term>sliding window</Term> counts the trailing ten seconds rather than a
+clock-aligned ten, so the limit holds at every instant — which is what the
+documentation implied. The cost is memory: a true sliding log keeps a timestamp
+per request per caller. The usual compromise keeps two fixed counters and
+weights the older one by how much of it is still in view.
+
+A <Term>token bucket</Term> holds a balance that refills at the long-run rate and
+caps at a maximum. Each request spends a token; a request arriving at an empty
+bucket is refused. The bucket size is the <Term>burst</Term> you have chosen to
+permit, which makes it the only one of the four where burst tolerance is a
+parameter rather than an accident.
+
+A <Term>leaky bucket</Term> accepts requests into a queue and releases them at a
+constant rate. Output is perfectly smooth whatever arrives. Nothing is refused
+until the queue is full — but everything after the first is delayed, and delay
+is a cost the caller pays whether or not anyone measured it.
+
+<RateLimiterCompare />
+
+## Tolerating a burst, or smoothing it
+
+The last two look similar and behave oppositely on the case that matters: a
+client that has been idle and then sends fourteen requests at once.
+
+The token bucket has a full bucket, so ten go straight through and four are
+refused. Your backend sees a spike of ten. That is usually what you want —
+the client was idle, it banked its allowance, and letting it spend that is the
+point of having a bucket.
+
+The leaky bucket accepts ten into the queue and admits one per second. Your
+backend never sees a spike at all. The tenth request is served nine seconds
+after it was sent, and the client has no idea whether it is being throttled or
+whether you are simply slow.
+
+So: token bucket when a caller may be bursty and the backend can take it. Leaky
+bucket when the thing downstream genuinely cannot — a payment provider with a
+contractual ceiling, a mailer. And if you pick the leaky bucket, bound the queue
+and time out the wait: an unbounded queue in front of a slow resource is how a
+limiter becomes the outage.
+
+## Where the counter lives
+
+All of that assumed one counter. Put the limiter on three gateway nodes and you
+have a distributed systems problem wearing a counter's clothes.
+
+One shared counter — an `INCR` against Redis with an expiry — is exact. It also
+adds a round trip to every request, including the ones that will be allowed, and
+turns a store that was an optimisation into a hard dependency on the request
+path. When it is slow, every request is slow; when it is down, you fail open or
+closed by a decision you made months earlier.
+
+A counter per node costs nothing and holds the limit only on average. Give three
+nodes a third of the allowance each and a caller pinned to one node gets a third
+of what you promised, while a caller spread evenly gets all of it.
+
+Most production limiters are deliberately approximate: local buckets enforced
+immediately, with nodes exchanging counts every second or two and correcting.
+Over a window that matters you are within a few percent of exact; on the request
+path you are within microseconds; and any single second can run over. Decide
+which you are buying before you build it, because retrofitting exactness means
+putting that round trip back.
+
+<Callout kind="insight" title="The question that settles the design">
+Not "is the limiter correct?" but **"what is a caller allowed to do in the
+worst second?"** A fixed window answers twice the limit. A token bucket answers
+its bucket size. An approximate distributed limiter answers "the limit, plus
+whatever drifts between syncs." All three are fine answers; not knowing which
+one you have is not.
+</Callout>
+
+## What you count, and what you tell them
+
+The key you count against decides who is punished. A user id is the honest
+answer and works only once the caller is authenticated, which excludes the login
+endpoint — exactly the one being attacked. An IP address catches unauthenticated
+abuse and puts a whole office, campus or mobile carrier behind one bucket. An
+API key is per-integration, so a customer's fleet shares one allowance and one
+bad cron job starves their interactive traffic. A tenant id is what you care
+about commercially and says nothing about which of its users is at fault.
+
+Real limiters use several at once: a generous per-tenant limit for capacity, a
+tighter per-user limit for fairness, and a per-IP limit on the unauthenticated
+endpoints. Each answers a different question.
+
+And when requests are not equal, count cost rather than requests. A limit of
+1,000 a minute limits nothing in particular if one request is a key lookup and
+another scans ten million rows. Price each in a unit you care about — rows
+scanned, bytes returned, model tokens, cents — and spend from a bucket
+denominated in that, charging an estimate up front and settling afterwards.
+
+Then say what happened. A `429` with an empty body teaches the caller nothing,
+and a client that cannot tell "slow down" from "broken" will retry immediately
+and make it worse. Send `Retry-After` so the caller knows when, and the
+`RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers on
+*successful* responses too, so a well-behaved client can slow down before it
+hits the wall rather than after.
+
+<Callout kind="warning" title="A 429 without a Retry-After is a retry storm waiting to happen">
+You have just told a client, at the moment you are most loaded, that something
+went wrong and given it nothing to wait for. Its default policy will retry
+promptly, and so will everyone else's. The limiter held; the service fell over
+anyway.
+</Callout>
+
+## Where you will meet it
+
+Stripe publishes per-second limits with burst allowances, which is a token
+bucket described in prose. GitHub returns the full `x-ratelimit-*` family on
+every response. Envoy's local rate limiter is a token bucket per instance with
+an optional global service behind it — the approximate-then-correct arrangement
+above. Nginx's `limit_req` is a leaky bucket, which is why it has `burst` and
+`nodelay`: without `nodelay` it queues, and with it the burst goes straight
+through.
+
+When you next write a limit into a contract, write the algorithm beside it.

@@ -1,0 +1,83 @@
+[
+  {
+    "id": "monolith-vs-microservices-q1",
+    "prompt": "A team's main complaint is that a change to one capability keeps breaking another, because modules read each other's tables directly. They also release once a week, which everyone is happy with. What is the cheapest change that addresses the complaint?",
+    "options": [
+      { "id": "a", "text": "Split the capabilities into separate services" },
+      {
+        "id": "b",
+        "text": "Enforce module boundaries inside the single deploy unit, so each module owns its tables and is reached only through a declared interface"
+      },
+      { "id": "c", "text": "Add integration tests across the modules" },
+      { "id": "d", "text": "Put each module behind a feature flag" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The complaint is coupling, not release cadence, and a modular monolith buys exactly the boundary that is missing without adding a network between the parts. Option (a) is the near miss and would also work — a service boundary is a module boundary with a network through it — but it buys independent deploy, which this team does not want, and charges partial failure, split data and distributed debugging for it. More tests (c) detect the breakage rather than preventing it."
+  },
+  {
+    "id": "monolith-vs-microservices-q2",
+    "prompt": "A system is split into User, Order, Product and Invoice services, one per entity. Rendering an order page requires calls to all four. What has been built?",
+    "options": [
+      { "id": "a", "text": "A well-factored microservice architecture" },
+      {
+        "id": "b",
+        "text": "A distributed monolith: the costs of the split with none of the independence"
+      },
+      { "id": "c", "text": "A service-oriented architecture, which is the older term for the same thing" },
+      { "id": "d", "text": "A correct design that needs a caching layer" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Boundaries drawn down the noun list cut straight through the request path, so nothing can answer a question alone, nothing can be released alone, and every page is a fan-out — all of the network cost, none of the independence. Option (d) is the near miss: caching would genuinely reduce the latency, and it would leave the deploy coupling, the partial-failure surface and the cross-service transactions exactly where they are. The boundary is in the wrong place; a cache does not move it."
+  },
+  {
+    "id": "monolith-vs-microservices-q3",
+    "prompt": "A request path crosses 8 components, each independently available 99.95% of the time, with no timeouts or fallbacks. What is the availability of the request?",
+    "options": [
+      { "id": "a", "text": "99.95%, because the components are independent" },
+      { "id": "b", "text": "About 99.6%, roughly three hours of downtime a month" },
+      { "id": "c", "text": "99.99%, because failures are unlikely to coincide" },
+      { "id": "d", "text": "It cannot be estimated without knowing the traffic" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Components in series multiply: 0.9995 to the eighth is about 0.996, so roughly 0.4% of requests, or about 172 minutes a month. Option (a) is the near miss and is the intuition that causes the surprise — independence means the failures do not correlate, which is precisely why they add up instead of overlapping. The number is a pessimistic bound: timeouts, fallbacks and caches are what a real system uses to climb back above it, and building them is most of the work a split creates."
+  },
+  {
+    "id": "monolith-vs-microservices-q4",
+    "prompt": "Which fact most strongly suggests two capabilities should stay in the same service?",
+    "options": [
+      { "id": "a", "text": "They are owned by the same team" },
+      { "id": "b", "text": "They must update the same rows inside one transaction" },
+      { "id": "c", "text": "They are written in the same language" },
+      { "id": "d", "text": "They have similar traffic volumes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A shared transaction is the hardest thing to split: once the rows are in two stores, atomicity has to be rebuilt as a saga with compensating actions, which is a large amount of code and a new class of bug. Option (a) is the near miss and is a good signal in the same direction — a boundary inside one team is expensive to maintain — but a team can reasonably own two services, whereas a transaction genuinely cannot span them without being redesigned."
+  },
+  {
+    "id": "monolith-vs-microservices-q5",
+    "prompt": "What does independent failure actually give you when a system is split into services?",
+    "options": [
+      { "id": "a", "text": "The remaining services keep working automatically when one fails" },
+      {
+        "id": "b",
+        "text": "The possibility of the rest continuing, if every caller has a timeout and a defined behaviour without that dependency"
+      },
+      { "id": "c", "text": "Faster recovery, because only one service has to be restarted" },
+      { "id": "d", "text": "Nothing, because a failure in any service fails the request" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A split makes partial survival possible; it does not make it happen. Without a timeout, a caller waiting on a dead service exhausts its own workers and fails too, which turns one outage into several. Option (a) is the near miss and is the belief that makes a split dangerous: the independence is a property of the calling code, not of the boxes on the diagram. Option (d) overstates it — with fallbacks, a degraded answer is often available."
+  },
+  {
+    "id": "monolith-vs-microservices-q6",
+    "prompt": "Which capability should be in place before splitting a system into services, rather than after?",
+    "options": [
+      { "id": "a", "text": "A service mesh" },
+      { "id": "b", "text": "Distributed tracing, correlated logs and automated deploys" },
+      { "id": "c", "text": "An API gateway" },
+      { "id": "d", "text": "A shared schema registry" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The split removes the stack trace that used to cover a whole request and multiplies the number of things to deploy, so tracing, log correlation and deployment automation stop being improvements and become the only way to operate or debug the system at all. Option (a) is the near miss: a mesh is a convenient way to get some of this, but it is one implementation choice, it brings its own operational burden, and a team can have tracing and automated deploys without one — and needs them whether or not it adopts one."
+  }
+]

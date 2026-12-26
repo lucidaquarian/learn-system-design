@@ -1,0 +1,225 @@
+---
+slug: design-url-shortener
+title: Design a URL Shortener
+module: m9-capstones
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 14
+prerequisites: [answering-a-design-question, cache-strategies]
+go_deeper: [design-rate-limiter]
+video: design-url-shortener
+widgets: []
+quiz: design-url-shortener.quiz.json
+exercise: design-url-shortener.exercise.md
+glossary_terms: [base62, custom alias, read-write ratio, link rot, negative caching]
+summary: A URL shortener is one table and one redirect, and almost every decision in it follows from a single fact - reads outnumber writes by two or three orders of magnitude. This lesson works the estimate, compares counter, hash and pre-generated key schemes, shows why the choice between a 301 and a 302 is really a choice about analytics, and ends on expiry and the abuse surface that the happy path hides.
+---
+
+The first capstone is deliberately the smallest. A URL shortener has one table,
+one write path and one read path, and you can hold the entire design in your
+head — which makes it the clearest place to watch a single requirement decide
+almost everything else.
+
+## Requirements
+
+Functionally there are four things: create a short link for a long URL,
+optionally with a <Term>custom alias</Term>; follow a short link to its target;
+expire a link; and report how many times a link was followed.
+
+Non-functionally, one line dominates the rest.
+
+**Reads outnumber writes by two or three orders of magnitude.** A link is
+created once and followed many times — in a campaign, thousands of times within
+an hour of creation. Everything downstream follows from this: the store is
+read-optimised, the redirect is cached aggressively, and the write path is
+allowed to be slower and more careful than the read path, because almost nobody
+is on it.
+
+The rest of the non-functional list: a redirect should complete in tens of
+milliseconds, because the user is staring at a blank tab until it does; links
+must not break, so the mapping is durable and effectively immutable; the service
+should stay up through the loss of a region, because a dead shortener breaks
+every link anyone has ever posted; and a created link may take a second or two
+to become visible, which is a useful concession and the only one of these that
+is cheap.
+
+## Estimation
+
+Assume 10 million new links a day and 100 follows per link over its life. These
+are illustrative figures chosen to make the arithmetic legible; the method is
+the one in [back-of-envelope](/learn/back-of-envelope).
+
+Writes: 10 M / 86,400 ≈ **120 per second**, call it 400 at a peak of three
+times the mean. That is one database. Not one database per region, not a shard
+map — one ordinary database, with room to spare.
+
+Reads: 120 × 100 = **12,000 per second**, say 36,000 at peak. That is the
+number the design has to serve, and it is a hundred times the write rate. This
+is the <Term>read-write ratio</Term>, and it is the reason the rest of this
+lesson is mostly about the read path.
+
+Storage: each row is the short key, the long URL, an owner, a created timestamp
+and an expiry — call it 500 bytes with indexes. 10 M × 500 B = **5 GB a day**,
+1.8 TB a year, **9 TB over five years**. That fits on one machine's disk today,
+although not comfortably with five years of growth and replicas, so the design
+should be shardable by key even if it ships unsharded.
+
+<Callout kind="insight" title="What the ratio buys">
+A hundred-to-one read ratio means a cache holding the hottest few percent of
+links serves most traffic. If the top 1% of links take 50% of follows — which is
+normal for anything with a popularity distribution — then a cache of 100,000
+entries, a few tens of megabytes, removes half the database load. That is the
+cheapest win in the whole design, and it exists because of one requirement
+gathered in the first five minutes.
+</Callout>
+
+## Generating the key
+
+The short key is six or seven characters of <Term>base62</Term> — digits plus
+upper and lower case letters, which is the largest alphabet that survives being
+typed, read aloud and embedded in a URL without escaping. Six characters give
+62<sup>6</sup> ≈ 57 billion keys; seven give 62<sup>7</sup> ≈ 3.5 trillion. Five
+years at 10 million a day is 18 billion links, which is a third of the six-
+character space and half a percent of the seven-character one. That difference
+decides which scheme you can use.
+
+**A counter.** Keep a global monotonic counter and base62-encode it. No
+collisions by construction, keys are as short as possible, and 18 billion links
+fit in six characters. Three costs. The counter is a single point of
+coordination, which you solve by handing out ranges — each application server
+claims a block of a thousand and burns through it locally, so the coordinator is
+consulted once per thousand links rather than once per link. The keys are
+sequential, so anyone can enumerate every link ever created by counting, which
+leaks volume and exposes private links; the usual mitigation is to scramble the
+counter's bits with a fixed reversible permutation before encoding, which
+preserves uniqueness while destroying the ordering. And gaps appear whenever a
+server dies holding a part-used range, which is harmless but surprises people.
+
+**A hash.** Take the long URL, hash it, fold the result into the
+seven-character space — the hash modulo 62<sup>7</sup> — and base62-encode it.
+Stateless, and identical URLs naturally collapse to the same key. The cost is
+collisions: two different URLs whose folded hashes agree. At 18 billion keys in
+a 3.5-trillion space, the birthday arithmetic makes near-certain that some pair
+collides, so you need a read-before-write — look up the key, and if it is taken
+by a different URL, perturb the input and retry. That turns a stateless scheme
+into one that does a read on the write path, and the read must be consistent,
+which rules out serving it from a lagging replica.
+
+**Pre-generated keys.** A background job generates random unused keys and puts
+them in a table; creating a link takes one. This is the counter without the
+enumeration leak and the hash without the collision check — the generator can
+take its time to guarantee uniqueness offline, and the write path becomes a
+single claim. The costs are an extra system to operate, a pool that can run dry
+under a burst, and keys that must be claimed atomically so two creations never
+take the same one.
+
+For a new design, pre-generated keys or a scrambled counter are both defensible.
+The hash is the one that looks simplest and is not, because the collision check
+puts a strongly consistent read in front of every write.
+
+## The redirect path
+
+A follow is: receive `GET /aK9fQ2`, look up the key, return a redirect to the
+long URL. The whole design is a cache in front of a key-value lookup.
+
+Put the lookup behind a read-through cache keyed by the short key, with a long
+time-to-live, because the mapping is immutable once created — the one kind of
+data where cache invalidation is nearly free. A miss costs one database read; a
+hit costs a memory lookup. With the popularity distribution above, the database
+sees a small fraction of the 36,000 peak reads.
+
+A key that does not exist should be cached too. Without
+<Term>negative caching</Term>, every request for a deleted, expired or
+never-existing key is a database read, and scanning the keyspace is a trivially
+cheap attack.
+
+### 301 or 302
+
+This looks like an HTTP trivia question and is actually the central product
+decision in the design.
+
+A **301** is a permanent redirect. Browsers cache it, often indefinitely, and
+intermediaries may too. The next time that user follows the link, the request
+never reaches you. That is excellent for latency and cost and fatal for two
+things: you can no longer count follows, and you can no longer change where the
+link points — including to stop pointing it at something that has since become
+malicious.
+
+A **302** is a temporary redirect. Every follow comes to you, so every follow is
+counted and the target can change at any time. You pay for it in traffic: every
+repeat follow now reaches you instead of stopping at a browser's cache. The
+multiplier is not the hundred follows per link, though — most of those follows
+come from different browsers, each of which reached you once anyway — so expect
+a factor closer to two.
+
+Analytics is usually a headline feature, and the ability to disable a link is a
+safety requirement rather than a nicety, so most shorteners choose 302. Say that
+out loud as a trade: you are buying measurement and control with request volume,
+and the request volume is affordable precisely because the read path is a cache
+hit.
+
+## Custom aliases, expiry, and abuse
+
+A custom alias is user-chosen text in the key position. It changes the write
+path in one way that matters: the key is no longer generated, so creation must
+check availability and claim the alias atomically. A unique constraint on the
+key column does this for you if both schemes write to the same table and the
+insert is the claim — which is a good reason to keep one table rather than two.
+
+Reserve a blocklist before launch: your own routes (`/api`, `/login`), anything
+resembling a brand, and the handful of words you do not want appearing after
+your domain. Retrofitting a blocklist means taking links away from people who
+already have them.
+
+Expiry is both a product feature and a storage control. Nothing has to be
+deleted at the instant it expires: the read path checks the expiry column and
+refuses, and a background job reclaims rows later. Be careful that the cached
+entry also expires, which is the one place the immutability assumption breaks —
+cache a link for no longer than its remaining life.
+
+Then the abuse surface, which the happy path hides entirely. A shortener
+launders reputation: it puts your domain in front of a destination the recipient
+cannot see, which is exactly what a phishing campaign wants. The mitigations are
+a defence in depth rather than a fix. Rate-limit creation per account and per
+source — see [rate limiting](/learn/rate-limiting) and the next lesson, which
+designs the limiter itself. Check destinations against a reputation service at
+creation time, and again asynchronously, because a destination that was clean on
+Monday is a common attack. Keep the ability to disable a key immediately, which
+is the capability the 302 bought you. Show an interstitial for links that are new
+or unverified. And expect to need to answer the question "which account created
+this link?" in a hurry, which means the owner column and the creation audit are
+not optional.
+
+<Term>Link rot</Term> is the long-term version of the same problem: the
+destination disappears and the short link now points at nothing, or worse, at
+whoever bought the expired domain. You cannot prevent it; you can detect it with
+a periodic crawl of popular destinations and flag what has changed.
+
+## Where it breaks first
+
+Walk the design for the bottleneck. The write path is 400 per second, which
+nothing strains. The read path at peak is 36,000 per second, mostly cache hits,
+so the bottleneck is the cache tier's network and the database behind it on a
+cold morning when the cache is empty — the
+[stampede](/learn/cache-stampedes) case. Warm the cache from the access log
+after a deploy, and make the miss path coalesce duplicate lookups for the same
+key rather than sending them all to the database.
+
+The second bottleneck is geographic rather than numeric. A single-region
+deployment serves a follow from the other side of the world in 200 ms of network
+before any work happens. Because the mapping is immutable and read-mostly, it is
+unusually easy to replicate: a read-only copy in each region, with writes still
+going to one. That is the evolution step, and it costs you a
+[replication lag](/learn/replication) window in which a brand-new link
+404s in a distant region — which is why the requirements allowed creation to take
+a second or two to become visible.
+
+## The question to carry
+
+A URL shortener is the clearest example of a design where one number does the
+work. The read-write ratio chose the cache, chose the 302 trade-off, chose the
+replication topology, and made the write path's extra care affordable.
+
+So when you meet a design, ask: **which single requirement is doing the most
+work here, and have I let it?**

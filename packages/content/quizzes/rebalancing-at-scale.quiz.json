@@ -1,0 +1,89 @@
+[
+  {
+    "id": "rebal-q1",
+    "prompt": "Why is a bulk copy alone never sufficient to move a shard's data?",
+    "options": [
+      { "id": "a", "text": "Bulk copies are too slow for large datasets" },
+      {
+        "id": "b",
+        "text": "Writes continue during the copy, so the copy is stale the moment it completes"
+      },
+      { "id": "c", "text": "Bulk copies cannot preserve the partition key" },
+      { "id": "d", "text": "Checksums cannot be computed over a bulk copy" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The copy is a snapshot of a system that kept moving, so it needs a second mechanism — a stream — to carry everything written after the snapshot's moment. Option (a) is the near miss and is true but not the reason: a copy that ran at infinite speed would still miss every write that happened during it, which is why the design question is about the seam between the two mechanisms rather than about throughput."
+  },
+  {
+    "id": "rebal-q2",
+    "prompt": "Why should dual writes be enabled before the backfill starts, rather than after it finishes?",
+    "options": [
+      { "id": "a", "text": "It makes the backfill run faster" },
+      {
+        "id": "b",
+        "text": "It puts the seam at one fixed moment; the other order leaves a gap as long as the backfill, containing every write made behind the scanner"
+      },
+      { "id": "c", "text": "The new shards cannot accept writes until they hold some data" },
+      { "id": "d", "text": "It reduces the storage needed on the new shards" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With dual writes on first, the new copy holds everything after T from the stream and everything before T from the copy, and T is a single instant you can reason about. Option (c) is the near miss and sounds plausible, but a new shard will happily accept writes for keys it has no history of — that is precisely what makes this ordering available."
+  },
+  {
+    "id": "rebal-q3",
+    "prompt": "A backfill is configured to run as fast as the disks allow and finishes in six hours, during which the serving p99 doubles. How should this be judged?",
+    "options": [
+      { "id": "a", "text": "A success — the data arrived and the migration is complete" },
+      {
+        "id": "b",
+        "text": "A failure — the copy rate should have been budgeted from the latency headroom, even if that made the backfill take days"
+      },
+      { "id": "c", "text": "Neutral — latency during a migration is expected" },
+      { "id": "d", "text": "A success, provided no requests actually failed" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The rebalance spent error budget that belonged to users in order to buy schedule, and schedule was the thing least worth buying — a four-day backfill that nobody notices is the better outcome. Option (d) is the near miss and is how this usually gets rationalised: no errors were returned, so nothing broke. Latency is a user-visible failure well before it becomes an error, and the budget it consumed is gone whether or not anyone filed a ticket."
+  },
+  {
+    "id": "rebal-q4",
+    "prompt": "What do shadow reads catch that row counts and checksums do not?",
+    "options": [
+      { "id": "a", "text": "Rows that were never copied" },
+      { "id": "b", "text": "Differences in content between the two copies" },
+      {
+        "id": "c",
+        "text": "Defects on the real query path with the real key distribution — a query shape that returns the right rows in a different order, say"
+      },
+      { "id": "d", "text": "Storage capacity problems on the new shards" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Counts and checksums compare stored data; shadow reads compare the answers your application actually gets, which is where engine differences, index differences and ordering differences show up. Option (b) is the near miss: checksums do catch content differences, but only in the data at rest, and a migration can produce two byte-identical copies that answer the same query differently."
+  },
+  {
+    "id": "rebal-q5",
+    "prompt": "Which step in a shard migration is genuinely irreversible?",
+    "options": [
+      { "id": "a", "text": "Starting the backfill" },
+      { "id": "b", "text": "Cutting reads over to the new shards" },
+      { "id": "c", "text": "Turning off dual writes" },
+      { "id": "d", "text": "Running the first checksum comparison" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "While both copies receive writes, either one can serve; the moment the old copy stops receiving them it becomes a stale snapshot and returning to it requires migrating in the opposite direction. Option (b) is the near miss and feels like the scary step because it is the one that changes what users see — but it is a configuration change away from being undone, precisely because dual writes are still running underneath it."
+  },
+  {
+    "id": "rebal-q6",
+    "prompt": "A team sizes its partition count to match its current sixteen machines. What have they given up?",
+    "options": [
+      { "id": "a", "text": "Nothing; matching partitions to machines is the standard practice" },
+      {
+        "id": "b",
+        "text": "The ability to grow later without a full re-keying migration, which over-provisioning the partition count would have reduced to moving whole partitions"
+      },
+      { "id": "c", "text": "The ability to use consistent hashing" },
+      { "id": "d", "text": "Per-shard replication" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "With, say, a thousand logical partitions over sixteen nodes, growing the fleet means reassigning whole partitions — no re-keying, no backfill seam, no verification problem — whereas sixteen partitions over sixteen nodes means every growth step is the hard migration this lesson describes. Option (a) is the near miss and is a very common default, which is why the hard version of this operation is so widely experienced; the cost of over-provisioning is a little metadata overhead, paid forever, against a migration avoided each time you grow."
+  }
+]

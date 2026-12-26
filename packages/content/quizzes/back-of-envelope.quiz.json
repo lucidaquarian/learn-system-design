@@ -1,0 +1,146 @@
+[
+  {
+    "id": "back-of-envelope-q1",
+    "prompt": "A service expects 50 million writes a day. Estimating in the way this lesson recommends, what is the average write rate?",
+    "options": [
+      {
+        "id": "a",
+        "text": "About 500 a second"
+      },
+      {
+        "id": "b",
+        "text": "578.7 a second"
+      },
+      {
+        "id": "c",
+        "text": "About 35,000 a second"
+      },
+      {
+        "id": "d",
+        "text": "You cannot say without the peak multiplier"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A day rounds to 100,000 seconds, so 50 million divided by 100,000 is 500 a second. Option (b) divides by the exact 86,400 and is arithmetically closer, which is precisely the false precision the method rejects: the input was a guess, so four significant figures in the output are decoration. Option (d) confuses two separate steps — the average falls straight out of the daily figure, and the peak multiplier is applied to it afterwards."
+  },
+  {
+    "id": "back-of-envelope-q2",
+    "prompt": "Why does this lesson insist you size capacity against the peak rate rather than the average?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because average rates are usually measured incorrectly"
+      },
+      {
+        "id": "b",
+        "text": "Because traffic arrives in a daily shape, so a system sized for the average is saturated for several hours every day"
+      },
+      {
+        "id": "c",
+        "text": "Because peak figures are easier to obtain from the business"
+      },
+      {
+        "id": "d",
+        "text": "Because cloud billing is calculated on peak usage"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Users arrive at particular hours, so a system built for the mean is under-provisioned for every hour above it, and queueing makes that degrade sharply rather than gracefully. The average is still the right figure for the bill — it is what you consume — which is why (d) is the near miss: it has the two numbers the right way round but attached to the wrong decisions. Capacity against peak, cost against average."
+  },
+  {
+    "id": "back-of-envelope-q3",
+    "prompt": "You estimate 20 million records a day at 1 KB each. Which of these is most likely to make your storage figure badly wrong?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Rounding 86,400 seconds up to 100,000"
+      },
+      {
+        "id": "b",
+        "text": "Forgetting the replication factor, secondary indexes, and whether anything is ever deleted"
+      },
+      {
+        "id": "c",
+        "text": "Using decimal gigabytes rather than binary gibibytes"
+      },
+      {
+        "id": "d",
+        "text": "Estimating in kilobytes rather than bytes"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Three copies is a factor of three, indexes add tens of per cent each, and an absent retention policy turns a finite estimate into an unbounded one. Those compound into a multiple. Option (c) is the plausible-looking technicality and it is worth about 7% — real, and far below the precision the estimate claims. The seconds-per-day rounding (a) does not touch storage at all."
+  },
+  {
+    "id": "back-of-envelope-q4",
+    "prompt": "Your estimate says 600 writes a second and the system turns out to do 6,000. How much did the error cost you?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing important: both figures sit inside the band where the answer is one machine or a small handful"
+      },
+      {
+        "id": "b",
+        "text": "Ten times the hardware, which is a serious capacity planning failure"
+      },
+      {
+        "id": "c",
+        "text": "Nothing, because estimates are never expected to be accurate"
+      },
+      {
+        "id": "d",
+        "text": "The design has to be rebuilt, because 6,000 a second requires partitioning"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The estimate exists to choose a shape, and both figures choose the same one. Option (b) is the tempting answer because the ratio is real and the hardware bill genuinely differs — but the architecture, which is what the estimate was deciding, does not. Option (c) overshoots in the other direction: estimates are expected to land in the right band, and a hundredfold error would have been a failure."
+  },
+  {
+    "id": "back-of-envelope-q5",
+    "prompt": "You have time to verify exactly one assumption with the business. The design's headline figures are peak queries per second and storage after one year. Which assumption is worth the question?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Bytes per record, because storage is the expensive part"
+      },
+      {
+        "id": "b",
+        "text": "The peak-to-average ratio, because that is the least knowable"
+      },
+      {
+        "id": "c",
+        "text": "The number of daily active users, because it is the only input that moves both figures"
+      },
+      {
+        "id": "d",
+        "text": "The replication factor, because it multiplies everything"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Bytes per record moves storage and not request rate; the peak multiple moves request rate and not storage; user count moves both, so a tenfold error there is a tenfold error in every headline at once. Option (a) is the near miss — bytes per record is genuinely the input storage is most sensitive to, but it buys you certainty on one figure where the user count buys certainty on two. The replication factor (d) is usually a decision you make rather than a fact you discover."
+  },
+  {
+    "id": "back-of-envelope-q6",
+    "prompt": "Which of these is most likely to make an estimate wrong by a factor of a hundred rather than by a percentage?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Guessing the number of users slightly high"
+      },
+      {
+        "id": "b",
+        "text": "A client that retries three times, a page that calls a service once per row, and a write that fans out to five replicas"
+      },
+      {
+        "id": "c",
+        "text": "Rounding every intermediate figure to one significant figure"
+      },
+      {
+        "id": "d",
+        "text": "Using a 30-day month rather than a 31-day one"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Unwritten multipliers compound: three retries times forty per-row calls times a replication fan-out is three orders of magnitude, and none of them appears in the assumption list because none of them is about users. Option (c) is the near miss and is the opposite of a risk — rounding introduces errors of tens of per cent, which are far smaller than the error in the assumptions themselves and never change the band."
+  }
+]

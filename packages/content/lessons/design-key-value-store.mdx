@@ -1,0 +1,261 @@
+---
+slug: design-key-value-store
+title: Design a Distributed Key-Value Store
+module: m10-more-capstone-designs
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 14
+prerequisites: [consistent-hashing, quorums]
+go_deeper: [clocks-and-ordering, rebalancing-at-scale]
+video: design-key-value-store
+widgets: [ConsistentHashRing, QuorumCalculator]
+quiz: design-key-value-store.quiz.json
+exercise: design-key-value-store.exercise.md
+glossary_terms:
+  [
+    key-value store,
+    CAP theorem,
+    hash ring,
+    virtual node,
+    preference list,
+    coordinator node,
+    replication factor,
+    quorum,
+    sloppy quorum,
+    hinted handoff,
+    read repair,
+    anti-entropy,
+    merkle tree,
+    last-write-wins,
+    vector clock,
+    sibling versions,
+    tombstone,
+  ]
+summary: A key-value store that never refuses a write has to give up single-copy semantics, and every part of its design follows from that one choice — the ring that places keys, the R and W dials that price each request, the conflict resolution that cleans up after concurrent writes, and the three repair mechanisms that make eventual consistency eventually happen.
+---
+
+import { ConsistentHashRing, QuorumCalculator } from '@course/diagram-kit';
+
+The product team wants a store for shopping carts. Forty million active carts,
+a read on every page view, a write on every click, and a requirement that
+arrives as a sentence rather than a number: **a customer must never be told
+their cart is unavailable.** Not during a deploy, not when a rack loses power,
+not when the network between two data centres goes dark for ninety seconds.
+
+That sentence is the whole design. A store that must accept a write while
+partitioned cannot also guarantee that every reader sees the latest value — the
+<Term>CAP theorem</Term> is not negotiable and the network is not yours to fix.
+So the design question is not whether to be inconsistent. It is where to put the
+inconsistency so that it is cheap, visible, and resolvable.
+
+## Requirements, and what this is not
+
+Functional surface, deliberately tiny: `get(key)`, `put(key, value)`,
+`delete(key)`. No queries by anything but the key, no joins, no secondary
+indexes, no transactions across keys. That narrowness is what buys the
+availability — every one of the excluded features needs coordination between
+nodes, and coordination is what fails during a partition.
+
+Non-functional, as numbers so they can be argued with:
+
+<Figures
+  items={[
+    { label: 'Keys', value: '40M active, 2 KB each' },
+    { label: 'Reads', value: '120k/s peak' },
+    { label: 'Writes', value: '25k/s peak' },
+    { label: 'Read p99', value: '10 ms' },
+    { label: 'Write availability', value: '99.99%' },
+    { label: 'Durability', value: 'no acknowledged write lost' },
+  ]}
+/>
+
+Two of those fight each other. "No acknowledged write lost" and "99.99% write
+availability" both hold only if an acknowledgement can be given by a subset of
+replicas, which means an acknowledged write exists in some places and not
+others — and a reader who asks the wrong place gets an old answer. Hold that
+thought; the R and W dials below are precisely the price list for it.
+
+## Sizing it before designing it
+
+40M keys at 2 KB is 80 GB of live data. Three copies makes it 240 GB, which is
+embarrassingly small — a single machine could hold it. The dataset is not why
+this is distributed. The 99.99% write availability is, and 120k reads a second
+against one machine's page cache is the other half.
+
+At 120k reads a second across, say, twelve nodes, each node is serving 10k
+reads a second — fine for an in-memory or SSD-backed store, and comfortably
+inside the 10 ms budget as long as no request has to wait on a straggler.
+Writes at 25k a second with three copies is 75k physical writes a second, or
+6,250 per node. The arithmetic is undramatic, which is the point: this system
+is sized by its failure requirements, not its load.
+
+## Where a key lives
+
+Every node must be able to answer "who owns this key?" without asking anyone,
+because asking is a round trip and a dependency. That rules out a lookup
+service and leaves a function.
+
+The function is a <Term>hash ring</Term>. Hash the key into a fixed numeric
+space, bend that space into a circle, hash the nodes into the same circle, and
+a key belongs to the first node clockwise from its position. Nothing in that
+rule mentions how many nodes there are, which is exactly why adding a node moves
+about one share in N rather than nearly everything — the subject of
+[consistent hashing](/learn/consistent-hashing), which this design assumes.
+
+Each physical node takes many positions on the circle rather than one. A
+<Term>virtual node</Term> is one such position; with 128 of them per machine,
+the busiest node holds about 1.08 times its fair share of the key space instead
+of the 1.94 you get from one position each. It also gives you a weight dial: a
+machine with twice the memory gets twice the positions.
+
+<ConsistentHashRing />
+
+Replication extends the same walk. The <Term>replication factor</Term> N is how
+many copies exist; the copies live on the next N **distinct physical** nodes
+clockwise from the key's position. That ordered set is the key's
+<Term>preference list</Term>, and "distinct" is load-bearing — with virtual
+nodes the next three positions clockwise are often the same machine, and three
+copies on one machine is one copy with extra steps. A topology-aware
+implementation skips successors in the same rack or availability zone too, so a
+single failure domain holds every replica only when there are fewer domains
+than replicas.
+
+Any node can act as the <Term>coordinator node</Term> for a request: it hashes
+the key, reads the preference list from its own copy of the ring, and talks to
+those N nodes. Clients that cache the ring skip a hop by going straight to a
+node on the list.
+
+## The R and W dials
+
+With N copies, a write does not have to reach all of them and a read does not
+have to ask all of them. W is how many replicas must acknowledge a write before
+the client is told it succeeded; R is how many must answer a read.
+
+If `R + W > N`, every possible read set and every possible write set share at
+least one replica, so the newest acknowledged value is always among the answers
+the reader gets back. That is a <Term>quorum</Term>. Below that threshold there
+is no overlap guarantee, and a read can legitimately miss a write that was
+acknowledged a second ago.
+
+<QuorumCalculator />
+
+The widget's five presets are the whole decision space in miniature. W 3 R 3 on
+five replicas is the usual default: both sides tolerate two failures and the
+overlap holds. W 1 R 1 is the fastest and weakest — one acknowledgement each
+way, no overlap, and a read may land on a replica that has heard nothing. W 5
+R 1 gives you current reads in one hop and a write path that stops dead when
+any replica is down. And W 2 R 2 is the trap: it looks like a quorum, 2 plus 2
+is 4, which is not more than 5, and nothing in the client library warns you.
+
+For the carts, N 3 W 2 R 2 holds the quorum property with one node's worth of
+slack on each side. Note what that means for the availability requirement: with
+W 2 of 3, a write succeeds while one replica is down, and fails when two are.
+To keep accepting writes when two of three are unreachable you either drop to
+W 1, and accept that a read at R 2 may not see it, or let substitutes count
+towards W — the sloppy quorum below.
+
+<Callout kind="tradeoff" title="The dials are per request, not per cluster">
+R and W are arguments, not configuration. The same store can serve a cart read
+at R 1 for speed and a "has this coupon been used" read at R 2 for safety.
+Teams that set them once in a config file and forget give every request the
+same price, which is almost never right.
+</Callout>
+
+## Two writes, no ordering
+
+Availability bought with W 1 produces a case the quorum maths cannot touch: two
+clients write the same key, on different coordinators, during a partition.
+Neither write saw the other. Both are acknowledged. Both are real.
+
+The cheap answer is <Term>last-write-wins</Term> — stamp every write with a
+timestamp and keep the larger. It is one comparison, it needs no client
+cooperation, and it silently deletes data. Clocks on different machines
+disagree by milliseconds routinely and by seconds occasionally, so "larger
+timestamp" does not mean "later event": the write that survives is the one
+whose machine's clock was running fast. For a cart, that is a customer's
+addition vanishing.
+
+The honest answer is to record causality instead of time. A
+<Term>vector clock</Term> carries one counter per node that has written the
+key; a write that descends from a version the client read increments that
+version's counter, so the store can tell *descends from* apart from
+*concurrent with*. Concurrent writes are kept as
+<Term>sibling versions</Term> and returned together on the next read, and
+something has to merge them.
+
+That something is the application, and this is the part that gets glossed over.
+For a shopping cart the merge is a set union: two concurrent carts become the
+union of their items, and the worst outcome is a deleted item reappearing. For
+a bank balance there is no sound merge, which is a strong hint that a bank
+balance does not belong in this store. [Clocks and
+ordering](/learn/clocks-and-ordering) works through the comparison rules; the
+design decision here is narrower — **can the application merge two versions of
+this value?** If yes, use vector clocks. If no, either accept last-write-wins
+and the data loss it implies, or use a store that coordinates.
+
+Deletes need their own care. Removing a row cannot simply remove it, because a
+replica that was down during the delete would see the key present on two nodes
+and absent on one, and "absent" is indistinguishable from "never heard of it" —
+the delete would be undone by repair. So a delete writes a
+<Term>tombstone</Term>: a version marked deleted, replicated like any other,
+and only reclaimed after long enough that every replica has certainly seen it.
+
+## Making "eventually" happen
+
+Eventual consistency is a promise about the limit, and something has to do the
+work. Three mechanisms, each covering a different failure.
+
+**<Term>Hinted handoff</Term>** covers a brief outage. If a replica on the
+preference list is down when a write arrives, the coordinator writes to the
+next healthy node clockwise with a hint saying who it was meant for; when the
+intended node returns, the hint is delivered and dropped. This, plus accepting
+the write from a set that includes substitutes rather than strictly the
+preference list, is a <Term>sloppy quorum</Term> — it preserves write
+availability and gives up the overlap guarantee while the substitution lasts,
+which is a trade worth naming out loud rather than discovering in an incident.
+
+**<Term>Read repair</Term>** covers drift that reads happen to find. A read at
+R 2 gets two versions; if they differ, the coordinator returns the newest (or
+the siblings) and writes the resolution back to the stale replica. It is free
+in the sense that the comparison already happened, and useless for keys nobody
+reads — which, in a cart store, is most of them.
+
+**<Term>Anti-entropy</Term>** covers everything else: the replica that was down
+for six hours, the disk that silently corrupted a block, the hint that expired.
+Replicas compare their holdings pairwise in the background. Comparing key by
+key would move the whole dataset to find a handful of differences, so each
+replica keeps a <Term>merkle tree</Term> over its key range: a tree of hashes
+whose leaves cover small key ranges and whose parents hash their children. Two
+replicas compare root hashes; if they match, nothing is exchanged. If not, they
+descend only the branches that differ, so finding one bad key in a million
+costs about twenty hash comparisons instead of a million key comparisons.
+
+## What breaks first
+
+**A hot key.** The ring balances keys, not requests. One key read a hundred
+thousand times a second lands on N nodes and no amount of rebalancing moves it,
+because the problem is one point on the circle. Replicate that key wider, or
+cache it in the client.
+
+**The tail.** A read at R 2 of 3 asks two replicas and waits for the slower of
+them, so its latency is the worse of two samples. Hedging — issue to all N,
+answer from the first R — trades traffic for tail latency and is usually worth
+it at these volumes.
+
+**Sibling explosion.** A key written concurrently over and over, never read and
+never merged, accumulates siblings until the value is mostly bookkeeping. Cap
+the sibling count and the vector clock's length, and alert on both.
+
+**Rebalancing.** Adding nodes moves roughly one share in N of the data over a
+live network. That transfer competes with serving traffic and has to be
+throttled; see [rebalancing at scale](/learn/rebalancing-at-scale).
+
+## What to ask
+
+Two questions decide whether any of this is the right machine. **Can the
+application merge two concurrent versions of a value?** — if it cannot, you do
+not want this store, you want one that coordinates. And **what does the product
+do when a read returns stale data?** If the answer is "nobody notices", the
+dials can be cheap. If the answer is "we charge the wrong card", no setting of
+R and W will save you, because the problem was never the setting.

@@ -1,0 +1,33 @@
+# Owned by the s1-designing-for-change module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# Deliberately not claimed here, because an earlier module already defines them
+# and these lessons reference rather than redefine: `dual write` and `backfill`
+# (m4, change-data-capture), `cutover`, `shadow read` and `reconciliation`
+# (m2, rebalancing-at-scale), `schema migration` (b2), `brownout` (m6),
+# `rolling deploy` (m7).
+
+# --- strangler-fig ----------------------------------------------------------
+strangler fig: Replacing a system by putting a facade in front of it and moving one capability at a time behind that facade, so the old and the new run together until the old one has nothing left to serve.
+facade: The component in front of a system being replaced whose only job is to decide, per request, which implementation serves it - carrying no behaviour of its own, so that it never becomes a third system to migrate.
+migration slice: One capability moved end to end, chosen so that it can be rolled back by a configuration change and so that one system owns every fact it touches.
+decommission: Removing a replaced system for good - code deleted, data dropped after its retention period, hosts released, rota shortened - which is the step that ends a migration, as distinct from the new system merely serving most of the traffic.
+
+# --- dual-writes-and-backfills ----------------------------------------------
+divergence: Two copies of the same fact that disagree, where nothing on the write path is able to notice - the normal end state of writing to two stores without a transaction across them.
+mismatch budget: The small, steady rate of differences a live comparison is expected to report because rows change between its two reads, set so that a defect shows up as the rate rising or clustering rather than as any mismatch at all.
+
+# --- api-versioning ---------------------------------------------------------
+breaking change: A change to a published interface after which a caller written against the old contract, and not modified, stops working - a statement about callers rather than about the schema, which is why a linter cannot settle it.
+additive change: A change that only loosens what an interface accepts or adds to what it returns, so every existing caller keeps working untouched.
+expand and contract: Changing a field or a column in three phases - add the new one beside the old, move readers across, remove the old - so that both shapes are valid at the same time and the order of deploys stops mattering.
+tolerant reader: A caller written to ignore fields it does not recognise and to tolerate values it has not seen, which is what makes additive change safe for the service it calls.
+
+# --- deprecation ------------------------------------------------------------
+deprecation: The managed retirement of an interface or a system - a published date, a named owner, a replacement that already works, and a sequence of signals that reaches each caller - as distinct from simply removing it.
+sunset date: The day a deprecated interface stops answering, stated in advance and carried in the responses themselves, so that the date reaches the running code rather than only a mailing list.
+
+# --- zero-downtime-migrations -----------------------------------------------
+version skew: The window during a rolling deploy in which the old build and the new build are both serving traffic against one database, so the schema has to satisfy both at once. It is what forces a schema change into a sequence of deploys rather than one.
+online schema change: Rewriting a large table without a long exclusive lock, by building a copy in the new shape, filling it in batches while keeping it current with ongoing writes, and swapping the two under a brief rename. It trades the lock for extra disk, extra write load and hours of running.

@@ -1,0 +1,142 @@
+---
+slug: circuit-breakers
+title: Circuit Breakers and Bulkheads
+module: m6-reliability-and-ops
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [single-points-of-failure]
+go_deeper: [graceful-degradation, retries-and-timeouts]
+video: circuit-breakers
+widgets: [CircuitBreaker]
+quiz: circuit-breakers.quiz.json
+exercise: circuit-breakers.exercise.md
+glossary_terms: [circuit breaker, half-open, bulkhead, fallback, fail fast]
+summary: A dependency goes down and takes your service with it, not because you depended on it but because every thread you had was parked waiting for it. This lesson builds the breaker that stops that — the three states and the thresholds between them — then asks the question the pattern cannot answer for you, which is what a tripped breaker should return, and finishes with the bulkheads that make a breaker's failure survivable.
+---
+
+import { CircuitBreaker } from '@course/diagram-kit';
+
+The checkout service is up. Its health check is green, its CPU is at 12%, and
+it is answering nothing at all.
+
+Payments went down eight minutes ago. Each call to it now takes the full
+two-second timeout before failing. Checkout has 40 worker threads, 20 requests a
+second arrive, and each one takes a thread and holds it for two seconds. Within
+four seconds every thread is parked on a dependency that is not going to answer,
+and the requests that never touch payments — viewing a cart, listing orders —
+are queued behind them.
+
+You did not have a payments outage. You had a checkout outage caused by a
+payments outage, and the mechanism was threads, not money.
+
+## A timeout is necessary and not sufficient
+
+The timeout did its job: no call waited forever. It just did not help, because
+the cost was never one call. It was 20 calls a second each occupying a thread
+for two seconds, which is 40 threads of demand against 40 threads of supply —
+and the moment demand exceeds supply, the queue in front of the pool grows
+without limit and every request's latency with it.
+
+Lowering the timeout buys a proportional amount of room and no more. At 500 ms
+you survive 80 requests a second instead of 20, and you are still one traffic
+spike from the same outage. The shape of the problem is that you keep making a
+call you already have strong evidence will fail.
+
+## Stop making the call
+
+A <Term>circuit breaker</Term> is a small piece of state in front of a
+dependency that counts what happens and, past a threshold, stops making the
+calls at all. It has three states.
+
+**Closed** is normal: calls go through, and failures are counted. **Open** is
+tripped: calls are not made, and the caller gets an immediate error — it is
+allowed to <Term>fail fast</Term>, in microseconds, holding no thread. After a
+cooldown the breaker goes **<Term>half-open</Term>**, letting exactly one call
+through to find out whether the dependency has recovered. If it succeeds the
+breaker closes; if it fails, it opens again and waits out another cooldown.
+
+<CircuitBreaker />
+
+The thresholds are where the judgement is. *Consecutive failures* is the simple
+rule and is wrong for a dependency that is failing 40% of the time — five in a
+row takes about 160 calls to arrive, so the breaker trips on volume and luck
+rather than on how broken the dependency is. *Error rate over a rolling window*
+catches that, and needs a minimum request volume to go with it, or the first
+failed request of a quiet minute is a 100% error rate and trips the breaker on
+a sample of one.
+
+The cooldown is a bet about recovery time. Too short and you hammer a service
+that is still restarting; too long and you keep refusing traffic after the
+dependency is healthy. Breakers cannot know the dependency has recovered without
+trying, so some of your users will always be refused after the outage has ended.
+That window is a cost of the pattern, not a bug in your configuration.
+
+## What a tripped breaker returns is not a technical question
+
+The pattern says "fail fast". It does not say what to fail with, and that
+decision is not yours alone to make.
+
+A <Term>fallback</Term> might be a cached value, possibly stale — fine for
+exchange rates, not for an account balance. It might be a default: zero
+recommendations rather than an error, which is almost always right for a
+carousel. It might be a partial response that omits the field entirely and says
+so, so the client can decide. Or it might be an honest error, which is the
+correct answer when the alternative is lying — a checkout that cannot reach the
+fraud service should not quietly approve the order.
+
+Each of those is a product decision with a business owner, and the time to make
+it is in a design review, not at 02:00 by whoever is on call. Write the fallback
+for each dependency down next to the dependency.
+
+<Callout kind="insight" title="The breaker's real output">
+A breaker converts an unbounded wait into an immediate, predictable answer. That
+is all it does. Whether the immediate answer is any *good* depends entirely on
+the fallback behind it, which is why "we added circuit breakers" is not by
+itself a statement about reliability.
+</Callout>
+
+## Bulkheads: so one breaker's failure is one breaker's failure
+
+Breakers are per dependency. Threads are not. If checkout calls payments,
+inventory and recommendations out of one pool of 40, then a slow
+recommendations service can still consume every thread before its breaker trips
+— and now payments calls fail too, because there is no thread to make them on.
+
+A <Term>bulkhead</Term> is a fixed, separate allocation of the shared resource
+per dependency. Give recommendations 8 threads of the 40 and its worst case is
+8 threads. The name is from shipbuilding: compartments so that a hole floods one
+of them.
+
+The resource worth partitioning is usually threads or connections, and
+occasionally memory or an outbound connection pool. The cost is utilisation —
+reserved capacity sits idle when its dependency is quiet, and you will size at
+least one bulkhead wrong. The alternative is that every dependency is implicitly
+allocated the whole pool, which is a sizing decision too; it is just one nobody
+made on purpose.
+
+A breaker and a bulkhead answer different questions. The bulkhead bounds the
+damage while the breaker is still deciding. The breaker stops the damage once it
+has decided. You want both, and the bulkhead matters more, because it is the one
+that works when your thresholds are wrong.
+
+## The two ways breakers go wrong
+
+**A breaker that never closes.** It opened during an incident, traffic drained
+away to a fallback, and now nothing calls the dependency — so the half-open
+probe is never triggered, or it is triggered so rarely that one unlucky probe
+keeps it open indefinitely. Make the probe a timer rather than a request, and
+require more than one success to close.
+
+**A breaker that flaps.** The dependency is at 60% capacity: the breaker opens,
+load drops, the probe succeeds, the breaker closes, the full load returns, the
+dependency falls over, the breaker opens. Users see alternating success and
+failure, and the dependency never gets quiet enough to recover. The fix is to
+let it back in gradually — a half-open state that admits a small percentage and
+ramps — rather than to flip the whole switch on one probe.
+
+Both failure modes have the same root: a breaker is a control loop, and control
+loops oscillate when the feedback is coarse. Notice that your breaker's state is
+itself a thing to measure. If you cannot graph which breakers are open right
+now, you cannot debug the incident where the problem was a breaker.

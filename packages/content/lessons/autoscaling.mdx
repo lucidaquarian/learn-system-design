@@ -1,0 +1,152 @@
+---
+slug: autoscaling
+title: Autoscaling Policies
+module: m7-scaling-compute
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [stateless-services, vertical-vs-horizontal]
+go_deeper: [serverless, when-not-to-scale]
+video: autoscaling
+widgets: [AutoscalerSim]
+quiz: autoscaling.quiz.json
+exercise: autoscaling.exercise.md
+glossary_terms: [elasticity, headroom, saturation, target tracking, cooldown, warm-up time, flapping]
+summary: An autoscaler is a control loop with a signal, a target and a delay, and most of the trouble comes from the delay. This lesson covers choosing a signal that actually shows saturation rather than defaulting to CPU, the difference between reacting, predicting and scheduling, why warm-up time decides whether a policy is useful at all, how to stop a fleet oscillating, and the ceilings autoscaling cannot move - starting with a database that will not accept more connections.
+---
+
+import { AutoscalerSim } from '@course/diagram-kit';
+
+The alert says the service is slow. The dashboard says CPU is at 44%, well
+under the 70% that would have added instances. The autoscaler is working
+exactly as configured and the service is failing anyway.
+
+This is the usual first autoscaling incident, and it is not a bug in the
+autoscaler. It is a bug in the signal.
+
+## An autoscaler is a control loop
+
+Three parts: a signal it watches, a target it steers towards, and a delay
+before its action has any effect. The first two get all the attention in the
+configuration file. The third decides whether the policy is useful.
+
+<Term>Target tracking</Term> is the common form — name a metric, name a value,
+and the autoscaler adds or removes instances to hold the metric near the value.
+It is a thermostat. Everything below is about picking what to measure and
+accounting for how long the heating takes to reach the room.
+
+## The signal has to show saturation
+
+CPU is the default because it is the metric every platform has, not because it
+is the right one. It works when CPU is what runs out first, which is true of
+image resizing, compression and template rendering, and false of most services,
+which spend their time waiting.
+
+A service that waits on a database saturates on **concurrency**, not CPU. Every
+request in flight holds a worker and a connection; when the workers are all
+held, new requests queue, latency climbs, and CPU stays low because the workers
+are blocked rather than busy. That is the 44% in the opening paragraph.
+
+So pick the signal that runs out first for this service:
+
+- **CPU** — for genuinely compute-bound work.
+- **Requests in flight per instance, or worker pool utilisation** — for anything
+  that waits on something else.
+- **Queue depth, or age of the oldest message** — for a consumer, where
+  <Term>saturation</Term> means the backlog is growing. Age is usually better
+  than depth: it is in seconds, which is what the SLO is in.
+- **Latency** — tempting, and a trap as a scaling signal, because it rises for
+  many reasons the autoscaler cannot fix. A slow dependency makes every
+  instance slow, and adding instances sends more traffic to the same dependency.
+
+The test is simple: if this number doubled, would adding instances bring it
+down? If no, it is a symptom and not a signal.
+
+## Warm-up is the binding constraint
+
+An instance is not capacity when it is created. It boots, pulls an image,
+starts a runtime, warms a JIT, fills a connection pool, loads a cache, and
+passes a health check. <Term>Warm-up time</Term> is the whole of that, and it
+is routinely two to eight minutes on a container platform and longer on a
+virtual machine.
+
+That delay sets what a reactive policy can do. If demand doubles in sixty
+seconds and an instance takes five minutes to serve traffic, the fleet arrives
+when the spike is over. You will pay for it, and it will not have helped.
+
+<AutoscalerSim />
+
+Run the spike pattern with an eight-minute warm-up and watch it: the fleet
+climbs after the demand has already dropped. The same policy on the daily ramp
+is fine, because the ramp moves slower than the warm-up. The policy did not
+change. The shape of the demand did.
+
+Two consequences follow. Scale on a leading indicator where one exists — queue
+depth rises before latency does, and a check-out queue rises before the payment
+service saturates. And keep <Term>headroom</Term>: a target of 50% utilisation
+on a service with a five-minute warm-up is not waste, it is the buffer that
+covers the five minutes.
+
+## Reacting, predicting, scheduling
+
+**Reactive** scaling responds to what is happening now. It handles anything,
+late. It is the right default and should never be turned off, because it is the
+only one of the three that handles a surprise.
+
+**Scheduled** scaling adds capacity at a time you name. It is unfashionable and
+excellent: most load is a working day in a few time zones, and a business that
+opens at 09:00 does not need a control loop to discover that. Scheduling costs
+one line, arrives on time, and covers the case reactive scaling handles worst —
+a step change.
+
+**Predictive** scaling forecasts from history and scales ahead of the forecast.
+It helps where the pattern is strong and repeats weekly. It is wrong on the
+days that matter — a launch, an outage elsewhere, a news event — so it belongs
+on top of reactive scaling, never instead of it.
+
+<Callout kind="insight" title="The usual right answer">
+Schedule the predictable part, react to the rest, and give the reaction enough
+headroom to cover its own warm-up. Predictive scaling is a refinement on a
+system that already works without it.
+</Callout>
+
+## Stop it oscillating
+
+A loop with a delay in it oscillates. Load rises, instances are added, the
+metric drops below target, instances are removed, the metric rises, and the
+fleet sawtooths — <Term>flapping</Term>. Every cycle pays a full warm-up for
+capacity that is discarded minutes later, and on a stateful-ish service it
+drops connections each time.
+
+Three controls, all of which trade responsiveness for stability:
+
+- A <Term>cooldown</Term> after each action, so the loop waits to observe the
+  effect of what it just did instead of acting on a metric that has not caught
+  up.
+- An evaluation window — require the breach to persist for several consecutive
+  periods, so a thirty-second burst does not trigger a five-minute scale-out.
+- **Asymmetry.** Scale out fast and in slowly. The two mistakes are not
+  symmetric: scaling out too eagerly costs a few instance-minutes, and scaling
+  in too eagerly costs an outage on the next request burst, with a full warm-up
+  before recovery. Aggressive out, conservative in, every time.
+
+## What it cannot fix
+
+Autoscaling moves one tier. Everything that tier depends on holds still.
+
+The database is the usual wall. Each instance brings its own connection pool,
+so a fleet that grows ten times brings ten times the connections to a database
+whose limit is fixed. The autoscaler's reward for a successful scale-out is
+connection refusals — and because the tier that failed is not the tier that
+scaled, the dashboard points at the wrong place. The same applies to any fixed
+quota downstream: a third-party API, a licence count, a NAT gateway's ports.
+
+So an autoscaler needs a maximum, and the maximum should come from what the
+dependencies can take, not from what the budget can stand. Past that point,
+more instances make the incident worse rather than better.
+
+<Term>Elasticity</Term> is a property of one tier at a time. Before you raise a
+ceiling, ask:
+
+**when this fleet doubles, what downstream of it does not?**

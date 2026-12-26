@@ -1,0 +1,140 @@
+---
+slug: database-families
+title: Relational, Document, Wide-Column, Key-Value
+module: m2-storage-fundamentals
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [what-a-database-does]
+go_deeper: [analytical-storage]
+video: database-families
+widgets: []
+quiz: database-families.quiz.json
+exercise: database-families.exercise.md
+glossary_terms: [document store, wide-column store, key-value store, denormalisation, polyglot persistence]
+summary: The four storage families differ by data model, not by how well they scale. Which family fits is decided by the queries you must serve, and leaving relational costs you joins, constraints, and the ability to ask a question you did not plan for.
+---
+
+Six months in, your product runs on one Postgres instance, and three
+requirements land in the same week. A product catalogue where every category
+needs different attributes. A per-user activity feed that only ever appends and
+is read newest-first. A session store hit on every single request.
+
+One engineer proposes moving everything to MongoDB. Another says Postgres can do
+all three. Both are partly right, and the argument cannot be settled by talking
+about scale — which is how it is usually conducted.
+
+## Four families, four shapes of answer
+
+A storage family is a **data model** plus the query API that model makes
+possible. Everything else — the replication, the clustering, the cloud
+packaging — is a separate choice that each family has several versions of.
+
+**Relational** stores typed rows in tables with a declared schema, expresses
+relationships as foreign keys, and resolves them with joins at query time. The
+query language is declarative, so a question nobody anticipated is still
+answerable without touching the schema. It is the only family that will enforce
+referential integrity for you, and it enforces uniqueness and check constraints
+too. Postgres and MySQL.
+
+**Document** stores self-describing records, usually JSON-shaped, with nesting
+instead of joins. Two documents in a collection need not have the same fields,
+so a catalogue where a book has an author and a mattress has a firmness rating
+does not need forty mostly-null columns. It fits data that is read and written
+as a whole unit. MongoDB.
+
+**Wide-column** stores rows addressed by a partition key plus a clustering key
+that fixes the order of rows within a partition. Columns are sparse, writes are
+cheap, and reads along the clustering order — the last fifty events for this
+user — are very fast. Queries that do not start with the partition key are
+either slow or not allowed. Cassandra.
+
+**Key-value** stores an opaque value under a key and offers get, put, delete.
+The store knows nothing about what is inside the value, which is exactly what
+makes it fast: there is nothing to parse, index, or validate. Memcached. Redis
+belongs here when you use it for get and put, but it also offers sorted sets and
+hashes that the server does read into. DynamoDB sits between this family and
+document, since it also indexes attributes inside the item.
+
+## The access pattern decides, not the other way round
+
+The useful exercise is to write down your three highest-volume queries before
+naming a single product, because each of those three requirements already
+implies its family.
+
+The catalogue is read by id, rendered whole, and has per-category attributes:
+that is a <Term>document store</Term> — or a relational table with a JSON column,
+which is the same model with constraints still available. The activity feed is
+append-only and read newest-first for one user: a partition key of `user_id`
+and a clustering key of `created_at` is precisely what a
+<Term>wide-column store</Term> is shaped for. The session store is a point
+lookup on a short-lived value where a tenth of a millisecond matters: a
+<Term>key-value store</Term>. And the finance report nobody has written yet,
+which will join orders to refunds to customers in a way you cannot predict, is
+relational, because that is the only family where "a question I have not thought
+of yet" is a supported operation.
+
+## What you give up when you leave relational
+
+Three things go, and they go together.
+
+**Joins.** With no join you must store the data pre-combined, which means
+copying it — <Term>denormalisation</Term>. The copy is now a second place the
+truth lives, and keeping the two in step is your code's problem, on every write,
+forever.
+
+**Constraints.** Foreign keys have no equivalent, and any invariant the store
+will not enforce — uniqueness, a check constraint — moves into the application,
+where it becomes a read-then-write race rather than a guarantee. A uniqueness
+check in application code is a correctness bug waiting for two concurrent
+requests.
+
+**Ad-hoc queries.** Your query shapes are now fixed at schema-design time. A new
+question means a new table populated by a new write path, or a full scan of the
+old one.
+
+<Callout kind="insight" title="The real trade">
+You are not trading "SQL" for "scale". You are trading the ability to ask
+unplanned questions, and to have the database enforce your invariants, for a
+data layout that matches the questions you already know you will ask.
+</Callout>
+
+## Why "NoSQL scales better" is the wrong distinction
+
+Horizontal scaling arrived bundled with the non-relational systems of the late
+2000s, so the two got welded together in people's heads. They are separable.
+Relational systems shard: Vitess, Citus, and Spanner all do it, and a managed
+Postgres will happily run read replicas. A document store can be run on one
+node and fall over exactly like anything else.
+
+What actually makes a store easy to scale across machines is whether every
+query can be answered from a single partition. That property is a consequence
+of the data model and the API — and this is the part worth remembering: **a
+system that forbids joins and multi-key transactions is easy to shard because
+it has already refused the operations that are hard to shard.** The constraint
+came first; the scalability is downstream of it. When you choose that system,
+you are accepting the same restriction in your application, whether or not
+anybody said so out loud.
+
+## Running more than one
+
+<Term>Polyglot persistence</Term> — a different store per access pattern — is
+the textbook answer, and it is more expensive than it looks. Each store is
+another thing to back up, monitor, upgrade, capacity-plan, and hold in an
+on-call engineer's head, and any data kept in two of them is a consistency
+problem you now own. One store you understand deeply usually beats three you
+half-operate. Earn each additional store with a measured access pattern that
+the existing one serves badly, not with a prediction.
+
+The practical sequence: start relational, use its JSON column for the genuinely
+schemaless parts, add a cache when reads hurt, and move an access pattern to a
+specialised store only when the numbers say the existing store is the
+bottleneck.
+
+## What to ask
+
+Not "SQL or NoSQL". Ask: **which of my queries must be answered from a single
+partition, and what am I willing to give up to keep it that way?** The answer
+names the family, and it names what the choice costs you, which is the part the
+product comparison never does.

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "availability-and-nines-q1",
+    "prompt": "A team commits to 99.9% availability measured monthly. One incident takes 20 minutes to resolve. How much of that month's budget is gone?",
+    "options": [
+      {
+        "id": "a",
+        "text": "About 4% - 20 minutes out of the 526 minutes a year allows"
+      },
+      {
+        "id": "b",
+        "text": "About 46% - 20 minutes out of the 43 minutes a month allows"
+      },
+      {
+        "id": "c",
+        "text": "None, because a single incident is not a breach of an availability target"
+      },
+      {
+        "id": "d",
+        "text": "All of it, because any downtime breaches the target"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A month is about 43,200 minutes, so three nines allows roughly 43 minutes, and a 20-minute incident spends nearly half of it. Option (a) is the near miss and makes the mistake the lesson is about: it applies the annual budget to a monthly window, which makes a serious incident look like a rounding error. The window the target is measured over is part of the target."
+  },
+  {
+    "id": "availability-and-nines-q2",
+    "prompt": "A request path passes through five services, each independently available 99.9% of the time. What is the availability of the path?",
+    "options": [
+      {
+        "id": "a",
+        "text": "99.9% - the services are identical, so the path matches them"
+      },
+      {
+        "id": "b",
+        "text": "About 99.5%, which is roughly 44 hours of downtime a year"
+      },
+      {
+        "id": "c",
+        "text": "About 99.98%, because the failures are spread across five components"
+      },
+      {
+        "id": "d",
+        "text": "99.99%, because five independent components rarely fail together"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The request needs all five, so the availabilities multiply: 0.999 to the fifth power is 0.995, which is about 44 hours a year rather than the 9 hours each component promises. Options (c) and (d) apply the parallel arithmetic to a series arrangement - more components helps only when any one of them can serve the request, and here every one of them must."
+  },
+  {
+    "id": "availability-and-nines-q3",
+    "prompt": "You put two 99.9% instances behind a load balancer. The arithmetic says the pair is 99.9999% available. Why is that figure usually too good?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because the arithmetic for parallel components is an approximation that breaks above four nines"
+      },
+      {
+        "id": "b",
+        "text": "Because load balancers add latency, which counts against availability"
+      },
+      {
+        "id": "c",
+        "text": "Because it assumes the two failures are independent, and the instances share a rack, a zone, a deployment, the same bug, and the load balancer itself"
+      },
+      {
+        "id": "d",
+        "text": "Because two instances cannot handle the traffic when one is down"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The formula is exact; the independence assumption underneath it is what fails. Copies that share a power feed, a network, a code path or a load balancer fail together, and the shared parts are not redundant at all. Option (d) names a real problem - capacity during failure - but that is a sizing mistake rather than the reason the independence arithmetic overstates the result, and it would apply even to genuinely independent instances."
+  },
+  {
+    "id": "availability-and-nines-q4",
+    "prompt": "Why does moving from 99.99% to 99.999% cost so much more than moving from 99% to 99.9%?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because the amount of downtime removed is larger at the higher end"
+      },
+      {
+        "id": "b",
+        "text": "Because the budget shrinks below human response time, so recovery must be automatic and unattended, and the easy causes have already been removed"
+      },
+      {
+        "id": "c",
+        "text": "Because cloud providers charge more for higher availability tiers"
+      },
+      {
+        "id": "d",
+        "text": "Because measuring five nines requires more expensive monitoring"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each nine removes ninety per cent of the remaining downtime, and what remains is always the part that was hard. At five minutes a year nobody can be paged, diagnose and fix in time, so failover has to work with no human in the loop, and deploys must be incapable of causing an outage. Option (a) has it backwards: the absolute minutes removed get smaller with each nine, which is exactly why the cost per minute removed climbs."
+  },
+  {
+    "id": "availability-and-nines-q5",
+    "prompt": "A pricing service answers every request in 20 ms and returns prices that are three days stale. What is the problem, in the vocabulary of this lesson?",
+    "options": [
+      {
+        "id": "a",
+        "text": "An availability problem, because the correct data is unavailable"
+      },
+      {
+        "id": "b",
+        "text": "A durability problem, because the current prices were lost"
+      },
+      {
+        "id": "c",
+        "text": "A reliability problem: the system answers, which is availability, but the answer is wrong"
+      },
+      {
+        "id": "d",
+        "text": "A latency problem masked by caching"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Availability is whether it answers; reliability is whether the answer is right. This service is perfectly available and unreliable, which is why the uptime dashboard stays green throughout the incident. Option (a) is the near miss and is how such incidents get misfiled - calling stale data unavailable stretches availability to cover correctness, and then the one metric you watch stops distinguishing the two failures."
+  },
+  {
+    "id": "availability-and-nines-q6",
+    "prompt": "A database refuses writes it cannot replicate safely, and reports errors to callers rather than accepting them. How should this be read?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A bug: a database should always accept a write it can store locally"
+      },
+      {
+        "id": "b",
+        "text": "A deliberate trade of availability for durability, which is often the right choice"
+      },
+      {
+        "id": "c",
+        "text": "A reliability failure, because correct requests are being rejected"
+      },
+      {
+        "id": "d",
+        "text": "Evidence that the replication factor is set too high"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Accepting a write it cannot safely keep would preserve availability and risk losing acknowledged data, which is a durability failure and far harder to recover from. Refusing is a choice to be unavailable instead. Option (c) is the near miss: an error returned honestly is not a wrong answer, and a system that tells you it did not accept your write is behaving reliably even while it is unavailable."
+  }
+]

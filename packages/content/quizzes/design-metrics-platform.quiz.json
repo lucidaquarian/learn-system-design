@@ -1,0 +1,92 @@
+[
+  {
+    "id": "design-metrics-platform-q1",
+    "prompt": "Why does a general-purpose row-oriented table struggle with time-series ingest?",
+    "options": [
+      { "id": "a", "text": "It cannot handle 480,000 inserts a second under any configuration" },
+      {
+        "id": "b",
+        "text": "Its ability to place a row anywhere is overhead for append-only writes, and storing a value beside unrelated columns forfeits the compression that near-identical adjacent samples would give"
+      },
+      { "id": "c", "text": "Timestamps cannot be indexed efficiently" },
+      { "id": "d", "text": "Row stores cannot express a metric's labels" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The workload appends in timestamp order and reads long contiguous runs of one series, so a B-tree's flexibility is paid for and never used, and a row layout keeps successive values apart where a column layout would delta- and XOR-encode them down to around a tenth of the size. Option (a) is the near miss - raw insert throughput is achievable with enough hardware; what you cannot buy your way out of is paying 16 bytes where 1.4 would do, every point, forever."
+  },
+  {
+    "id": "design-metrics-platform-q2",
+    "prompt": "A rollup bucket stores only the average of the points it replaced. What has been lost?",
+    "options": [
+      { "id": "a", "text": "Nothing important; the average is the summary people look at" },
+      {
+        "id": "b",
+        "text": "The spike - which is the reason anyone looks at old data - so a rollup must carry minimum, maximum, sum and count at least"
+      },
+      { "id": "c", "text": "The timestamps, which can no longer be reconstructed" },
+      { "id": "d", "text": "The ability to compare two series" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Averaging a bucket smooths away exactly the excursion that would have explained an incident, which is why a rollup stores several aggregates rather than one. Option (c) is the near miss and is true but harmless: the individual timestamps genuinely are gone, and that is the point of downsampling - nobody needs ten-second granularity from eight months ago, whereas everybody needs to know whether there was a spike."
+  },
+  {
+    "id": "design-metrics-platform-q3",
+    "prompt": "Why can a p99 for an hour not be computed from twelve five-minute p99 values?",
+    "options": [
+      { "id": "a", "text": "Because the buckets may contain different numbers of requests" },
+      {
+        "id": "b",
+        "text": "Because a percentile is not decomposable - no arithmetic over per-bucket percentiles recovers the percentile of the combined population, which is why you store a mergeable sketch instead"
+      },
+      { "id": "c", "text": "Because floating-point rounding accumulates across buckets" },
+      { "id": "d", "text": "Because the rollup job runs asynchronously" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Percentiles and distinct counts do not combine, so the fix is structural: keep a histogram or t-digest per bucket and merge the structures, rather than storing the answer and trying to average answers later. Option (a) is the near miss and names a real complication - weighting by count helps for a mean - but even with equal counts the p99s still cannot be combined, because the information needed is in the distribution, not in the summary."
+  },
+  {
+    "id": "design-metrics-platform-q4",
+    "prompt": "A team adds a user_id label to an HTTP request metric to debug an incident. What happens?",
+    "options": [
+      { "id": "a", "text": "Storage grows in proportion to the number of requests" },
+      {
+        "id": "b",
+        "text": "The number of series becomes the number of users, and since the index is per series, the ingest path allocates series until memory and the index give way"
+      },
+      { "id": "c", "text": "Queries slow down but ingest is unaffected" },
+      { "id": "d", "text": "The metric becomes unqueryable but the platform is otherwise fine" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Cost scales with series count rather than point count, so an unbounded label turns one metric into millions of nearly empty series and takes the platform down - usually during the incident the label was added to debug. Option (a) is the near miss and states the intuition that makes this mistake: people reason about the volume of points, which barely moves, and not about the cardinality of the index, which is what actually breaks."
+  },
+  {
+    "id": "design-metrics-platform-q5",
+    "prompt": "A dashboard requests 30 days of data, spanning the raw and rollup tiers. What should the query engine do?",
+    "options": [
+      { "id": "a", "text": "Return raw resolution wherever it exists, and rollups elsewhere" },
+      {
+        "id": "b",
+        "text": "Align the whole window to one grid - generally the coarsest tier it touches - and report which resolution was served"
+      },
+      { "id": "c", "text": "Refuse the query and ask the user to narrow the window" },
+      { "id": "d", "text": "Recompute the rollups at raw resolution on the fly" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A consistent grid keeps the shape of the line comparable across the whole window, and naming the resolution stops a retention boundary from being read as a change in the system's behaviour. Option (a) is the near miss and is what a naive planner does - it maximises detail and produces a chart that is visibly noisier on the right-hand side, which is the exact artefact that gets mistaken for a regression."
+  },
+  {
+    "id": "design-metrics-platform-q6",
+    "prompt": "What does tail sampling of traces buy over head sampling, and what does it cost?",
+    "options": [
+      { "id": "a", "text": "It is cheaper, because fewer spans are generated" },
+      {
+        "id": "b",
+        "text": "It can keep every error and slow request, because the decision is made once the request has finished - at the cost of buffering all its spans until then"
+      },
+      { "id": "c", "text": "It guarantees a complete trace where head sampling does not" },
+      { "id": "d", "text": "It removes the need for a sampling decision at all" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Deciding at the end means you know whether the request was interesting, which is precisely what head sampling cannot know when it decides; the price is holding every span in memory for the duration of every request. Option (c) is the near miss and inverts the truth - head sampling is the one that gives consistently complete traces, because the decision propagates downstream from the start and every service agrees on it."
+  }
+]

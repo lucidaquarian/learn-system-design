@@ -1,0 +1,143 @@
+---
+slug: observability
+title: Metrics, Logs, and Traces
+module: m6-reliability-and-ops
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [retries-and-timeouts]
+go_deeper: [slos-and-error-budgets, chaos-engineering]
+video: observability
+widgets: [TraceViewer]
+quiz: observability.quiz.json
+exercise: observability.exercise.md
+glossary_terms:
+  [cardinality, structured logging, correlation id, span, context propagation, head-based sampling]
+summary: Checkout is slow and you have four dashboards, nine log streams and no idea which service is at fault. This lesson separates the three signals by the question each can answer, shows why a user id in a metric label takes down the metrics system, and walks a single slow request through a trace to the one span that accounts for three-quarters of its time.
+---
+
+import { TraceViewer } from '@course/diagram-kit';
+
+The alert says checkout p99 is 4 seconds. It was 400 ms yesterday.
+
+You have a dashboard per service, nine log streams, and eleven engineers in a
+channel asking whether anyone deployed. Forty minutes later someone notices
+that a currency-conversion call that used to be cached is now reaching the
+provider on every request.
+
+Everything needed to find that was already being collected. The forty minutes
+went on not knowing which of three questions you were asking.
+
+## Three signals, three questions
+
+**Metrics** are numbers aggregated over time: request rate, error rate,
+latency percentiles, queue depth. They are cheap, because a million requests
+become a handful of numbers per interval, and that is also their limit — the
+aggregate has thrown away the individual request. Metrics answer **is it
+broken, and since when?** They can never answer *why this request*.
+
+**Logs** are individual events with detail. They are expensive at volume and
+unbeatable when you need to know exactly what happened to one thing. Logs
+answer **what happened in this service?**
+
+**Traces** follow a single request across every service it touched, with
+timing for each hop. They are the only signal that spans service boundaries.
+Traces answer **where did the time go, across the system?**
+
+None replaces another. A trace will not tell you that the error rate tripled at
+14:02; a metric will not tell you that the time went to currency conversion.
+The forty minutes above was a trace question being asked of dashboards.
+
+## Cardinality is the thing that bites
+
+A metric is stored per unique combination of its labels. Add `endpoint` with 40
+values and `status` with 6 and you have 240 series — fine. Add `user_id` with
+four million values and those 240 become 960 million series, each with its own
+retention and index entry.
+
+<Term>Cardinality</Term> is that multiplication, and it is the single most
+common way teams take down their own metrics system. It does not fail gently:
+ingestion slows, queries time out, and the monitoring you need to debug the
+incident is the thing that is broken.
+
+The rule is that a metric label must have a small, bounded set of values you
+could write on a page. User ids, request ids, full URL paths, email addresses,
+and raw error strings are all unbounded. They belong in logs and traces, which
+are built for high-cardinality data and are queried differently.
+
+<Callout kind="warning" title="The dimension that grows by itself">
+Watch for labels that are bounded today and not tomorrow: a `customer` label is
+fine at 50 customers and a problem at 50,000, and nothing will warn you on the
+way. Cardinality limits belong in the same review as capacity limits.
+</Callout>
+
+## Logs become useful when they become joinable
+
+A line of free text — `ERROR: failed to charge card` — tells you something
+happened and nothing else. Two changes make logs into data.
+
+<Term>Structured logging</Term> emits an object rather than a sentence:
+`{"level":"error","event":"charge_failed","order_id":"a91","provider":"stripe","latency_ms":2041}`.
+Now you can ask for every `charge_failed` where `latency_ms` exceeds 2,000, in
+a query rather than a regular expression.
+
+A <Term>correlation id</Term> is what makes logs from different services
+joinable. Generate an id at the edge, pass it through every call, and log it in
+every line. One identifier turns nine separate log streams into one story. This
+is the cheapest piece of observability there is and the one most often missing.
+
+## A trace is a tree of spans
+
+A <Term>span</Term> is one unit of work — an HTTP handler, a database query, a
+call to another service — with a start time, a duration, and a parent. The
+spans of one request form a tree, and that tree is the trace.
+
+<TraceViewer />
+
+Compare the fast trace with the slow one. The slow request is not uniformly
+slow: almost every span is as fast as it was, and one call to the exchange-rate
+provider accounts for three-quarters of the total on its own. That is the
+currency conversion, and a trace gives it to you in seconds rather than forty
+minutes. The error trace shows a different shape again: two attempts at the same
+call, the second one a retry, with the real failure at the bottom of the tree.
+
+Two mechanisms make this work. <Term>Context propagation</Term> carries the
+trace id and the current span id across every network call — in HTTP headers,
+by the W3C `traceparent` standard — so a downstream service can attach its
+spans to the right parent. If one service in the path drops the header, the
+trace breaks there and everything below it is orphaned.
+
+And sampling, because tracing every request at full detail is unaffordable at
+volume. <Term>Head-based sampling</Term> decides at the edge, before anything
+has happened, and keeps a fixed percentage — simple, and it throws away the
+rare slow request you most wanted. Tail-based sampling buffers spans and
+decides after the request finishes, so you can keep every error and every
+request over a second; it costs memory at the collector and is worth it.
+
+## OpenTelemetry, and what vendor-neutral is worth
+
+OpenTelemetry is a standard for the instrumentation itself: the API your code
+calls, the data model for spans and metrics, and a collector that receives and
+exports them.
+
+What that buys is that instrumentation is no longer a vendor decision. You
+instrument once, and swapping the backend becomes a collector configuration
+change rather than a year of re-instrumenting a hundred services. Since the
+instrumentation outlives the tool — and the tool is chosen by whoever last
+negotiated the contract — that is worth more than it sounds.
+
+## Start from the symptom, not from the data
+
+Do not collect everything and hope. Work from the question.
+
+Start with the symptom a user would report, and have a small number of metrics
+that answer **is it broken?** — error rate and latency on the handful of
+endpoints that matter. From an alert, drill to **which part?** with traces,
+which is where cross-service time shows up. From a suspect service, drill to
+**what exactly?** with its logs, joined on the correlation id.
+
+That order also tells you what to instrument first: a correlation id and a
+trace on the critical path beat perfect coverage everywhere else, because the
+expensive part of an incident is almost never the missing data. It is not
+knowing which question you are asking.

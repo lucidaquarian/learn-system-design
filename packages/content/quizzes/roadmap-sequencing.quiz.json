@@ -1,0 +1,146 @@
+[
+  {
+    "id": "roadmap-sequencing-q1",
+    "prompt": "A colleague presents an eight-item roadmap in which every item depends on the one before it. What should you suspect?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing — tightly coupled systems produce tightly coupled plans"
+      },
+      {
+        "id": "b",
+        "text": "Much of the ordering was settled by preference and then presented as technically forced"
+      },
+      {
+        "id": "c",
+        "text": "The plan is too long and should be broken into two quarters"
+      },
+      {
+        "id": "d",
+        "text": "The author has not identified the dependencies carefully enough and will find more"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Real dependency graphs are sparse: on a plan of six to ten items, the graph usually forces about a third of the ordering and leaves the rest free. A plan where no two items could be swapped has had an argument smuggled into it — what someone wanted to build, what was discussed most recently, or what is easiest to start. Option (a) is the near miss and sounds plausible, but coupling in the system constrains what must exist before what; it does not make a sequence of eight steps a single chain, and treating it as one hides the choices that are actually being made."
+  },
+  {
+    "id": "roadmap-sequencing-q2",
+    "prompt": "Four items remain unordered. Which should go first?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The one the team is most excited to build, to establish momentum"
+      },
+      {
+        "id": "b",
+        "text": "The one with the highest chance of failing, regardless of its consequences"
+      },
+      {
+        "id": "c",
+        "text": "The one resting on the belief the plan depends on most and knows least about"
+      },
+      {
+        "id": "d",
+        "text": "The one that delivers customer value soonest"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Front-load the riskiest assumption, which is the product of how badly being wrong would hurt and how little you currently know. The reasoning is asymmetric: if it holds you lose a little ordering efficiency, and if it does not you save every week that would have been spent building on top of it — weeks that are expensive because by then the plan has been socialised and reversing it is political as well as technical. Option (b) is the near miss: likelihood alone picks items that are risky but inconsequential, while a moderately uncertain belief that the whole plan rests on outranks a very uncertain one that affects a single step."
+  },
+  {
+    "id": "roadmap-sequencing-q3",
+    "prompt": "A six-month plan is organised as three phases: new data model, then new service layer, then new clients. What is the problem?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Three phases is too few for six months of work"
+      },
+      {
+        "id": "b",
+        "text": "The phases are horizontal layers, so an interruption at any point before the end leaves nothing usable"
+      },
+      {
+        "id": "c",
+        "text": "The data model should be designed last, once the client requirements are known"
+      },
+      {
+        "id": "d",
+        "text": "Nothing — this is the natural order, since each layer depends on the one below"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Horizontal layers are seductive because they estimate cleanly and feel like progress, but a plan interrupted at 60% has delivered nothing — and something interrupts most multi-quarter plans. A vertical slice goes all the way through and leaves something a person or operator can use, which costs extra seams and temporary adapters and is worth it. Option (d) is the near miss and is how such plans get approved: the dependency between layers is real in a single release, but it does not require that all of one layer be finished before any of the next, which is a much stronger claim."
+  },
+  {
+    "id": "roadmap-sequencing-q4",
+    "prompt": "A team has fully allocated its quarter — every week is assigned to planned work. What is the most likely outcome?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The team completes more work than one that holds capacity back"
+      },
+      {
+        "id": "b",
+        "text": "The same unplanned work happens anyway, and the last item falls off in the final two weeks"
+      },
+      {
+        "id": "c",
+        "text": "The team will refuse unplanned work, since the plan has no room for it"
+      },
+      {
+        "id": "d",
+        "text": "The plan is accurate, because unplanned work is unpredictable and cannot be budgeted"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A plan with no reserve does not do more work; it does the same work and reports being behind from week two, because incidents and late dependencies still happen and now come out of something. The value of a stated reserve is that consuming it is information — \"three weeks into the buffer by mid-quarter\" arrives early enough to act on — and it makes a conversation possible, since someone can propose spending it deliberately. Option (a) is the near miss and is the implicit argument for full allocation. It confuses what is written down with what gets done."
+  },
+  {
+    "id": "roadmap-sequencing-q5",
+    "prompt": "You present a roadmap in January. In February the ordering changes. What most protects your credibility?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Presenting the plan more vaguely next time, so there is less to be wrong about"
+      },
+      {
+        "id": "b",
+        "text": "Having stated in January what would change the order, and updating the same artifact to show what moved and why"
+      },
+      {
+        "id": "c",
+        "text": "Absorbing the change silently so that the published plan still appears to be on track"
+      },
+      {
+        "id": "d",
+        "text": "Committing to the original order and finding a way to deliver it as stated"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Naming the trigger in advance — \"if the vendor's limits are per-account rather than per-key, items three and four swap\" — means that when it happens the plan is working rather than failing, and the whole difference lies in having said it beforehand. Updating one artifact in place accumulates credibility, where a fresh deck each quarter resets it. Option (a) is the near miss and is the instinctive response to having been wrong in public. Vagueness removes the information that made the plan useful and does not protect you, because the next change is still visible."
+  },
+  {
+    "id": "roadmap-sequencing-q6",
+    "prompt": "What does good sequencing actually buy?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A higher chance that the plan is correct"
+      },
+      {
+        "id": "b",
+        "text": "A faster overall delivery date, through reduced waste"
+      },
+      {
+        "id": "c",
+        "text": "A lower cost of being wrong — learning earlier and losing less when the plan is interrupted"
+      },
+      {
+        "id": "d",
+        "text": "Protection from reorganisations and shifts in priority"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Ordering by dependency, risk and learning value does not make a plan more likely to be right; it makes being wrong cheaper, which is the property you can actually control. Option (b) is the near miss and is the opposite trade: maximum throughput means every dependency satisfied just in time and no wasted motion, which is a plan that only pays out if it runs to completion. Stop-early slicing deliberately spends some efficiency — on seams and adapters you would not otherwise need — to buy the ability to be interrupted without losing the work."
+  }
+]

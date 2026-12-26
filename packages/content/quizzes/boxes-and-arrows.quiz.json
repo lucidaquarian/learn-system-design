@@ -51,7 +51,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "Boundaries answer a question the boxes cannot: what fails together. Drawing both replicas inside one zone states, in a single line, that one power or network event removes both. Option (a) is the habit this lesson is trying to break — counting copies is not counting independence, and two replicas that fail together are one replica with extra cost. In this course a dashed outline is the ordinary case (a grouping you decided on) and a solid one is a boundary that physically exists; dashed never means optional."
+    "explanation": "Boundaries answer a question the boxes cannot: what fails together. Drawing both replicas inside one zone states, in a single line, that one power or network event removes both. Option (a) is the habit this lesson is trying to break — counting copies is not counting independence, and two replicas that fail together are one replica with extra cost. In this course a dashed outline is the ordinary case (a grouping you decided on) and a solid one is an edge you cannot redraw by changing your mind; dashed never means optional."
   },
   {
     "id": "boxes-and-arrows-q4",

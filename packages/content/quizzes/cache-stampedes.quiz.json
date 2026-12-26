@@ -1,0 +1,146 @@
+[
+  {
+    "id": "cache-stampedes-q1",
+    "prompt": "A key serving 10,000 requests a second expires. The origin takes 500 ms to produce the value. Under plain cache-aside, roughly how many origin requests does that one expiry cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "One: the first request fetches and the rest find the value when it lands"
+      },
+      {
+        "id": "b",
+        "text": "About 5,000: every request arriving during the 500 ms fetch also misses and fetches for itself"
+      },
+      {
+        "id": "c",
+        "text": "Two: one for the miss and one for the store"
+      },
+      {
+        "id": "d",
+        "text": "10,000: every request for the next second"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Nothing in cache-aside coordinates the missing readers, so each of the 10,000-per-second arrivals during the 500 ms window independently decides to go to the origin. Option (a) is what people assume cache-aside does and is what coalescing has to be added to achieve \u2014 the gap between those two is the entire lesson. The count stops at the end of the fetch rather than running for a full second, because once the first result is stored the subsequent arrivals hit."
+  },
+  {
+    "id": "cache-stampedes-q2",
+    "prompt": "A team adds request coalescing and the database load graph flattens completely. The p99 latency graph does not move at all. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Coalescing was misconfigured, since a correct implementation improves both"
+      },
+      {
+        "id": "b",
+        "text": "The waiting requests are now waiting on one fetch instead of making their own, but they still wait the full origin latency, because the value genuinely does not exist yet"
+      },
+      {
+        "id": "c",
+        "text": "The latency graph is measuring cache hits, which were already fast"
+      },
+      {
+        "id": "d",
+        "text": "The lock itself adds latency that cancels out the saving"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Coalescing removes duplicate *work*; it does not remove *waiting*. Every reader that arrives while the entry is absent waits for the single in-flight fetch, which takes exactly as long as its own fetch would have. Fixing the latency needs a different tool \u2014 refresh-ahead or stale-while-revalidate \u2014 which works by making sure no reader ever meets an absent entry. Option (d) is the kind of explanation that sounds plausible and is the wrong order of magnitude: a local lock costs microseconds against an origin measured in hundreds of milliseconds."
+  },
+  {
+    "id": "cache-stampedes-q3",
+    "prompt": "Every entry in a cache is written by the same warm-up loop at deploy time with a 10-minute expiry. What is the predictable consequence?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The hit rate will be lower than necessary for the first 10 minutes"
+      },
+      {
+        "id": "b",
+        "text": "Every entry comes due at the same instant, so the origin gets a full-load spike every 10 minutes rather than a steady trickle of refreshes"
+      },
+      {
+        "id": "c",
+        "text": "Entries will be evicted before they expire"
+      },
+      {
+        "id": "d",
+        "text": "The cache will use more memory than needed"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Things loaded together expire together \u2014 a thundering herd of keys rather than of requests for one key. The fix is to randomise each entry's expiry, so that 600 seconds becomes a value drawn from, say, 600 to 900. The total amount of origin work is unchanged; only the peak moves, and the peak is what breaks things. Option (a) describes the ordinary cost of starting cold, which is real but happens once, where this repeats on a schedule for as long as the system runs."
+  },
+  {
+    "id": "cache-stampedes-q4",
+    "prompt": "What does stale-while-revalidate trade away in exchange for removing the wait on the origin?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Origin load, which rises because every read triggers a refresh"
+      },
+      {
+        "id": "b",
+        "text": "Freshness: a reader may be served a value that is a few seconds older than one that is already being fetched"
+      },
+      {
+        "id": "c",
+        "text": "Durability, because the refreshed value may never be stored"
+      },
+      {
+        "id": "d",
+        "text": "Nothing \u2014 it is strictly better than blocking on a miss"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The entry carries two ages: inside the freshness window it is served as-is, between the two windows it is served *and* a background refresh starts, and past the second window a reader finally blocks. The price is that some readers get a slightly older value than the system could have given them. Option (a) has it backwards \u2014 the refresh is one background fetch per entry per interval, not one per read \u2014 but it is close to a real cost of refresh-ahead, which refreshes entries nobody was going to ask for again."
+  },
+  {
+    "id": "cache-stampedes-q5",
+    "prompt": "A cache node restarts and its share of the keyspace is empty. Coalescing, jitter and refresh-ahead are all already in place. What still goes wrong?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing: those three mitigations cover the cold-start case"
+      },
+      {
+        "id": "b",
+        "text": "Every key is absent at once, so the origin is offered the full read load \u2014 a load it has never carried, because the cache has been carrying it"
+      },
+      {
+        "id": "c",
+        "text": "The eviction policy will thrash while the cache refills"
+      },
+      {
+        "id": "d",
+        "text": "Jitter makes the refill slower than it needs to be"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every mitigation in the lesson protects an origin from the traffic belonging to entries that *were* cached; none of them conjures an entry that was never written. Coalescing does help a great deal here, by collapsing the enormous number of duplicate misses, but it cannot reduce the distinct-key load below one fetch per key, and if the cache has been removing 95% of reads then the origin is being offered twenty times what it is sized for. What works is warming before taking traffic, ramping traffic in, and bounding concurrent origin requests."
+  },
+  {
+    "id": "cache-stampedes-q6",
+    "prompt": "A crawler requests thousands of product IDs that do not exist. Hit rate looks healthy and the database is busy. What is likely missing?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A longer time to live on the real products"
+      },
+      {
+        "id": "b",
+        "text": "Negative caching: the absence of a key is not being cached, so every request for a missing item is an origin query that returns nothing and stores nothing"
+      },
+      {
+        "id": "c",
+        "text": "Request coalescing on the missing keys"
+      },
+      {
+        "id": "d",
+        "text": "A larger cache"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A lookup that returns nothing writes nothing to the cache, so the next identical lookup repeats it, forever, and the hit rate stays healthy because these requests never had a cached value to count against. Caching the absence for a short period removes the whole class of traffic. Option (c) would help with a burst of concurrent requests for the *same* missing key, which is a narrower problem: a crawler enumerating thousands of distinct missing IDs defeats coalescing entirely, because no two requests share a key."
+  }
+]

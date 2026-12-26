@@ -1,0 +1,192 @@
+---
+slug: chaos-engineering
+title: Chaos Engineering in Practice
+module: m6-reliability-and-ops
+order: 8
+layer: depth
+tracks: [staff]
+duration_minutes: 11
+prerequisites: [circuit-breakers, observability, cell-based-architecture]
+go_deeper: [disaster-recovery]
+video: chaos-engineering
+widgets: []
+quiz: chaos-engineering.quiz.json
+exercise: chaos-engineering.exercise.md
+glossary_terms: [chaos engineering, steady-state hypothesis, fault injection, game day, abort condition]
+summary: Every failure control in this module is a belief until something has tested it. This lesson is about the discipline of turning those beliefs into experiments — writing a hypothesis about steady state, injecting one fault with an abort condition wired up first, growing the blast radius deliberately, and treating "we knew that" as a finding rather than an excuse.
+---
+
+The trade-off in this lesson is unusually blunt. You can find out whether your
+failure handling works by causing a failure on purpose, at a time you chose,
+with everyone watching and an abort button in reach. Or you can find out at
+04:00 on a Sunday, from a customer.
+
+The first costs you real risk to real users. The second costs more, and you do
+not get to decide when.
+
+Everything in this module so far has been a control that is supposed to work:
+a breaker that opens, a bulkhead that holds, a retry budget that caps, a
+fallback that serves, a cell that contains, a standby that takes over. Every
+one of those is a belief about behaviour under conditions that have not
+occurred since the code was written.
+
+## An experiment, not a stunt
+
+<Term>Chaos engineering</Term> is often described as "breaking things in
+production", which is the part that sticks and the part that is wrong. Breaking
+things is easy. The discipline is in the four parts around it.
+
+**A hypothesis about steady state.** Before anything is injected, write down
+what normal looks like, measured in things users feel: "checkout success stays
+above 99.5% and p99 stays under 2 seconds". This is the
+<Term>steady-state hypothesis</Term>, and the experiment is an attempt to
+disprove it. Phrasing it in internal health — "all pods stay ready" — defeats
+the purpose, because the interesting failures are the ones where every pod is
+ready and nothing is being served.
+
+**A specific prediction.** Not "let us see what happens" but "when we add 500
+ms of latency to the recommendation service, the breaker opens within 10
+seconds, the carousel falls back to a generic list, and checkout success is
+unchanged". That prediction is testable, and it is the artefact that makes the
+result meaningful: if you did not say what you expected, you cannot be
+surprised.
+
+**A bounded blast radius.** One instance, one cell, one percent of traffic. If
+the prediction is wrong, the cost is bounded by that number and not by how
+quickly a human notices.
+
+**An abort condition, wired up before you start.** A measurement that ends the
+experiment automatically: "if checkout success drops below 99%, the fault is
+removed". Decided and connected first, because an experiment whose stop button
+is a person watching a dashboard will run for however long it takes that person
+to decide, which is longer than you think at 14:30 and much longer at 02:00.
+
+What makes this different from testing is that it is testing the *system*, with
+its real configuration, its real dependencies and its real traffic, rather than
+a model of it. Integration tests tell you your code handles a mocked timeout.
+They cannot tell you that the connection pool's own timeout is longer than the
+request timeout, that one service in the chain does not forward the trace
+header, or that the runbook refers to a dashboard that was deleted.
+
+## Start embarrassingly small
+
+The first experiment in any organisation should be one that cannot plausibly
+cause an incident, because its purpose is not to find a failure. It is to find
+out whether you can run an experiment at all.
+
+Kill one instance of a stateless service, in business hours, in staging, with
+the team watching. You will typically learn three things that have nothing to
+do with the instance: that the alert you expected did not fire, that a
+dashboard you needed does not exist, and that the abort procedure took four
+minutes because nobody had the right access.
+
+Those are the findings. Fix them, then do it again in production with one
+instance. Then with latency rather than a kill. Then on a dependency rather
+than on yourself.
+
+The progression is deliberate: each step adds exactly one unfamiliar thing.
+Teams that start with a region evacuation learn nothing from it, because when
+twelve things go wrong at once you cannot attribute any of them.
+
+## Why it has to reach production eventually
+
+Staging has different data volumes, different cache hit rates, different
+connection pool sizes, different neighbours and no real users. A breaker tuned
+with a threshold that works in staging will trip on a different error rate in
+production because the error rate is different. A fallback that serves in
+staging may not have data to serve from in production.
+
+More to the point, the thing you are testing is not only the software. It is
+the alerting, the runbook, the dashboards, the permissions and the people — and
+those exist in production or nowhere.
+
+This is where cells earn their keep. A chaos experiment inside one cell has a
+blast radius you have already decided is acceptable, which turns "we are not
+allowed to test in production" into "we test in the cell that 1% of customers
+are in". If you cannot bound the blast radius, your first finding is that you
+cannot bound the blast radius, and that is worth more than any experiment you
+were planning to run.
+
+## What to inject
+
+Four families, roughly in order of how much they teach per unit of risk.
+
+**Latency.** Add 200 ms, then 2 seconds, to one dependency. This is the most
+valuable injection because slow is the failure mode that controls handle worst:
+error-rate breakers do not trip on slow-but-successful calls, timeouts turn out
+to be longer than anyone remembers, and thread pools fill. Most of the
+cascading failures in this module start here.
+
+**Errors.** Return 500s or connection refusals from a dependency at a chosen
+rate. Tests the breaker thresholds and the retry policy directly, and tells you
+whether the fallback you wrote is actually reachable.
+
+**Resource exhaustion.** Fill a disk, consume memory, saturate CPU, exhaust a
+connection pool. These find the failures that are invisible until the resource
+is gone — the log that cannot be written, the heap that triggers constant
+garbage collection, the pool that queues silently.
+
+**Dependency loss.** Remove a dependency entirely: a cache, a region, a
+provider. The most dramatic and the most expensive, worth doing when the
+cheaper injections have stopped finding things.
+
+A note on the cache: removing one is a particularly good experiment because the
+answer is almost always worse than expected. A service running at 95% cache hit
+rate is sized for 5% of its traffic reaching the database, and losing the cache
+does not add 5% of load to the database — it adds twenty times what the
+database is currently handling.
+
+## What to do with a finding
+
+Every experiment ends in one of three states, and all three are useful.
+
+**The prediction held.** Record it, with the date and the conditions. This is
+how a control stops being a belief. It also decays: the same experiment run in
+six months is a different experiment, because the system changed.
+
+**The prediction failed.** This is the point of the exercise. Fix it, then
+re-run the identical experiment to confirm — not a modified one, because a
+modified experiment tests your fix against your new understanding rather than
+against the original failure.
+
+**"We knew that."** The most common outcome and the most often wasted. Someone
+says the finding is already known, often with a ticket number, and the
+experiment is written off as having found nothing.
+
+It found something: that a known problem is still present, that it is severe
+enough to break a stated hypothesis, and that whatever prioritisation put it
+behind other work has now been contradicted by evidence. A known issue that
+reproduces on demand in a controlled experiment is in a completely different
+position from a known issue in a backlog, because you now have a repeatable
+demonstration to argue with.
+
+## Game days, which are about people
+
+A <Term>game day</Term> is a scheduled exercise where a team injects a failure
+and works the response as if it were real: the alert fires, someone is paged,
+the runbook is followed, the incident channel is opened.
+
+The software findings are usually minor. The findings about the response are
+not. Runbooks reference dashboards that were renamed. The escalation path names
+someone who left. The person who knows how to fail over the database is the
+only one who knows, and is on holiday. Two teams each believe the other owns
+the mitigation.
+
+None of that is discoverable by injecting faults automatically, and all of it
+is what actually determines how long an incident lasts. Run game days against
+the incidents you most fear and least expect, and rotate who leads them, so
+that the knowledge is in more than one head.
+
+<Callout kind="insight" title="The honest version of the trade-off">
+Chaos engineering costs real risk, real engineering time, and a cultural
+willingness to be shown wrong in public. It is worth it when the cost of an
+unplanned failure is high and your controls are numerous and untested. It is
+not worth it on a system with one server and three customers, where the failure
+modes are few and obvious. Reach for it when you have built enough controls
+that you can no longer reason about whether they all work.
+</Callout>
+
+<Term>Fault injection</Term> is the mechanism; the discipline is the hypothesis
+around it. A team that injects faults without predictions is not running
+experiments — it is generating incidents with better timing, which is a real
+improvement over the alternative, and much less than the practice is worth.

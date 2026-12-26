@@ -1,0 +1,190 @@
+---
+slug: data-locality
+title: Data Locality and Cross-Region Consistency
+module: m7-scaling-compute
+order: 7
+layer: depth
+tracks: [core, staff]
+duration_minutes: 12
+prerequisites: [multi-region, consistency-models]
+go_deeper: [sagas, cost-modelling]
+video: data-locality
+widgets: []
+quiz: data-locality.quiz.json
+exercise: data-locality.exercise.md
+glossary_terms: [home region, data gravity, global secondary index, bounded staleness, sticky routing]
+summary: The trade-off is between data close to the people who use it and data in one place where any question can be asked of it. Partitioning by region makes local requests fast and makes global questions expensive; replicating everywhere makes reads fast everywhere and makes writes and residency hard. The lesson examines where cross-region hops enter a request path, what bounded staleness buys over strict consistency, and why a global secondary index is usually the first thing to break.
+---
+
+Data wants to be in two places at once: beside the user who is reading it, so
+the read is fast, and in one place, so that any question can be asked of all of
+it at once. You can have either. The interesting part of the design is deciding
+which queries get which, and the common failure is not choosing — building a
+partitioned system and then quietly asking global questions of it, several
+times per page.
+
+This lesson assumes the previous one: you already know why you are
+multi-region. What follows is what happens to the data once you are.
+
+## Two shapes, and what each one makes expensive
+
+**Partition by region.** Each record has a <Term>home region</Term> that owns
+it. European users' rows live in Europe, Australian users' in Sydney. Local
+reads and writes are fast and simple, there are no conflicts because two
+regions never own the same row, and residency rules are satisfied by
+construction.
+
+What it costs is every question that spans partitions. "How many tickets did we
+sell today" is now a fan-out to every region and a merge. So is a global
+uniqueness check, an admin search, and any report. Each of those was a single
+query and is now a distributed one, with partial failure, differing clock skew,
+and a tail latency equal to the slowest region.
+
+**Replicate everywhere.** Every region holds a full copy. Reads are local and
+complete wherever you are, and any question can be asked anywhere.
+
+What it costs is writes and storage. Every write is propagated everywhere, so
+write throughput is bounded by the slowest replica's ability to keep up, and
+the dataset is paid for N times. Worse, replicate-everywhere is incompatible
+with residency: you cannot promise that German records stay in Germany while
+copying them to four continents.
+
+In practice almost every real system is a mixture, chosen per dataset. Small,
+slow-changing, globally-read data — the product catalogue, pricing rules,
+feature flags, tenant configuration — replicates everywhere. Large,
+fast-changing, user-owned data — orders, messages, holds, documents —
+partitions by home region. The design is not one decision; it is one decision
+per table, and writing down which rule each table follows is most of the work.
+
+<Callout kind="insight" title="Data gravity is a real force in the schema">
+<Term>Data gravity</Term> is the observation that data is expensive to move and
+everything else ends up moving to it. The practical consequence is that the
+first table you partition by region drags its foreign keys with it: anything
+that joins to it must either be in the same partition or stop being a join.
+Expect to discover the real boundary by following the joins, not by drawing it
+on a whiteboard.
+</Callout>
+
+## Cross-region hops on the critical path
+
+The failure mode that actually causes incidents is subtler than a wrong
+partition. It is one cross-region call, in a path that runs on every request.
+
+A request that serves entirely from local data takes, say, 40 ms. Add one
+synchronous call to the home region of something it needs — a permission check,
+a feature flag, a tenant lookup, a sequence number — and it takes 40 ms plus a
+round trip, which between Sydney and Frankfurt is around 250 ms. The page did
+not get 7× slower because of a bad algorithm; it got slower because somebody
+added a lookup.
+
+These accumulate silently because each one is individually defensible. Four of
+them, added by four people over a year, is a second of latency nobody owns.
+
+Three techniques remove them, in order of preference.
+
+**Move the data.** If the lookup is small and slow-changing — flags, config,
+permission rules, rate limits — replicate it to every region and read it
+locally. This is the right answer far more often than it is used, because the
+objection is usually staleness, and the staleness is usually acceptable.
+
+**Move the decision.** Instead of asking the home region whether an operation
+is allowed, carry the answer with the request: a signed token with the
+permissions already in it, an identifier the caller can verify without a
+lookup. The round trip happens once at sign-in rather than once per request.
+
+**Move the work off the path.** If the cross-region step is a write that the
+user does not need confirmed — an audit record, an analytics event, a cache
+invalidation — queue it locally and replicate asynchronously. The user's
+request ends at the local write.
+
+What is left after those three is the genuinely global operation — reserving
+the last seat, allocating a globally unique number, taking money once — and the
+honest answer is that it pays a round trip. The job of the design is to make
+sure it is one round trip, on the operations that genuinely need it, not forty
+on the ones that do not.
+
+## Consistency when the speed of light is the constraint
+
+Frankfurt to Sydney is about 16,000 km. Light in fibre covers that in roughly
+80 ms, and real networks take 120 to 150 ms one way. Any protocol that requires
+agreement between those two regions before responding pays at least two of
+those, and no amount of engineering removes it.
+
+So strict consistency across distant regions is not impossible — it is
+expensive, and the price is fixed by geography. That makes it a budget to
+spend, not a default to assume.
+
+Most systems want <Term>bounded staleness</Term> instead: a read may be behind,
+by no more than a stated amount. The value of the bound is that it is a number
+you can design against. "Eventually consistent" tells a client nothing; "no
+more than 5 seconds behind, and here is the metric that proves it" lets a
+caller decide whether to use the local replica or pay for the authoritative
+read.
+
+Two patterns make that bound tolerable.
+
+**<Term>Sticky routing</Term>.** Route a user consistently to one region for a
+window after they write. They then read their own writes from the replica that
+has them, even though another user elsewhere may not see the change for
+seconds. Most of the perceived inconsistency in a replicated system is people
+not seeing their own actions; fixing that one case fixes most of the
+complaints.
+
+**Read the authoritative copy only when it matters.** Mark the handful of
+operations that need the current truth — checkout, balance, the final step of a
+booking — and have those read from the home region while everything else reads
+locally. This is a per-operation decision, and writing it into the code as an
+explicit choice is what keeps it from drifting.
+
+<Callout kind="tradeoff" title="The bound is a product decision wearing an engineering hat">
+Whether a seat count may be five seconds stale is not something infrastructure
+can answer. It depends on how often that staleness produces a user-visible
+failure and what that failure costs. Get the number from the people who own the
+outcome, then build to it — and publish the metric so the claim stays true.
+</Callout>
+
+## The global secondary index
+
+Here is where partitioned designs usually break first.
+
+Partitioning by home region means the data is keyed by its owner. A
+<Term>global secondary index</Term> is any index that must be queried by
+something other than that key — email address across all regions, order status
+across all tenants, full-text search over everything. By definition it spans
+partitions, so it is either replicated everywhere, or itself partitioned by a
+different key, or maintained as a separate searchable copy.
+
+Each of those has a specific failure.
+
+Replicated everywhere, the index inherits the write rate of *all* regions, so
+the busiest region's write volume lands on every region's index. This is the
+one people are surprised by: a design that partitioned writes successfully can
+still have every region absorbing every write, because of one index.
+
+Partitioned by a different key, a lookup becomes two hops — index partition,
+then data partition — and the index partition may be on another continent.
+
+Maintained as a separate copy — a search cluster, a reporting store — it is
+asynchronous, so it is stale, and it is a second system with its own
+availability. This is usually the right answer, and the discipline it requires
+is never to put that copy on a path that needs current truth.
+
+The useful rule: a global uniqueness constraint is a global index with a
+latency and availability cost, so decide deliberately whether you need one.
+Email uniqueness across all regions usually justifies it. "Order numbers must
+be globally sequential" usually does not, and a region-prefixed identifier
+removes the requirement entirely.
+
+## The question that orders this work
+
+Partitioning is reversible in principle and brutal in practice, because
+re-homing data means moving it while it is being written. So the sequencing
+matters: choose the partition key from the access patterns you can see, write
+down which tables follow which rule, and build the global questions as
+explicitly asynchronous from the beginning rather than discovering them later
+as synchronous ones.
+
+When you have a candidate design, interrogate it like this:
+
+**for each query on a critical path, which region answers it — and for each
+global question, what is the staleness you are promising?**

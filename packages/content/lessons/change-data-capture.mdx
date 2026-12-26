@@ -1,0 +1,141 @@
+---
+slug: change-data-capture
+title: Change Data Capture
+module: m4-async-systems
+order: 8
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [queues-vs-streams, idempotency]
+go_deeper: [outbox-pattern, analytical-storage]
+video: change-data-capture
+widgets: [OutboxPattern]
+quiz: change-data-capture.quiz.json
+exercise: change-data-capture.exercise.md
+glossary_terms: [change data capture, log sequence position, dual write, backfill, event stream]
+summary: A service that writes a row and then publishes an event has two writes and no transaction spanning them, so sooner or later it does one without the other. Reading the database's own replication log instead makes the row the single write and derives the event from it - at the cost of coupling consumers to a schema the application thinks is private.
+---
+
+import { OutboxPattern } from '@course/diagram-kit';
+
+Almost every service that owns data eventually needs to tell other services
+about changes to it. The obvious implementation is two statements:
+
+```
+UPDATE customers SET email = ? WHERE id = ?;
+broker.publish('customer.updated', { ... });
+```
+
+This is a <Term>dual write</Term>, and it is wrong in a way that is invisible
+until it is not. There is no transaction spanning a database and a broker, so
+four things can happen and only two of them are correct. The row is written and
+the event is published. Neither happens. The row is written and the process dies
+before publishing — a change nobody hears about. Or the event is published and
+the transaction rolls back — an event about something that never happened, which
+is the worse of the two, because consumers now hold a fact the owner denies.
+
+No amount of retry logic fixes this. Retrying the publish does not know whether
+the transaction committed, and retrying the transaction does not know whether
+the publish happened.
+
+<OutboxPattern />
+
+## Reading the log instead
+
+Every durable database already maintains an ordered, committed record of every
+change: the write-ahead log, which exists so the database can recover and so
+replicas can follow. Postgres calls it the WAL, SQL Server the transaction log;
+MySQL keeps a separate binlog for replicas.
+
+<Term>Change data capture</Term> is reading that log and turning it into an
+<Term>event stream</Term>. A CDC connector connects as if it were a replica,
+receives every committed change, and publishes it. The application does one
+write — the row — and the event is *derived* from it. There is no second write
+to get wrong, no publish to forget, and no code in the application at all.
+
+Each change carries a <Term>log sequence position</Term> — an LSN in Postgres, a
+file and offset in MySQL — which the connector commits once the change is safely
+published. Restart it and it resumes from there. That, plus a broker that may
+redeliver, means CDC delivers at-least-once, so consumers must be idempotent.
+The LSN is also a natural idempotency key: it is unique, ordered, and already on
+every record.
+
+## Versus polling a timestamp
+
+The cheap alternative is a query every thirty seconds:
+
+```
+SELECT * FROM customers WHERE updated_at > ? ORDER BY updated_at;
+```
+
+It needs no replication slot, no connector and no privileges beyond `SELECT`,
+and for a nightly sync of a slow-moving table it is a perfectly good answer.
+What it misses is worth knowing precisely:
+
+- **Deletes.** A deleted row matches no query. Polling sees creates and updates
+  and is blind to removal, unless the application soft-deletes — which is a
+  schema decision made to serve the sync.
+- **Intermediate states.** Three updates between polls are one event. If
+  consumers care about transitions rather than the latest value, polling cannot
+  give them to you.
+- **Rows whose `updated_at` was not set.** Any write path that forgets the
+  column — a migration, a bulk fix, a trigger-free `UPDATE` — is silently
+  invisible.
+- **Commit order.** `updated_at` is set when the statement runs; rows become
+  visible when the transaction commits. A long transaction can commit a row with
+  an older timestamp than one already polled, so it is skipped forever.
+
+CDC has none of these, because the log is the commit record itself.
+
+## Where the outbox fits
+
+The transactional outbox solves the same problem one layer up: the application
+writes the row and an `outbox` row in one transaction, and a relay reads the
+outbox table and publishes. One write, atomically, then a derived publish.
+
+The difference is where the coupling sits. With an outbox, the application
+decides what the event *means* — `customer.email_changed`, with the fields
+consumers were promised — and the internal schema stays private. With CDC, the
+event is whatever the table looks like, so consumers depend on columns the team
+thinks nobody can see, and renaming one breaks a service in another department.
+
+<Callout kind="insight" title="Choosing between them">
+If the consumer wants your domain events, use an outbox — the application is the
+only thing that knows what a change means. If the consumer wants your data —
+an analytics warehouse, a search index, a replica — use CDC, because reproducing
+rows is exactly what it is for. Many systems run both.
+</Callout>
+
+## The three operational problems
+
+**Backfill.** A connector starts at the current log position, so consumers see
+nothing about the ten million rows that already existed. The
+<Term>backfill</Term> reads the table directly and then switches to the log, and
+the handover is the delicate part: a row changed during the snapshot can appear
+twice, once as a snapshot row and once as a log event. Consumers that upsert by
+primary key absorb this; consumers that insert do not. Modern connectors do
+incremental snapshots that interleave chunks with live changes, which keeps the
+overlap small but does not remove it.
+
+**Schema changes.** The log carries data, not meaning, so a column rename
+arrives as a new column and a vanished one. Adding a nullable column is safe;
+renaming, dropping or retyping breaks consumers at deploy time, with the failure
+landing on a team that did not do the deploy. This is the real cost of CDC and
+it is organisational: the table has become an interface, so it needs a review
+process like one.
+
+**Ordering.** The log is totally ordered, and that order is preserved only as
+far as the first partitioned topic. Changes to one row keyed consistently stay
+in order. Changes across two tables usually do not, because they land in
+different topics with independent consumers — so a consumer can see an order
+line before the order. Where that matters, key related changes together, or have
+the consumer tolerate arriving early.
+
+## A reasonable default
+
+Use CDC to move data to systems that want data — warehouses, lakes, search
+indexes, caches — and treat the table as a published interface once you do. Use
+an outbox when another service wants to know what *happened*, because an event
+with a name and a contract is a far better dependency than somebody else's
+column. And whichever you pick, make the consumer idempotent, because both are
+at-least-once and the first duplicate will arrive during an incident.

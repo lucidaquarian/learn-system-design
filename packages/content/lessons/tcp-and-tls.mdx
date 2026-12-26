@@ -1,0 +1,129 @@
+---
+slug: tcp-and-tls
+title: "TCP, UDP, and TLS Handshakes"
+module: m1-networking-and-delivery
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [networks-and-addresses, dns]
+go_deeper: [http-versions]
+video: tcp-and-tls
+widgets: [TcpHandshake]
+quiz: tcp-and-tls.quiz.json
+exercise: tcp-and-tls.exercise.md
+glossary_terms: [round trip time, three-way handshake, tls, session resumption, head-of-line blocking, quic, keep-alive]
+summary: Before a connection carries a single byte of your data it spends round trips agreeing how to talk. Counting those round trips explains most of the latency difference between a fast API client and a slow one, and explains what UDP gives back when you give up the agreement.
+---
+
+import { TcpHandshake } from '@course/diagram-kit';
+
+A colleague reports that your API is slow from their laptop and fast from the
+server next to it. You check the service: the handler runs in four
+milliseconds either way. The difference is not your code. It is the number of
+times a packet had to cross the ocean before your code was allowed to run.
+
+That number is small, fixed, and almost entirely decided before any data moves.
+
+## The handshake you are paying for
+
+A <Term>round trip time</Term> is how long a packet takes to reach the other end
+and its reply to come back. Across a city it is a few milliseconds; between
+continents, well over a hundred. It is set by distance and by the equipment in
+between, and no amount of server tuning changes it.
+
+TCP opens a connection with a <Term>three-way handshake</Term>. The client sends
+a SYN carrying its starting sequence number. The server replies SYN-ACK with its
+own and an acknowledgement of the client's. The client sends ACK — and can put
+the first request in that same packet. So one round trip passes before the
+server sees a byte of your request.
+
+That round trip is not waste. It is how both ends agree on sequence numbers,
+which is what makes everything else possible: detecting a lost packet, putting
+packets back in order, and slowing down when the network is congested.
+
+<TcpHandshake />
+
+## TLS, and what resumption saves
+
+<Term>TLS</Term> adds its own exchange on top. In TLS 1.3 it is one round trip:
+the client offers ciphers and a key share, the server picks one, returns its own
+key share and a certificate proving it owns the name, and both sides derive the
+same keys. TLS 1.2 needed two, which is why an old client can be measurably
+slower than a new one on the same network.
+
+So a cold HTTPS connection costs two round trips before your request arrives.
+At 90 ms between continents, that is 180 ms of nothing happening — more than the
+handler will take by a wide margin.
+
+<Term>Session resumption</Term> on its own saves sending and checking the
+certificate, not a round trip. What removes the TLS round trip is early data —
+TLS 1.3 calls it 0-RTT. The server hands out a ticket; a client presenting a
+valid one can put encrypted data in its very first flight, because the keys were
+agreed last time. Two round trips become one.
+
+It comes with a sharp edge. That early data is not protected against replay the
+way the rest of the session is: an attacker who captures it can send it again,
+and the server cannot tell. So it is for requests that are safe to repeat — a
+`GET`, not a payment. Most clients send only idempotent requests as early data,
+and a server can refuse early data entirely.
+
+<Callout kind="insight" title="The number to hold onto">
+A new HTTPS connection costs two round trips. A resumed one sending early data
+costs one. A reused one costs none — which is why connection reuse beats every
+other handshake optimisation available to you.
+</Callout>
+
+## UDP: what you give up, and what you get back
+
+UDP has no handshake. You send a datagram and it may arrive, may not, and may
+arrive after one you sent later.
+
+Everything TCP gave you is gone: no ordering, no retransmission, no congestion
+control, no connection state at either end. In exchange you get three things.
+You get the first byte out with no setup. You get to decide what a lost packet
+means — a dropped video frame is better re-sent never than re-sent late. And you
+escape <Term>head-of-line blocking</Term>, where one lost packet stalls
+everything behind it because TCP must deliver bytes in order.
+
+Which is the trade behind <Term>quic</Term>. QUIC runs over UDP and rebuilds
+ordering, retransmission and congestion control in user space, per stream rather
+than per connection, with the cryptographic handshake folded into the transport
+one. A new QUIC connection costs one round trip rather than two, a resumed one
+can cost zero, and a lost packet stalls only the stream it belonged to.
+
+## Where each HTTP version sits
+
+HTTP/1.1 and HTTP/2 both run over TCP, and therefore over the handshakes above:
+two round trips cold, one with early data. They differ in what they do with the
+connection once it is open, not in what it costs to open.
+
+HTTP/3 runs over QUIC, and therefore over UDP. That is the whole of the change
+at this layer, and it is why HTTP/3 behaves differently on a lossy mobile
+network: the transport underneath it does not stall every stream when one packet
+goes missing.
+
+A practical consequence: some corporate networks and middleboxes block or
+throttle the UDP port QUIC uses, so a client that cannot reach the server over
+HTTP/3 falls back to HTTP/2 over TCP. Both paths have to work.
+
+## What to actually do about it
+
+Count the round trips on your critical path, and then remove connections rather
+than tuning them.
+
+The single biggest win is <Term>keep-alive</Term>: reuse an open connection
+instead of opening a new one per request. A client that opens a fresh connection
+for every call pays two round trips every time; a pooled client pays them once.
+Check this in your HTTP library, because the defaults vary and a misconfigured
+pool is invisible until you measure it.
+
+After that, move the handshake closer rather than making it cheaper. Terminating
+TLS at an edge location near the user turns a 90 ms round trip into a 10 ms one,
+and the long leg to your origin is then made on a connection that is already
+open. That is most of what a CDN does for dynamic requests, and it is the
+subject of a later lesson.
+
+When something is slow and the server says it was fast, the question to ask is
+not what the handler did. It is: **how many times did this request cross the
+network before the handler ran, and how many of those crossings were avoidable?**

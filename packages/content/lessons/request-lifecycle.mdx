@@ -1,0 +1,130 @@
+---
+slug: request-lifecycle
+title: The Life of a Request
+module: m0-foundations-of-scale
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [clients-and-requests, reading-a-request-path]
+go_deeper: [dns, tcp-and-tls, cache-tiers]
+video: request-lifecycle
+widgets: [RequestLifecycle]
+quiz: request-lifecycle.quiz.json
+exercise: request-lifecycle.exercise.md
+glossary_terms: [time to first byte, critical path, round trip time, latency, tail latency]
+summary: A page took nine hundred milliseconds and nobody in the room can say where the time went, because nobody has the hop list. This lesson walks a request from a name typed in a bar to bytes on a screen, puts a rough figure on each hop, shows why the first request and the ten-thousandth are different shapes, names what each layer can cache, and separates the work that has to finish before the response from the work that only looks like it does.
+---
+
+import { RequestLifecycle } from '@course/diagram-kit';
+
+A page takes nine hundred milliseconds. Someone asks where the time went, and
+the room offers theories: the database, probably. Maybe the network.
+
+Nobody knows, because nobody has the list of hops in front of them. Latency is
+not a property of a system; it is a sum over a path. You cannot reason about the
+sum without the terms.
+
+## The path
+
+Type a name, press enter, and this happens.
+
+The browser resolves the name to an address, asking its own cache first, then
+the operating system's, then a resolver. It opens a TCP connection to that
+address, which costs one <Term>round trip time</Term>. It negotiates TLS, which
+costs one more. The request reaches a load balancer, which picks an instance and
+forwards it. The application runs the handler, looks in a cache, and on a miss
+queries the database. The answer is serialised, compressed, encrypted, and sent
+back, and the browser parses and renders it.
+
+<RequestLifecycle />
+
+Nine steps, and the interesting thing about them is how unevenly the time is
+distributed.
+
+## Where the time actually goes
+
+Two of those hops are network round trips that have nothing to do with your
+code. Setting up a connection costs a round trip; negotiating TLS costs another.
+If the user is 20 milliseconds away, that is 40 milliseconds spent before your
+application has seen a single byte.
+
+Inside the datacentre the picture inverts. The load balancer's decision is
+sub-millisecond. The handler is single-digit milliseconds unless it is doing
+something unusual. A cache hit is about a millisecond. A database query is tens
+of milliseconds, and more if it is waiting on a lock or scanning.
+
+The practical shape: for a simple page, setup dominates when the connection is
+new, and the database dominates when it is not.
+
+<Callout kind="insight" title="The number to hold onto">
+The first request on a connection and the ten-thousandth are different shapes.
+Measure them separately, or the average will describe neither.
+</Callout>
+
+That difference is why connection reuse matters so much. A warm connection has
+already paid for DNS, TCP and TLS, so the same page costs only the hops inside
+your system. It is also why a benchmark that opens a fresh connection per
+request measures something no real user experiences, and why a mobile client on
+a flaky network — reconnecting constantly — experiences a different system from
+the one your dashboards describe.
+
+## What each layer can cache
+
+Every hop on the path has its own place to keep an answer, and each one has a
+different story about going stale.
+
+The browser caches responses according to the headers you sent, and you cannot
+recall them. The resolver caches the name-to-address mapping for the record's
+lifetime, which is why a DNS change is not instant. An edge cache keeps whole
+responses near the user, which is the biggest single win for anything public
+and identical for everyone. A reverse proxy can do the same inside your
+perimeter. The application caches computed results. The database keeps hot pages
+in memory, which is why the second identical query is so much faster than the
+first.
+
+The rule that makes this tractable: **cache as close to the user as the
+correctness allows.** A response cached in the browser costs zero hops. The same
+response cached in the database's buffer pool has already paid for every hop on
+the way in. Each step outward is cheaper and harder to invalidate, and the whole
+discipline of caching is picking a point on that line.
+
+## Critical path and everything else
+
+The <Term>critical path</Term> is the chain of work that has to complete before
+the response can be sent. Everything on it adds to what the user waits for.
+Everything off it does not.
+
+Consider a request that places an order. It has to write the order and return an
+identifier — that is the critical path, and it might be 40 milliseconds. It also
+sends a confirmation email, updates a search index, writes an analytics event,
+recalculates a recommendation, and notifies a warehouse system. If all of that
+happens inline, the user waits 600 milliseconds for work they do not care about
+and cannot see.
+
+Moving those five to a queue is usually the cheapest large latency win
+available, and it is a change in behaviour rather than a change in speed: the
+email is now sent shortly after the response rather than before it, which is
+almost always what was wanted anyway. What it costs is the question the async
+modules spend their time on — the work can now fail after the user was told the
+request succeeded, so something has to retry it and something has to notice when
+it never happens.
+
+Not everything can move. If the caller needs the result, or needs to know the
+work succeeded, it is on the critical path by definition. The question to ask of
+each step is simply: would the user notice if this finished one second later?
+
+## Reading the whole path
+
+<Term>Time to first byte</Term> is the figure that summarises everything before
+the response started arriving. It is useful precisely because it is a sum: a
+large one tells you to go and look at the terms, which is what a trace does.
+
+And watch the <Term>tail latency</Term> rather than the mean at every hop,
+because a page waits for its slowest step and a path with nine hops has nine
+chances to be slow.
+
+When a page is slow, do not start guessing. Get the hop list, put a number
+beside each hop, and ask the only question that matters:
+
+**which term in this sum is the big one, and is it even on the critical path?**

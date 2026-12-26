@@ -1,0 +1,191 @@
+---
+slug: platform-for-50-teams
+title: Design a Platform for 50 Teams
+module: s7-senior-capstones
+order: 7
+layer: depth
+tracks: [staff]
+duration_minutes: 14
+prerequisites: [platform-teams, ownership-models]
+go_deeper: [scaling-the-org, service-and-team-boundaries]
+widgets: [TeamTopology]
+video: platform-for-50-teams
+quiz: platform-for-50-teams.quiz.json
+exercise: platform-for-50-teams.exercise.md
+glossary_terms: [adoption bar, tenant incident, support tier, golden path]
+summary: 'Fifty teams, eleven ways to deploy, and a chief technology officer who will not make anyone move. Without a mandate the platform has to beat what each team already built, which changes the design and not only the rollout.'
+---
+
+import { TeamTopology } from '@course/diagram-kit';
+
+Four hundred and twenty engineers in fifty teams. Eleven distinct ways to get
+code into production, two of which are shell scripts, each written by a single
+team for itself. Secrets are handled six ways, two of them badly. Everyone
+agrees this is a problem.
+
+The chief technology officer has been clear about one thing: there will be no
+mandate. Teams will move if the platform is better, and not otherwise.
+
+That sentence is usually read as a statement about the rollout. It is a
+statement about the design. A platform nobody is required to use is not
+competing with chaos; it is competing, fifty times over, with a thing that
+already exists, that the team built, that they understand, and that works. The
+bar is not "better than nothing".
+
+## The adoption bar
+
+Write the <Term>adoption bar</Term> down as a sentence, because it will settle
+most of the design arguments that follow: *the platform must be enough better
+than what this team already has to repay the cost of switching, within a
+quarter.*
+
+Three consequences fall straight out of it.
+
+**Coverage beats elegance.** A platform that handles 80% of services beautifully
+and tells the rest to wait has not cleared the bar for the other 20%, who will
+reasonably keep their scripts — and every team that keeps its scripts is a team
+whose cost you have doubled, since they now watch two systems. The awkward
+services are not a later phase. They are the ones deciding whether this works.
+
+**The switching cost is the number to attack.** Not the feature list. If
+adopting takes a week of a senior engineer's time, the platform must be worth a
+week, which almost nothing is. If it takes an afternoon, it needs to be only
+slightly better.
+
+**Reversibility is a feature.** A team that cannot go back has not adopted a
+platform, it has made a commitment, and nobody makes commitments to a version
+one. "You can be back on your own pipeline in an afternoon" is the single most
+persuasive thing you can say, and it costs you an exit path that most teams will
+never use.
+
+<Callout kind="insight" title="No mandate is a design constraint, not a rollout plan">
+With a mandate you can ship a platform that is 60% ready and let the schedule
+carry the rest. Without one, every gap is a team that never arrives, and teams
+that never arrive are not neutral: they are a second system you now support
+forever. The absence of a mandate makes the day-one scope question harder, not
+softer.
+</Callout>
+
+## Day one is narrower than you want
+
+Pick the smallest slice that is painful for most teams, undifferentiated between
+them, and adoptable without rewriting anything. For this organisation that is
+build, deploy and environment promotion, plus secrets. One <Term>golden
+path</Term>, covering the thing all fifty teams do several times a day.
+
+What does not belong on day one, however much you want it: a new runtime, a
+service mesh, an opinionated application framework, a standard observability
+stack. Each of those raises the switching cost from an afternoon to a quarter,
+and each is separable.
+
+That separability is the design requirement hiding in the list. A team must be
+able to take the deployment path and keep its own metrics pipeline. If the
+platform only works when you take all of it, the adoption bar applies to the
+whole thing at once, and nothing clears it. Make each capability adoptable and
+revertible on its own, even where that costs you a cleaner internal design.
+
+Then there is the part nobody enjoys: the platform's day-one scope should be
+chosen by finding out what teams actually do, not by asking them what they want.
+Those produce different lists. The first produces "promote to staging without a
+pull request against the infrastructure repository". The second produces a wish
+list of everything.
+
+## The platform is a multi-tenant system
+
+This is the half that platform plans most often skip, because it reads as
+operational detail and it is in fact the design.
+
+Fifty teams on one build farm is a multi-tenant system with everything that
+implies. One team's monorepo pipeline fans out to four hundred jobs on every
+merge and starves the other forty-nine. Tenants need quotas, the queue needs to
+be fair rather than first-come, and the capacity model needs to be published so
+that a team can tell whether a slow build is their fault or yours.
+
+The asymmetry is worth stating plainly: when a team's own pipeline is slow, that
+is their problem. When yours is slow, you have broken fifty teams at once and
+every one of them chose to depend on you. Platform outages are judged far more
+harshly than equivalent self-inflicted ones, which is the price of being
+depended upon and not a complaint.
+
+So the platform needs the release discipline it is about to ask everyone else
+for. Ring deployment of the platform itself, with the platform team's own
+services in ring zero, then volunteers, then everybody. A configuration change
+to the build system is a production change for fifty teams; treat it like one.
+
+And define, in advance and in writing, what a <Term>tenant incident</Term> is
+and what a platform incident is. A build failing because a team's tests are
+broken is theirs. A build failing because the cache layer is down is yours. The
+boundary will be argued at three in the morning; have it already settled.
+
+## Migration, and the teams that never move
+
+Instrument adoption from the first week, as a number: services on the platform,
+deploys through the platform, teams with at least one service on it. Not because
+the number is a target to hit, but because without it you will believe the
+anecdotes, and the anecdotes come from the teams who talk to you.
+
+Three cohorts, handled differently.
+
+**New services.** Default to the platform. This is nearly free adoption and it
+is the only cohort that grows by itself.
+
+**Teams in pain.** Find the four or five teams whose pipeline hurts most, and
+help them personally — sit with them, write their migration, fix what breaks.
+This is not scalable and it is not meant to be. These teams become your
+references, and a reference from a peer team is worth more than any
+documentation you will ever write.
+
+**Teams that are fine.** Leave them alone. Pursuing a team with a working
+pipeline burns your credibility for a migration that was never urgent.
+
+Then the teams that never move at all, which is the question most platform plans
+answer with silence. The honest version of "no mandate" names what the
+non-adopters do not get: a defined <Term>support tier</Term>. They keep their
+pipeline, they keep the pager, they do their own compliance evidence, and they
+get best-effort help on a weekday. Write that down and tell them before they
+decide, because an unwritten second tier is discovered during an incident and
+read as punishment.
+
+One honest note about forcing functions. If the platform becomes the only way to
+get production access or audit evidence, that is a mandate with a different name
+on it, and the teams will say so. It may still be the right call — but say which
+one it is, because a mandate dressed as a choice costs you the trust that made
+the no-mandate approach work.
+
+## What the platform owns, and what it does not
+
+<TeamTopology
+  teams={[
+    { id: 'platform', name: 'Platform', kind: 'platform' },
+    { id: 'payments', name: 'Payments', kind: 'stream-aligned' },
+    { id: 'lending', name: 'Lending', kind: 'stream-aligned' },
+  ]}
+  services={[
+    { id: 'build', name: 'Build and deploy', owners: ['platform'] },
+    { id: 'secrets', name: 'Secrets service', owners: ['platform'] },
+    { id: 'runtime', name: 'Shared runtime', owners: ['platform'] },
+    { id: 'ledger', name: 'Ledger', owners: ['payments'], calls: ['secrets'] },
+    { id: 'payouts', name: 'Payouts', owners: ['payments'], calls: ['secrets'] },
+    { id: 'decisioning', name: 'Decisioning', owners: ['lending'], calls: ['secrets'] },
+    { id: 'pipeline-shim', name: 'Pipeline shim', owners: [] }
+  ]}
+/>
+
+Three things to read off it. The platform team owns capabilities, not services
+belonging to other teams. Every consuming team still owns its own availability,
+its own pager, its own data and its own business logic — adopting the deployment
+path does not transfer any of that, and saying so repeatedly is how you prevent
+the slide. And the unowned component is the shim one team wrote to bridge the
+old pipeline to the new one, which is exactly the sort of thing that appears
+during a migration and belongs to nobody afterwards.
+
+The failure mode to watch for has a recognisable shape: the platform team
+becomes the deploy team. It starts with a team asking for help with a deploy,
+and ends with a queue of tickets and an on-call rotation serving fifty teams'
+release schedules. Self-service is not a user interface decision; it is the rule
+that the consuming team keeps the action, even when doing it for them would be
+faster today.
+
+So before the first capability ships: **what does a team have to do to adopt
+this, measured in hours; what do they have to do to go back; and what exactly
+does a team that never adopts stop being entitled to?**

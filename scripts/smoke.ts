@@ -10,6 +10,7 @@
  * or content file has changed since it was written.
  */
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, statSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT, WEB_DIR, LESSONS_DIR } from './lib/paths';
@@ -17,6 +18,17 @@ import { changedSlugs } from './lib/git';
 import { info, step } from './lib/report';
 
 const args = process.argv.slice(2);
+
+/**
+ * The smoke test runs a genuine production build, and `apps/web/lib/auth.ts`
+ * refuses to load in production without `AUTH_SECRET` rather than sign session
+ * JWTs with the committed development fallback. So the harness supplies one,
+ * exactly as a deployment must. A throwaway value per run: nothing to commit,
+ * and every run starts from a cookie jar no earlier run can have signed.
+ */
+const authEnv = {
+  AUTH_SECRET: process.env.AUTH_SECRET || randomBytes(32).toString('base64'),
+};
 
 function resolveSlugs(): string[] | null {
   if (args.includes('--all')) return null;
@@ -71,8 +83,12 @@ if (buildIsFresh() && !args.includes('--force-build')) {
   info('reusing existing .next build');
 } else {
   step('building the web app');
-  run('pnpm', ['exec', 'next', 'build']);
+  run('pnpm', ['exec', 'next', 'build'], authEnv);
 }
 
 step(slugs ? `smoke testing ${slugs.join(', ')}` : 'smoke testing every lesson');
-run('pnpm', ['exec', 'playwright', 'test'], slugs ? { SMOKE_SLUGS: slugs.join(',') } : {});
+// Playwright's webServer inherits this, so `next start` gets the same secret.
+run('pnpm', ['exec', 'playwright', 'test'], {
+  ...authEnv,
+  ...(slugs ? { SMOKE_SLUGS: slugs.join(',') } : {}),
+});

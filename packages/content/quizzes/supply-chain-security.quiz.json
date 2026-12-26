@@ -1,0 +1,92 @@
+[
+  {
+    "id": "supply-chain-security-q1",
+    "prompt": "Why do dangerous changes tend to arrive through transitive dependencies rather than direct ones?",
+    "options": [
+      { "id": "a", "text": "Transitive dependencies are installed with higher privileges" },
+      {
+        "id": "b",
+        "text": "Direct dependencies are chosen, named and watched; the small packages four levels down are chosen by nobody and read by nobody"
+      },
+      { "id": "c", "text": "Package managers do not verify transitive dependencies at all" },
+      { "id": "d", "text": "Transitive dependencies load earlier in the process" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Attention follows naming: a package a team selected gets reviewed at least once, and a four-line utility that arrived with it gets no attention from anyone, including its own maintainer. Option (c) is the near miss — package managers do verify hashes for the whole tree when there is a lockfile, which is exactly why a lockfile is the first control. Everything in the tree runs with the same privileges, which is the point, not a difference between levels."
+  },
+  {
+    "id": "supply-chain-security-q2",
+    "prompt": "What does a lockfile actually give you?",
+    "options": [
+      { "id": "a", "text": "It prevents vulnerable packages from being installed" },
+      {
+        "id": "b",
+        "text": "Every build resolves to the same versions and the same content hashes, so what is in production is knowable"
+      },
+      { "id": "c", "text": "It signs your dependencies" },
+      { "id": "d", "text": "It keeps dependencies up to date automatically" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A lockfile buys determinism, which is the precondition for everything else: you cannot inventory, sign or audit a tree that changes between builds. Option (a) is the near miss and is a common expectation — a lockfile will happily pin a version with a known vulnerability, and it is the scanner's job, not the lockfile's, to say so. It pins rather than updates, which is the opposite of (d)."
+  },
+  {
+    "id": "supply-chain-security-q3",
+    "prompt": "A team generates an SBOM on every build and uploads it to object storage. A vulnerability is disclosed. Why can they still not answer \"where are we affected?\"",
+    "options": [
+      { "id": "a", "text": "SBOM formats cannot represent version ranges" },
+      {
+        "id": "b",
+        "text": "The inventory is not keyed to artifact digests or joined to a record of what is deployed where, so it cannot be queried against running systems"
+      },
+      { "id": "c", "text": "SBOMs only list direct dependencies" },
+      { "id": "d", "text": "The SBOM is out of date as soon as it is generated" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Generation is the part the tooling does for you; the value is in the join between inventory, artifact digest and deployment record, and that plumbing has to be built. Option (d) is the near miss and sounds right but is not: an SBOM describes one immutable artifact and stays accurate for it forever — the staleness is in not knowing which artifacts are running. SBOMs cover the full transitive tree, which is most of their point."
+  },
+  {
+    "id": "supply-chain-security-q4",
+    "prompt": "What does provenance add over a signature on an artifact?",
+    "options": [
+      { "id": "a", "text": "Stronger cryptography" },
+      {
+        "id": "b",
+        "text": "A signed statement from the build system naming the source commit, the builder and the parameters that produced this exact digest, so an artifact built outside the pipeline is visible"
+      },
+      { "id": "c", "text": "It encrypts the artifact in the registry" },
+      { "id": "d", "text": "It replaces the need for a lockfile" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A signature answers who published this; provenance answers where this came from and how it was made, which is what catches an image built on a laptop and pushed under a legitimate name. Option (a) is the near miss: both are signatures over a statement and the cryptography is the same — what differs is the statement's content. Provenance assumes a reproducible, lockfile-pinned build rather than replacing one."
+  },
+  {
+    "id": "supply-chain-security-q5",
+    "prompt": "An organisation signs every image and records provenance for every build, but has no admission control in its clusters. What have they achieved?",
+    "options": [
+      { "id": "a", "text": "Full protection against substituted artifacts" },
+      {
+        "id": "b",
+        "text": "Evidence they could check, and nothing that checks it — an unsigned or unattested image still deploys normally"
+      },
+      { "id": "c", "text": "Nothing at all; the signing work is wasted" },
+      { "id": "d", "text": "Protection in production but not in staging" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A control that produces evidence but never enforces on it changes what you can investigate afterwards, not what can run. Option (c) is the near miss and overstates it: the attestations are genuinely useful for incident response and for the day enforcement is switched on, so the work is a prerequisite rather than a waste — it is simply not yet a control. Without an admission check there is no environment where the verification happens."
+  },
+  {
+    "id": "supply-chain-security-q6",
+    "prompt": "During a disclosure, a scan reports 61 findings across your images. Why does distinguishing \"present\" from \"reachable\" matter?",
+    "options": [
+      { "id": "a", "text": "Reachable vulnerabilities have higher CVSS scores" },
+      {
+        "id": "b",
+        "text": "A vulnerable package that is installed but never called carries far less risk than one on the request path, and without the distinction every finding is urgent, so none of them are"
+      },
+      { "id": "c", "text": "Unreachable code is automatically removed by the build" },
+      { "id": "d", "text": "Only reachable findings need to be patched eventually" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Triage capacity is the scarce resource in the first two hours, and an undifferentiated list destroys it. Option (d) is the near miss and takes the idea too far: unreachable findings still get patched on the ordinary upgrade cycle, because reachability is a property of today's code and changes the moment someone adds a call. Scores are assigned to the vulnerability, not to your usage of it, which is why your own reachability analysis is what refines them."
+  }
+]

@@ -1,0 +1,77 @@
+[
+  {
+    "id": "distributed-locking-q1",
+    "prompt": "What is the most accurate statement of what a distributed lock provides?",
+    "options": [
+      { "id": "a", "text": "At most one process is inside the critical section at any instant" },
+      {
+        "id": "b",
+        "text": "At most one holder believes it holds the lock at any instant — and that belief may already be wrong by the time it is acted upon"
+      },
+      { "id": "c", "text": "Exactly one process holds the lock, provided clocks are synchronised" },
+      { "id": "d", "text": "Mutual exclusion, enforced by the lock service" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The lock service can only issue and revoke a statement; it has no way to stop a holder acting after the grant lapsed, which is why safety needs a check elsewhere. Option (a) is the near miss and is what people assume they are buying — it is true for a mutex inside one process, where the kernel enforces it, and false across machines where nothing does."
+  },
+  {
+    "id": "distributed-locking-q2",
+    "prompt": "A team uses a lock so that a nightly report is not generated twice. Generating it twice costs some compute and produces an identical file. What should they use?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The simplest lock available — this is an efficiency lock, a duplicate run is an acceptable outcome, and spending more buys nothing"
+      },
+      { "id": "b", "text": "A consensus-backed lock service with fencing tokens" },
+      { "id": "c", "text": "Redlock across five Redis nodes" },
+      { "id": "d", "text": "A database transaction holding a row lock for the duration of the report" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Classifying the lock first is the whole point: when the failure mode is wasted compute, the cheap answer is correct and anything more is cost without benefit. Option (b) is the near miss and is the right answer to a different question — it is what you need when two runs cause damage, and here they do not."
+  },
+  {
+    "id": "distributed-locking-q3",
+    "prompt": "Why is a single Redis node unsound as a correctness lock even before considering pauses?",
+    "options": [
+      { "id": "a", "text": "Redis is in-memory, so the lock is lost on restart" },
+      {
+        "id": "b",
+        "text": "Replication is asynchronous, so a failover to a replica that never received the grant lets the new primary grant the same lock again"
+      },
+      { "id": "c", "text": "SETNX is not atomic under concurrent access" },
+      { "id": "d", "text": "Redis expiry is approximate rather than exact" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Two holders can exist with no pause and no clock problem at all, purely because the grant was never replicated before the failover — and this is a property of asynchronous replication rather than a defect in Redis. Option (a) is the near miss and describes a related failure, but a restart with no replica at least loses the lock for everyone, whereas a failover hands it to a second holder while the first still believes it has it."
+  },
+  {
+    "id": "distributed-locking-q4",
+    "prompt": "Which objection to Redlock is decisive for a correctness lock?",
+    "options": [
+      { "id": "a", "text": "The dependence on bounded clock drift and bounded pauses" },
+      {
+        "id": "b",
+        "text": "That it issues no fencing token, so nothing catches the write from a holder whose lease expired — whereas a lease with fencing is safe under any pause"
+      },
+      { "id": "c", "text": "That five Redis nodes cost more to operate than one etcd cluster" },
+      { "id": "d", "text": "That majority acquisition is slower than a single SETNX" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The fencing argument is decisive because it holds regardless of how well-behaved the clocks turn out to be, which the timing argument does not. Option (a) is the near miss and is the famous version of the critique; it is a real objection, but it is the one Redlock's author can argue about, while the missing token is not arguable."
+  },
+  {
+    "id": "distributed-locking-q5",
+    "prompt": "A service takes a distributed lock before updating a single row in Postgres. What is the better design?",
+    "options": [
+      { "id": "a", "text": "Keep the lock but shorten its TTL" },
+      { "id": "b", "text": "Move the lock to etcd and add a fencing token" },
+      {
+        "id": "c",
+        "text": "Drop the lock and use a conditional update or a row lock inside one transaction — the database already arbitrates and already has the data"
+      },
+      { "id": "d", "text": "Take the lock in two places so a single failure cannot lose it" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A distributed lock around a single database row reimplements, less safely, something the database enforces directly. Option (b) is the near miss and would in fact be correct — etcd plus a token plus a version check is safe — but it adds a second distributed system to achieve what one `WHERE version = ?` already does."
+  }
+]

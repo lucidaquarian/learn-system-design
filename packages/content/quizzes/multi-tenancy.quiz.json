@@ -1,0 +1,92 @@
+[
+  {
+    "id": "multi-tenancy-q1",
+    "prompt": "A pooled product separates tenants with a `tenant_id` column that every query is expected to filter on. Which statement best describes that design?",
+    "options": [
+      { "id": "a", "text": "Tenants are isolated, because every query filters on the column" },
+      {
+        "id": "b",
+        "text": "Isolation is enforced only by the application, so one query written without the predicate returns every tenant's rows"
+      },
+      { "id": "c", "text": "Tenants are not separated at all" },
+      { "id": "d", "text": "It is safe as long as the column is indexed" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The separation is real but it lives entirely in code that a human has to remember to write, and nothing below the application objects when they do not. Option (a) is the near miss and is how teams describe this design to themselves: it is true of every query that exists today and says nothing about the one written next week during an incident. The index affects how fast the wrong answer comes back, not whether it is wrong."
+  },
+  {
+    "id": "multi-tenancy-q2",
+    "prompt": "What does row-level security change about a query that forgot its tenant predicate?",
+    "options": [
+      { "id": "a", "text": "Nothing; it is a performance feature" },
+      {
+        "id": "b",
+        "text": "The database adds the predicate itself, so the forgotten filter becomes a bug that returns no extra rows instead of a disclosure"
+      },
+      { "id": "c", "text": "The query fails with a syntax error" },
+      { "id": "d", "text": "It encrypts each tenant's rows with a different key" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The point of moving the boundary into the database is that it applies on every path, including the ones nobody reviewed. Option (c) is the near miss and would in some ways be better — a loud failure beats a quiet one — but that is not what the feature does: the query succeeds and simply cannot see rows outside the connection's tenant. Per-tenant encryption is a different control with a different cost. One caveat the feature does not advertise: in PostgreSQL the role that owns the table bypasses the policy by default, so the application has to connect as a role the policy applies to."
+  },
+  {
+    "id": "multi-tenancy-q3",
+    "prompt": "A platform moves from one shared database to a database per tenant for 500 tenants. What is the main cost?",
+    "options": [
+      { "id": "a", "text": "Queries become slower, because each database is smaller" },
+      {
+        "id": "b",
+        "text": "Everything operational multiplies: 500 migrations that can each fail separately, 500 backup schedules, and a restore procedure that must work on the one that broke"
+      },
+      { "id": "c", "text": "Tenants can no longer be queried together for reporting" },
+      { "id": "d", "text": "There is no real cost; it is strictly better" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The isolation is genuine and the price is paid every day in operations, not once at the migration. Option (c) is the near miss and is a real consequence — cross-tenant reporting now needs a separate aggregation path — but it is a solvable design problem, while the operational multiplication is a permanent change to how the team works. Smaller databases generally make individual queries faster, not slower."
+  },
+  {
+    "id": "multi-tenancy-q4",
+    "prompt": "One tenant runs an unbounded export and saturates the shared connection pool. The system already has a global rate limit of 2,000 requests per second, which was never reached. What is the right fix?",
+    "options": [
+      { "id": "a", "text": "Lower the global rate limit" },
+      {
+        "id": "b",
+        "text": "Account for work per tenant and shed or queue the tenant that exceeded its own allowance"
+      },
+      { "id": "c", "text": "Add more connections to the pool" },
+      { "id": "d", "text": "Move every tenant to its own cluster" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A global limit protects the system from everyone at once and never asks who consumed the budget, so it cannot stop one tenant from spending the share that belonged to the other 499. Option (a) is the near miss and is the common reflex: it would start rejecting well-behaved tenants' traffic while the export still gets its share first. A bigger pool raises the ceiling the same export will reach, and a cluster each is a far larger change than this problem calls for."
+  },
+  {
+    "id": "multi-tenancy-q5",
+    "prompt": "Which control makes a missing tenant filter structurally impossible rather than merely discouraged?",
+    "options": [
+      { "id": "a", "text": "A code review checklist item for tenant predicates" },
+      {
+        "id": "b",
+        "text": "Setting the tenant once at the edge from the authenticated principal and carrying it in a request context the data layer reads for itself"
+      },
+      { "id": "c", "text": "Reading the tenant from a request parameter the client supplies" },
+      { "id": "d", "text": "Naming every query after the tenant it serves" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "If the data layer sources the tenant itself, a query without one is not something the API lets you express, so there is nothing to forget. Option (a) is the near miss and is worth having, but a checklist is a control that depends on attention and fails exactly when attention is scarce. Taking the tenant from a client-supplied parameter is actively worse: it lets a caller name someone else's tenant."
+  },
+  {
+    "id": "multi-tenancy-q6",
+    "prompt": "Why does keeping pooled and siloed tenants on the same schema, build and migration pipeline matter?",
+    "options": [
+      { "id": "a", "text": "It makes the silo cheaper to run" },
+      {
+        "id": "b",
+        "text": "It keeps moving a tenant between models an ordinary data migration rather than a rewrite, so the move stays affordable when a tenant outgrows its rung"
+      },
+      { "id": "c", "text": "It is required for row-level security to work" },
+      { "id": "d", "text": "It guarantees the silo cannot be affected by a bad deploy" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Tenants grow into and out of models, and the move is only realistic if the two shapes are the same thing in two places. Option (a) is the near miss: a standard build does reduce the silo's operational cost, which is a genuine benefit, but the decisive argument is that a forked silo turns a day of copying into a quarter of rewriting that nobody will approve. Row-level security has no such requirement, and a silo's protection from a bad deploy comes from separate deployment, not from a shared pipeline."
+  }
+]

@@ -1,0 +1,146 @@
+---
+slug: transactions-and-isolation
+title: Transactions and Isolation Levels
+module: m2-storage-fundamentals
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [database-families]
+go_deeper: [sagas]
+video: transactions-and-isolation
+widgets: [IsolationLevelExplorer]
+quiz: transactions-and-isolation.quiz.json
+exercise: transactions-and-isolation.exercise.md
+glossary_terms: [transaction, atomicity, isolation level, dirty read, phantom read, lost update, write skew, optimistic concurrency control, pessimistic concurrency control]
+summary: An isolation level is not a vague setting for how careful the database is. It is a specific list of concurrent interleavings the database promises to forbid, bought with contention — and the default almost everywhere forbids exactly one of the five anomalies.
+---
+
+import { IsolationLevelExplorer } from '@course/diagram-kit';
+
+A hospital rota requires at least one doctor on call. Ada and Grace are both
+on call, both feel unwell, and both click "go off call" at the same instant.
+
+Each request runs the same code inside a <Term>transaction</Term>: count how
+many doctors are on call, see two, conclude that one may safely leave, and
+write the change. Both transactions commit. Nobody is on call.
+
+Neither transaction did anything wrong. Neither one saw stale data in any sense
+the database would recognise. And on the isolation level your database almost
+certainly uses, this is permitted behaviour.
+
+## ACID, stated precisely
+
+The acronym is four separate promises, and only one of them is about
+concurrency.
+
+<Term>Atomicity</Term> means a transaction's writes all take effect or none do.
+It is about *aborts*, not about other transactions — a crash or a rollback
+leaves no half-written state.
+
+Consistency, as the C, is the odd one out: it is your application's invariants,
+and the database can only enforce the ones you declared to it. Nobody can
+define it crisply because it is not really a database property.
+
+Isolation is the one that governs what concurrent transactions may observe of
+each other. It is a dial, not a switch, and the rest of this lesson is about
+where that dial sits.
+
+Durability means a committed write survives a crash. Worth asking: a crash of
+*what*? Flushed to one machine's disk is a different promise from present on a
+second machine, which is the previous lesson's subject.
+
+## The five anomalies
+
+An <Term>isolation level</Term> is best understood not as "how careful the
+database is" but as a list of specific interleavings it promises will not
+happen. There are five worth knowing, in increasing order of subtlety.
+
+A <Term>dirty read</Term> is reading another transaction's uncommitted write,
+which may then be rolled back — you acted on a value that never existed.
+
+A non-repeatable read is reading the same row twice inside one transaction and
+getting two different values, because someone committed in between.
+
+A <Term>phantom read</Term> is the same for a *set*: a query run twice matches
+a different collection of rows, because a row was inserted that satisfies its
+condition.
+
+A <Term>lost update</Term> is two transactions reading a counter, both
+computing ten plus one, and both writing eleven. Two increments go in, one
+comes out.
+
+<Term>Write skew</Term> is the rota above. Two transactions read the same
+state, each decides its own write is safe given that state, and each writes a
+*different* row — so nothing conflicts, both commit, and the invariant they
+were both checking is now broken.
+
+<IsolationLevelExplorer />
+
+## The levels, and what they cost
+
+Read uncommitted permits everything. Read committed forbids dirty reads.
+Repeatable read additionally gives you a stable view of rows you have already
+read. Serializable promises the result is equivalent to having run the
+transactions one after another, which rules out all five.
+
+The price of each step is contention. A database buys isolation either by
+making transactions wait for each other's locks, or by letting them run and
+aborting one when it detects a conflict. Under the first scheme your p99 grows
+with lock waits and you can deadlock; under the second your transactions fail
+at commit and your application has to retry them. Serializable is not
+expensive because it is slow to compute — it is expensive because it refuses
+more concurrency.
+
+## Why read committed is the default
+
+Because it removes the anomaly nobody can live with at almost no cost, and
+because the next step up breaks more workloads than teams expect: long-running
+transactions start aborting, and lock waits appear in places that were fine for
+years.
+
+Postgres, Oracle and SQL Server default to read committed. MySQL's InnoDB
+defaults to repeatable read. That difference matters more than it sounds: the
+same application code can be correct on one and subtly wrong on the other.
+
+The consequence is worth stating plainly, because it is usually implicit.
+**Read committed prevents one of the five anomalies.** Lost updates and write
+skew are available in almost every production database on earth, and they are
+being handled — or not — by application code, whether or not anyone decided
+that.
+
+## Optimistic and pessimistic
+
+Two ways to handle the ones your level does not.
+
+<Term>Pessimistic concurrency control</Term> takes a lock before reading, so
+anyone else contending for that row waits: `SELECT ... FOR UPDATE`. It suits
+high contention on the same rows, because a waiting transaction eventually
+succeeds rather than failing. It costs lock waits and deadlocks, and it demands
+discipline about lock ordering.
+
+<Term>Optimistic concurrency control</Term> takes no lock. It reads a version,
+does its work, and writes with `WHERE version = the one I read` — if the row
+moved under it, the update affects zero rows and the transaction retries. It
+suits low contention, and it requires that your transaction can safely be run
+twice.
+
+For the counter case there is a third answer better than both: do not
+read-modify-write at all. `UPDATE ... SET n = n + 1` is atomic in the database
+and cannot lose an update, because the read never comes back to your process.
+
+For write skew specifically, neither helps unless you give the transactions
+something to conflict *on* — materialise the invariant as a row they both have
+to touch, or run that transaction at serializable.
+
+<Callout kind="warning" title="Never hold a transaction open across a network call">
+A transaction holding locks while it waits on an HTTP request turns one slow
+dependency into a database-wide stall. Do the external call first, or last, and
+keep the transaction to the writes.
+</Callout>
+
+## What to ask
+
+Not "what isolation level should I use?" but: **which invariant am I relying
+on, and which of the five anomalies could break it at the level I am actually
+running?** The on-call rota is the answer to that question, found late.

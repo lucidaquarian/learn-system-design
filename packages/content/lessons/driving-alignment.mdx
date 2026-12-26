@@ -1,0 +1,163 @@
+---
+slug: driving-alignment
+title: Driving Technical Alignment
+module: s5-strategy-and-communication
+order: 3
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [writing-design-docs]
+go_deeper: [rfc-review, pushing-back-on-requirements]
+video: driving-alignment
+widgets: []
+quiz: driving-alignment.quiz.json
+exercise: driving-alignment.exercise.md
+glossary_terms: [alignment, disagree and commit, stated objection, pre-socialisation, decision owner]
+summary: 'Alignment is not agreement: it is everyone knowing what was decided, why, and what it means for their work, with nobody still arguing. Treating consensus as the bar hands a veto to the most patient person in the room, and the objection you have to find is rarely the one that was stated.'
+---
+
+The trade-off is between a decision made quickly and a decision that stays
+made. Call it in a week without bringing anyone along and you will spend the
+next quarter re-arguing it with people who were not in the room, which costs
+more than the week you saved. Keep going until nobody objects and you get one
+of two things: a decision in six months, or a decision sanded smooth enough
+that it no longer solves the problem it was for.
+
+Both failures come from the same confusion, which is worth naming before
+anything else.
+
+## Alignment is not agreement
+
+<Term>Alignment</Term> is a state in which everyone affected knows what was
+decided, knows why, knows what it means for their own work, and is no longer
+arguing about it. Agreement is a bonus. It is not the bar, and treating it as
+the bar hands a veto to whoever in the room is most willing to keep talking.
+
+The practical version is a test you can apply afterwards. Can each affected
+person state the decision, and one real reason for it, in their own words,
+without you present? If yes, you are aligned, whatever they think of it. If
+no, you are not, however enthusiastically they nodded.
+
+Three states get confused with each other, and only one of them is a problem:
+
+- **Agrees.** Easy, and rarer than meeting rooms suggest.
+- **Disagrees and commits.** Fine. The objection is on the record, the person
+  is doing the work, and nobody is pretending.
+- **Was never asked.** This is the one that reopens the decision in six weeks,
+  usually at the worst moment, and usually from someone whose objection would
+  have been cheap to handle in week one.
+
+That third state is the real failure mode of consensus-seeking, which is the
+irony worth sitting with: a process aimed at getting everybody on board
+reliably misses the person who was not in the meeting.
+
+## The objection you were given is rarely the objection
+
+A <Term>stated objection</Term> is the reason a person offers. It is often
+true, usually incomplete, and frequently not the thing that would have to
+change for them to stop objecting.
+
+"Cassandra is operationally complex" may well be a real belief. Underneath it
+is often "my team would get paged for it and there are three of us", or "we
+tried something like this in 2021 and it went badly and nobody has
+acknowledged that", or "I found out about this from a calendar invite".
+
+You can tell the difference empirically, and this is the only reliable test:
+answer the stated objection and see what happens. If you demonstrate that the
+operational burden is small and the person is still unhappy, you have answered
+the wrong objection — and you now know that, which is progress.
+
+Three questions find the real one faster than argument does.
+
+**"What would have to be true for this to be the right call?"** This moves the
+conversation from a verdict to a condition, and the condition is usually
+specific: "if the platform team ran it", "if we had another two engineers",
+"if we were not also doing the migration this quarter".
+
+**"What would you want changed?"** Narrower than "do you agree", and it asks
+for something the person can actually supply.
+
+**"Who do you think should own this?"** A surprising share of technical
+disagreement is ownership disagreement wearing a technical costume. People
+rarely say "I don't want to be responsible for this" directly, and they almost
+never have to.
+
+None of this is a manipulation technique. If the real objection is that a team
+is understaffed, then the honest outcomes are to staff it, to change the design
+so it does not land there, or to decide anyway and say plainly that you are
+accepting a cost someone else will pay. All three are better than winning an
+argument about operational complexity.
+
+## Support is built before the meeting, not in it
+
+<Term>Pre-socialisation</Term> is taking the proposal to the people most likely
+to object, individually, before it is decided in the open. The ask is not "do
+you agree" but "what would you want changed".
+
+Two things make it legitimate rather than lobbying.
+
+The first is that it must be able to change the proposal. If the conversation
+cannot alter anything, it is not socialisation; it is notification with better
+manners, and people can tell within one meeting.
+
+The second is that the decision still gets made in the open, with the reasoning
+visible. Pre-socialisation that replaces the decision is a back room. Pre-
+socialisation that feeds it is just the cheapest moment to hear an objection:
+in a one-to-one, an objection costs ten minutes and changes a paragraph; in the
+meeting it costs an hour and six people; after the decision, it costs the
+decision.
+
+Start with the person most likely to object, not the person most likely to
+agree. Everyone does the opposite, because it is pleasant, and it produces a
+meeting where the supportive people have already spoken and the objector hears
+their own concern for the first time with an audience watching.
+
+## Disagree and commit, used honestly
+
+<Term>Disagree and commit</Term> is the mechanism that lets a group act without
+unanimity, and it is widely quoted and frequently abused. Both halves have
+conditions.
+
+**Disagree** requires that the objection was actually heard and is actually
+recorded. "I still think the queue is the wrong shape; here is why" belongs in
+the decision record, with a name on it. An objection that vanishes has not been
+committed past — it has been skipped, and it comes back.
+
+**Commit** requires executing without relitigating, and without the quieter
+version of relitigating: deprioritising the work, slowing down on it, waiting
+to be proven right. If someone cannot do that, the honest move is to say so
+rather than to nod and withhold.
+
+The phrase becomes a cudgel the moment it is used to end a conversation that
+never happened. "Let's just disagree and commit" said to someone whose argument
+has not been engaged with is a way of asking them to stop talking, and it works
+exactly once. It also reliably converts a person who would have committed into
+a person who was never asked.
+
+One more condition makes it honest: name what would reopen it. "We are doing
+this; if error rates past the gateway go above half a percent, we revisit."
+Committing to a decision is much easier when it is a decision rather than a
+verdict on who was right.
+
+## Write it down, and give it an owner
+
+Decided-ness decays. Six weeks after a meeting, three teams will each remember
+a slightly different decision, and the differences will all be in the direction
+each team preferred. Nobody is being dishonest; this is just how memory of a
+conversation works.
+
+So the decision gets written down, in one place, with four parts: what was
+decided, the one-line reason, who disagreed and on what grounds, and what would
+reopen it. Then it goes where the people who were not there will see it.
+
+And it gets a <Term>decision owner</Term> — one named person accountable for
+the decision being made and recorded by a date. Not the person who makes it;
+the person who makes sure it gets made. The most common way a decision fails is
+not that the wrong one was taken. It is that it was discussed three times,
+nobody owned closing it, and the default won by attrition while everyone
+believed it was still being considered.
+
+The thing alignment buys is not harmony. It is the ability to stop arguing and
+start building, with the disagreement recorded rather than suppressed, so that
+when the evidence arrives the group can change its mind on purpose instead of
+discovering it never really decided.

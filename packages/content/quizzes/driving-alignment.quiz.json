@@ -1,0 +1,146 @@
+[
+  {
+    "id": "driving-alignment-q1",
+    "prompt": "After a long decision process, which outcome indicates alignment?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Everyone in the meeting agreed with the chosen approach"
+      },
+      {
+        "id": "b",
+        "text": "Nobody objected when the decision was announced"
+      },
+      {
+        "id": "c",
+        "text": "Each affected person can state the decision and one real reason for it in their own words, and two of them think it is the wrong call"
+      },
+      {
+        "id": "d",
+        "text": "The decision was made by the most senior person present, so it will not be challenged"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Alignment is knowing what was decided, why, and what it means for your own work, with nobody still arguing. Disagreement that is on the record and committed to is not a failure of alignment; it is what alignment looks like when the decision was genuinely hard. Option (b) is the near miss and is the most common false positive in the whole practice: silence at an announcement is indistinguishable from people who were not asked, have not thought about it yet, or do not want the meeting to run long. It is the state that produces an objection six weeks later from someone who was never engaged."
+  },
+  {
+    "id": "driving-alignment-q2",
+    "prompt": "A principal engineer objects that \"Cassandra is operationally complex\". You spend a week producing a detailed operational burden analysis showing it is manageable. They read it and remain opposed. What have you learned?",
+    "options": [
+      {
+        "id": "a",
+        "text": "They are being unreasonable, and you should escalate"
+      },
+      {
+        "id": "b",
+        "text": "The analysis was not convincing enough and needs more detail"
+      },
+      {
+        "id": "c",
+        "text": "Operational complexity was not the objection, and you now have useful evidence of that"
+      },
+      {
+        "id": "d",
+        "text": "Technical objections cannot be resolved with data"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Answering the stated objection and watching what happens is the only reliable way to find out whether it was the real one. Continued opposition after the stated concern is addressed means something else is doing the work — often who gets paged, how thin the team is, a bad experience nobody has acknowledged, or finding out late. Option (b) is the near miss because it is the natural next move and it is sometimes right; as a default it leads to a second week of analysis answering a question that was never the question, and it reads to the objector as not being listened to."
+  },
+  {
+    "id": "driving-alignment-q3",
+    "prompt": "You have a proposal going to a decision meeting on Friday. Who should you speak to first, and what should you ask?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The people who will support it, to build momentum before the sceptics weigh in"
+      },
+      {
+        "id": "b",
+        "text": "The person most likely to object, asking what they would want changed"
+      },
+      {
+        "id": "c",
+        "text": "Nobody — raising it before the meeting undermines the meeting"
+      },
+      {
+        "id": "d",
+        "text": "The most senior person, to get their position early so everyone else can follow it"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An objection is cheapest the earliest it arrives: ten minutes and a paragraph in a one-to-one, an hour and six people in the meeting, the whole decision afterwards. \"What would you want changed\" asks for something the person can supply, unlike \"do you agree\". Option (a) is the near miss and is what nearly everyone does, because it is the pleasant conversation. It produces a meeting in which the supporters have already spoken and the objector hears their own concern for the first time with an audience watching, which is the worst setting for changing anybody's mind, including yours."
+  },
+  {
+    "id": "driving-alignment-q4",
+    "prompt": "An engineer has argued for a different queue design for two weeks. In the meeting, the tech lead says \"let's just disagree and commit on this one\" and moves to the next item. What has most likely happened?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The mechanism worked as intended; the decision is made and the team can move on"
+      },
+      {
+        "id": "b",
+        "text": "The phrase was used to end a conversation rather than to close one, so the objection is unrecorded and will return"
+      },
+      {
+        "id": "c",
+        "text": "The engineer should have escalated before the meeting"
+      },
+      {
+        "id": "d",
+        "text": "Nothing is wrong, provided the engineer genuinely commits afterwards"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Disagree and commit has conditions on both halves: the objection has to have been heard and recorded with a name on it, and the commitment has to be real rather than slow-walked. Used to close down an argument that was never engaged with, the phrase converts someone who would have committed into someone who was effectively never asked. Option (d) is the near miss, and the distinction matters: if the engineer does commit, nothing visibly breaks this week. The objection has still vanished from the record, so when the queue design turns out to have the problem they named, the team learns nothing and the engineer stops raising things."
+  },
+  {
+    "id": "driving-alignment-q5",
+    "prompt": "A decision was made in a meeting two months ago. Three teams are now building to slightly different understandings of it. What is the most likely cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "One of the teams is deliberately ignoring the decision to pursue its own agenda"
+      },
+      {
+        "id": "b",
+        "text": "The decision was not written down, so each team's memory of it drifted toward what that team preferred"
+      },
+      {
+        "id": "c",
+        "text": "The decision was wrong and the teams are correctly routing around it"
+      },
+      {
+        "id": "d",
+        "text": "Too many people attended the meeting for a single shared understanding to form"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Decided-ness decays, and the drift is systematic rather than random: each team's recollection moves toward the version it liked. Nobody is being dishonest — it is how memory of a conversation works — which is why the record needs what was decided, the one-line reason, who disagreed, and what would reopen it, posted where people who were not there can see it. Option (a) is the near miss and is the explanation most often reached for, because the result looks like defiance from the outside. It leads to a conversation about commitment when the fix is a paragraph of writing."
+  },
+  {
+    "id": "driving-alignment-q6",
+    "prompt": "A decision about a shared schema has been discussed in three separate meetings over a quarter and is still not made. Nobody has argued against making it. What is missing?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A deadline imposed by leadership"
+      },
+      {
+        "id": "b",
+        "text": "A decision owner: one named person accountable for the decision being made and recorded by a date"
+      },
+      {
+        "id": "c",
+        "text": "More data about the options, which is why nobody is ready to commit"
+      },
+      {
+        "id": "d",
+        "text": "A meeting with all the stakeholders in the same room at the same time"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The most common way a decision fails is not that the wrong one was taken but that nobody owned closing it, so the default won by attrition while everyone believed it was still under consideration. The owner is not necessarily the person who decides; they are the person who makes sure it gets decided. Option (a) is the near miss, and a deadline does help — but a deadline with no name attached slips in exactly the same way the last quarter did, because there is still nobody whose job it is to notice."
+  }
+]

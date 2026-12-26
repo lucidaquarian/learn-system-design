@@ -1,0 +1,89 @@
+[
+  {
+    "id": "embeddings-and-reindexing-q1",
+    "prompt": "A service switches its embedding model but only re-embeds documents as they are next edited. Queries are embedded with the new model. What do users see while the index is half old and half new?",
+    "options": [
+      { "id": "a", "text": "Results that are gradually worse until the migration finishes" },
+      {
+        "id": "b",
+        "text": "Results drawn essentially at random from the old half, returned successfully and at normal latency"
+      },
+      { "id": "c", "text": "Errors on any document whose vector has the wrong dimension count" },
+      { "id": "d", "text": "The old results, because the index ignores vectors it cannot interpret" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Distances are only meaningful between vectors from the same model, so comparing a new query vector against old document vectors produces an unrelated ordering, not a degraded one — and nothing in the request path notices. Option (a) is the near miss and is the intuition most teams bring: it assumes the two spaces are roughly aligned and drifting apart, when in fact they were never aligned at all."
+  },
+  {
+    "id": "embeddings-and-reindexing-q2",
+    "prompt": "What is the cheapest change that turns a model/index mismatch from a silent wrong answer into a loud failure?",
+    "options": [
+      { "id": "a", "text": "Validate the dimension count of the query vector against the index" },
+      {
+        "id": "b",
+        "text": "Record model, version and chunking as the index's schema, and refuse any query not embedded with that exact triple"
+      },
+      { "id": "c", "text": "Log the model name with every query so the mismatch is visible afterwards" },
+      { "id": "d", "text": "Run a nightly job that recomputes a sample of vectors and compares them" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The triple is the index's schema version, and checking it costs one string comparison on the read path. Option (a) is the near miss and catches only the subset of mismatches where the two models differ in width — two 1,536-dimension models, or two versions of the same model, pass the dimension check and are just as wrong. (c) tells you afterwards; the point is to refuse at the time."
+  },
+  {
+    "id": "embeddings-and-reindexing-q3",
+    "prompt": "A team plans to re-embed 40 million chunks averaging 400 tokens. Which figure is most likely to decide whether the plan is viable?",
+    "options": [
+      { "id": "a", "text": "The per-million-token price of the embedding API" },
+      {
+        "id": "b",
+        "text": "The sustained throughput they can actually achieve, because it sets the elapsed time the old index must keep serving"
+      },
+      { "id": "c", "text": "The dimension count of the new model, which sets the storage" },
+      { "id": "d", "text": "The number of distinct documents, rather than chunks" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Sixteen billion tokens is usually hundreds or low thousands of dollars, but the same job takes five hours at 2,000 chunks a second and two days at 200 — and the whole plan has to survive that window. Option (a) is the near miss and is the figure teams quote first; it is real, and it is rarely the one that makes a migration fail. Use a measured sustained rate, since rate limits and retries, not headline throughput, decide it."
+  },
+  {
+    "id": "embeddings-and-reindexing-q4",
+    "prompt": "Retrieval quality is poor and the team wants to try 800-token chunks instead of 400. What does that change cost?",
+    "options": [
+      { "id": "a", "text": "A configuration change and a cache flush" },
+      { "id": "b", "text": "Re-chunking and re-embedding the entire corpus — the same migration as changing the model" },
+      { "id": "c", "text": "Re-embedding only the documents longer than 400 tokens" },
+      { "id": "d", "text": "Nothing, as long as the embedding model is unchanged" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every stored vector describes a particular span of text, so changing where the spans begin and end means every vector now describes something that no longer exists. Option (c) is the near miss and sounds thrifty, but a document of 500 tokens that was two chunks is now one, and a document of 300 that was one chunk may merge with a neighbour depending on the splitter — the boundaries are a property of the whole pipeline, not of individual documents."
+  },
+  {
+    "id": "embeddings-and-reindexing-q5",
+    "prompt": "What does treating source documents as the system of record, with the index as derived, actually buy?",
+    "options": [
+      { "id": "a", "text": "Lower storage cost, because the index can be compressed" },
+      {
+        "id": "b",
+        "text": "Losing the index costs compute rather than information, and a second index with a different model is just another derivation"
+      },
+      { "id": "c", "text": "Stronger consistency, because the index is updated transactionally" },
+      { "id": "d", "text": "Faster retrieval, because documents can be read directly" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "It is the same relationship a cache has to a database, and it buys the same properties: rebuilds are routine rather than incidents, and running two indexes side by side during a cutover is ordinary. Option (c) is the near miss — transactional index updates are a separate design choice (pgvector gives you them, a separate store does not) and this framing neither provides nor requires them. What it provides is the ability to reproduce the index at all."
+  },
+  {
+    "id": "embeddings-and-reindexing-q6",
+    "prompt": "Recall against a fixed eval set has fallen over six months. No code has shipped and the embedding model is unchanged. What are the two candidate causes, and which is cheaper to fix?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The corpus has shifted away from what the model handles well, or an IVF clustering fitted to the old corpus now partitions badly — retraining the clustering is far cheaper than re-embedding"
+      },
+      { "id": "b", "text": "Index fragmentation or disk pressure — both fixed by a rebuild" },
+      { "id": "c", "text": "The provider silently updated the model, or the eval set has gone stale" },
+      { "id": "d", "text": "Query traffic has grown, so the search beam is being cut short under load" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Corpus drift and clustering drift look identical from the dashboard and have different remedies; retraining centroids leaves the vectors valid and costs a fraction of re-embedding. Option (c) is the near miss and names a real hazard — a provider updating a model behind a stable name is exactly why you pin versions — but the question says the model is unchanged, and a stale eval set would show as a flat score rather than a falling one."
+  }
+]

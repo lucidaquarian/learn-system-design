@@ -1,0 +1,146 @@
+[
+  {
+    "id": "single-points-of-failure-q1",
+    "prompt": "A service runs two instances behind a load balancer, each steadily at 80% CPU. How should the pair be read?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Redundant - either instance can serve the request if the other fails"
+      },
+      {
+        "id": "b",
+        "text": "Two single points of failure, because losing one leaves the other needing 160% of what it can serve"
+      },
+      {
+        "id": "c",
+        "text": "Redundant, but the team should add a third instance for comfort"
+      },
+      {
+        "id": "d",
+        "text": "Not redundant, because two is never enough for high availability"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Redundancy you cannot afford to use is not redundancy: at 80% each, the survivor is asked for 160% and fails too, so losing either one takes the service down. Option (a) is the near miss and is true at low utilisation - the same pair at 40% genuinely is redundant, which is why the question has to be asked at full load rather than at idle. Option (d) overgeneralises: two instances with enough headroom are fine."
+  },
+  {
+    "id": "single-points-of-failure-q2",
+    "prompt": "Three application instances run in three separate racks. All three read their settings from one configuration service at startup and on every change. What is the single point of failure?",
+    "options": [
+      {
+        "id": "a",
+        "text": "There is none - the instances are spread across racks"
+      },
+      {
+        "id": "b",
+        "text": "The racks, because three is not enough separation"
+      },
+      {
+        "id": "c",
+        "text": "The configuration service, which every instance depends on and which nobody drew on the request path"
+      },
+      {
+        "id": "d",
+        "text": "The load balancer in front of the instances"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Redundancy protects against the failure of a component and does nothing about a thing all the components share, and a config store every instance reads is exactly that - on the critical path of all three whether or not a line was drawn to it. Option (d) is the near miss: a load balancer often is a single point of failure, but the question describes a shared dependency behind the instances, and a managed balancer is usually redundant internally while the config service here plainly is not."
+  },
+  {
+    "id": "single-points-of-failure-q3",
+    "prompt": "A database has three replicas in one rack. Which statement is accurate?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Three replicas give three times the availability of one"
+      },
+      {
+        "id": "b",
+        "text": "The replicas protect against one disk or one process failing, but not against the rack's power feed or switch, which they all share"
+      },
+      {
+        "id": "c",
+        "text": "Replicas in one rack are pointless and should always be spread across regions"
+      },
+      {
+        "id": "d",
+        "text": "The arrangement is safe as long as the replicas are kept in sync"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Redundancy buys only what the shared failure domains leave behind: three replicas handle independent disk and process failures and all die together with the rack. Option (c) is the near miss and overcorrects - rack-local replicas are genuinely useful against the most common failures, and spreading across regions brings latency and consistency costs that are often not worth paying. The point is to know which failures your copies actually cover."
+  },
+  {
+    "id": "single-points-of-failure-q4",
+    "prompt": "Which of these is least likely to be a single point of failure?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A read-through cache in front of a database that can serve the full load without it"
+      },
+      {
+        "id": "b",
+        "text": "The deploy pipeline that pushes the same build to every instance"
+      },
+      {
+        "id": "c",
+        "text": "The TLS certificate that every endpoint presents"
+      },
+      {
+        "id": "d",
+        "text": "The single DNS record that resolves the public hostname"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "If the database can take the full load, losing the cache makes the system slower and leaves it correct, which is a performance dependency rather than a single point of failure. The qualification matters: the same cache in front of a database that cannot absorb the traffic is one of the most dangerous single points of failure there is, because it fails precisely when load is highest. The other three are shared by everything and have no second copy."
+  },
+  {
+    "id": "single-points-of-failure-q5",
+    "prompt": "A team identifies that its primary database is a single point of failure. Automatic failover would take a quarter of engineering time and introduces a risk of split-brain. What is the reasoning this lesson recommends?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Remove it: a known single point of failure should never be left in a production system"
+      },
+      {
+        "id": "b",
+        "text": "Leave it and move on, because automatic failover is generally more trouble than it is worth"
+      },
+      {
+        "id": "c",
+        "text": "Price both sides - the expected cost of the outage against the cost to build and operate the removal - and if they accept it, document that it was a decision"
+      },
+      {
+        "id": "d",
+        "text": "Add a second replica, which gives most of the benefit at none of the cost"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Removing a single point of failure adds a mechanism that can itself fail, sometimes in ways harder to diagnose than the failure it prevents, so the decision is an economic one and the output can legitimately be a tested runbook plus an accepted outage window. Option (d) is the near miss: a replica improves durability and read capacity but does nothing for write availability unless something promotes it, which is the mechanism in question."
+  },
+  {
+    "id": "single-points-of-failure-q6",
+    "prompt": "Two services run on two different cloud providers specifically to avoid correlated failure. What do they still share?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing significant - different providers is the strongest independence available"
+      },
+      {
+        "id": "b",
+        "text": "Only the public internet, which is reliable enough to ignore"
+      },
+      {
+        "id": "c",
+        "text": "The DNS provider, the certificate authority, the public internet path, the deployment process, and the team's attention during an incident"
+      },
+      {
+        "id": "d",
+        "text": "Their physical hardware, since most providers lease from the same data centres"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The habit the lesson teaches is to list what copies share rather than count the copies, and two providers still sit behind one DNS name, one certificate authority, one deployment process and one on-call team. Option (b) is the near miss: it spots one shared dependency and then dismisses it, when the useful move is to enumerate all of them and decide which you are willing to carry."
+  }
+]

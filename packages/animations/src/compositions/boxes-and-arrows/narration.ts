@@ -36,7 +36,7 @@ export const cues: Cue[] = [
   {
     from: 39.5,
     to: 45.0,
-    text: 'Direction is dependency. If A points at B, then B failing takes A down with it.',
+    text: "Direction is dependency. If A points at B, then B's failure is A's problem.",
   },
   { from: 45.0, to: 50.5, text: 'A dashed boundary groups the things that fail together.' },
   { from: 50.5, to: 56.0, text: 'Both replicas in one zone: one power event, both copies gone.' },

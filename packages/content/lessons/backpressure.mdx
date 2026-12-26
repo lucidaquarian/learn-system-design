@@ -1,0 +1,129 @@
+---
+slug: backpressure
+title: Backpressure and Flow Control
+module: m4-async-systems
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [processes-and-threads, queues-vs-streams]
+go_deeper: [graceful-degradation, rate-limiting]
+video: backpressure
+widgets: [BackpressureSim]
+quiz: backpressure.quiz.json
+exercise: backpressure.exercise.md
+glossary_terms: [backpressure, bounded queue, load shedding, queue depth, blocking call]
+summary: When a producer outruns its consumer there are exactly three things a system can do - buffer the difference, refuse some of it, or slow the producer down. Choosing nothing means choosing the first one, with no limit, which turns a throughput problem into a memory outage and a latency one.
+---
+
+import { BackpressureSim } from '@course/diagram-kit';
+
+A service accepts 100 messages a second. Its consumer drains 60. That is not a
+bug and it is not a spike — it is just an arithmetic fact about this afternoon,
+and it means 40 messages a second are accumulating somewhere.
+
+There are exactly three things any system can do about that gap. It can hold
+the difference, it can refuse some of it, or it can make the producer slow down.
+There is no fourth option. A system that has not chosen has chosen the first,
+without a limit, which is the worst of the three.
+
+## Option one: hold it
+
+An unbounded buffer is the default almost everywhere — an in-memory list, a
+channel with no capacity, a queue with no depth limit, a client library's
+internal send buffer. It is attractive because it absorbs bursts perfectly, and
+genuine bursts are common: if the producer runs at 100 for ten seconds and then
+at 40, the buffer soaks up 400 messages and gives them back.
+
+The failure is what happens when the gap is not a burst. Hold 40 a second for
+an hour and the buffer has 144,000 messages in it. Two things have now gone
+wrong, and the second one surprises people.
+
+**Memory.** The buffer grows until the process is killed, and the kill arrives
+without warning at whatever moment the growth crosses the limit — usually under
+peak load, which is when the gap was widest.
+
+**Latency.** This is the one worth internalising: **queue depth is a promise
+about waiting time.** A queue holding 144,000 messages drained at 60 a second
+has a 40-minute tail, so every message entering it now will be processed 40
+minutes late. Long before the memory runs out, the system is producing answers
+nobody wants any more — stale notifications, expired tokens, a fraud decision
+about a transaction that settled half an hour ago.
+
+<Callout kind="insight" title="The number that matters">
+Depth divided by drain rate is the age of the work you are about to do. A big
+buffer does not make a slow consumer fast; it makes a slow consumer late, and
+hides the fact until the memory runs out.
+</Callout>
+
+<BackpressureSim />
+
+## Option two: slow the producer
+
+A <Term>bounded queue</Term> has a fixed capacity, so something must happen when
+it is full. If that something is *wait*, the constraint has been pushed one step
+upstream: the producer's write becomes a <Term>blocking call</Term>, so the
+producer runs at the consumer's rate and the system reaches a steady state
+rather than a cliff.
+
+This is <Term>backpressure</Term> proper — a signal travelling backwards against
+the flow of data. It is what a bounded Go channel does, what TCP's receive
+window does, and what a connection pool does when every connection is checked
+out. The pleasing property is that it composes: the producer slows, so *its*
+input queue fills, so whatever feeds it slows, and the pressure propagates to
+the edge of the system without anybody coordinating it.
+
+The caution is that waiting is not free. A thread blocked on a full queue is a
+thread doing nothing, and if that thread was also serving a request, you have
+converted a queueing problem into a thread-exhaustion problem — which is how a
+service ends up refusing connections at three per cent CPU.
+
+## Option three: refuse it
+
+<Term>Load shedding</Term> is deliberate dropping: the queue is full, so the
+arrival is rejected, now, with an error. It sounds like the worst option and is
+often the best one, because it is the only one that keeps the accepted work
+fast. Shedding 20% of arrivals and serving 80% in 50 milliseconds is usually a
+better product than serving 100% in nine seconds, especially when the client
+gives up after three.
+
+What makes shedding work is choosing *what* to drop rather than dropping
+whatever happens to arrive when the queue is full:
+
+- **Never shed** health checks, heartbeats or control-plane traffic — dropping
+  those convinces the rest of the system you are dead and turns an overload
+  into an outage.
+- **Shed first** work that is reconstructible or statistical: background
+  recomputation, analytics events, prefetches, speculative work.
+- **Shed last** anything a customer is waiting on or that moves money.
+- **Shed oldest first** where you can. A message that has already waited past
+  its usefulness costs the same to process as a fresh one and is worth less.
+
+## Where backpressure cannot go
+
+Backpressure works by making someone wait, which means it only reaches
+producers that are willing to wait. Internal services usually are. A browser,
+a mobile app and a third-party webhook sender are not: they time out and retry,
+and a retry is *more* load, arriving exactly when there is least capacity for
+it.
+
+So at the boundary with anything you do not control, backpressure has to turn
+into shedding. The honest form is a fast rejection the client can understand —
+`429` or `503` with a `Retry-After`, refused immediately rather than after a
+long wait, so the client's own timeout does not fire and turn one request into
+three.
+
+This has a design consequence worth stating plainly: putting a queue in front
+of a user-facing request does not remove the constraint, it hides it. The user
+is still waiting, now behind a buffer you cannot see the end of. Queues are for
+work the user is not waiting on; for work they are waiting on, the answer is
+capacity, a faster path, or an honest refusal.
+
+## What to measure
+
+Three numbers, and the third is the one teams usually lack. **Queue depth**,
+because it is the leading indicator — it moves before latency does. **Arrival
+rate against drain rate**, because their difference is the gap and its sign
+tells you whether this is a burst or a trend. And **the age of the oldest item
+in the queue**, which is the only one that answers the question that actually
+matters: how late is the work I am about to do?

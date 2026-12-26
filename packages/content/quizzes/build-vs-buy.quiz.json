@@ -1,0 +1,146 @@
+[
+  {
+    "id": "build-vs-buy-q1",
+    "prompt": "A team estimates three engineer-months to build a feature-flag service and compares that against a vendor quote. What is wrong with the comparison?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing; both figures are the cost of getting the capability"
+      },
+      {
+        "id": "b",
+        "text": "The estimate covers writing the code and the quote covers running the capability forever, so the build figure is missing operating, incidents, compliance, upgrades and the knowledge cost"
+      },
+      {
+        "id": "c",
+        "text": "The estimate is probably optimistic and should be doubled"
+      },
+      {
+        "id": "d",
+        "text": "Vendor quotes are negotiable, so the quoted figure is not the real one"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Over three years the build is typically a fifth to a tenth of total cost of ownership, so three engineer-months is closer to eighteen — and eighteen is what the vendor price was always covering. Option (c) is the near miss and treats the problem as estimation error, which it is not: even a perfectly accurate build estimate is the wrong quantity to put on that side of the comparison."
+  },
+  {
+    "id": "build-vs-buy-q2",
+    "prompt": "Which of these is the strongest signal that a capability should be bought rather than built?",
+    "options": [
+      {
+        "id": "a",
+        "text": "No one on the team has built one before"
+      },
+      {
+        "id": "b",
+        "text": "Doing it well wins nothing with customers, and doing it badly causes real damage"
+      },
+      {
+        "id": "c",
+        "text": "A vendor exists and has good documentation"
+      },
+      {
+        "id": "d",
+        "text": "It is technically straightforward, so the vendor margin is pure overhead"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "That asymmetry — no upside, substantial downside — is what defines undifferentiated heavy lifting, and it holds for authentication, payment processing, email delivery and log aggregation whatever your team's skills are. Option (d) is the near miss and inverts the test: something easy to build is still a thing to operate, patch, secure and staff forever, and the vendor's margin is paid out of work you would otherwise do yourself."
+  },
+  {
+    "id": "build-vs-buy-q3",
+    "prompt": "A team wants to keep its options open with a payments vendor. Which form of coupling is the hardest to undo later?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Calling the vendor's SDK from many places in the codebase"
+      },
+      {
+        "id": "b",
+        "text": "Letting the vendor's concepts into the domain model — their idea of a customer, their status values, their event ordering"
+      },
+      {
+        "id": "c",
+        "text": "Using the vendor's dashboards for day-to-day operations"
+      },
+      {
+        "id": "d",
+        "text": "Storing the vendor's identifiers on your own records"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Semantic coupling is the worst kind because it is invisible: nothing in the codebase says \"this status enum is theirs\", and leaving means changing how your own system thinks rather than changing which library it calls. Option (a) is the near miss and is the one people actually plan for — many call sites are a large, boring, entirely tractable migration, which is exactly what an adapter seam reduces. Vendor identifiers on your records are a milder version of the same problem and usually survive behind a mapping table."
+  },
+  {
+    "id": "build-vs-buy-q4",
+    "prompt": "What does an adapter seam actually buy you?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Switching vendors becomes a configuration change"
+      },
+      {
+        "id": "b",
+        "text": "A migration becomes writing a second implementation and running it beside the first, rather than finding every call site and working out what each relied on"
+      },
+      {
+        "id": "c",
+        "text": "The vendor cannot raise prices, because you can leave at any time"
+      },
+      {
+        "id": "d",
+        "text": "Nothing useful; interfaces over third parties are always premature abstraction"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The seam converts an unbounded archaeology problem into a bounded engineering one — weeks rather than quarters for a dependency whose data is small and whose semantics are simple. Option (a) is the near miss and overstates it in a way that gets teams into trouble: the data, the semantics and the operational habits do not move behind an interface, which is why the seam helps far more for email than for a database. And the seam is not free, which is why you build it where the market is moving or the capability might become differentiating, not everywhere."
+  },
+  {
+    "id": "build-vs-buy-q5",
+    "prompt": "Which record of a build-or-buy decision will still be useful in eighteen months?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"We evaluated four options and chose Vendor X.\""
+      },
+      {
+        "id": "b",
+        "text": "\"We bought X because this is not differentiating for us, our volumes sit below the tier where their pricing steepens, and we expect fewer than five integration points — revisit if any of those stops being true.\""
+      },
+      {
+        "id": "c",
+        "text": "\"We bought X; see the attached comparison spreadsheet.\""
+      },
+      {
+        "id": "d",
+        "text": "\"We bought X because it was the cheapest option at the time.\""
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The second version records the conditions the answer depends on, so it contains its own tripwires and can be re-evaluated by someone who was not in the room. Option (c) is the near miss and looks more rigorous — it has the most evidence attached — but a spreadsheet of a past comparison says what was true then, not which of those facts the decision actually turned on. A tripwire also has to be attached to something already watched, such as the monthly cost review, or it is a sentence in a document."
+  },
+  {
+    "id": "build-vs-buy-q6",
+    "prompt": "A platform team argues its bespoke deployment system is differentiating and must not be replaced. How should that claim be tested?",
+    "options": [
+      {
+        "id": "a",
+        "text": "By comparing its features against the commercial alternatives"
+      },
+      {
+        "id": "b",
+        "text": "By asking whether a customer would care that you built it, since infrastructure is the category teams most reliably misclassify as differentiating"
+      },
+      {
+        "id": "c",
+        "text": "By measuring how much the team enjoys working with it"
+      },
+      {
+        "id": "d",
+        "text": "By counting how many engineers would need retraining to move off it"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Differentiating means a customer chooses you because of it. Internal tooling almost never passes that test however good it is, and the sincerity of the people who built it is not evidence either way. Option (d) is the near miss and measures something real — it is a component of exit cost — but switching cost is an argument about how expensive leaving would be, not about whether the thing wins you customers, and confusing the two is how a team argues itself into maintaining a platform forever."
+  }
+]

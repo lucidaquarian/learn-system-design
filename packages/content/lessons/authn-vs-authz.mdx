@@ -1,0 +1,166 @@
+---
+slug: authn-vs-authz
+title: Authentication vs Authorization
+module: m8-security-and-tenancy
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [api-gateways]
+go_deeper: [multi-tenancy]
+video: authn-vs-authz
+widgets: []
+quiz: authn-vs-authz.quiz.json
+exercise: authn-vs-authz.exercise.md
+glossary_terms:
+  [
+    authentication,
+    authorization,
+    principal,
+    session,
+    bearer token,
+    role-based access control,
+    attribute-based access control,
+    relationship-based access control,
+    confused deputy,
+    api gateway,
+  ]
+summary: A valid token proves who is calling and says nothing about what they may touch. This lesson separates the two questions, shows where each belongs in a request path, and explains why the gateway cannot answer the second one.
+---
+
+A request arrives:
+
+```
+GET /api/invoices/8821
+Authorization: Bearer eyJhbGciOi...
+```
+
+The handler verifies the signature, finds the token has not expired, looks up
+the user it names, and returns invoice 8821. Every one of those steps succeeded.
+
+Invoice 8821 belongs to somebody else.
+
+This is the most frequently reported class of API bug in the industry, and
+nothing in that handler is broken. It answered the question it was asked. It was
+never asked the second one.
+
+## Two questions, not one
+
+<Term>Authentication</Term> establishes **who is calling**. It turns an
+anonymous connection into a named <Term>principal</Term> — a user, a service, a
+job — by checking something the caller has or knows.
+
+<Term>Authorization</Term> decides **what that principal may do to this
+particular thing**. It takes a principal, an action and a resource, and returns
+yes or no.
+
+They fail in different directions and cost different amounts. A broken
+authentication check lets strangers in, which is loud: logs fill with accounts
+nobody recognises. A broken authorization check lets legitimate customers read
+each other's data, which is silent — every request has a real user behind it,
+every response is a 200, and the first signal is usually a customer saying "why
+can I see this?"
+
+The fix for invoice 8821 is one line, and it is the line that distinguishes the
+two questions:
+
+```
+if (invoice.account_id !== principal.account_id) return 403;
+```
+
+## Where the answer gets checked
+
+Authentication produces a claim the rest of the request path has to trust. There
+are two shapes, and the difference between them is where the truth lives.
+
+A <Term>session</Term> gives the client an opaque identifier and keeps the facts
+on the server. Every request looks the session up, which costs a round trip to a
+store, and gives you revocation for free: delete the row and the next request is
+anonymous. Password changed, account suspended, laptop stolen — all of these are
+a `DELETE`, and they take effect immediately.
+
+A signed <Term>bearer token</Term> carries the facts with it. A service
+verifies the signature with a public key and needs no lookup at all, which is
+why tokens dominate in systems where the thing validating is not the thing that
+issued. The cost is the mirror image: a signed token is valid until it expires,
+whatever happens to the account behind it. Nothing to delete.
+
+Neither is more secure. They move the same trust through the system by different
+routes, and the practical compromise is well worn: short-lived access tokens, so
+the revocation window is minutes rather than weeks, with a longer-lived refresh
+token held somewhere the attacker is less likely to be. The next lesson is about
+exactly that machinery.
+
+<Callout kind="note" title="Bearer means bearer">
+Whoever holds the token is the principal. A token in a log file, a URL query
+string, or an error report is a credential in a log file. This is why tokens
+belong in headers, and why the header is one of the first things to redact.
+</Callout>
+
+## Three ways to decide
+
+Once you have a principal, the policy has to come from somewhere.
+
+<Term>Role-based access control</Term> grants permissions to roles and roles to
+people. `admin` may delete, `viewer` may not. It is easy to reason about, easy
+to audit, and it drifts: the moment one customer wants a billing administrator
+who is not a full administrator, somebody adds `billing-admin`, and a few years
+later there are four hundred roles and nobody can say what any of them mean.
+
+<Term>Attribute-based access control</Term> writes rules over attributes of the
+principal, the resource and the request. "An engineer in the EU may read records
+classified internal, from a managed device, during working hours." It expresses
+things roles cannot, and the cost is that a yes-or-no answer now depends on
+several sources, each of which can be stale or unavailable.
+
+<Term>Relationship-based access control</Term> answers from the graph: may this
+principal reach this resource through an edge the system already stores? "You
+may read this document because you are a member of a team that owns the folder
+containing it." This is the natural model for anything with sharing — documents,
+repositories, projects — and it is what Google's Zanzibar paper describes. The
+cost is that the check becomes a graph traversal, so it needs its own store and
+its own latency budget.
+
+Most real systems are a mix: roles for the coarse product tiers, attributes for
+compliance constraints, relationships wherever users can share with each other.
+
+## Why the gateway is not enough
+
+An <Term>api gateway</Term> is the obvious place to put this. It sees every
+request, it already terminates TLS, and doing the work once is cheaper than
+doing it in thirty services.
+
+The gateway can authenticate. It can reject anything unsigned, expired, or
+addressed to the wrong audience, and hand the services behind it a principal
+they can trust. It can also make coarse decisions: this token has no `invoices`
+scope, so no route under `/api/invoices` is open to it.
+
+What it cannot do is decide about invoice 8821, because it does not know who
+owns invoice 8821. That fact lives in the database, one layer further in, and it
+is not known until the row is read. **Authorization that depends on the
+resource has to happen where the resource is loaded.** A gateway check and a
+handler check are not duplicates; they answer different questions, and only one
+of them is standing between a customer and their neighbour's invoices.
+
+## The deputy problem
+
+Now a reporting service, which legitimately needs to read every account's data
+to build aggregates. A user asks it for a report. It queries with its own broad
+credentials and returns what it finds.
+
+The service has become a <Term>confused deputy</Term>: it holds more authority
+than the person asking, and it has used that authority on their behalf without
+checking whether they were entitled to the result. The caller did not escalate
+their privileges — they borrowed the deputy's.
+
+Every internal service that acts for users has this shape. Three usable
+responses, in increasing order of effort: pass the user's own token down so the
+inner service decides with the user's authority; have the deputy ask an
+authorization service about the user before answering; or split the deputy, so
+the privileged part only ever serves pre-authorized requests. What does not work
+is trusting a caller-supplied `user_id` parameter, which is an authorization
+decision handed to the party it is about.
+
+The question to carry into any review: **for this request, which component knows
+both who is asking and what is being touched?** That component owns the
+decision, and if the answer is "none of them", that is the bug.

@@ -1,0 +1,133 @@
+---
+slug: cache-strategies
+title: Cache-Aside, Write-Through, Write-Back
+module: m3-caching
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [why-cache]
+go_deeper: [cache-invalidation, cache-stampedes]
+video: cache-strategies
+widgets: [CacheStrategyCompare]
+quiz: cache-strategies.quiz.json
+exercise: cache-strategies.exercise.md
+glossary_terms: [cache-aside, read-through, write-through, write-back, write-around]
+summary: "Five named ways to put a cache beside an origin, and they differ in only two decisions: who goes to the origin on a miss, and when a write is acknowledged. This lesson draws all five as sequences, works out which of them can lose an acknowledged write and under exactly what failure, matches each to a read/write ratio, and explains why cache-aside is the default even though it is the one with a race in it."
+---
+
+import { CacheStrategyCompare } from '@course/diagram-kit';
+
+You have a cache, an application and an origin. There are five commonly named
+ways to wire them together, and the names are not a taxonomy anybody designed —
+they are five answers to two questions.
+
+**On a miss, who goes to the origin?** Either the application does, or the cache
+does it on the application's behalf.
+
+**On a write, what is written first, and when is the caller told the write
+succeeded?** After the origin has it, after both have it, or as soon as the
+cache has it.
+
+Everything below follows from those two answers. The boxes never change; only
+the sequence does.
+
+## The five
+
+<Term>cache-aside</Term> — also called lazy loading. The application looks in
+the cache, misses, reads the origin, and stores the answer itself. On a write it
+updates the origin and then **deletes** the cached key rather than overwriting
+it, so the next reader repopulates from the source of truth.
+
+<Term>read-through</Term> — the application only ever talks to the cache. On a
+miss the cache calls a loader function you configured and fetches from the
+origin itself. The read path now lives in one place instead of in every caller,
+and the cache is on the critical path to the origin.
+
+<Term>write-through</Term> — a write goes to the cache, the cache writes the
+origin, and the caller is acknowledged only after both have succeeded. The cache
+is never behind the origin, and a just-written key is already warm.
+
+<Term>write-back</Term> — a write goes to the cache and is acknowledged
+immediately. The origin is updated later, in the background. Repeated writes to
+the same key collapse into one flush, which is why it is the pattern for
+counters.
+
+<Term>write-around</Term> — writes go to the origin only, and the cache is left
+alone. Nothing written is cached until somebody reads it.
+
+<CacheStrategyCompare />
+
+## Which of them can lose data
+
+This is the question that separates them, and it has a precise answer.
+
+**Write-back can lose an acknowledged write.** The caller was told the write
+succeeded when only the cache held it. If that cache node fails before the
+flush — a crash, an eviction under memory pressure, a restart without
+persistence — the write is gone, and nothing in the system knows it is missing.
+That is a different class of problem from staleness: the data was never wrong,
+it simply ceased to exist. Use write-back only where losing the last few seconds
+of writes is survivable, and say so out loud when you choose it.
+
+**Write-through does not lose writes, but it can leave the two copies
+disagreeing.** It performs two writes, and the second can fail. If the cache
+write succeeds and the origin write does not, you are holding a cached value
+that the origin has never seen. Implementations mostly fail the request and let
+the entry expire, which is correct and worth checking rather than assuming.
+
+**Cache-aside does not lose writes, but it races.** A reader misses, reads the
+origin and gets v1. Before it stores anything, a writer updates the origin to v2
+and deletes the key — deleting nothing, because the reader has not written yet.
+The reader then stores v1, and the cache now holds a stale value with no pending
+invalidation behind it. The window is small and the fix is not obvious; it is
+the subject of the invalidation lesson.
+
+<Callout kind="warning" title="The distinction worth keeping">
+Losing a write and serving a stale read are not the same failure. Only
+write-back can lose data. The others can be *wrong* for a bounded time, which is
+a correctness budget you set, not an incident.
+</Callout>
+
+## Matching the strategy to the traffic
+
+The read-to-write ratio does most of the deciding.
+
+**Overwhelmingly reads, writes rare** — cache-aside, or read-through if you want
+the read path in one place. Both are fine; the choice is about code structure
+rather than behaviour.
+
+**Writes that are read back immediately** — write-through. The alternative
+leaves the hottest possible key, the one that just changed, uncached.
+
+**Many writes to the same few keys** — write-back. A view counter taking a
+thousand increments a second becomes one origin write per flush interval, which
+no other strategy can do, and the data is exactly the kind whose last few
+seconds nobody will miss.
+
+**Many writes, read back rarely** — write-around. Caching a write that nobody
+reads evicts something that somebody does, and that is a real cost rather than a
+theoretical one.
+
+## Why cache-aside is the default anyway
+
+It is the one with the race, and it is still what most systems use, for three
+reasons.
+
+It asks nothing of the cache. No loader hooks, no write-behind support, no
+assumption that the cache can reach the origin — which means it works with any
+client, any origin, and any pair of them that were never designed to meet.
+
+It degrades to slower rather than broken. If the cache is unreachable, every
+lookup fails, the code falls through to the origin, and the system is back to
+where it was before the cache existed. Read-through cannot do that: the
+application has no origin path to fall back to.
+
+And the failure it has is the cheap kind. A lost write is unrecoverable; a brief
+stale read is bounded by the expiry you chose. Picking the pattern whose worst
+case is a short window of wrongness, over one whose worst case is missing data,
+is usually the right trade — and when it is not, you will know, because
+somebody will be able to name the specific write that must never be lost.
+
+Ask of any caching code you meet: what happens on a miss, and what happens on a
+write? The answer is one of these five, whatever the code calls itself.

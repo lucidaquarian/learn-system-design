@@ -1,0 +1,122 @@
+[
+  {
+    "id": "backpressure-q1",
+    "prompt": "A worker's in-memory queue has grown to 144,000 items. The consumer drains 60 a second and memory is comfortable. Is there a problem?",
+    "options": [
+      {
+        "id": "a",
+        "text": "No: memory is fine and the queue is doing its job of absorbing the burst"
+      },
+      {
+        "id": "b",
+        "text": "Yes: at 60 a second that depth is a 40-minute wait, so every item entering now will be handled 40 minutes late"
+      },
+      {
+        "id": "c",
+        "text": "Yes, but only because memory will eventually run out"
+      },
+      {
+        "id": "d",
+        "text": "No, provided the arrival rate drops below 60 a second at some point today"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Depth divided by drain rate is the age of the work you are about to do, and 144,000 over 60 is 2,400 seconds. The system is already producing answers about events from 40 minutes ago — stale notifications, expired tokens, fraud decisions about settled transactions — regardless of how much memory is left. Option (c) is the near miss and names the failure everyone watches for; the latency failure arrives first, is invisible on a memory graph, and is often the one that actually hurts the product."
+  },
+  {
+    "id": "backpressure-q2",
+    "prompt": "A team replaces an unbounded queue with a bounded one that blocks the producer when full. The producer is an HTTP request handler. What new failure becomes possible?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Messages are dropped, because a bounded queue discards on overflow"
+      },
+      {
+        "id": "b",
+        "text": "Request-handling threads block on the full queue, so the service exhausts its thread pool and refuses connections while CPU is near idle"
+      },
+      {
+        "id": "c",
+        "text": "The producer's throughput is capped at the consumer's rate, which is the intended behaviour and not a failure"
+      },
+      {
+        "id": "d",
+        "text": "The queue's ordering is no longer guaranteed, because blocked writers may be released out of order"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Blocking pushes the constraint upstream, which is what you wanted — but a blocked thread that was also serving a request has converted a queueing problem into a thread-exhaustion one. This is the same failure as the service refusing connections at three per cent CPU: it is not short of computing power, it is short of somewhere to put the next request. Option (c) is the near miss because it describes the intended effect accurately and stops one step too early. The usual fix is a bounded wait: block briefly, then shed with a 503."
+  },
+  {
+    "id": "backpressure-q3",
+    "prompt": "A service under overload is shedding 20% of arrivals at random to keep the accepted 80% fast. Which traffic must be excluded from the shedding?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Analytics events, since losing them corrupts reporting"
+      },
+      {
+        "id": "b",
+        "text": "Health checks and heartbeats, because dropping those makes the rest of the system treat this instance as dead"
+      },
+      {
+        "id": "c",
+        "text": "Retries, since they represent work that has already failed once"
+      },
+      {
+        "id": "d",
+        "text": "Nothing: shedding uniformly is what keeps the policy fair"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Dropping a health check converts an overload into an outage: the load balancer removes the instance, its traffic lands on the remaining instances, and they shed harder. Option (d) is the near miss and sounds principled, but uniform shedding is precisely how control-plane traffic gets dropped at the worst moment — fairness among requests is not the goal, keeping the system able to recover is. Analytics events are the first thing to shed, not the last, because they are reconstructible and nobody is waiting on them."
+  },
+  {
+    "id": "backpressure-q4",
+    "prompt": "An internal service applies backpressure successfully: when its queue is full it blocks its callers, and the pressure propagates up the chain. The chain's first hop is a mobile app. What happens there?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The app slows down in the same way, since it is also a caller"
+      },
+      {
+        "id": "b",
+        "text": "The app hits its own timeout, gives up, and retries — so the propagation ends in more load rather than less"
+      },
+      {
+        "id": "c",
+        "text": "The TCP receive window slows the app's uploads, which is backpressure reaching the client correctly"
+      },
+      {
+        "id": "d",
+        "text": "Nothing changes at the app, because mobile clients buffer locally"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Backpressure works by making someone wait, so it only reaches producers that are willing to wait. A mobile app, a browser and a third-party webhook sender are not: their timeout fires and the retry arrives exactly when there is least capacity. Option (c) is the near miss and is true at the transport layer for a large upload, but it does not govern whether the app's request timeout fires, which is the thing that produces the retry. At an uncontrolled boundary the correct move is an immediate rejection with a Retry-After, not a long wait."
+  },
+  {
+    "id": "backpressure-q5",
+    "prompt": "Which single metric most reliably tells you whether a growing backlog is a burst you will absorb or a trend that will not resolve?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Queue depth, because it rises in both cases"
+      },
+      {
+        "id": "b",
+        "text": "Consumer CPU utilisation, because a saturated consumer indicates a trend"
+      },
+      {
+        "id": "c",
+        "text": "Arrival rate minus drain rate, because its sign and persistence distinguish a temporary excess from a standing one"
+      },
+      {
+        "id": "d",
+        "text": "The age of the oldest item, because it grows only during trends"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Depth is an integral: it tells you what has accumulated, not whether accumulation is continuing. The difference between the two rates is the derivative, so a gap that has returned to zero means the burst is over and depth will fall, while a gap that persists means it will not. Option (a) is the near miss and is the metric most teams alert on first — it is the right leading indicator for \"something is wrong\" and the wrong one for \"will this resolve itself\". The age of the oldest item answers a third question: how stale the work is."
+  }
+]

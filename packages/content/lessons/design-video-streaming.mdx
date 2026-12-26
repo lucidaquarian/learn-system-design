@@ -1,0 +1,192 @@
+---
+slug: design-video-streaming
+title: Design Video Streaming
+module: m9-capstones
+order: 8
+layer: core
+tracks: [core, staff]
+duration_minutes: 15
+prerequisites: [cdns, answering-a-design-question]
+go_deeper: [design-autocomplete]
+video: design-video-streaming
+widgets: []
+quiz: design-video-streaming.quiz.json
+exercise: design-video-streaming.exercise.md
+glossary_terms: [rendition, transcode, manifest, adaptive bitrate, egress]
+summary: Video streaming is three systems wearing one name - a bursty upload path, an embarrassingly parallel batch pipeline, and a delivery problem whose costs are measured in bandwidth rather than CPU. This lesson sizes all three, shows why chunking makes transcoding fast, puts the adaptive bitrate control loop in the player where it belongs, and works the economics that decide the architecture.
+---
+
+Most designs are dominated by a request rate. This one is dominated by a price
+per gigabyte, and if you do not reach that observation the design you give will
+be a reasonable description of a system nobody could afford to run.
+
+Three systems share the name. Upload is a write path with large, slow,
+unreliable transfers. Transcoding is a batch pipeline that happens to be
+perfectly parallel. Delivery is a read problem of extraordinary volume that is
+mostly somebody else's network. They share a storage layer and almost nothing
+else.
+
+## Requirements
+
+Creators upload video of arbitrary length and format. Viewers watch it on
+connections from a fibre line to a train tunnel, starting quickly and without
+stalling. Uploaded video is watchable within minutes rather than hours.
+
+Non-functionally:
+
+- **Start-up time** under about two seconds. This is the number viewers
+  actually feel.
+- **Rebuffering as close to zero as possible.** A stall is worse than a lower
+  resolution, which is the single fact that shapes the player.
+- Playback works across devices and networks with wildly different capabilities.
+- **Cost per viewing hour** is a first-class requirement here, not a footnote.
+- Durability of the uploaded original, because re-encoding from a rendition is a
+  loss you cannot undo.
+
+Scope cuts: recommendations, search, comments, live streaming (which is a
+genuinely different system — the pipeline must run in seconds, not minutes),
+and digital rights management. Name live streaming explicitly, because an
+interviewer will often ask whether your design extends to it, and the honest
+answer is "partly".
+
+## Estimation
+
+Assume 500,000 hours uploaded a day and 1 billion viewing hours a day.
+Illustrative, and the ratio is the interesting part.
+
+**The rendition ladder.** Each source is encoded into several
+<Term>rendition</Term>s so that a player can pick one that fits its connection.
+Say 240p at 0.3 Mbps, 360p at 0.7, 480p at 1.2, 720p at 2.5, 1080p at 5 and
+2160p at 16 — about **25.7 Mbps of output for every 1 Mbps class of input**.
+
+**Storage.** 25.7 Mbps for an hour is roughly **11.6 GB per source hour**, so
+500,000 hours a day is about **5.8 PB a day** — a figure that is usually the
+first moment in the conversation where someone reconsiders the top rendition.
+Dropping 2160p from the ladder removes nearly two thirds of that.
+
+**Transcode compute.** If encoding runs at roughly real time per core per
+rendition, 500,000 source hours × 6 renditions is 3 million core-hours a day,
+or about **125,000 cores busy continuously**. Large, and — this is the point —
+small next to the delivery bill.
+
+**Delivery.** At an average 3 Mbps, one viewing hour is about **1.35 GB**. A
+billion viewing hours a day is **1.35 EB a day** of <Term>egress</Term>. At any
+plausible price per gigabyte this is the dominant line in the budget, by an
+order of magnitude or more over the compute above.
+
+<Callout kind="insight" title="Bandwidth is the architecture">
+Transcoding is a big compute bill you can shrink by choosing a cheaper ladder.
+Delivery is a bandwidth bill you can only shrink by moving bytes closer to
+viewers and serving each byte from cache more often. That asymmetry is why the
+delivery design is mostly a caching design, and why cache hit ratio is the
+number the business watches.
+</Callout>
+
+## Upload and transcode
+
+**Upload** is a long transfer over a connection that will fail. So it is
+chunked and resumable: the client splits the file, uploads parts, and retries
+only the parts that failed. The original is written to object storage and never
+modified, which makes every later step a pure function of an immutable input —
+and therefore safely retryable.
+
+**Transcoding** is where chunking pays a second time. Split the source into
+segments of a few seconds at keyframe boundaries, and every segment of every
+rendition becomes an independent job. An hour of video at ten-second segments is
+360 segments; six renditions make 2,160 jobs that can run at once. The
+wall-clock time to <Term>transcode</Term> an upload drops from hours to the time
+it takes to run one segment, plus queueing — which is how "watchable within
+minutes" is met with no clever encoder at all.
+
+This is a classic queue-and-workers pipeline, so the usual machinery applies:
+jobs are idempotent and keyed by segment so a retry is free, failures go to a
+[dead-letter queue](/learn/dead-letter-queues), and the job that assembles
+segments into a playable rendition waits for all of them. Give low-rendition
+jobs higher priority than high ones, and the video becomes watchable at 480p
+while 2160p is still encoding.
+
+A useful refinement, once the basic pipeline exists: do not encode the whole
+ladder for everything. Most uploads are watched a handful of times. Encode the
+middle of the ladder immediately, and generate the expensive top rendition on
+first demand or once a view threshold is crossed. It trades a slower first
+high-resolution view for a large reduction in both compute and storage, and the
+reason it works is the same long tail that makes caching hard.
+
+## Adaptive bitrate and the manifest
+
+The player fetches a <Term>manifest</Term> — a small text file listing the
+available renditions and the URLs of their segments. Then it does the thing that
+makes the whole design work: it measures its own throughput and buffer level and
+chooses, for each segment, which rendition to fetch next.
+
+That is <Term>adaptive bitrate</Term>, and its important property is where the
+control loop lives. **The server is stateless.** It serves segments; it has no
+session, no idea how any player is doing, and no decision to make. The
+adaptation is entirely in the client, which is the only component that can
+actually observe the network it is on.
+
+The player's policy is what the requirements asked for: a stall is worse than a
+lower resolution. So it starts conservatively to hit the start-up target, steps
+up as the buffer fills and throughput is confirmed, and steps down fast — faster
+than it stepped up — when either weakens. Asymmetric, deliberately, because
+recovering from a stall costs seconds and lowering quality costs almost nothing.
+
+The practical consequences are small and worth stating: segments must be
+independently decodable so that switching rendition at a segment boundary works;
+segment length trades start-up latency against overhead; and a manifest change
+cannot be cached for long, which makes the manifest's caching policy quite
+different from the segments'.
+
+## Delivery and the long tail
+
+Segments are immutable and addressed by a stable URL, which makes them the
+easiest thing in computing to cache: a [CDN](/learn/cdns) can hold them
+indefinitely with no invalidation problem at all. Deliver everything from the
+edge, and the origin serves only misses.
+
+Then the catalogue's shape decides the bill. A small number of videos are
+watched enormously and will be in every edge cache; the long tail is watched
+rarely and from everywhere, so each tail request is likely a miss. Two
+refinements follow, and they are the whole of CDN economics.
+
+**Tiered caching.** Edge caches miss to a regional cache rather than to the
+origin, so a dozen edge misses for the same tail video become one origin fetch.
+This is [cache tiers](/learn/cache-tiers) applied to the largest objects you
+own.
+
+**Popularity-aware placement.** Push the renditions you can predict to the edges
+that will want them, and let the tail be fetched on demand. A new release from a
+large channel is the obvious case.
+
+The number to watch is the hit ratio, because origin egress is what it leaves
+behind. At a billion viewing hours a day, the difference between 95% and 98% is
+not three per cent of anything — it is a 60% reduction in origin bandwidth, and
+you can usually buy it by caching smarter rather than by buying more origin.
+
+## Where it breaks first
+
+**The transcode queue, after a viral upload event.** The pipeline is elastic by
+construction, but the queue is shared, and one 10-hour 4K upload can put
+thousands of jobs ahead of everyone else's. Separate queues by expected cost,
+not by customer.
+
+**The origin, during a new release.** Every edge misses on the same object at
+the same moment — a [cache stampede](/learn/cache-stampedes) at planetary scale.
+Request coalescing at each tier and pre-placement are the answers, and both must
+exist before the launch, not during it.
+
+**Storage growth.** 5.8 PB a day accumulates whether or not anyone watches. A
+lifecycle policy — colder storage for old originals, deleting rarely watched
+top renditions that can be regenerated — is part of the design, because the
+alternative is a cost curve that rises forever against a view curve that does
+not.
+
+## The question to carry
+
+This design is unusual in that the right answer is reached through a budget
+rather than a bottleneck. The compute is big; the bandwidth is enormous; the
+architecture follows the larger number.
+
+So the question to carry into any system that moves a lot of bytes is: **what
+does one unit of this service cost to serve, and which part of the system is
+that cost actually in?**

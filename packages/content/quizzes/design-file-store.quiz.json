@@ -1,0 +1,74 @@
+[
+  {
+    "id": "design-file-store-q1",
+    "prompt": "Why should the metadata service and the data plane not share a store?",
+    "options": [
+      { "id": "a", "text": "Metadata changes more often than file contents" },
+      { "id": "b", "text": "One scales with operations and has relationships, ordering and transactions; the other scales with bytes and is immutable and independent — sharing forces each to inherit the other's constraints" },
+      { "id": "c", "text": "Blobs cannot be stored in a relational database" },
+      { "id": "d", "text": "Metadata must be strongly consistent and blobs cannot be" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The two have different scaling axes, different cost structures and different failure modes, so a shared store means paying the hard constraints of the small system on the large one and the cost structure of the large one on the small one. Option (d) is the near miss: the consistency difference is real and is part of why the split works — but it is a consequence of the two workloads, and a design could in principle make blobs strongly consistent and still be wrong to combine them."
+  },
+  {
+    "id": "design-file-store-q2",
+    "prompt": "Beyond deduplication, what else falls out of splitting files into chunks?",
+    "options": [
+      { "id": "a", "text": "Stronger durability guarantees per file" },
+      { "id": "b", "text": "Resumable uploads at a chunk boundary, parallel transfer, and edits that rewrite only the affected chunks" },
+      { "id": "c", "text": "Faster folder listings" },
+      { "id": "d", "text": "Lower metadata volume" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "One decision buys resumption, parallelism and cheap partial edits as well as deduplication, which is why chunking is the foundation of the design rather than an optimisation. Option (d) is the near miss and is exactly backwards: chunking increases metadata, since each file now carries an ordered list of chunk references, and that cost is accepted for everything else it buys."
+  },
+  {
+    "id": "design-file-store-q3",
+    "prompt": "An interviewer asks how much deduplication will save. What is the right answer?",
+    "options": [
+      { "id": "a", "text": "Roughly 30%, which is typical across storage systems" },
+      { "id": "b", "text": "It depends entirely on the corpus — large on shared attachments and installers, nearly nothing on unique photos" },
+      { "id": "c", "text": "It scales with the number of users" },
+      { "id": "d", "text": "About 50%, since most files have an older version stored" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Deduplication only removes bytes that genuinely repeat, so the saving is a property of what users store rather than of the mechanism — and recognising that is what the question is testing. Option (d) is the near miss and describes a real second-order effect: versioning does create near-duplicates that chunking catches well. It is still a guess about one workload presented as a general rate."
+  },
+  {
+    "id": "design-file-store-q4",
+    "prompt": "Erasure coding at 10+4 stores 1.4x the raw bytes against 3x for three-way replication. What does the saving cost?",
+    "options": [
+      { "id": "a", "text": "Lower durability than replication" },
+      { "id": "b", "text": "Encode and decode CPU, reads that contact many nodes, and repair that must read k fragments instead of copying one — and it is poor for small objects" },
+      { "id": "c", "text": "The inability to store objects larger than one fragment" },
+      { "id": "d", "text": "Losing the ability to spread data across failure domains" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The trade is storage against read-path complexity and repair cost, which is why large cold objects are erasure-coded and small hot ones replicated. Option (a) is the near miss and is the most common misconception: 10+4 tolerates any four losses and gives durability comparable to or better than three-way replication, so the saving is not bought by accepting more risk."
+  },
+  {
+    "id": "design-file-store-q5",
+    "prompt": "Two devices edit the same file while one is offline. What should the service do?",
+    "options": [
+      { "id": "a", "text": "Apply last-write-wins using the server's receipt time" },
+      { "id": "b", "text": "Keep both versions and surface the conflict, because there is no correct automatic merge for arbitrary content and the losing write is somebody's work" },
+      { "id": "c", "text": "Merge the two versions automatically" },
+      { "id": "d", "text": "Reject the later write and ask the device to re-download" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The system cannot know which edit mattered, so the only safe policy is to discard nothing and let the person choose — the familiar conflicted copy. Option (a) is the near miss and is what many systems do by default; it is wrong here because receipt time is an artefact of when a device happened to reconnect, which has nothing to do with which edit was more important."
+  },
+  {
+    "id": "design-file-store-q6",
+    "prompt": "A client crashes after uploading some chunks but before the file exists. What makes this safe, and what does it leave behind?",
+    "options": [
+      { "id": "a", "text": "A transaction spanning the chunk uploads and the metadata write" },
+      { "id": "b", "text": "Uploading all chunks and then committing the metadata that references them, which leaves orphan chunks that need a sweeper with a grace period of days" },
+      { "id": "c", "text": "Writing metadata first, so the file exists and fills in" },
+      { "id": "d", "text": "Locking the file path during the upload" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The commit is the only visible transition, so a crash leaves no half-written file — only unreferenced chunks, which must not be swept quickly because an unreferenced chunk may be an upload still in progress. Option (c) is the near miss and is a tempting ordering, but it makes the file visible before its contents exist, which means a reader or another device can see a file it cannot download."
+  }
+]

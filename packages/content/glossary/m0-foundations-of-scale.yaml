@@ -1,0 +1,41 @@
+# Owned by the m0-foundations-of-scale module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# Deliberately NOT claimed here, because a later module owns the lesson that
+# teaches them, and this module explains them inline instead:
+#   error budget, service level objective  -> m6 `slos-and-error-budgets`
+#   blast radius                           -> m6 `cell-based-architecture`
+#   autoscaling                            -> m7 `autoscaling`
+#   RPO, RTO                               -> m6 `disaster-recovery`
+#   stateless                              -> b2 `add-a-database`
+
+# thinking-in-scale
+order of magnitude: 'A factor of ten. Two quantities are the same order of magnitude when one is within roughly ten times the other, which is the resolution most early design decisions are actually made at.'
+bandwidth: 'The volume of data a link or a system can move per unit of time, as distinct from how long any one operation takes.'
+Little's law: 'The relation that the number of requests in flight equals the arrival rate multiplied by the time each request spends in the system, so halving latency halves the concurrency a given load needs.'
+
+# latency-numbers
+percentile: 'A latency figure that a stated share of requests come in under: p99 is the value ninety-nine per cent of requests beat and one per cent exceed.'
+round trip time: 'The time for a packet to reach a destination and for the reply to come back, which is the unit network latency is quoted in because almost every protocol waits for an answer.'
+
+# back-of-envelope
+peak-to-average ratio: 'How much busier the busiest moment is than the daily average, used to turn a per-day estimate into the per-second rate a system has to be sized for.'
+queries per second: 'Operations arriving per second, the unit most capacity decisions are made in, usually quoted as both an average and a peak.'
+
+# request-lifecycle
+time to first byte: 'The interval between a client sending a request and the first byte of the response arriving, which includes every hop that happened before the server began writing.'
+
+# availability-and-nines
+nines: 'Shorthand for an availability target written as a run of nines: three nines is 99.9 per cent, which allows roughly 8.8 hours of downtime a year.'
+reliability: 'How often a system does the right thing when it answers, as distinct from availability, which is only whether it answers at all.'
+
+# single-points-of-failure
+single point of failure: 'A component whose loss stops the whole system, because nothing else can do its job while it is gone.'
+failure domain: 'The set of things that fail together because they share something - a rack, a power feed, an availability zone, a deploy pipeline, a configuration store.'
+redundancy: 'Having more than one of something so that losing one does not stop the system, which only holds when the copies do not share a failure domain.'
+
+# vertical-vs-horizontal
+vertical scaling: 'Meeting more load by making one machine bigger, which changes no code and ends at the largest machine on offer.'
+horizontal scaling: 'Meeting more load by adding machines, which has no ceiling in principle and demands statelessness, partitioning and coordination in practice.'
+headroom: 'The gap between current load and the load at which a system stops coping, which is how much time there is to react.'

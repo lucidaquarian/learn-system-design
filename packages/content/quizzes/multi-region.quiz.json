@@ -1,0 +1,77 @@
+[
+  {
+    "id": "multi-region-q1",
+    "prompt": "A team says users in Asia find the product slow and proposes going multi-region. The product is read-heavy: about 40 reads per write. What is the smallest design that addresses the complaint?",
+    "options": [
+      { "id": "a", "text": "Active-active with writes accepted in both regions" },
+      {
+        "id": "b",
+        "text": "Compute and read replicas in the second region, with writes still forwarded to the original one"
+      },
+      { "id": "c", "text": "A warm standby in Asia, promoted when latency is high" },
+      { "id": "d", "text": "Move the whole system to a region between the two" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The complaint is latency, and at 40 reads per write almost all of the slowness is reads, which can be served locally without touching the write path — so there is nothing to reconcile and no conflict model to design. Option (a) is the near miss and would also make reads fast, at the price of the hardest problem in the lesson for a benefit that affects one request in forty. A standby (c) solves availability, not latency, and moving the system (d) makes everyone equally slow."
+  },
+  {
+    "id": "multi-region-q2",
+    "prompt": "A warm standby has a stated recovery time of about 11 minutes: 30 s to detect, 60 s of DNS time-to-live, 120 s to promote the database, and 8 minutes to scale the fleet to full size. Where should the team look first to shorten it?",
+    "options": [
+      { "id": "a", "text": "Detection, because it comes first" },
+      { "id": "b", "text": "The scale-up, which is 70% of the total" },
+      { "id": "c", "text": "Database promotion, which is the riskiest step" },
+      { "id": "d", "text": "Nowhere; 11 minutes is as good as a warm standby gets" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The recovery time is a sum, so the work goes where the seconds are: 480 of the 690 are the scale-up, and running the standby at a larger fraction of full size trades standing cost against it directly. Option (a) is the near miss and is a reasonable instinct — detection does gate everything else — but halving 30 seconds saves 15 against a total of 690. Option (d) is wrong because every item in the list is a choice someone made."
+  },
+  {
+    "id": "multi-region-q3",
+    "prompt": "A regulation requires that certain customer records are stored and processed inside one country. Which design does this most directly point to?",
+    "options": [
+      { "id": "a", "text": "Replicate everything to every region, so each region can serve anyone" },
+      { "id": "b", "text": "Partition by region: those records have a home region that owns them and they do not leave it" },
+      { "id": "c", "text": "Encrypt the records so that copies elsewhere are unreadable" },
+      { "id": "d", "text": "Keep a single global region inside that country" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Residency is a partitioning requirement, and it specifically forbids the move the other two reasons reach for — replicating everything everywhere. Option (c) is the near miss and is a genuinely useful control, but most residency rules govern where data is stored and processed, not whether it is readable, so encryption does not by itself satisfy them. Option (d) satisfies the rule and forces every other user in the world onto one distant region."
+  },
+  {
+    "id": "multi-region-q4",
+    "prompt": "An active-active system accepts writes in both regions and resolves conflicts with last-write-wins. Which field is this choice least appropriate for?",
+    "options": [
+      { "id": "a", "text": "A user's current presence status" },
+      { "id": "b", "text": "A cached rendering of a profile page" },
+      { "id": "c", "text": "An account balance" },
+      { "id": "d", "text": "A user's chosen display theme" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Last-write-wins discards the losing write silently, which is acceptable where the value is a latest-state marker and destructive where the value is the result of accumulated operations — a balance updated in two regions ends up missing a transaction with no error anywhere. Option (d) is the near miss: a theme is also user-set, so a conflict means one of the user's two choices is lost, but the value is a current preference rather than a sum, and the user can see and redo it."
+  },
+  {
+    "id": "multi-region-q5",
+    "prompt": "The network between an active region and its standby fails, while both regions remain healthy and reachable by users. What is the danger?",
+    "options": [
+      { "id": "a", "text": "Replication lag grows until the link is restored" },
+      { "id": "b", "text": "The standby promotes itself while the original is still accepting writes, producing two divergent sources of truth" },
+      { "id": "c", "text": "Users are routed to the standby, which has stale data" },
+      { "id": "d", "text": "The standby runs out of disk replaying the backlog" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This is split brain: from the standby's point of view a severed link and a dead primary look identical, so a detector that decides locally promotes into a system that is still live, and the two copies diverge in ways that are harder to repair than an outage. Option (a) is the near miss and is exactly what happens if the standby does nothing — which is the safer failure, and the reason promotion should be arbitrated by something holding a quorum rather than by the standby alone."
+  },
+  {
+    "id": "multi-region-q6",
+    "prompt": "A region is lost at 14:02. Replication to the surviving region was 3 seconds behind. What should the incident plan include that teams most often leave out?",
+    "options": [
+      { "id": "a", "text": "A way to identify which writes were accepted and not replicated" },
+      { "id": "b", "text": "A faster replication link, to make the lag smaller" },
+      { "id": "c", "text": "An automated failback once the region returns" },
+      { "id": "d", "text": "A second standby in a third region" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Three seconds of lost writes is not an abstraction: it is a specific set of orders, payments or messages that someone will ask about, and knowing which they were is what lets you contact those users or replay the work. Option (b) is the near miss and is where effort usually goes — but shaving the lag to one second still loses writes, and does nothing to tell you which. Automated failback (c) during an incident is a way to lose more data, not less."
+  }
+]

@@ -1,0 +1,185 @@
+---
+slug: cut-infra-cost-40
+title: Cut Infrastructure Cost by 40%
+module: s7-senior-capstones
+order: 2
+layer: depth
+tracks: [staff]
+duration_minutes: 13
+prerequisites: [cost-modelling, slos-and-error-budgets]
+go_deeper: [when-not-to-scale, autoscaling]
+widgets: [CostModeler]
+video: cut-infra-cost-40
+quiz: cut-infra-cost-40.quiz.json
+exercise: cut-infra-cost-40.exercise.md
+glossary_terms: [idle capacity, rightsizing, unit cost target, headroom]
+summary: 'A 1.42 million dollar monthly bill has to come down by 40% without moving the availability target. The hard part is not finding savings — it is telling apart the headroom that absorbs failure from the headroom that absorbs bad forecasting, and making sure the number does not climb straight back once the project ends.'
+---
+
+import { CostModeler } from '@course/diagram-kit';
+
+A video analytics company spends 1.42 million dollars a month with one cloud
+provider. The board has asked for 40% off within two quarters. The API carries a
+99.95% availability objective, and that number is in customer contracts: it does
+not move.
+
+Those two sentences describe a trade, and it is worth naming before anything is
+cut. Almost everything you can remove from an infrastructure bill is some form
+of <Term>headroom</Term> — capacity that is not doing work right now. Headroom is
+also what absorbs a traffic spike, a failed instance, a bad deploy and a slow
+dependency. So the project is not "find waste". It is: *decide which unused
+capacity is insurance and which is just unused*, and be able to defend the line
+you drew.
+
+## Measure before you touch anything
+
+The invoice is organised by the vendor's products, which is the one dimension
+that cannot be acted on. It will tell you that compute is 653,000 dollars. It
+will not tell you that two thirds of that is provisioned and never used, that
+one customer's nightly export accounts for 11% of egress, or that a debugging
+label added eighteen months ago doubled the metrics bill.
+
+So the first two weeks produce a model, not a saving. Three views, each keyed to
+something somebody can change:
+
+**By line, with the arithmetic shown.** Requests times bytes gives egress.
+Provisioned vCPU times hours gives compute, split into the part that served
+requests and the part that did not. Stored bytes times replication factor gives
+storage. When a number is a product of inputs you can see, an argument about
+whether it is too high becomes an argument about one of the inputs.
+
+**By team.** Every resource carries the owning team's tag, and the untagged
+remainder is reported as its own line. On the first run the untagged line is
+usually the second largest thing on the page, and finding its owners is the
+first real work of the project.
+
+**Per unit of business.** Dollars per thousand requests, per tenant, per hour of
+video processed. This is the only view that survives growth: a bill that rises
+30% while traffic rises 60% is a success that the absolute number reports as a
+failure.
+
+<CostModeler />
+
+Two things in that model are worth dwelling on. Compute is split into the share
+that served requests and the share that sat idle — a split that does not appear
+on any invoice, which reports one compute charge — and the idle share is
+routinely the largest single thing a team can actually change. And the lines are
+sorted by size, because the only useful first question about a bill is which
+line is biggest, and the answer is very often not the one the team has been
+arguing about.
+
+## Where the 40% comes from
+
+Forty per cent does not come from one place. It comes from six, in descending
+order of size, and the order matters because the early ones fund the patience
+for the later ones.
+
+**Idle capacity: about 20 points.** The fleet runs at 31% average utilisation.
+That is not a mistake anyone made; it is the sum of every instance sized for its
+worst hour, every service that scales on a metric that lags, and every team that
+rounded up because being wrong upward is invisible and being wrong downward
+pages someone. Moving the fleet to 55% average through <Term>rightsizing</Term>,
+tighter autoscaling bounds and bin-packing the smaller services cuts compute by
+roughly 44%, which is 20% of the whole bill.
+
+**Egress: about 6 points.** Compressing responses that were never compressed,
+moving static and repeated payloads behind a CDN so they are served once per
+edge rather than once per request, and finding the chatty cross-zone paths that
+exist because a service and its cache ended up in different zones.
+
+**Storage tiering: about 6 points.** Seventy per cent of stored bytes have not
+been read in ninety days and sit on the same hot tier as everything else. Moving
+them to archive storage with a documented restore time is the clearest saving in
+the project, and the only thing to be careful about is which of those objects a
+restore drill or an audit will need in a hurry.
+
+**Managed data services: about 4 points.** Three database clusters at 12% CPU,
+provisioned during a launch that did not arrive. Rightsizing them is the same
+exercise as the fleet, with a longer rollback and more care.
+
+**Telemetry: about 3 points.** Thirty days of hot log retention where
+investigations have never gone back more than four days, plus two high-cardinality
+labels on a metric that is emitted on every request.
+
+And then the sweepings — dead staging environments, unattached volumes, orphaned
+load balancers, snapshots of machines that no longer exist — which are worth
+about 2 points and are the best possible first week, because they cost nothing
+and they show that the project is real.
+
+<Callout kind="insight" title="Commitments are a finance decision wearing an engineering hat">
+Reserved or committed-use pricing takes 20-40% off the instances you keep for a
+flexible one-year commitment, and up to 70% for three years paid upfront. It is
+tempting to lead with it. Do it last and only up to the floor of your usage
+after the engineering work. Committing to the current shape of the system for
+one to three years, the week before you reshape it, is how teams end up paying
+for capacity they have just learned they do not need.
+</Callout>
+
+## Which risks are not available
+
+Every item above trades some headroom for money. The ones to refuse are the ones
+that trade a different thing and are presented as if they were the same.
+
+**Anything that reduces how many failures you can survive.** Three availability
+zones to two saves cross-zone traffic and a third of the fleet. It also means a
+zone loss now takes half your capacity instead of a third, and the remaining
+zones have to carry it. That is not a cost decision; it is a change to the
+availability target, which is the one thing that was ruled out.
+
+**Anything that makes an incident longer.** Log retention can be tiered, but
+cutting hot retention below the time it takes to detect plus investigate a
+problem converts a saving into longer outages. The test is the data, not the
+instinct: look at how far back the last twenty investigations actually read.
+
+**Anything that removes a rollback.** Deleting the old cluster the week after
+the migration, dropping the previous image, letting the standby region lapse —
+these are savings whose cost arrives all at once and only occasionally.
+
+**Anything that trades a known bill for an unknown outage.** Turning off
+autoscaling and running a smaller fixed fleet is a real saving with an
+unbounded worst case. Shrinking the autoscaling *floor* while leaving the
+ceiling alone is nearly the same saving with a bounded one.
+
+<Callout kind="warning" title="Say which SLO each cut is drawing on">
+A cut that uses error budget is not forbidden — it is a trade, and trades get
+made. It is only forbidden when it is made silently. Every change in the plan
+should name the objective it touches and the owner who agreed, and the ones
+that touch no objective should be done first.
+</Callout>
+
+## The number goes back up
+
+Six months after a successful cost project the bill is typically 60-80% of the
+way back, and nobody can point to the decision that did it. There was no
+decision. There were four hundred small ones, each individually reasonable,
+made by people with no reason to weigh a dollar figure they never see.
+
+Three things keep it down, and all three are about ownership rather than
+technology.
+
+**Every team sees its own number, monthly, next to its traffic.** Not a
+chargeback that turns into a finance negotiation — a showback that turns into an
+engineering conversation. A team that cannot see its spend cannot be expected to
+manage it, and a team that can see it usually does.
+
+**One owner for the model, not for the savings.** Someone is accountable for the
+cost model staying correct, the tags staying complete, and the report going out.
+They do not own the budget and they are not the person who says no; owning the
+measurement is a full job and owning the decisions as well makes them everyone's
+adversary.
+
+**A <Term>unit cost target</Term>, tracked like an SLO.** Dollars per thousand
+requests, with a stated ceiling and a monthly reading. This is the piece most
+projects skip, and it is the one that survives growth: the absolute bill is
+supposed to rise as the business grows, and only a per-unit figure can tell the
+difference between that and a regression.
+
+The last of those also settles the argument the project will have in its final
+week, when someone points out that the bill is only 34% down because traffic
+grew 12% while the work was going on. In absolute terms the target was missed.
+In unit terms it was beaten. Decide which one you are being measured on at the
+start, in writing, because you will not get a fair hearing on it at the end.
+
+So the question to answer before the first instance is resized is not where the
+waste is. It is: **which headroom here is insurance, who agreed to sell it, and
+whose number is it twelve months from now?**

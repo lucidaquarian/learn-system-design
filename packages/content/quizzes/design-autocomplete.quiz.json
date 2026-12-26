@@ -1,0 +1,74 @@
+[
+  {
+    "id": "design-autocomplete-q1",
+    "prompt": "Why does the 100 ms end-to-end target leave only tens of milliseconds inside the server?",
+    "options": [
+      { "id": "a", "text": "Because the index lookup itself is slow" },
+      { "id": "b", "text": "Because the network round trip takes most of the budget, and rendering takes the rest" },
+      { "id": "c", "text": "Because requests queue behind other users' keystrokes" },
+      { "id": "d", "text": "Because the client debounces for 50 ms before sending" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A round trip on an ordinary mobile connection is 40 to 80 ms, and that is spent before the server has done anything, which is what collapses the server's share to 20 to 40 ms including queueing. Option (d) is the near miss and describes something a good client really does — but debouncing deliberately delays the request rather than consuming the server's budget, and without it the problem would be request volume, not latency."
+  },
+  {
+    "id": "design-autocomplete-q2",
+    "prompt": "Why does each trie node store its own precomputed top completions rather than the server ranking the subtree at request time?",
+    "options": [
+      { "id": "a", "text": "Because tries cannot be traversed downward efficiently" },
+      { "id": "b", "text": "Because scoring and sorting a subtree per request does not fit in the budget, while a walk plus a read does" },
+      { "id": "c", "text": "Because ranking changes too often to compute live" },
+      { "id": "d", "text": "Because it reduces the index size" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Storing the answer at the node spends memory to buy time: the request becomes a pointer walk and a read of a fixed-size list, which is one of the few things that fits in tens of milliseconds at two million requests a second. Option (d) is the near miss and is backwards — precomputing the top completions at every useful prefix makes the structure substantially larger, and that is the trade being accepted."
+  },
+  {
+    "id": "design-autocomplete-q3",
+    "prompt": "What makes the build-and-swap update mechanism safe?",
+    "options": [
+      { "id": "a", "text": "Writers take a lock on the index while updating it" },
+      { "id": "b", "text": "The new index is built alongside the old one and a pointer moves, so readers see one version or the other and a rollback is another pointer move" },
+      { "id": "c", "text": "Updates are applied in the same order on every node" },
+      { "id": "d", "text": "Each node verifies a checksum before serving" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Because the structure is immutable, there is no half-applied state for a reader to observe and no lock on the read path at all — the price is holding two copies in memory during the swap, which is why nodes are sized for two. Option (d) is the near miss and is a sensible practice that catches a corrupt download, but verifying an artefact says nothing about what readers observe while the index is being replaced, which is the property that matters."
+  },
+  {
+    "id": "design-autocomplete-q4",
+    "prompt": "Why keep trending queries in a separate small structure rather than in the main index?",
+    "options": [
+      { "id": "a", "text": "Trending queries rank differently and would distort the main ranking" },
+      { "id": "b", "text": "The main index is large and slow to build, while trending needs rebuilding every minute — only a small structure can be rebuilt that often" },
+      { "id": "c", "text": "Trending queries are personalised" },
+      { "id": "d", "text": "The main index cannot represent new queries" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The two paths have incompatible requirements — size and consistency on one side, freshness on the other — so splitting them lets each be built at its own cadence, and trying to make one structure serve both is the usual failure. Option (a) is the near miss and contains a grain of truth about ranking weights, but a build job could easily apply a recency weighting to the main index; what it cannot do is rebuild several gigabytes every ninety seconds."
+  },
+  {
+    "id": "design-autocomplete-q5",
+    "prompt": "The index is a few gigabytes and the write rate is trivial. What follows?",
+    "options": [
+      { "id": "a", "text": "Shard it by prefix hash and route requests to the owning shard" },
+      { "id": "b", "text": "Replicate it in full to every serving node, so every node answers every query and scaling is adding nodes" },
+      { "id": "c", "text": "Keep one copy and put a cache in front of it" },
+      { "id": "d", "text": "Store it on disk and rely on the page cache" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Full replication removes the routing layer, cross-shard reads and rebalancing altogether, and it is available precisely because the data is small and almost never written — a combination that is rarer than it looks and worth recognising when it appears. Option (a) is the near miss and is the right answer for an index that genuinely does not fit; reaching for it first is how teams build a routing tier they never needed."
+  },
+  {
+    "id": "design-autocomplete-q6",
+    "prompt": "If the corpus does force sharding, why is the first character the worst available shard key?",
+    "options": [
+      { "id": "a", "text": "Because characters outside the Latin alphabet cannot be hashed" },
+      { "id": "b", "text": "Because initial letters are wildly uneven in frequency, so popular letters become hotspots that adding shards cannot fix — a letter cannot be split" },
+      { "id": "c", "text": "Because prefixes of different lengths would land on different shards" },
+      { "id": "d", "text": "Because the trie would have to be rebuilt per shard" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The skew is inherent to the data and the key has no finer granularity to redistribute, so the hot shard stays hot no matter how many machines you add — which is the defining property of a bad shard key. Option (c) is the near miss and sounds like a problem, but it is actually the one thing first-character sharding gets right: every prefix beginning with the same letter lands consistently on the same shard, which is why the skew is total rather than partial."
+  }
+]

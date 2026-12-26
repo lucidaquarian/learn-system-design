@@ -1,0 +1,140 @@
+---
+slug: replication
+title: "Replication: Leader/Follower, Sync/Async"
+module: m2-storage-fundamentals
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [database-families]
+go_deeper: [quorums]
+video: replication
+widgets: [ReplicationLag]
+quiz: replication.quiz.json
+exercise: replication.exercise.md
+glossary_terms: [leader-based replication, replication lag, synchronous replication, asynchronous replication, failover, read-your-writes]
+summary: Replication copies the same data onto more than one machine, for read capacity and for survival. The only question that matters is what the acknowledgement waits for, because that decides commit latency, how stale a read can be, and how many writes a failover loses.
+---
+
+import { ReplicationLag } from '@course/diagram-kit';
+
+A user edits their display name, the save succeeds, the page reloads — and the
+old name is back. They edit it again. Same thing. Nothing in your logs says an
+error occurred, because none did.
+
+You have replicas, and the read went to one that had not caught up yet.
+
+## One writer, many copies
+
+The standard arrangement is <Term>leader-based replication</Term>, also called
+primary/replica. One node accepts writes. It records every change in an ordered
+log, and ships that log to the others, which apply the changes in the same
+order. Reads may be served by any of them.
+
+Two quite different motives are usually served by this one mechanism, and it
+is worth separating them, because they want different settings.
+
+**Read capacity.** Five replicas give you roughly five times the read
+throughput, and nothing at all for writes — every write still goes through one
+machine. Replication is not a fix for a write bottleneck; that is sharding,
+which is the next lesson.
+
+**Survival.** If the leader's disk fails, the data exists elsewhere. Whether
+*all* of it exists elsewhere is exactly the question the next section answers.
+
+## What the acknowledgement waits for
+
+This is the whole design decision, and the three words usually used for it
+hide it.
+
+With <Term>asynchronous replication</Term>, the leader writes locally and tells
+the client "done" immediately; the log ships afterwards. Commit latency is as
+low as it can be. The promise it makes is narrow: *one machine has your write*.
+If that machine dies in the next few hundred milliseconds, acknowledged writes
+are gone.
+
+With <Term>synchronous replication</Term>, the leader waits for a follower to
+confirm before answering the client. The promise is wider — at least two
+machines have it — and so is the cost. Commit latency is now set by the
+slowest follower in the set, which includes the one in another region and the
+one currently running a backup. Worse, if that follower stops responding,
+writes stall. Most systems respond by degrading to asynchronous after a
+timeout, which is sensible, and which quietly returns you to the first
+promise without telling anyone.
+
+Semi-synchronous is the usual production compromise: wait for *one* follower,
+not all of them. One extra copy before acknowledging, and no single slow
+replica can block the cluster.
+
+<ReplicationLag />
+
+## Lag, and reading your own writes
+
+<Term>Replication lag</Term> is how far behind a follower is. Healthy clusters
+sit in the low milliseconds. Lag grows when the leader's write rate exceeds
+what a follower can apply, when a long transaction blocks replay, or when the
+network between regions is having a bad afternoon — and because a follower's
+apply rate is bounded, lag does not recover until the write rate drops below
+it.
+
+That gap produces the bug at the top of this lesson. A user writes to the
+leader and immediately reads from a follower that is 200 milliseconds behind.
+To them the system has simply lost their edit. The property they are missing
+is <Term>read-your-writes</Term>, and there are three usual ways to supply it:
+route that user's reads to the leader for a few seconds after they write;
+pin a session to one replica; or carry the write's log position with the
+request and have the replica wait until it has reached that point.
+
+A second, subtler anomaly: a user who reads twice, hitting two followers with
+different lag, can watch a comment appear and then vanish. Preventing that —
+monotonic reads — needs the same session-pinning trick.
+
+## Failover, and the writes that were in flight
+
+When the leader dies, four things have to happen: detect it, choose a
+successor, promote it, and get everyone to talk to the new one. Each has a
+failure mode worth naming.
+
+**Detection** is a timeout, which is a guess. Too short and a garbage-collection
+pause triggers an unnecessary <Term>failover</Term>. Too long and you extend
+the outage you are trying to end.
+
+**Choice** should be the most caught-up follower; picking any other one is
+choosing to discard data.
+
+**Promotion** is where asynchronous replication presents its bill. Writes the
+old leader acknowledged but had not yet shipped exist nowhere else, and they
+are gone. If the old leader later comes back, it holds writes nobody else has,
+two nodes both believe they are the leader, and the usual resolution is to
+discard the orphaned writes. That is where "we lost about forty orders" comes
+from, and it is a consequence of a setting, not a bug.
+
+**Redirection** has to reach every client and every other service — through a
+proxy, service discovery, or DNS with a short TTL — and anything still holding
+a connection to the old leader will keep trying.
+
+<Callout kind="warning" title="Durability is a setting, not a property">
+Under asynchronous replication, "the write succeeded" means one machine has it.
+Decide deliberately how many acknowledged writes you are willing to lose in a
+failover, write the number down, and configure for it. If nobody has chosen,
+the answer is whatever the default is.
+</Callout>
+
+## Beyond one leader
+
+Two other shapes exist, both covered properly later. **Multi-leader** accepts
+writes in more than one place — useful across regions and for offline clients
+— and buys that with write conflicts you must detect and resolve, because two
+people can change the same row in two places at once. **Leaderless**, in the
+Dynamo lineage, sends each write to several nodes and each read to several
+nodes, using overlap between those sets to decide what is current.
+
+Both are answers to the same question this lesson has been circling: when the
+copies disagree, who is right?
+
+## What to ask
+
+Of any replicated system: **how far behind can a follower be, and what happens
+to the writes in that gap?** The first number tells you how stale a read can
+be; the second tells you what a failover costs. Most teams can answer neither
+until the day it matters.

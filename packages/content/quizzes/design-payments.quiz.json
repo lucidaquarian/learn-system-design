@@ -1,0 +1,74 @@
+[
+  {
+    "id": "design-payments-q1",
+    "prompt": "Why is a stored balance column a bug in a payment ledger?",
+    "options": [
+      { "id": "a", "text": "It takes too much storage at 50 million payments a day" },
+      { "id": "b", "text": "It can disagree with the entries that produced it, leaving a system whose purpose is explainability with a number it cannot explain" },
+      { "id": "c", "text": "Balances change too often to store" },
+      { "id": "d", "text": "Accounting standards forbid storing derived values" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The entries are the history and the balance is a function of them, so storing the balance creates a second source of truth that can drift — and \"the balance says one thing and the entries say another\" has no good resolution. Option (c) is the near miss and points at the secondary problem, a contended write on one row per account, which is the only genuine scaling issue in a design this small; the primary objection is correctness, and it applies even at one payment a day."
+  },
+  {
+    "id": "design-payments-q2",
+    "prompt": "Your service retries a provider call after a timeout, generating a new provider idempotency key each attempt. What happens?",
+    "options": [
+      { "id": "a", "text": "Nothing; your own idempotency key already prevents duplicates" },
+      { "id": "b", "text": "The provider sees each attempt as a new charge, so a slow provider produces double charges even though your service is idempotent" },
+      { "id": "c", "text": "The provider rejects the second attempt as a duplicate amount" },
+      { "id": "d", "text": "The charge is split across the two keys" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Idempotency has to hold across both unreliable hops, so the provider's key must be derived from the client's rather than generated per attempt — this is the most common way a system that believes it has idempotency charges someone twice. Option (a) is the near miss and is exactly the reasoning that causes the bug: your key correctly deduplicates client retries, and says nothing about what your own retry looks like on the far side."
+  },
+  {
+    "id": "design-payments-q3",
+    "prompt": "A charge request to the provider times out. What is the correct interpretation?",
+    "options": [
+      { "id": "a", "text": "The charge failed, so it can be retried as a new payment" },
+      { "id": "b", "text": "The outcome is unknown — the charge may have succeeded — so it is recorded as indeterminate, retried with the same key, and resolved by reconciliation if uncertainty persists" },
+      { "id": "c", "text": "The charge succeeded, since providers are durable" },
+      { "id": "d", "text": "The charge is void after the timeout expires" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A timeout tells you only that no answer arrived; treating it as a failure and retrying with a fresh key produces a double charge every time the provider is merely slow. Option (a) is the near miss and is what most code does by default — it is safe for a read, safe for an idempotent write, and unsafe here precisely because money moved on the other side of a message you never saw."
+  },
+  {
+    "id": "design-payments-q4",
+    "prompt": "Why is the authorise-capture-fulfil flow a saga rather than a distributed transaction?",
+    "options": [
+      { "id": "a", "text": "Because sagas are faster than two-phase commit" },
+      { "id": "b", "text": "Because the steps span systems — including a third party — that will not join a shared transaction, and may be separated by hours" },
+      { "id": "c", "text": "Because the steps can run in any order" },
+      { "id": "d", "text": "Because the ledger is append-only" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "No payment provider will hold a prepared transaction open on your behalf, and capture may happen hours after authorisation, so the only available structure is local steps with compensations. Option (c) is the near miss and is false in an important way: the ordering is highly constrained, and the rule that falls out of the saga is to take the irreversible step last."
+  },
+  {
+    "id": "design-payments-q5",
+    "prompt": "Reconciliation finds a charge in the provider's settlement file with no matching ledger entry. What does that usually mean, and what is the remedy?",
+    "options": [
+      { "id": "a", "text": "The provider made an error; dispute the line" },
+      { "id": "b", "text": "A request that timed out in fact succeeded; create the missing entries and resolve the indeterminate attempt" },
+      { "id": "c", "text": "A duplicate charge; refund it immediately" },
+      { "id": "d", "text": "A test transaction; ignore it" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "This is the expected residue of the timeout case — money moved, your side never saw the answer — and the remedy restores the ledger to describe what actually happened. Option (c) is the near miss and is a tempting reflex, but refunding on sight would destroy a legitimate payment the customer made; you look up the indeterminate attempt by its key first, and only an entry that matches nothing at all is a candidate for a refund."
+  },
+  {
+    "id": "design-payments-q6",
+    "prompt": "A mismatch is found during reconciliation. Why must it not be fixed by editing the ledger record to match?",
+    "options": [
+      { "id": "a", "text": "Because the database forbids updates for performance reasons" },
+      { "id": "b", "text": "Because the ledger's value is that any number is explainable from immutable history, and an edit erases both the discrepancy and the fact that it was resolved" },
+      { "id": "c", "text": "Because the provider's file may be wrong" },
+      { "id": "d", "text": "Because edits break the idempotency key store" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Correcting by a new explained entry keeps the mistake and its resolution both visible, which is what makes the ledger auditable and what lets anyone later reconstruct why a number is what it is. Option (c) is the near miss and is a real possibility worth investigating — but even when the provider is wrong the correction is still a new entry, so the mismatch's cause does not change the mechanism."
+  }
+]

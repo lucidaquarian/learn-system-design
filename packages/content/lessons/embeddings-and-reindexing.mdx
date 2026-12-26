@@ -1,0 +1,149 @@
+---
+slug: embeddings-and-reindexing
+title: Embeddings, Drift, and the Re-index Problem
+module: m11-ai-infrastructure
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [vector-search]
+go_deeper: [zero-downtime-migrations]
+video: embeddings-and-reindexing
+widgets: []
+quiz: embeddings-and-reindexing.quiz.json
+exercise: embeddings-and-reindexing.exercise.md
+glossary_terms:
+  [embedding, embedding model, embedding dimension, chunk, chunk overlap, re-index, derived index]
+summary: An embedding is one model's output, so vectors are only comparable with others from the same model and the same chunking. Changing either is a full migration of every vector you hold, which is why source documents are the system of record and the index is derived.
+---
+
+Someone on the team finds a better embedding model. It scores four points higher
+on a public retrieval benchmark, it costs less per million tokens, and switching
+to it looks like a one-line change: a different model name in the client.
+
+It is not a configuration change. It is a migration of every vector you hold,
+and until it finishes your search does not work.
+
+## A vector is a model's output, not a property of the text
+
+An <Term>embedding</Term> is not a measurement of a document the way a checksum
+or a word count is. It is what one particular model, at one particular version,
+produced when it read that text. The number in position 44 means whatever that
+model's position 44 means, and nothing else.
+
+Two things follow, and the second one catches people.
+
+Distances are only meaningful between vectors from the same
+<Term>embedding model</Term>. Comparing a vector from model A against one from
+model B does not give a worse answer — it gives an unrelated one. Often the two
+do not even share an <Term>embedding dimension</Term> count, and where they
+happen to, the axes still mean different things.
+
+And "the same model" includes the version. A provider that quietly updates a
+model behind a stable name has changed your index's contents without telling
+you. Pin the version where you can, and store the model identifier beside every
+vector, because the question you will eventually need to answer is "which model
+produced this one?"
+
+<Callout kind="warning" title="A mixed index is not a degraded one">
+Half-migrated search does not return slightly worse results. It returns whatever
+happens to be nearest in a space the query was never embedded into, which is
+close to a random sample of your corpus — served successfully, at normal
+latency, with nothing in the logs.
+</Callout>
+
+## The index has a schema, and the model is in it
+
+Treat the triple of model, model version and chunking parameters as the schema
+version of the index. Write it into the index's name or its metadata. A query
+embedded with anything else is refused rather than served.
+
+That single rule converts the failure above from silent to loud, and it costs one
+string comparison on the read path.
+
+## Re-embedding is a migration with a bill
+
+Forty million chunks at roughly four hundred tokens each is sixteen billion
+tokens to push through a model. Hosted embedding APIs are cheap per million
+tokens and getting cheaper, so the money is usually in the hundreds or low
+thousands of dollars — worth checking at today's prices rather than trusting any
+figure written down a year ago.
+
+Elapsed time is the constraint that actually binds. At a sustained two thousand
+chunks a second the job takes about five and a half hours; at two hundred a
+second it takes two days. Use your *measured* sustained rate, not a provider's
+headline throughput: rate limits, batch sizes and retries decide it, and the job
+will run into all three.
+
+And it cannot be done in place. Three questions settle the shape of it.
+
+**Where do the new vectors go?** Into a new index or a new column, never over the
+old ones, so that the old index keeps serving throughout.
+
+**What answers queries while it runs?** The old index, with the old model, under
+the old schema string. Both halves stay internally consistent.
+
+**How will you know the new one is better?** By running both against a fixed set
+of questions with known good answers, offline, before any user sees it — which is
+the subject of `evals-and-guardrails`, and the reason that lesson exists.
+
+With those answered the cutover is a flag flip and the rollback is flipping it
+back. Keep the old index until the new one has been live long enough to trust.
+Storage is cheap; a quarter of bad search is not.
+
+## Chunking is baked in just as firmly
+
+You chose four-hundred-token <Term>chunk</Term>s with fifty tokens of
+<Term>chunk overlap</Term>. That choice sits in the index exactly as the model
+does. Move to eight hundred with a hundred and every stored vector now describes
+a different span of text, so every one of them has to be recomputed. Changing the
+chunking is the same <Term>re-index</Term> as changing the model.
+
+This matters because chunking is the parameter teams tune most, usually by hand
+and usually more than once. The trade behind it: small chunks retrieve precisely
+and carry little context, and there are more of them; large chunks carry more
+context per hit and dilute the embedding, because one vector averaging three
+topics is near nothing in particular. Overlap costs storage and produces
+duplicate hits, and buys you not cutting the decisive sentence in half.
+
+Settle it against a measured eval while the corpus is small. Every later
+adjustment is a full migration.
+
+## Documents are the system of record
+
+Keep the source documents, the extracted text, and the chunk boundaries you
+derived from them in durable storage you own. The vectors and the index are a
+<Term>derived index</Term>: reproducible from those sources plus a model
+identifier.
+
+That is the same relationship a cache has to a database, and it buys the same
+things. Losing the index costs compute rather than information. Rebuilding it is
+a routine operation you have rehearsed instead of an incident. And a second index
+built with a different model is just another derivation of the same sources,
+which is what makes the dual-index cutover above ordinary rather than heroic.
+
+The version that hurts is the inverse: the only copy of your extracted text lives
+inside the vector store, its shape is whatever the embedding pipeline happened to
+produce, and re-deriving it needs the extraction code that was deleted two
+quarters ago.
+
+## Two things called drift
+
+The corpus moves. New documents arrive, vocabulary changes, product names appear
+that the model has never seen, and retrieval quality falls although nothing in
+the index changed. That is real, and it is measured rather than inferred: run the
+eval set on a schedule and watch the number.
+
+Separately, an IVF clustering fitted to last year's corpus partitions this year's
+badly, so recall sags with no code change anywhere. That one is repaired by
+retraining the clustering, which is far cheaper than re-embedding, because the
+vectors themselves are still valid.
+
+Neither is repaired by swapping models on a hunch.
+
+## What to ask
+
+Before any embedding change: **what has to be recomputed, how long does that take
+at our measured rate, what serves queries meanwhile, and how will we know the new
+one is better?** If the answer to the last is "the benchmark said so", the
+migration has no success criterion — and nothing to roll back on.

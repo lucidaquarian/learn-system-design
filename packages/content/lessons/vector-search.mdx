@@ -1,0 +1,157 @@
+---
+slug: vector-search
+title: Vector Search and Approximate Nearest Neighbours
+module: m11-ai-infrastructure
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [indexes]
+go_deeper: [embeddings-and-reindexing]
+video: vector-search
+widgets: []
+quiz: vector-search.quiz.json
+exercise: vector-search.exercise.md
+glossary_terms:
+  [
+    embedding,
+    vector index,
+    approximate nearest neighbour,
+    recall,
+    hierarchical navigable small world,
+    inverted file index,
+    product quantisation,
+    post-filtering,
+    pre-filtering,
+  ]
+summary: Exact nearest-neighbour search over a large corpus is a full scan of every vector, so production systems use an approximate index and accept missing a neighbour occasionally. HNSW and IVF are the two families, recall against latency against memory is the dial, and metadata filtering is where most implementations quietly break.
+---
+
+A support site holds two million help articles. A customer types "my card was
+declined". The article that answers it is titled "Payment authorisation
+failures" and contains none of those words.
+
+An <Term>embedding</Term> model turns each article into a list of numbers
+positioned so that texts about the same thing land near each other. Finding the
+right article becomes finding the nearest few vectors to the question's vector —
+which turns a language problem into a geometry problem: given two million points
+in a thousand-odd dimensions, which ten are closest to this one?
+
+## Exact search is a full scan
+
+Done exactly, that question has one answer: compare the query against every
+stored vector and keep the best ten. At 1,536 dimensions and four bytes a
+number, each vector is about 6 KB, so two million are roughly 12 GB — and every
+query reads all of it, performing some three billion multiply-adds.
+
+This is the `indexes` lesson's full table scan with different arithmetic, and the
+fix has the same shape: build a structure in advance so that a query touches a
+fraction of the data. What is different is that the structure cannot be a
+B-tree. A B-tree works because keys have a total order, and "near in 1,536
+dimensions" has none. Nor can you cut the space into boxes and search the right
+box: in high dimensions almost every point sits near the edge of its box, so the
+neighbours you want are mostly in the boxes next door, and there are an
+exponential number of those. That failure has a name — the curse of
+dimensionality — and it is why vector search needs an index family of its own.
+
+## What "approximate" buys
+
+An <Term>approximate nearest neighbour</Term> index gives up the guarantee: it
+usually returns the true ten nearest, and sometimes nine of them plus one that
+was eleventh. The measure is <Term>recall</Term> — of the true ten nearest, how
+many came back. A tuned index runs at 95-99% recall in single-digit milliseconds
+instead of hundreds.
+
+That trade is unusually cheap, and it is worth knowing why, because the
+reasoning does not transfer. The ranked list is not the answer — it is input to a
+re-ranker, or a prompt, or a human scanning a page. The difference between the
+true eighth-nearest article and the eleventh is almost never the difference
+between a right answer and a wrong one. A bank balance has no approximate
+version, so check which kind of query you have before approximating it.
+
+## Two index families
+
+**Graphs.** <Term>Hierarchical navigable small world</Term> — HNSW — makes each
+vector a node joined to a few dozen near neighbours, with sparse upper layers
+holding long-range links. A search enters at the top, greedily steps toward the
+query, drops a layer and repeats: hundreds of distance computations, not
+millions. It pays in memory — the graph sits in RAM beside the vectors and its
+edges are a large fraction of the total — and in build time, and deletions leave
+holes that must be tombstoned and compacted later.
+
+**Partitions.** An <Term>inverted file index</Term> — IVF — clusters the vectors
+into cells, say four thousand of them, each with a centroid. A query compares
+itself against the centroids, picks the nearest handful and scans only those
+cells. It pays twice. The clustering is fitted to the corpus as it stood when the
+index was built, so a drifting corpus degrades until it is retrained; and recall
+falls whenever the true neighbour sits just across a cell boundary, which probing
+more cells recovers at proportionate latency.
+
+IVF is usually paired with <Term>product quantisation</Term>, which compresses
+each vector into a short code so that far more of the index fits in memory, at
+the cost of distances being approximate twice over.
+
+The rough rule: HNSW when the corpus fits in memory and recall at low latency is
+what matters; IVF with quantisation when it does not.
+
+## Recall, latency, memory — pick two
+
+Every knob either index exposes moves one of three quantities at the expense of
+another. Widening HNSW's search beam raises recall and latency together. More
+edges per node raises recall and memory. Probing more IVF cells raises recall and
+latency. Quantising harder saves memory and loses recall. No setting is good at
+all three, which makes the configuration a product decision, not a default.
+
+One of the three never appears on a dashboard. Latency and memory are measured
+for you; recall is not. A query that returned the wrong neighbours returns them
+with the same status code and latency as one that got it right. The only way to
+know is to compute ground truth by brute force over a sample of your own corpus
+and your own queries. Published benchmarks use datasets that are not yours.
+
+<Callout kind="warning" title="Recall is silent">
+An index that has dropped from 97% to 70% recall looks exactly like a healthy
+one from outside: same latency, same error rate, slightly worse answers. If
+nothing measures recall against brute force on a schedule, you will hear about
+the regression from a user.
+</Callout>
+
+## Filtering is where it breaks
+
+Real queries are never "the nearest neighbours". They are the nearest neighbours
+*this tenant may read*, *not archived*, *in English*. There are two obvious ways
+to combine a predicate with a vector search, and both are wrong in opposite
+directions.
+
+<Term>Post-filtering</Term> retrieves the top k by distance and discards the rows
+that fail the predicate. It is trivial to build and it silently returns fewer
+than k — ask for ten, filter to one tenant in five hundred, get nothing, with no
+error to explain it.
+
+<Term>Pre-filtering</Term> restricts the candidate set first and searches within
+it. It gives the right answer and it fights the index: a graph built over the
+whole corpus cannot be walked while most of its nodes are ineligible without the
+walk stalling in a dead end.
+
+Production systems sit in between. Either the index stores the filterable
+attributes so the graph walk can test the predicate as it steps, or the index is
+partitioned by the most selective filter — one index per tenant — so the
+predicate becomes routing. That second option is the `sharding` lesson's
+partition key in a new coat: one access pattern becomes a single hop, and
+everything else a fan-out.
+
+## The database you already run
+
+Postgres with the `pgvector` extension gives you a vector column and both index
+families. For corpora in the low millions that is frequently the whole answer,
+and it brings properties a dedicated store makes you rebuild: the vector and its
+row commit in one transaction, so no window exists in which the index points at
+a document that does not; joins to the rest of your data; the backups and access
+control you already operate.
+
+A dedicated store earns its keep where the index no longer fits comfortably in
+memory beside your transactional working set, where the update rate outruns what
+index maintenance can absorb, or where you need quantisation, sharded search or
+filterable indexes the extension does not offer.
+
+So the question is not which vector database. It is: what recall do I need, at
+what latency, over how many vectors — and can the system I already run hit it?

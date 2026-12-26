@@ -1,0 +1,128 @@
+---
+slug: consensus-raft
+title: 'Consensus: Raft Step by Step'
+module: m5-distributed-theory
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 10
+prerequisites: [replication, cap-and-pacelc]
+go_deeper: [quorums, leases-and-split-brain]
+video: consensus-raft
+widgets: [RaftElection]
+quiz: consensus-raft.quiz.json
+exercise: consensus-raft.exercise.md
+glossary_terms: [consensus, term, leader election, replicated log, commit index, split vote]
+summary: Consensus is how a set of machines agrees on one value when any of them may crash or be unreachable. Raft gets there with a term counter, randomised election timeouts, and one rule applied everywhere — nothing counts until a majority has it.
+---
+
+import { RaftElection } from '@course/diagram-kit';
+
+Three machines each hold a copy of the same configuration. One says the active
+database is `db-a`; two say it is `db-b`. Which is right?
+
+You cannot ask "which is newest", because their clocks disagree. You cannot ask
+"which has the most votes", because the machine with the minority answer may
+simply be the only one that received the latest update. And you cannot wait for
+all three, because one of them has been down since Tuesday.
+
+<Term>Consensus</Term> is the family of algorithms that answers this. The
+promise is narrow and strong: every node that has decided has decided the same
+value, no node decides twice, and the system keeps deciding as long as a
+majority can talk to each other.
+
+## The trick is to stop deciding together
+
+Agreeing by discussion is hard. Raft makes it easy by not doing it: at any
+moment at most one node is allowed to propose anything, and everyone else
+copies what it says. All the difficulty is moved into one question — who is
+that node right now — and then solved once.
+
+The device that makes this safe is the <Term>term</Term>: a counter that only
+goes up. Each term has at most one leader. Every message carries its sender's
+term, and a node that sees a higher term than its own immediately steps down to
+follower and adopts it. A leader from term 4 that was asleep for ten seconds
+wakes into a cluster at term 7, hears a term-7 message, and resigns before it
+can do any damage.
+
+## Leader election, and why timers are random
+
+Every follower keeps an election timer. A leader sends heartbeats; each
+heartbeat resets every follower's timer. If a follower's timer runs out it
+assumes the leader is gone, increments the term, votes for itself, and asks the
+others for their votes. That is <Term>leader election</Term>.
+
+A node grants a vote if it has not already voted in this term and the
+candidate's log is at least as up to date as its own. A candidate that collects
+votes from a majority becomes leader and starts sending heartbeats, which stops
+everyone else's timers.
+
+Now the part that looks like a detail and is not. If every node used the same
+timeout, all four followers would time out in the same millisecond, all four
+would become candidates in the same term, and each would vote for itself — four
+candidates, one vote each, nobody with a majority. That is a
+<Term>split vote</Term>, and with identical timers it repeats indefinitely.
+
+Raft draws each node's timeout at random from a range, typically 150 to 300 ms.
+One node reliably gets there first and the election is usually over in a single
+round. The randomness is not a performance tweak; it is the thing that breaks
+the symmetry.
+
+<RaftElection />
+
+## The log, and when an entry counts
+
+A write does not go to a value; it goes to the end of a
+<Term>replicated log</Term>. The leader appends the entry, sends it to the
+followers, and waits. Once a majority have written it to their own logs, the
+leader advances its <Term>commit index</Term>: everything up to that position is
+committed and may be applied to the actual state machine.
+
+The ordering is the point. The entry is *durable* when a majority has it. It is
+*applied* when the commit index passes it. Followers learn the commit index from
+the next heartbeat, which is why a follower can hold an entry it has not yet
+applied — it has the bytes but has not been told they count.
+
+<Callout kind="insight" title="The whole safety argument, in one line">
+A candidate needs a majority to win, and an entry needs a majority to commit.
+Two majorities of the same cluster always overlap, so at least one voter in
+every election has already seen every committed entry — and the vote rule
+refuses anyone whose log is behind.
+</Callout>
+
+## What a partition actually does
+
+Split five nodes three against two. The side with three has, or can elect, a
+leader: it keeps committing. The side with two cannot. Its nodes time out,
+raise their terms, campaign, and collect two votes out of five — never a
+majority, however many times they try.
+
+Note what is *not* happening: the minority is not being told to stop. It simply
+cannot reach the threshold. The majority is counted against the configured
+cluster size, not against the nodes currently reachable, which is exactly why a
+five-node cluster tolerates two failures and not three.
+
+When the link heals, the minority's nodes hear a message carrying a higher term
+than theirs, step down, and the leader overwrites any uncommitted entries they
+had appended. Nothing those nodes acknowledged to a client was ever committed,
+so nothing a client was promised is lost.
+
+## What it costs, and when not to pay it
+
+Every write is a round trip from the leader to a majority of followers, plus a
+disk flush on each of them before they answer. In one datacentre that is single
+-digit milliseconds. Across regions it is the distance, on every write, and the
+cluster's write throughput is one machine's — the leader's — no matter how many
+nodes you add. Adding nodes buys fault tolerance and costs latency.
+
+So consensus is for the small, precious things: cluster membership, shard
+assignments, which node holds a lock, feature flags, leader identity. It is not
+for your application's data path. The standard shape is a consensus store
+(etcd, ZooKeeper, Consul) holding kilobytes of metadata, while the actual data
+lives in a system that replicates without a majority round trip on every write
+and accepts weaker guarantees in exchange.
+
+When you find yourself proposing consensus for something that changes thousands
+of times a second, the right question is usually not "can Raft keep up?" It is:
+**does this actually need everyone to agree, or does it only need to not be
+lost?**

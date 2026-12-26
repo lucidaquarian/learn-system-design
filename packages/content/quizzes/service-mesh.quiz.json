@@ -1,0 +1,86 @@
+[
+  {
+    "id": "service-mesh-q1",
+    "prompt": "A fleet autoscales every few minutes. Which property of a service registry does most of the work that a configuration file cannot do?",
+    "options": [
+      { "id": "a", "text": "It stores addresses in one place instead of many" },
+      { "id": "b", "text": "Its entries are removed when an instance stops passing a health check" },
+      { "id": "c", "text": "It is replicated, so it does not go down" },
+      { "id": "d", "text": "It lets services be renamed without a deploy" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Health-driven removal is what makes the list current rather than merely central: a registry of addresses that answered a check twelve seconds ago is a different object from a list of addresses somebody once believed. Option (a) is the near miss and is true, but centralising a list that still goes stale only moves the problem — the autoscaler is changing the facts, not the file's location."
+  },
+  {
+    "id": "service-mesh-q2",
+    "prompt": "A caller wants to prefer an instance of the callee in its own availability zone, to avoid a cross-zone network charge and some latency. Which discovery style makes this straightforward?",
+    "options": [
+      { "id": "a", "text": "Server-side, because the load balancer sees all the instances" },
+      { "id": "b", "text": "Client-side, because the caller knows where it is standing" },
+      { "id": "c", "text": "Either; it is a configuration setting in both" },
+      { "id": "d", "text": "Neither; zone preference requires a service mesh" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The decision depends on the caller's location, and only the caller reliably knows that — so the choice has to be made where that fact lives. Option (a) is the near miss: a balancer does see every instance, which is why it can do health and weight well, but it is a shared component, and it prefers a zone per caller only where the platform tells it which zone the caller is in. Option (d) overstates it — a mesh is one way to get this, and a client-side library is another."
+  },
+  {
+    "id": "service-mesh-q3",
+    "prompt": "What is the strongest argument for moving retries and timeouts out of application libraries and into a sidecar proxy?",
+    "options": [
+      { "id": "a", "text": "A proxy is faster than a library" },
+      {
+        "id": "b",
+        "text": "The policy becomes one policy rather than one copy per language and version"
+      },
+      { "id": "c", "text": "It removes the need to think about retry policy" },
+      { "id": "d", "text": "It reduces the number of network hops" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Four libraries are four defaults at four versions, and the outage comes from the one nobody updated — the mesh makes the policy a single stated thing applied identically. Option (c) is the near miss and is the dangerous reading: the policy still has to be chosen, and choosing it badly in one place now affects every service at once. A proxy adds hops rather than removing them, so (d) is backwards, and (a) is false — the proxy is an extra process in the path."
+  },
+  {
+    "id": "service-mesh-q4",
+    "prompt": "A team adds a mesh and sees p99 latency on a four-hop request path rise by about 20 ms. What is the most likely explanation?",
+    "options": [
+      { "id": "a", "text": "The mesh is misconfigured; correctly configured it adds nothing" },
+      {
+        "id": "b",
+        "text": "Each hop now passes through two proxies, and proxy overhead shows up much more at the tail than at the median"
+      },
+      { "id": "c", "text": "The control plane is slow to push configuration" },
+      { "id": "d", "text": "Mutual TLS handshakes are being performed per request" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Four hops become eight proxy traversals, and a cost of one to three milliseconds per call at the median is considerably worse at p99 under load — this is the expected bill, not a fault. Option (d) is the near miss and would indeed be a real cause if connections were not being reused, but proxies pool and reuse connections precisely so the handshake is not per request. Control plane slowness (c) delays policy changes; it does not sit in the request path."
+  },
+  {
+    "id": "service-mesh-q5",
+    "prompt": "A system of six services, all written in Go, with no requirement to encrypt traffic between them, is considering a mesh. What is the best advice?",
+    "options": [
+      { "id": "a", "text": "Adopt it now, before the number of services grows" },
+      {
+        "id": "b",
+        "text": "A shared library and a load balancer per service give most of the value here; revisit when the retry policy between two services cannot be stated without reading two codebases"
+      },
+      { "id": "c", "text": "Never adopt a mesh; it is only useful above a hundred services" },
+      { "id": "d", "text": "Adopt the control plane but not the sidecars" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "One language means one library can genuinely be one policy, which is most of what the mesh buys, and the control plane is a production dependency charged against problems this team does not have. Option (a) is the near miss — adopting before the pain is a defensible instinct, and it is why teams end up operating a control plane for six services. The threshold is a symptom, not a count, which is also why (c) is wrong. Option (d) is not a thing: a control plane with nothing to configure does nothing."
+  },
+  {
+    "id": "service-mesh-q6",
+    "prompt": "DNS is sometimes described as service discovery you already have. What is its main limitation for a fleet whose instances change every few seconds?",
+    "options": [
+      { "id": "a", "text": "It cannot return more than one address for a name" },
+      {
+        "id": "b",
+        "text": "Answers are cached for their time-to-live by resolvers you do not control, and some runtimes cache them indefinitely"
+      },
+      { "id": "c", "text": "It has no health checking of any kind" },
+      { "id": "d", "text": "It cannot be used inside a private network" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "DNS has a registry, caching and clients everywhere; what it lacks is fast change, because the caching that makes it cheap is also what makes a removed instance keep receiving traffic. Option (c) is the near miss: plain DNS records have no health behind them, but the DNS services used for discovery do remove unhealthy records — the staleness is in the caching layer, not the registry. Returning several addresses (a) is routine."
+  }
+]

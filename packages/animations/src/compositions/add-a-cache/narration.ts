@@ -49,7 +49,7 @@ export const cues: Cue[] = [
     to: 52.0,
     text: 'Ninety-six percent. The database now sees twenty queries a second instead of five hundred.',
   },
-  { from: 52.0, to: 58.0, text: 'The median halved. The ninety-ninth percentile barely moved.' },
+  { from: 52.0, to: 58.0, text: 'The median halved. The ninety-ninth percentile did not.' },
   {
     from: 58.0,
     to: 64.5,

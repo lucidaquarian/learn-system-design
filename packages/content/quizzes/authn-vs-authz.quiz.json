@@ -1,0 +1,116 @@
+[
+  {
+    "id": "authn-vs-authz-q1",
+    "prompt": "`GET /api/invoices/8821` arrives with a token whose signature verifies and which has not expired. The handler returns the invoice, which belongs to a different account. What failed?",
+    "options": [
+      { "id": "a", "text": "Authentication: the token must have been forged" },
+      {
+        "id": "b",
+        "text": "Authorization: nothing compared the invoice's owner against the principal in the token"
+      },
+      { "id": "c", "text": "The token was issued with too long an expiry" },
+      { "id": "d", "text": "The signature algorithm was too weak for the audience" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Authentication answered its own question correctly — the caller is who the token says. The missing step is the one that compares the resource's owner with the authenticated principal, which is authorization. Option (a) is the near miss and is the reflex most teams reach for, because a security bug feels like a credential problem; but the credential here is genuine, the caller is a real customer, and no change to token validation would have stopped this request. Expiry and algorithm choice are both real concerns and neither is being exercised in this scenario."
+  },
+  {
+    "id": "authn-vs-authz-q2",
+    "prompt": "A user's laptop is stolen. Which identity mechanism cuts off their existing credential soonest, and why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A signed token, because the server can mark its signature invalid"
+      },
+      {
+        "id": "b",
+        "text": "A server-side session, because revoking it is a delete and the next request finds nothing to look up"
+      },
+      { "id": "c", "text": "Either: both are revoked the same way" },
+      { "id": "d", "text": "A signed token, because the client can discard it" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A session is a row; deleting it makes the next request anonymous, with no waiting. Option (a) is the near miss, and it is wrong in an instructive way: a signature is verified against a public key, not against a list, so there is nothing per-token to invalidate without adding a lookup — which is the round trip the token design existed to avoid. A revocation list can be bolted on, but it re-introduces the session's cost. Option (d) confuses the honest client with the attacker: the stolen laptop still holds the token."
+  },
+  {
+    "id": "authn-vs-authz-q3",
+    "prompt": "A document product lets users share folders with teams. Which authorization model fits the sharing rules most directly?",
+    "options": [
+      { "id": "a", "text": "Role-based: give each user a role per folder" },
+      {
+        "id": "b",
+        "text": "Relationship-based: decide from whether a path exists between the user and the document in the stored graph"
+      },
+      {
+        "id": "c",
+        "text": "Attribute-based: write a rule over the user's department and the document's classification"
+      },
+      { "id": "d", "text": "No model is needed; the folder's access list is enough" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The permission the product actually offers — you may read this because you are in a team that owns the folder containing it — is a path through data the system already keeps, which is exactly what relationship-based access control evaluates. Option (a) is the near miss and will work for a while: a role per folder is how most products start. It stops scaling when permissions are inherited, because the number of role assignments grows with folders times users and nobody can answer \"why can this person see this?\" without replaying the whole set. Attributes describe the principal and the resource, not the link between them, so (c) cannot express inheritance at all."
+  },
+  {
+    "id": "authn-vs-authz-q4",
+    "prompt": "A platform team proposes moving all authorization into the API gateway so services no longer implement it. What is the flaw?",
+    "options": [
+      { "id": "a", "text": "The gateway becomes a single point of failure for every request" },
+      {
+        "id": "b",
+        "text": "The gateway cannot decide about a specific resource, because who owns that row is not known until the service reads it"
+      },
+      { "id": "c", "text": "Gateways cannot validate token signatures" },
+      { "id": "d", "text": "Authorization decisions are too slow to make at the edge" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Route-level and scope-level decisions belong at the gateway, and putting them there is good practice. Per-resource decisions cannot go there, because the fact the decision turns on — the owner of invoice 8821 — lives in the database behind the service. Option (a) is the near miss and is a genuine property of gateways, but it is an availability concern, not the reason this proposal leaves a hole: a perfectly available gateway still cannot answer the ownership question. Gateways validate signatures routinely, and latency is not the obstacle."
+  },
+  {
+    "id": "authn-vs-authz-q5",
+    "prompt": "A reporting service holds credentials that can read every account's data. A user calls it with `?account_id=90412` and receives that account's report. Which description is accurate, and what is the right correction?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Privilege escalation; rotate the reporting service's credentials"
+      },
+      {
+        "id": "b",
+        "text": "A confused deputy; the service must establish the caller's own authority over that account rather than trusting the parameter"
+      },
+      {
+        "id": "c",
+        "text": "A broken authentication check; require a token on the reporting endpoint"
+      },
+      {
+        "id": "d",
+        "text": "Normal behaviour; reporting services are expected to read all accounts"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The caller gained nothing of their own — they borrowed the deputy's authority, which is the defining shape of the confused deputy problem, and the fix is to make the deputy check the caller's entitlement (by passing the user's token inward, by asking an authorization service, or by splitting the privileged part out). Option (c) is the near miss and may even be literally true that a token is required; but adding or checking a token identifies the caller and still permits exactly this request, because the parameter, not the identity, is deciding. Rotating credentials changes nothing about the logic, and (d) mistakes the service's legitimate breadth for a licence to lend it out."
+  },
+  {
+    "id": "authn-vs-authz-q6",
+    "prompt": "Which statement about where authentication and authorization are checked is correct?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Authentication should be checked once at the edge; resource authorization should be checked where the resource is loaded"
+      },
+      {
+        "id": "b",
+        "text": "Both should be checked once, at the edge, to avoid duplicated logic"
+      },
+      {
+        "id": "c",
+        "text": "Both should be checked in every service, including re-verifying the password"
+      },
+      {
+        "id": "d",
+        "text": "Authentication should be checked in every service and authorization only at the edge"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Establishing the principal is a single, context-free step that the edge can do for everyone; deciding about a particular row needs the row. Option (b) is the near miss and is the arrangement teams most often ship, because the duplication argument is genuinely attractive — but the two checks are not duplicates, they answer different questions, and collapsing them removes the only one that stands between neighbouring customers. Option (c) would mean handling passwords in thirty places, which is the opposite of what a central authentication step is for."
+  }
+]

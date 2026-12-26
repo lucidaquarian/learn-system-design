@@ -1,0 +1,92 @@
+[
+  {
+    "id": "design-collaborative-editor-q1",
+    "prompt": "Why is last-write-wins an acceptable conflict resolution for a key-value store and not for a document?",
+    "options": [
+      { "id": "a", "text": "Documents are larger, so the loss is bigger" },
+      {
+        "id": "b",
+        "text": "In a store the unit of conflict is a whole value and either one is a complete answer; in a document it is an operation whose coordinates refer to a version the other person is changing"
+      },
+      { "id": "c", "text": "Key-value stores have vector clocks and editors do not" },
+      { "id": "d", "text": "Document edits are not timestamped accurately enough" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Picking a winner between two values is lossy but coherent, because the surviving value is valid on its own; picking a winner between two edits deletes somebody's typing while they watch, and the survivor may not even be meaningful against the current text. Option (d) is the near miss and points at a real problem for the wrong reason - clock accuracy would still not help, because even with perfect timestamps there is no total order that preserves both people's intent."
+  },
+  {
+    "id": "design-collaborative-editor-q2",
+    "prompt": "A vector clock tells you two edits were concurrent. What does that give you?",
+    "options": [
+      { "id": "a", "text": "The correct merged document" },
+      { "id": "b", "text": "The order in which to apply them" },
+      {
+        "id": "c",
+        "text": "Only the knowledge that resolution is required - which edits need transforming or merging, and which can simply be applied"
+      },
+      { "id": "d", "text": "A guarantee that the two edits do not overlap" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Causality is the input to the merge, not the merge itself: knowing two operations are concurrent tells you something must be done, and the OT or CRDT layer decides what. Option (b) is the near miss and is exactly what a Lamport counter would offer - a total order that never contradicts causality but also orders genuinely concurrent edits, confidently telling you one came first when the truth is that neither did."
+  },
+  {
+    "id": "design-collaborative-editor-q3",
+    "prompt": "What is the characteristic cost of operational transformation, as deployed in practice?",
+    "options": [
+      { "id": "a", "text": "Operations are large, because each carries the whole document version" },
+      {
+        "id": "b",
+        "text": "Correctness lives in the transform functions, which are hard enough that systems route every operation through one server per document to avoid the worst cases"
+      },
+      { "id": "c", "text": "It cannot support more than a handful of concurrent editors" },
+      { "id": "d", "text": "It requires every character to carry a unique identifier" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "OT keeps the wire format tiny and pays for it in algorithmic difficulty - published transform functions have failed the three-operation convergence property - so a central sequencer is used to ensure you only ever transform against a known linear history. Option (d) is the near miss and describes the CRDT approach instead; the two families are distinguished precisely by whether the hard part sits in the algorithm or in the data."
+  },
+  {
+    "id": "design-collaborative-editor-q4",
+    "prompt": "Why can a CRDT text document not reclaim the space used by deleted characters immediately?",
+    "options": [
+      { "id": "a", "text": "Deletes are only soft because of the undo feature" },
+      {
+        "id": "b",
+        "text": "A concurrent insert may reference the deleted character's identifier as its anchor, so the id must survive as a tombstone until no replica can still refer to it"
+      },
+      { "id": "c", "text": "The data structure is append-only by definition" },
+      { "id": "d", "text": "Removing an id would break the document's hash chain" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Identifiers are what make insert and delete commute, so an id that an in-flight insert names has to remain resolvable; compaction is possible only past a point no reconnecting client can reference, which means knowing the oldest version anyone may return with. Option (a) is the near miss - undo does need the history, but that is a product feature you could choose to drop, while the tombstone is required by the merge algorithm itself."
+  },
+  {
+    "id": "design-collaborative-editor-q5",
+    "prompt": "Why should cursor positions not travel on the document's operation channel?",
+    "options": [
+      { "id": "a", "text": "Cursors are private and should not be shared" },
+      {
+        "id": "b",
+        "text": "Presence is high-rate and worthless after a second, so putting it behind the document's ordered durable delivery wastes most of the traffic and delays real edits"
+      },
+      { "id": "c", "text": "Cursor positions cannot be transformed" },
+      { "id": "d", "text": "The document channel does not support broadcast" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A moving cursor generates several times the document's own message rate in updates that may all be dropped except the latest, and queueing them behind lossless ordered delivery means a burst of mouse movement delays somebody's typing. Option (c) is the near miss and is false in a useful way: a cursor position does have to be re-anchored against a document version on arrival, which is why it is sent with the version it was measured against - on its own channel."
+  },
+  {
+    "id": "design-collaborative-editor-q6",
+    "prompt": "A user has been editing offline for a week and reconnects. Which part of this is NOT solvable by the merge algorithm?",
+    "options": [
+      { "id": "a", "text": "Working out which remote operations the client missed" },
+      { "id": "b", "text": "Applying the client's queued operations in a consistent order" },
+      {
+        "id": "c",
+        "text": "Two people having independently rewritten the same paragraph - both versions survive, correctly, and the result is nonsense"
+      },
+      { "id": "d", "text": "Converging the two documents to the same state" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Convergence is the algorithm's job and it will do it; intent is not, and a merge that faithfully preserves two incompatible rewrites produces a document nobody wanted - which is the point at which the system should surface a conflict rather than quietly succeed. Option (a) is the near miss and is genuinely solved, by comparing the client's vector rather than a timestamp; the hard part is not detecting the divergence but deciding that a correct merge is still a bad outcome."
+  }
+]

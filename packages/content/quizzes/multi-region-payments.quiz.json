@@ -1,0 +1,62 @@
+[
+  {
+    "id": "multi-region-pay-q1",
+    "prompt": "An account holds 100. A withdrawal of 80 arrives in Frankfurt and another of 80 arrives in Virginia within the same second, and both regions accept writes for all accounts. What happens, and why is it not a bug in either region?",
+    "options": [
+      { "id": "a", "text": "One region's write is rejected by replication conflict detection, so nothing is lost" },
+      { "id": "b", "text": "Both regions read 100, both find 80 available, both commit, and the account reaches minus 60 — each check was correct against the state its own region could see" },
+      { "id": "c", "text": "The second write blocks until the first replicates, adding latency but preserving correctness" },
+      { "id": "d", "text": "The writes are merged into a single withdrawal of 80" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The defect is in the arrangement, not in either region's code: the condition being checked depends on state the other region holds, so local evaluation is unsound however carefully it is written. Option (c) is the near miss and describes what people assume asynchronous replication does; it does not block, which is the entire reason it is fast, and a system that did block on every cross-region write has simply bought a distributed transaction without saying so."
+  },
+  {
+    "id": "multi-region-pay-q2",
+    "prompt": "Someone proposes storing balances in a conflict-free replicated counter so that concurrent writes in different regions merge without conflict. Why does this not solve the ledger problem?",
+    "options": [
+      { "id": "a", "text": "Replicated counters cannot represent negative numbers" },
+      { "id": "b", "text": "The operation is not 'add' but 'add if the balance would stay above zero', and that condition cannot be evaluated locally by two writers at once" },
+      { "id": "c", "text": "Replicated counters are too slow for payment volumes" },
+      { "id": "d", "text": "Auditors do not accept replicated data structures as ledgers" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Merge semantics make concurrent additions safe, which is real and useful. What they cannot do is enforce a precondition over a value two replicas disagree about, and a balance check is exactly that. Option (a) is the near miss: these structures handle decrements perfectly well, which is why the proposal looks sound right up until someone asks what happens when the merged result is a balance nobody would have authorised."
+  },
+  {
+    "id": "multi-region-pay-q3",
+    "prompt": "During a regional failover the ledger moves to the standby site, but the idempotency key store does not — it is a separate system with its own replication. A client retries a request whose first attempt succeeded just before the switch. What is the outcome?",
+    "options": [
+      { "id": "a", "text": "The retry is rejected because the ledger already contains the entry" },
+      { "id": "b", "text": "The retry is treated as a new request, because the new home cannot see the key, and the customer is charged twice" },
+      { "id": "c", "text": "The retry blocks until the key store catches up" },
+      { "id": "d", "text": "Nothing happens; retries are only sent for failed requests" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The ledger, the idempotency keys, the outbox and in-flight saga state are one failover unit: they must move together or the duplicate-suppression that makes retries safe stops working at exactly the moment retries are most likely. Option (a) is the near miss and assumes the ledger can recognise the duplicate itself; it cannot, because without the key the second request is a legitimate, differently-identified instruction to move money."
+  },
+  {
+    "id": "multi-region-pay-q4",
+    "prompt": "A payment's authorisation request reached the processor, but no response came back before the connection dropped. What should the system do?",
+    "options": [
+      { "id": "a", "text": "Retry the authorisation, since an unanswered request is a failed request" },
+      { "id": "b", "text": "Mark the payment failed and release the hold, since no confirmation was received" },
+      { "id": "c", "text": "Record the payment as indeterminate and resolve it by querying the processor or by reconciliation, never by assuming an outcome" },
+      { "id": "d", "text": "Wait for the customer to complain and then investigate" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "An unanswered request is not a failed one; the money may well have moved. Both guesses are wrong in a way that costs real money — retrying can charge twice, failing can release goods or a hold against a charge that stands — so the system needs a state for 'we do not know' and a process that resolves it against the authoritative record. Option (b) is the near miss and feels conservative, which is what makes it dangerous: it is a silent assertion about the processor's state made with no evidence."
+  },
+  {
+    "id": "multi-region-pay-q5",
+    "prompt": "Three regions, three regional teams. Which on-call arrangement fits a design where each region owns its own API, vault and processor integrations but the ledger is a single global system?",
+    "options": [
+      { "id": "a", "text": "All three regional teams share the ledger rota, so somebody is always awake" },
+      { "id": "b", "text": "Regional teams are paged in local hours for their own surfaces; the ledger has one owning team that also holds the sole authority to fail it over" },
+      { "id": "c", "text": "A central operations team is paged for everything, with engineering teams escalated to only in business hours" },
+      { "id": "d", "text": "The ledger is failed over automatically on a health-check timeout so that no human decision is needed at night" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Regional failures are containable within a region and can be owned there. The ledger has one invariant set, so it has one owner, and a failover is a correctness decision that needs someone who knows what is in flight. Option (a) is the near miss and sounds like good follow-the-sun practice: spread across three continents the rota is wide, individual exposure is low, and nobody has handled this particular decision twice — which is the opposite of what a correctness call needs."
+  }
+]

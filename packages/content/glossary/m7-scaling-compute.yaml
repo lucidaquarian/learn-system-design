@@ -1,0 +1,33 @@
+# Owned by the m7-scaling-compute module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+session store: A shared datastore holding session bodies under a session id, so that any instance of a service can serve any request from any signed-in user.
+rolling deploy: Replacing the instances of a service a few at a time, so that the old version and the new one both serve traffic for the duration of the deploy.
+target tracking: An autoscaling policy that names a metric and a value and adds or removes instances to hold the metric near that value.
+cooldown: A period after an autoscaling action during which the autoscaler takes no further action, so that it observes the effect of what it just did rather than acting on a metric that has not caught up.
+warm-up time: Everything between an instance being created and it serving traffic - boot, image pull, runtime start, pool and cache warming, and the first passing health check.
+flapping: A fleet repeatedly scaling out and back in under steady load, because the control loop acts again before the effect of its previous action reaches the metric.
+modular monolith: One deploy unit whose internal modules each own their data and are reached only through a declared interface, with the build rather than code review enforcing the boundary.
+microservice: A service that owns one capability and its data, deployed and scaled independently of the others, sized by having a single owner and a single reason to change rather than by lines of code.
+distributed monolith: A set of services that must be released together and cannot answer a question without calling each other, so the split costs a network without buying independence.
+service boundary: The line between two capabilities, chosen so that neither side needs to read the other's data inside a transaction and each side can be released on its own.
+service discovery: Finding a currently healthy instance of a named service at call time, rather than reading an address that was written down earlier and may since have been replaced.
+service registry: The store that holds, for each service name, the instances currently able to serve it; instances register on start, deregister on stop, and are removed when they stop passing health checks.
+sidecar: A proxy deployed beside each instance, in the same pod or on the same host, through which all of that instance's traffic passes, so discovery, timeouts, retries, encryption and telemetry happen outside the application process.
+service mesh: A data plane of sidecar proxies together with a control plane that configures them, giving one stated policy for traffic between services across every language in use.
+data plane: The components that carry the traffic itself - in a mesh, the sidecar proxies.
+cold start: The delay before a function can serve its first request while the platform creates a sandbox, loads the runtime and loads the code; it falls on the request that triggers it, and lands in the tail rather than the median.
+provisioned concurrency: Paying to keep a number of function copies initialised and waiting, which removes cold starts for that many concurrent executions and reintroduces a capacity decision made in advance.
+function-as-a-service: A platform where the unit of deployment is a handler rather than a server, and the platform decides when a copy of it exists.
+execution time limit: The platform's cap on how long a single invocation may run, commonly a few minutes up to about fifteen; work that exceeds it has to be split into resumable chunks.
+scale to zero: Running no copies, and paying nothing, when there is no traffic.
+active-passive: One region serves and another stands ready; all writes go to one place, so there is nothing to reconcile and the cost is in how long recovery takes.
+active-active: Every region runs the full stack and serves its own users, so one failure costs one region's share of users - and the design has to answer what happens to writes.
+write region: The single region that accepts writes for a record or for the whole system, while other regions serve reads locally and forward writes to it.
+data residency: A requirement that certain records are stored, and sometimes processed, inside a named jurisdiction; it is a partitioning constraint, because it forbids replicating everything everywhere.
+split brain: Two copies of a system both believing they are in charge after the network between them fails, each accepting writes, leaving two divergent sources of truth that are harder to repair than an outage.
+home region: The one region that owns a given record and accepts its writes, so that two regions never hold conflicting versions of it.
+data gravity: The tendency of a large dataset to pull related data and compute towards it, because moving it is expensive and everything that joins to it must either sit with it or stop joining.
+global secondary index: An index queried by something other than the key the data is partitioned on, so it necessarily spans partitions - and is therefore replicated everywhere, partitioned by a different key, or kept as a separate asynchronous copy.
+bounded staleness: A guarantee that a read is behind the authoritative copy by no more than a stated amount, which is a number a caller can design against in a way that "eventually consistent" is not.
+sticky routing: Sending a user back to the same region for a window after they write, so that they read their own writes even while other readers are still behind.

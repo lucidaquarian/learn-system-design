@@ -1,0 +1,132 @@
+---
+slug: distributed-locking
+title: Distributed Locks and Why They Are Hard
+module: m5-distributed-theory
+order: 10
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [leases-and-split-brain, consensus-raft]
+go_deeper: [consistency-models, idempotency]
+video: distributed-locking
+widgets: []
+quiz: distributed-locking.quiz.json
+exercise: distributed-locking.exercise.md
+glossary_terms: [mutual exclusion, lock service, Redlock, compare-and-set, single-writer design]
+summary: Most designs that reach for a distributed lock either do not need one or will not be saved by one. This lesson is about what a lock can actually promise, how to make it safe, and the three designs that avoid needing it at all.
+---
+
+`SET lock:job:42 1 NX EX 30`. One line, and the job will not run twice.
+
+Except that it can, and the previous lesson showed why: the holder may pause
+past its expiry and carry on working, having been told nothing. A lock with a
+timeout is a lease, and a lease without a check at the resource is a
+suggestion.
+
+So this lesson is the practical one. What does a lock buy, what makes one safe,
+and when should you not be reaching for one at all.
+
+## What the lock actually promises
+
+<Term>Mutual exclusion</Term> in a single process is enforced: the operating
+system will not schedule two threads inside the same critical section. Across
+machines, nothing enforces anything. The lock service issues a statement — "you
+hold it" — and the holder proceeds on the strength of that statement, which may
+have expired in the meantime.
+
+A correct way to say what a distributed lock gives you is: **at most one holder
+believes it holds the lock at any instant, and that belief may be wrong by the
+time it is acted upon.**
+
+Which means two separate design decisions, and conflating them is the usual
+error.
+
+*Efficiency*: the lock is an optimisation. Two workers running the same job
+wastes money and nothing worse. Here the simple lock is genuinely fine, a
+duplicate run is an acceptable outcome, and you should not spend anything more
+on it.
+
+*Correctness*: two holders cause damage — double payment, corrupted file,
+double shipment. Here the lock alone is insufficient regardless of which lock
+service you choose, and the resource must do a check.
+
+Ask which one you have before anything else. Most locks in production are
+efficiency locks that a team has quietly started relying on for correctness.
+
+## Making a correctness lock safe
+
+Three properties, all required.
+
+**A consensus-backed lock service.** etcd, ZooKeeper and Consul agree about who
+holds a lock, because a majority has to acknowledge the grant. A single Redis
+node does not: it is one machine, and if it fails over to a replica that had
+not received the grant, the new primary will happily grant the same lock again.
+This is a property of asynchronous replication, not a defect of Redis.
+
+**A fencing token.** The lock service returns a monotonically increasing number
+with each grant — etcd's revision, ZooKeeper's `zxid`. The holder sends it with
+every write.
+
+**A check at the resource.** The resource records the highest token it has
+accepted and rejects anything lower. Without this the first two properties
+protect nothing, because the paused holder's write still arrives and is still
+accepted.
+
+In practice the third is usually a <Term>compare-and-set</Term> you already
+have: `UPDATE jobs SET state = 'done' WHERE id = 42 AND version = 33` rejects a
+stale writer by affecting zero rows. If your resource supports conditional
+writes, the fencing is cheap. If it does not — an email gateway, a payment
+provider, a third-party API — no lock makes the operation safe, and you need
+idempotency keys at that boundary instead.
+
+## The Redlock argument, fairly
+
+<Term>Redlock</Term> is an algorithm for locking across several independent
+Redis nodes: acquire on a majority within a time bound, and treat the lock as
+held for the remaining validity. Its purpose is to remove the single Redis node
+as a point of failure.
+
+The critique, from Martin Kleppmann, is that it depends on bounded clock drift
+and bounded pauses for its safety argument, and neither is bounded in practice.
+A GC pause or a clock jump breaks the timing argument, and Redlock issues no
+fencing token, so there is nothing to catch the holder that was wrong.
+
+The response, from Salvatore Sanfilippo, is that the timing assumptions are
+reasonable on real hardware with monotonic clocks, that the same objection
+applies to any lease-based system including ZooKeeper's, and that Redlock was
+never proposed for cases where correctness depends on the lock.
+
+Both are right about different things, and the resolution is the efficiency
+and correctness split. For an efficiency lock, Redlock is a reasonable way to
+avoid a single point of failure, and a rare double-acquire costs you a
+duplicated job. For a correctness lock, the decisive objection is not the clock
+argument at all — it is the missing fencing token, because a lease-based system
+*with* fencing is safe under arbitrary pauses, and one without it is not,
+whatever the clocks are doing.
+
+## Three designs that need no lock
+
+Before adopting any of this, check whether the lock is necessary.
+
+**Partition by key.** Route every operation on an entity to one consumer by
+hashing the entity id — a Kafka partition, a consistent-hash ring, a sharded
+queue. Only one consumer ever handles that entity, so mutual exclusion is
+structural rather than negotiated. This is the <Term>single-writer
+design</Term>, and it is the strongest answer available: there is no lock to
+expire, no token to check, and no failure mode where two writers coexist.
+
+**Make the operation idempotent.** If running the job twice produces the same
+result as running it once, concurrency stops being an error. Set a value rather
+than incrementing it; use an idempotency key at the payment provider; write to
+a content-addressed path.
+
+**Let the database arbitrate.** A unique constraint, a conditional update, or
+`SELECT ... FOR UPDATE` inside one transaction gives you real mutual exclusion,
+enforced by a system that already has the data and already has consensus over
+it. A distributed lock protecting a single database row is almost always a
+worse version of a transaction.
+
+The question to hold onto: **what breaks if two of these run at once?** If the
+answer is "some wasted work", use the simplest lock available and move on. If
+it is "we double-ship an order", a lock is not what you need — a check at the
+resource is, and the lock is only there to make the check rare.

@@ -1,0 +1,130 @@
+---
+slug: thinking-in-scale
+title: Thinking in Orders of Magnitude
+module: m0-foundations-of-scale
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [spotting-the-bottleneck]
+go_deeper: [back-of-envelope, when-not-to-scale]
+video: thinking-in-scale
+widgets: []
+quiz: thinking-in-scale.quiz.json
+exercise: thinking-in-scale.exercise.md
+glossary_terms: [order of magnitude, bandwidth, Little's law, latency, throughput]
+summary: Two engineers can leave the same meeting with the same requirement and return with incompatible systems, because "a lot of traffic" does not contain the one fact that decides between them. This lesson separates the three numbers people all call speed, shows why powers of ten are the right precision for a design decision, and names the specific thresholds where the shape of a system has to change — along with the much larger range of numbers where it does not.
+---
+
+Two engineers leave the same meeting with the same requirement — it has to handle
+a lot of traffic — and come back with different systems. One brings a single
+server and a managed database. The other brings a partitioned write path, a
+queue, and a regional failover plan.
+
+Neither has misunderstood the requirement. The requirement simply did not
+contain the one fact that decides between them, and that fact is not a precise
+number. It is an <Term>order of magnitude</Term>.
+
+## Three numbers people call speed
+
+Before any estimate is worth making, three quantities have to stop being one
+word.
+
+<Term>Latency</Term> is how long one operation takes. <Term>Throughput</Term> is
+how many operations finish per second. <Term>Bandwidth</Term> is how many bytes
+move per second. They are related, but none of them determines another, and
+confusing them produces designs that optimise the wrong thing.
+
+A lorry full of hard drives driven across a country has superb bandwidth and
+appalling latency: petabytes arrive, eight hours later. A keystroke sent over a
+fibre has excellent latency and negligible bandwidth. Neither is faster. They
+are fast at different things, and which one you need comes from the product,
+not from the hardware.
+
+Latency and throughput are joined by one relation worth memorising.
+<Term>Little's law</Term> says the number of requests in flight equals the
+arrival rate multiplied by the time each one spends in the system. At 500
+requests a second, each taking 200 milliseconds, there are 100 requests in
+flight at any instant — so you need 100 workers, or 100 connections, or
+whatever the unit of concurrency happens to be. Halve the latency and you need
+half as many. This is why a slow dependency costs capacity and not only patience:
+every request waiting on it is occupying something.
+
+## Round to the nearest power of ten
+
+The useful precision for a design decision is one digit and an exponent.
+
+A day has 86,400 seconds, which is near enough to 100,000 that you should treat
+it as 100,000 and move on. A million writes a day is then ten writes a second,
+not 11.57. If a decision changes between ten and 11.57, the decision was not
+being made on that number.
+
+Rounding hard is not sloppiness; it is what makes the arithmetic doable in a
+meeting, and the error it introduces is far smaller than the error in the
+assumptions. You guessed the number of users. You guessed how often they post.
+Carrying four significant figures through a calculation that started with a
+guess is false confidence with extra steps.
+
+## Where the shape actually changes
+
+Most numbers do not change a design. A few do, and they are roughly a factor of
+ten apart.
+
+At tens of requests a second, nothing is interesting: one process on one machine,
+and the interesting question is how you deploy it. At around a thousand, still
+one machine — but now the configured limits start to bite, the connection pool
+has a size, and the thread count matters. At around ten thousand, one machine
+stops being enough, and the moment there is more than one, the application has to
+be stateless and something has to distribute the traffic. Past a hundred
+thousand, the data itself has to be split across machines, and how you split it
+becomes the dominant design decision rather than a detail.
+
+Storage has the same ladder. Ten gigabytes fits in one machine's memory, so the
+whole dataset can be a cache. A terabyte fits on one disk, so a single database
+is still on the table. A hundred terabytes is more than teams sensibly put on
+one machine, so the design is now about how data is partitioned and which copies
+live where.
+
+<Callout kind="insight" title="The number to hold onto">
+A design decision is a choice between shapes, and a shape changes about once per
+power of ten. That is the resolution to estimate at: enough to pick the shape,
+and no more.
+</Callout>
+
+## What a thirty percent error does not change
+
+If your estimate says 3,000 requests a second and the truth is 4,000, nothing in
+the design moves. Same number of machines, same database, same cache. The
+estimate did its job, and it did not need to be right.
+
+If your estimate says 3,000 and the truth is 300,000, everything moves — and
+notice that this is a hundredfold error, not a thirty percent one. That is the
+failure mode worth defending against, and it almost never comes from arithmetic.
+It comes from an assumption: a read amplification nobody counted, a retry that
+triples the traffic, a client that polls every second because nobody told it not
+to.
+
+The asymmetry matters too. Being one order of magnitude under means an outage on
+the day the traffic arrives. Being two orders over means a system that is
+harder to operate, slower to change, and more expensive than the business it
+serves, for years. Both are real costs, and the second one is the one teams
+inflict on themselves voluntarily.
+
+## Asking for the number
+
+When a requirement arrives as an adjective — fast, scalable, high traffic — the
+job is to convert it into an exponent before designing anything. Not "how many
+users exactly", which nobody knows, but something answerable:
+
+Are we talking about hundreds of requests a second, or hundreds of thousands?
+Is the dataset gigabytes or petabytes? Does a page have a hundred milliseconds
+to respond, or a second? Each answer rules out a class of design, and ruling out
+classes is most of what early design work is.
+
+The engineers from the opening meeting were not disagreeing about architecture.
+They were disagreeing about an exponent, without having said so out loud — which
+is the most expensive kind of disagreement, because it looks like a technical
+argument and is actually a missing requirement.
+
+When you next hear "it needs to scale", the question is not how. It is:
+**to what, and in which direction — requests, bytes, or users?**

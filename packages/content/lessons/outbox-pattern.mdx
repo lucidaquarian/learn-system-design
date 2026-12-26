@@ -1,0 +1,143 @@
+---
+slug: outbox-pattern
+title: The Transactional Outbox
+module: m5-distributed-theory
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [transactions-and-isolation, delivery-guarantees]
+go_deeper: [change-data-capture, idempotency]
+video: outbox-pattern
+widgets: [OutboxPattern]
+quiz: outbox-pattern.quiz.json
+exercise: outbox-pattern.exercise.md
+glossary_terms: [dual write, transactional outbox, outbox relay, at-least-once delivery, poll-and-publish, change data capture]
+summary: A database commit and a message publish are two separate operations, and no amount of ordering or retrying makes them atomic. Writing the message into the same transaction and publishing it afterwards from a relay is the standard fix.
+---
+
+import { OutboxPattern } from '@course/diagram-kit';
+
+Here is the handler. An order is placed, so you save it and tell everyone
+about it.
+
+```python
+order = db.insert(order)       # 1
+broker.publish(OrderPlaced(order.id))   # 2
+```
+
+Two writes to two systems. There is a gap between them, and anything that can
+happen in that gap, will.
+
+## The dual write
+
+If the process dies after line 1, the order exists and no event was published.
+The warehouse never picks it, the confirmation email never goes out, and
+nothing in the system is obviously broken — the order simply sits there,
+looking fine.
+
+Swap the lines and the failure swaps with them: the event is published, every
+consumer acts on an order that does not exist, and the support queue fills with
+customers asking about a confirmation for something you have no record of.
+
+The reflex is to retry. Retrying the publish helps when the broker is briefly
+unavailable, and does nothing at all when the process itself disappears between
+the two lines — which is the case that matters, because deploys, OOM kills and
+preemptions are routine while broker outages are rare.
+
+Wrap both in a try/except and you have moved the problem rather than solved it.
+Publishing can succeed and then time out, so the compensating delete removes an
+order the warehouse is already picking. This is the <Term>dual write</Term>
+problem, and it has no solution in that shape: the database and the broker have
+no shared transaction, and the application cannot invent one.
+
+<Callout kind="insight" title="The reframing">
+Stop trying to do two writes atomically. Do one write, to the database, and
+make the publish a consequence of it.
+</Callout>
+
+## The outbox
+
+Add a table.
+
+```sql
+CREATE TABLE outbox (
+  id          bigserial PRIMARY KEY,
+  topic       text        NOT NULL,
+  payload     jsonb       NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  published_at timestamptz
+);
+```
+
+The handler now writes the order and the message in one transaction. They
+commit together or not at all, and the database already guarantees that.
+
+A separate process — the <Term>outbox relay</Term> — reads unpublished rows, sends
+each to the broker, and marks it published. That is the whole
+<Term>transactional outbox</Term> pattern.
+
+<OutboxPattern />
+
+The relay reads with `SELECT ... WHERE published_at IS NULL ORDER BY id LIMIT
+100 FOR UPDATE SKIP LOCKED`, which lets several relay instances work the table
+without handing each other the same rows. Polling every few hundred
+milliseconds is the usual implementation and is called
+<Term>poll-and-publish</Term>; a `LISTEN/NOTIFY` on commit removes most of the
+latency, with polling as the fallback for anything the notification missed.
+
+## What this does and does not guarantee
+
+The relay publishes, then marks the row. If it dies between those two steps the
+row is still unpublished, so the next pass sends it again. Make it mark first
+and a crash loses the message permanently. Publishing twice is recoverable and
+losing a message is not, so the order is deliberate — and it makes the outbox
+<Term>at-least-once delivery</Term>, not exactly-once.
+
+Every consumer must therefore be idempotent. In practice that means a
+deduplication key: the outbox row's id, carried as the message id, with each
+consumer recording the ids it has processed. A consumer that is not idempotent
+will double-charge a card the first time a relay restarts mid-batch.
+
+It is worth being precise about what the pattern actually buys, because it is
+easy to oversell. The outbox does not make delivery exactly-once, and it does
+not make the consumer's work atomic with the publish. What it guarantees is
+that an event exists for every committed transaction and for no uncommitted
+one. Everything after that — duplicates, ordering, consumer failures — is the
+ordinary business of consuming a queue, and the outbox leaves it exactly where
+it was.
+
+**Ordering** holds per relay instance reading by `id`, and stops holding the
+moment you run several of them — two relays with `SKIP LOCKED` publish in
+whatever order they finish. If a consumer needs per-entity order, partition the
+outbox by entity key and keep one relay per partition, or make the consumer
+tolerate reordering by carrying a version it can compare.
+
+**Cleanup** matters more than it sounds. A busy service writes millions of
+outbox rows a day, and the table is a queue, so dead rows accumulate and
+`VACUUM` falls behind. Delete published rows on a schedule, or partition by day
+and drop whole partitions.
+
+**Write throughput** takes a real hit. Every business transaction now writes an
+extra row and the relay writes it a second time to mark it published, so a
+write-heavy service pays roughly double the write volume on that table. For
+most services that is a fine trade for not losing events.
+
+## Where change data capture fits
+
+<Term>Change data capture</Term> solves the same problem from the other end:
+instead of your code writing a message row, a connector reads the database's
+own replication log and publishes what changed. No outbox table, no relay, no
+extra writes, and nothing for a developer to forget.
+
+What you give up is control of the payload. CDC publishes rows, so consumers
+receive `orders.status changed from 'pending' to 'paid'` rather than
+`PaymentCaptured`, and your table schema becomes a public contract that you can
+no longer refactor freely.
+
+A common middle path is to use CDC *on the outbox table*: the application
+writes the event it means, in one transaction, and the log reader does the
+publishing. You keep the payload you designed and lose the polling relay.
+
+The deciding question is not which is more elegant. It is: **does the consumer
+need the event you meant, or will the row that changed do?**

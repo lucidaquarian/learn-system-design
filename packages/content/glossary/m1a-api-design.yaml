@@ -1,0 +1,18 @@
+# Owned by the m1a-api-design module worker. Terms shared with other modules
+# belong in _core.yaml instead; validate-content fails on two fragments defining
+# the same term differently.
+#
+# Deliberately NOT claimed here, because a later module owns them as lesson
+# topics and would collide: `idempotency key` and at-least-once delivery (m4
+# `idempotency`, `delivery-guarantees`), `rate limiting` (m6), `replay attack`
+# and `HMAC` (m8). Each is explained inline in the lesson that uses it instead.
+over-fetching: Receiving fields a caller did not need, because the endpoint returns a fixed representation rather than the one the caller asked for.
+under-fetching: Having to make a further request because the first response did not contain enough to finish the job, usually an id that must be looked up separately.
+resolver: A function that fetches one field of a GraphQL response. One resolver runs per field per object, which is why a query over a list fans out unless the resolvers batch.
+offset pagination: Paging by asking the database to skip a number of rows and return the next page, as in LIMIT 20 OFFSET 4000.
+keyset pagination: Paging by asking for rows ordered after the last row the caller already has, using the sort key itself rather than a row count.
+page token: An opaque string a paginated API returns for the caller to send back to get the next page, so the server can change what it encodes without breaking callers.
+unbounded query: A request whose cost is set by the data rather than by the caller's parameters, so one caller can make the server do arbitrarily much work.
+error envelope: The fixed shape every failure response uses, carrying a stable machine-readable code alongside the human-readable message.
+webhook: An HTTP request a service sends to an address a customer registered, to tell them something happened, instead of waiting to be asked.
+webhook signature: A value sent alongside a webhook, computed from the payload and a secret the two sides share, that lets the receiver verify the sender and detect tampering.

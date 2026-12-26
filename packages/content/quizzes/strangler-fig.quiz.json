@@ -1,0 +1,101 @@
+[
+  {
+    "id": "strangler-q1",
+    "prompt": "A team starts a strangler fig migration of a billing monolith and picks a low-traffic, read-only endpoint as the first slice. What is wrong with that choice?",
+    "options": [
+      { "id": "a", "text": "Low-traffic endpoints are too slow to migrate" },
+      {
+        "id": "b",
+        "text": "It will succeed without testing the unknowns the migration actually turns on, so the approach is still unproven when the first write slice arrives"
+      },
+      { "id": "c", "text": "Read-only endpoints cannot be routed by a facade" },
+      { "id": "d", "text": "The facade adds latency that read endpoints cannot absorb" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The first slice exists to answer a question about the approach — usually who owns the data and whether the new service can write safely while the old one is live. A slice that cannot fail answers nothing, so the team reaches its first hard slice with no evidence and no practice. Option (d) is the near miss and is a real consideration when choosing between candidates, but it argues for picking the path with the *tightest* latency budget rather than against write slices; it is a reason to choose carefully, not a reason the read-only slice was right."
+  },
+  {
+    "id": "strangler-q2",
+    "prompt": "During a long migration the facade grows a rule that reformats a response differently for one large customer, because it is the only component that sees both systems. Why is this a problem rather than a convenience?",
+    "options": [
+      { "id": "a", "text": "It adds CPU cost to every request" },
+      { "id": "b", "text": "Facades are not allowed to parse response bodies" },
+      {
+        "id": "c",
+        "text": "Behaviour now lives in a third place that neither system owns, so neither can be the single implementation the migration is meant to produce"
+      },
+      { "id": "d", "text": "It makes the routing rule harder to express in configuration" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The point of the migration is to end with one implementation. Logic in the facade creates a third one, which has to be migrated too, is invisible to both teams' test suites, and never appears on the plan. Option (d) is the near miss and is often a symptom — rules that were a config value start needing code — but the damage is ownership, not expressiveness: a perfectly expressible rule in the facade is still behaviour nobody will migrate."
+  },
+  {
+    "id": "strangler-q3",
+    "prompt": "A migration status page reports \"88% of traffic now served by the new system\". What does that number fail to tell you?",
+    "options": [
+      { "id": "a", "text": "Whether the new system is faster than the old one" },
+      {
+        "id": "b",
+        "text": "How much capability is left in the old system, since a few high-volume endpoints can carry most of the traffic while most endpoints have not moved"
+      },
+      { "id": "c", "text": "Whether the facade is correctly configured" },
+      { "id": "d", "text": "How many customers are affected by the migration" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Traffic is concentrated: three endpoints out of ninety are routinely most of the requests, so a high traffic share is consistent with three slices done and eighty-seven to go. The number that tracks the migration is capability retired — endpoints no longer served, tables no longer owned, jobs no longer scheduled. Option (a) is true but is a different question entirely; traffic share was never a performance measure, whereas it is constantly mistaken for a progress measure."
+  },
+  {
+    "id": "strangler-q4",
+    "prompt": "A proposed slice needs an invariant — a refund never exceeds the original payment — where the payment row stays in the monolith's database and the refund row would move to the new service. What does this tell you?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The two systems should share a distributed transaction for this write"
+      },
+      {
+        "id": "b",
+        "text": "The new service should read the monolith's database directly, permanently"
+      },
+      {
+        "id": "c",
+        "text": "The slice boundary is in the wrong place, because no single system can enforce the rule"
+      },
+      {
+        "id": "d",
+        "text": "The invariant should be checked by a nightly reconciliation job instead"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "An invariant that needs both systems at once is the clearest signal that the cut is wrong: move the boundary so that one system owns every fact the rule touches — here, payments and refunds together. Option (d) is the near miss and is what teams actually do, which is why it is worth naming: a nightly job detects violations after customers have seen them, and converts a correctness property into an operational one. That is sometimes an acceptable trade, but it is a consequence of the bad boundary, not a fix for it."
+  },
+  {
+    "id": "strangler-q5",
+    "prompt": "What is the characteristic failure of a strangler fig migration?",
+    "options": [
+      { "id": "a", "text": "A botched cutover that corrupts data during the switch" },
+      {
+        "id": "b",
+        "text": "It stalls once the straightforward slices are done, leaving two systems, a router, and none of the old system's risk retired"
+      },
+      { "id": "c", "text": "The facade becomes a performance bottleneck under peak load" },
+      { "id": "d", "text": "The new system is built on assumptions that turn out to be wrong" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The pattern is specifically designed so that no single cutover can be catastrophic — each slice is small and reversible. What it cannot defend against is losing momentum: the remaining slices are each strange, the strong engineers move on, and the temporary facade becomes permanent infrastructure. Option (a) is the near miss because it is the risk people prepare for, and it is the risk the pattern has already largely removed; preparing for it while nobody owns a decommission date is how the stall happens."
+  },
+  {
+    "id": "strangler-q6",
+    "prompt": "Why does it matter that the routing rule lives in configuration rather than in the facade's code?",
+    "options": [
+      { "id": "a", "text": "Configuration is easier to review than code" },
+      {
+        "id": "b",
+        "text": "It keeps the rollback a seconds-long value change; a rollback that needs a deploy gives the migration a rewrite's risk profile with the strangler's costs"
+      },
+      { "id": "c", "text": "Code changes require the new service to be redeployed as well" },
+      { "id": "d", "text": "Configuration can be changed by people without repository access" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every argument for this pattern rests on each step being individually reversible. If undoing a slice takes a build, a pipeline and a deploy, the reversibility is nominal — under incident pressure the team will push forward instead, which is the behaviour the pattern exists to avoid. Option (d) is the near miss and is sometimes true, but it is an argument about who may act rather than how fast the system can be put back, and widening who may flip production routing is a separate decision with its own risks."
+  }
+]

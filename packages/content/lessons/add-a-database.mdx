@@ -119,7 +119,7 @@ converges on the same schema by following the same list.
 Order is the point. Migration 5 backfills a column that migration 4 adds; run
 them the other way round and you get an error, or worse, a silent no-op. Because
 the schema is defined as "every migration, applied in order", staging and
-production cannot drift apart by accident.
+production rarely drift apart by accident.
 
 The subtler constraint is that a migration runs against a database that is
 serving traffic, during a deploy in which old and new code are both running.

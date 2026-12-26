@@ -1,0 +1,250 @@
+---
+slug: design-collaborative-editor
+title: Design a Collaborative Editor
+module: m10-more-capstone-designs
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 13
+prerequisites: [clocks-and-ordering, websockets-and-streaming]
+go_deeper: [consistency-models, event-sourcing-and-cqrs]
+video: design-collaborative-editor
+widgets: [VectorClocks]
+quiz: design-collaborative-editor.quiz.json
+exercise: design-collaborative-editor.exercise.md
+glossary_terms:
+  [
+    operational transformation,
+    conflict-free replicated data type,
+    intention preservation,
+    interleaving anomaly,
+    ephemeral state,
+    vector clock,
+    presence,
+    eventual consistency,
+    idempotency,
+    last-write-wins,
+    happens-before,
+    tombstone,
+  ]
+summary: >-
+  Two people type in the same paragraph and the position each of them is
+  editing shifts under the other. That is the whole problem, and the two
+  families of answer - transform the operation, or give every character an
+  identity - differ less in what they achieve than in where they put the
+  difficulty.
+---
+
+import { VectorClocks } from '@course/diagram-kit';
+
+A document contains `ABC`. Two people, connected to different servers, act at
+the same instant.
+
+- Ana inserts `X` at position 1, intending `AXBC`.
+- Ben deletes position 1, intending `AC`.
+
+Each change arrives at the other side and is applied as sent. Ben's delete at
+position 1 lands on `AXBC` and removes Ana's `X`, so Ana now has `ABC`. Ben
+applies Ana's insert at position 1 of `AC` and gets `AXC`. The two documents
+disagree, and nothing in the system knows it.
+
+That is the entire problem of collaborative editing, and every technique below
+is a way of answering it.
+
+## Why last-write-wins is the wrong tool here
+
+In a key-value store, two concurrent writes to one key can be resolved by
+picking a winner — <Term>last-write-wins</Term> is lossy but coherent, because
+the unit of conflict is a whole value and one of the two values is a complete,
+valid answer.
+
+A document is not a value. The unit of conflict is an *operation on a shared
+sequence*, and the operation's coordinates are relative to a state that the
+other person is simultaneously changing. "Insert at position 1" is not a fact;
+it is a fact about a document version. Discarding one of the two edits is not
+a lossy-but-coherent resolution — it is losing somebody's typing while they
+watch.
+
+So the requirement is stronger than convergence. It is
+<Term>intention preservation</Term>: every edit survives, and the result is one
+a human would recognise as both edits having happened.
+
+## What we are building
+
+<Figures
+  items={[
+    { label: 'Concurrent editors', value: 'up to 50 per document' },
+    { label: 'Keystroke rate', value: '6-10 ops/s per active editor' },
+    { label: 'Echo latency', value: 'p95 under 100 ms' },
+    { label: 'Document size', value: 'up to 2M characters' },
+    { label: 'Offline window', value: 'days, not minutes' },
+    { label: 'History', value: 'every edit, attributable, forever' },
+  ]}
+/>
+
+Two of those numbers do most of the shaping. A hundred milliseconds means the
+local change must be applied to the local document immediately and reconciled
+afterwards — there is no round trip in the keystroke path. And an offline
+window measured in days means reconciliation is not an edge case handled by a
+reload; it is a first-class path that must merge weeks of divergence.
+
+## Causality is the input, not the answer
+
+Before either family of solution can run, the system has to know which edits
+were concurrent and which followed which. That is the
+<Term>happens-before</Term> relation, and a <Term>vector clock</Term> carries
+it. The widget below is the general machinery; `clocks-and-ordering` is where
+it is derived.
+
+<VectorClocks />
+
+Step through it and watch what the three columns can and cannot tell you. Wall
+time says Ana was first, and is a guess, because the two clocks are not the
+same clock. The Lamport counter gives a total order that never contradicts
+causality, but it also orders two genuinely concurrent edits — so it will
+happily tell you one came first when the truth is that neither did. Only the
+vector shows the pair as concurrent, and concurrency is precisely the case that
+needs resolving.
+
+<Callout kind="insight" title="What ordering buys you">
+Knowing two edits are concurrent does not tell you what to do with them. It
+tells you that *something* must be done — which is the question the next two
+sections answer differently.
+</Callout>
+
+## Operational transformation
+
+<Term>Operational transformation</Term> keeps the operation small and fixes its
+coordinates on arrival. When Ben's delete at position 1 meets Ana's concurrent
+insert at position 1, a transform function rewrites one against the other —
+the delete becomes a delete at position 2, because an insert before it shifted
+everything along.
+
+Each client sends operations against the document version it has seen; the
+server holds the authoritative order, transforms each incoming operation
+against everything that happened since that version, applies it, and broadcasts
+the transformed form. Clients apply locally first and transform the server's
+echo against their own pending operations.
+
+What it buys: operations stay tiny — a position, a character, an author — so
+the document is the only large thing in the system, and the wire cost per
+keystroke is a few dozen bytes.
+
+What it costs: correctness is in the transform functions, and they are famously
+hard to get right. A pair of them must satisfy a convergence property for two
+concurrent operations, and a stronger one for three, which several published
+algorithms turned out not to satisfy. Practically, this is why OT systems route
+every operation through one server per document: a central sequencer means you
+only ever transform against a known linear history, and the hardest cases never
+arise.
+
+## Conflict-free replicated data types
+
+A <Term>conflict-free replicated data type</Term> attacks the same problem from
+the other end. Instead of "position 1", give every character a unique,
+immutable identifier, ordered so that a new identifier can always be minted
+between any two existing ones. Now an insert says "this character goes between
+id `4a7` and id `4a9`" — a statement that remains true no matter what else
+happened — and a delete names the identifier it removes.
+
+Both operations are now commutative and
+<Term>idempotency</Term> comes free: applying them in any order, or twice,
+reaches the same document. Convergence is a property of the data structure
+rather than of a correctly-written transform, and no central server is required
+to establish it.
+
+What it costs is metadata. Every character carries an identifier, so a 2
+million character document is far larger in memory and on the wire than its
+text. A delete cannot remove the identifier, only mark it — a
+<Term>tombstone</Term> — because a concurrent insert may still reference it, so
+a heavily edited document accumulates invisible weight that needs periodic
+compaction. And the ordering, while deterministic, is not always the one a
+human expects: the
+<Term>interleaving anomaly</Term> is the case where two people type whole words
+at the same spot and the merge produces their characters shuffled together,
+convergent and correct by the algorithm's definition and wrong by any other.
+
+The honest summary of the trade: OT puts the difficulty in the algorithm and
+needs a server; CRDTs put it in the data and need compaction. Mature products
+exist on both sides, and the choice is usually decided by whether the product
+must work peer-to-peer or offline-first, rather than by elegance.
+
+## Presence is not the document
+
+Cursors, selections, "Ben is typing", the coloured avatars at the top — these
+look like part of the same stream and must not be carried by it.
+<Term>Presence</Term> is <Term>ephemeral state</Term>, and its requirements
+invert the document's at every point.
+
+| Property       | Document                      | Presence                             |
+| -------------- | ----------------------------- | ------------------------------------ |
+| Durability     | Every edit, forever           | None; valid for seconds              |
+| Delivery       | Exactly the whole sequence    | Latest wins; drop the rest           |
+| Rate           | 6-10 ops/s per editor         | 30-60 updates/s per moving cursor    |
+| On reconnect   | Reconcile every missed edit   | Discard and resubscribe              |
+| Conflict       | Needs intention preservation  | Last-write-wins per user key is fine |
+
+Putting a cursor position through the document's ordered, durable, transformed
+pipeline costs you several times the document's own traffic in messages that
+are worthless a second later — and worse, it puts a high-rate lossy signal
+behind the ordering guarantees of a low-rate lossless one, so a burst of mouse
+movement delays somebody's typing.
+
+A cursor does need one thing from the document channel: the position it refers
+to has to be interpreted against a document version, or it will be drawn in the
+wrong place after a concurrent edit. Send the cursor with the version it was
+measured against, on its own channel, and transform or re-anchor it on arrival.
+
+## Coming back after a week
+
+An editor that works offline is a replica that has diverged, and reconnection
+is a merge. The sequence:
+
+1. The client sends the version it last saw — its vector, not a timestamp.
+2. The server computes what the client missed, and what the server never
+   received.
+3. The missing remote operations are applied to the client; the client's
+   queued operations are transformed against them, or in a CRDT simply merged.
+4. Both sides converge, and the result is shown.
+
+Three things make this harder than it reads. **The queue can be enormous** — a
+week of writing is hundreds of thousands of operations, and transforming each
+against the whole remote history is quadratic unless the client compacts its
+queue first. **The document may have been restructured** — a section the
+offline user was editing has been deleted by someone else, and the merge will
+faithfully resurrect their text in a context that no longer exists. And
+**intent cannot be merged**: two people who independently rewrote the same
+paragraph both get their version, correctly, and the result is nonsense that a
+human has to resolve.
+
+That last one is not a bug to fix. It is where the system should stop and
+surface the conflict rather than silently producing a convergent result nobody
+wanted.
+
+## What breaks first
+
+**The large paste.** Somebody drops in 200,000 characters. As individual
+character operations this is a denial of service against every other client in
+the document. Batch them into a single operation and give the transform
+functions a block form.
+
+**Tombstone growth.** A document edited daily for two years is mostly
+gravestones. Compaction needs a point past which no client can still be
+referencing a removed id — which means knowing the oldest version anyone might
+reconnect with, and refusing merges older than that.
+
+**Undo.** Local undo in a shared document is not "revert to the previous
+state"; it is "apply the inverse of my last operation, transformed against
+everything since". Teams discover this after shipping.
+
+**The document that is too big.** Two million characters is fine; twenty
+million is not, and the answer is not a faster merge but splitting the document
+so that editing sessions are scoped to a part of it.
+
+## What to ask
+
+**Which edits are concurrent, and how do you know?** — if the answer involves
+a timestamp, the design has not started. And **what happens to a client that
+has been offline for a month?** — because that path is where every assumption
+about bounded queues, live tombstones and intact structure is tested at once,
+and it is the one that is never exercised in development.

@@ -1,0 +1,173 @@
+---
+slug: deprecation
+title: Deprecating Systems Without Breaking Users
+module: s1-designing-for-change
+order: 4
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [api-versioning, strangler-fig]
+go_deeper: [zero-downtime-migrations]
+video: deprecation
+widgets: []
+quiz: deprecation.quiz.json
+exercise: deprecation.exercise.md
+glossary_terms: [deprecation, sunset date, brownout, blast radius]
+summary: Deleting the code takes an afternoon. The rest of a deprecation is finding out who is still calling, giving them somewhere better to go, and converting a date in a changelog into something they can feel - which is why the hard parts are measurement and escalation rather than removal.
+---
+
+Every system you keep alive costs something: a runtime, a dependency to patch, a
+page in the runbook, a branch in every future design discussion. Turning it off
+moves that cost onto the people still using it, all at once, on a date you
+picked.
+
+<Term>Deprecation</Term> is how that cost gets moved deliberately instead of by
+accident. The technical part — deleting the code — takes an afternoon. The other
+eleven months are the subject of this lesson, and they are mostly not technical
+at all.
+
+## The work is telling people
+
+A deprecation that consists of a changelog entry and a date is an outage you
+have scheduled for yourself, with the pleasing property that you will be blamed
+for it later rather than now.
+
+What it has to be instead is a promise, with four things attached: a
+<Term>sunset date</Term>, a named owner on your side, a replacement that already
+works, and a way for each caller to know this concerns *them*. Everything below
+is in service of the last one, because a message that does not reach a specific
+person who can act on it has not been sent.
+
+## Measure before you announce
+
+You cannot deprecate what you cannot see, and you want the baseline before the
+announcement changes anyone's behaviour.
+
+The number that matters is not the call volume. It is the **distribution across
+distinct callers**, and whether you can name them. These two systems have
+identical traffic and are completely different problems:
+
+- 98% of calls from three partners you can telephone this afternoon, and 0.4%
+  spread across 180 integrations you cannot identify;
+- 98% of calls spread evenly across 400 identified customers with account
+  managers.
+
+The first is a hard deprecation that looks easy on a graph. The second is a
+straightforward campaign that looks frightening on one.
+
+Two measurement details decide whether the data is usable. **Identity on every
+request**, so "who calls this" has an answer that is not an IP address. And a
+**window longer than your slowest legitimate caller** — a quarter, not a week,
+because the monthly billing export and the quarterly reconciliation job are
+absent from almost every window you might choose, and they are the callers who
+break loudly and in public.
+
+<Callout kind="warning" title="Zero calls in seven days is not evidence">
+It is the absence of evidence, over a window chosen for convenience. Before any
+removal, state the window and confirm it exceeds the longest plausible call
+interval for this interface.
+</Callout>
+
+## The replacement comes first
+
+A deprecation notice for a replacement that does not exist yet is an instruction
+to do nothing, and it will be followed precisely.
+
+Before the notice goes out, the replacement has to be: available in production;
+documented; and at parity *for the cases these callers actually use*, which is a
+thing you can check against the usage data you just collected rather than guess
+at. The migration guide should be a diff — this request becomes that one, this
+field moves there — not an essay about the new architecture.
+
+Then estimate the work from the caller's side, honestly. If moving takes a
+typical integration more than a day, you are not asking for a migration, you are
+asking for a project with a budget and a planning cycle, and your timeline has
+to contain at least two of their quarters. Teams routinely set a ninety-day
+sunset for a change that requires a partner to re-certify with a payment
+processor, and then express surprise.
+
+The cheapest thing you can build at this stage is often not documentation but a
+tool: a script that rewrites the caller's request, a compatibility shim they can
+drop in, or — for the smallest integrations — a pull request you open against
+their repository yourself.
+
+## A date, and signals that escalate towards it
+
+The announcement is the beginning of the process, not the process. What moves
+callers is a sequence that gets progressively harder to ignore, with the
+important property that every step before the last is reversible and watched.
+
+**In band, in the response.** Two HTTP response header fields carry this, and
+they do not have the same standing. `Deprecation` is standards track — RFC
+9745, March 2025 — and its value is the date the resource was or will be
+deprecated, which may be in the past or in the future; on its own it changes
+nothing about how the resource behaves. `Sunset` carries the date the resource
+is expected to stop responding, and RFC 8594 states that it is not an Internet
+Standards Track specification but Informational. Both field names are permanent
+entries in IANA's HTTP field name registry, both specifications tell clients to
+treat the dates as hints rather than guarantees, and the sunset timestamp must
+never be earlier than the deprecation one. Put the dates in the response body's
+metadata too. This is the only channel that reaches the running code rather
+than a mailing list.
+
+**Logs and dashboards.** A warning line on every deprecated call, and a
+dashboard with a countdown and remaining call volume *per caller* — which turns
+the deprecation into something a specific team can see is about them.
+
+**Email to named owners**, then to the people who own their roadmap. An
+unanswered message to an alias is not an escalation; a message to someone who
+can allocate a week is.
+
+**<Term>Brownout</Term>s.** Scheduled, announced, short outages of the old path:
+an hour, then a day, then every afternoon. This is the step that works, and the
+reason is that it converts a date into an experience. A sunset in nine weeks is
+something a team will deal with later; a 500 at 14:00 on Tuesday is a ticket
+today. Done well, the failure happens while you are watching, with a rollback
+one config change away, which is the opposite of what happens on sunset day if
+you skip this.
+
+**The shutoff**, which should be a flag rather than a deploy, left reversible
+for a stated window. Then, after that window and the data retention period, the
+deletion — the one irreversible step, and the one that is usually performed as
+routine cleanup by somebody who was not part of any of this.
+
+## The caller who will never migrate
+
+Every deprecation of any size has them, and they come in three kinds that need
+different answers.
+
+**Cannot.** The mobile release from 2019 on devices that will never update, the
+embedded terminal with a signed firmware image, the partner whose change control
+is a six-month certification.
+
+**Will not.** Nothing is broken for them, the work has no benefit on their side,
+and your deadline is not in their planning system.
+
+**Does not know.** A script with a hardcoded token and no owner, running on a
+box inherited twice. Nobody will answer the email because nobody receives it.
+
+There are five honest responses, and all of them cost something:
+
+1. **Extend for everyone.** Cheap today, and it is the most expensive option in
+   the long run, because it teaches every caller that your dates are opening
+   offers. The second deprecation is then harder than the first, which is how
+   organisations end up unable to retire anything.
+2. **Extend for them specifically**, with a dated exception, a named owner on
+   both sides, and sometimes a price attached. The deadline stays real for
+   everybody else.
+3. **Freeze the old path.** Keep it running, refuse new callers, fix only
+   security issues, give it a maintenance owner and a review date. A legitimate
+   outcome, as long as somebody says it out loud rather than drifting into it.
+4. **Break them, deliberately.** Measure the <Term>blast radius</Term> first,
+   warn support, pick a quiet window, and have the rollback ready. For a caller
+   nobody owns, this is sometimes the only way to find out who owns them.
+5. **Migrate them yourself.** For twenty small integrations, doing the work is
+   often cheaper than a year of chasing — and far cheaper than extending for
+   everyone to accommodate them.
+
+The rule is not which one to pick. It is that **an undecided deprecation
+defaults to option one**, every time, without anyone choosing it.
+
+So the questions to answer before the first notice goes out, rather than after:
+**what is the sunset date, who owns it, and what specifically happens to the
+callers who are still there on the morning after?**

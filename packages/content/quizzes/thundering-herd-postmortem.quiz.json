@@ -1,0 +1,146 @@
+[
+  {
+    "id": "herd-q1",
+    "prompt": "During the herd, the autoscaler added forty instances and the rate of successfully served requests fell. Why would adding capacity make things worse?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The new instances took CPU from the existing ones"
+      },
+      {
+        "id": "b",
+        "text": "The saturated component was the database, and more instances meant more connections to it plus forty more cold caches to fill from it"
+      },
+      {
+        "id": "c",
+        "text": "The load balancer could not distribute traffic evenly across forty new hosts"
+      },
+      {
+        "id": "d",
+        "text": "Autoscaling always lags demand, so the instances arrived too late to help"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Autoscaling answers \"more work than workers\". This was \"more work than one shared thing can take\", and every added worker loads that shared thing further. Option (d) is the near miss and is often true, but lag would make scaling ineffective rather than harmful; here the instances arrived and actively deepened the hole, which is a different and more important failure of the reflex."
+  },
+  {
+    "id": "herd-q2",
+    "prompt": "Request rate rose eightfold in under a minute, the proportion of traffic from each app version and region is unchanged, and the number of distinct cache keys requested did not move. What is this?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Organic growth from a successful marketing quarter"
+      },
+      {
+        "id": "b",
+        "text": "A thundering herd: a synchronised cohort arriving at a small number of keys"
+      },
+      {
+        "id": "c",
+        "text": "A scraping bot, since the volume is high"
+      },
+      {
+        "id": "d",
+        "text": "A failover that redirected a second region's traffic here"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "All three signals point the same way: a near-vertical rise, an unchanged caller mix, and a key space that did not widen. Option (d) is the near miss and is worth ruling out explicitly — a failover also produces a sudden step with no new users — but redirected traffic brings a different region's mix with it, and it spreads across the same key space the original region used."
+  },
+  {
+    "id": "herd-q3",
+    "prompt": "A team replaces per-key randomised cache lifetimes with a single one-hour setting, because the configuration was hard to explain. What have they given up?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing: a fixed lifetime caches more effectively"
+      },
+      {
+        "id": "b",
+        "text": "The variance that was spreading expiries out, so every reader of a hot key now misses at the same instant"
+      },
+      {
+        "id": "c",
+        "text": "The ability to invalidate keys individually"
+      },
+      {
+        "id": "d",
+        "text": "Protection against serving stale data"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The irregularity was doing work: randomised lifetimes meant misses were spread over an interval rather than concentrated. Option (a) is the near miss and has a grain of truth — a fixed lifetime does yield a marginally higher hit rate, because entries are not refreshed early — which is exactly why the change looks like an improvement right up until the hot key expires under load."
+  },
+  {
+    "id": "herd-q4",
+    "prompt": "Which action during the event most directly stops a cache miss from multiplying into many upstream reads?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Increasing the cache's memory so more keys fit"
+      },
+      {
+        "id": "b",
+        "text": "Adding read replicas to the database"
+      },
+      {
+        "id": "c",
+        "text": "Coalescing concurrent requests for the same key so one read is issued and the rest wait on its result"
+      },
+      {
+        "id": "d",
+        "text": "Raising the cache's time to live so entries expire less often"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Coalescing attacks the multiplication itself: concurrent misses on one key become one upstream read regardless of how many callers there are. Option (d) is the near miss and does help the next expiry, but it does nothing for the one currently in progress — the entry is already gone, and every arriving request is already a miss."
+  },
+  {
+    "id": "herd-q5",
+    "prompt": "The postmortem's action items include \"ask the growth team to stagger future campaign sends\". Why is that weaker than the other items on the list?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Staggered sends do not actually reduce peak load"
+      },
+      {
+        "id": "b",
+        "text": "The growth team does not have the tooling to stagger sends"
+      },
+      {
+        "id": "c",
+        "text": "It is an agreement across a team boundary with a metric that rewards the opposite, rather than a limit enforced by the sending system"
+      },
+      {
+        "id": "d",
+        "text": "Campaign sends were not actually a contributing factor in this incident"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Every other prevention is a change the owning team can make and keep; this one depends on another team choosing, repeatedly, against the number they are measured on. Making it a maximum send rate inside the sending platform converts an agreement into a property of the system. Option (a) is the near miss and is simply false — staggering is effective; the problem is that effectiveness is not what makes an action item survive."
+  },
+  {
+    "id": "herd-q6",
+    "prompt": "After coalescing was enabled, the herd was still arriving at roughly the same rate and the service was serving again. What does that reveal about the original failure?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The herd had already decayed by then, so the comparison is not meaningful"
+      },
+      {
+        "id": "b",
+        "text": "The volume was not what broke it; what broke the system was that each miss reached the database independently"
+      },
+      {
+        "id": "c",
+        "text": "Coalescing increased the service's throughput ceiling"
+      },
+      {
+        "id": "d",
+        "text": "The database had recovered on its own by that point"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "8,400 requests a second against a warm cache is a question of fleet size; the same rate against a database that normally sees 66 reads a second is an outage. The only difference between those two sentences is whether a miss multiplies. Option (a) is the near miss and is worth checking — herds do decay — but the arrival rate was still several times baseline when service was restored, which is what makes the comparison informative."
+  }
+]

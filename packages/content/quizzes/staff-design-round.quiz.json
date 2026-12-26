@@ -1,0 +1,92 @@
+[
+  {
+    "id": "staff-round-q1",
+    "prompt": "A candidate is given \"six product teams each send their own email, SMS and push; design a notification platform\" and spends the first thirty seconds asking for daily active users, message volume and a latency target. What has gone wrong?",
+    "options": [
+      { "id": "a", "text": "Those numbers are impossible to estimate for a notification system" },
+      { "id": "b", "text": "Estimation should always come before requirements in a staff round" },
+      {
+        "id": "c",
+        "text": "The prompt's ambiguity is about which problem to solve — duplicate engineering, deliverability, or compliance — and sizing questions cannot separate those"
+      },
+      { "id": "d", "text": "Asking the interviewer for numbers is always worse than assuming them" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The scoping decision here is which of three different problems the platform is for; volume and latency are the same whichever you pick, so they cannot settle it. Option (d) is the near miss and contains a real technique — propose a round number rather than request one — but it is the wrong objection: the problem is not how the numbers were obtained, it is that no number was going to choose the problem."
+  },
+  {
+    "id": "staff-round-q2",
+    "prompt": "Asked to go deeper on a box labelled \"delivery worker\", a candidate says: \"it consumes from the queue, calls the provider, and on failure retries with exponential backoff and jitter.\" Why does this read as shallow despite being correct?",
+    "options": [
+      { "id": "a", "text": "Exponential backoff is the wrong retry strategy for provider calls" },
+      { "id": "b", "text": "The answer should have named a specific queue technology" },
+      {
+        "id": "c",
+        "text": "It is the same sentence at every level of detail, so it shows nothing beyond the first — no per-tenant quota, no error classes, no duplicate-send cost"
+      },
+      { "id": "d", "text": "Retries belong in the gateway rather than in the worker" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Depth on demand means the second and third levels exist: a token bucket keyed per tenant rather than per worker, a retry budget per provider per error class because a 429 can mean throttling or a spend cap, and a deduplication key generated before the first attempt because a retried SMS may already have been delivered and charged for. Option (b) is the near miss and is actively wrong at this point in a round — naming a vendor is a deep dive wearing a diagram's clothes, and it does not answer the question either."
+  },
+  {
+    "id": "staff-round-q3",
+    "prompt": "A candidate answers every question accurately, in order, for forty-five minutes, and never states what the next stretch of the round is for. The interviewer's debrief says \"strong knowledge, no evidence of judgement\". What produced that verdict?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Every decision about where the time went was the interviewer's, so the candidate's own prioritisation was never on display"
+      },
+      { "id": "b", "text": "The candidate talked too little" },
+      { "id": "c", "text": "The answers were probably memorised rather than reasoned" },
+      { "id": "d", "text": "Forty-five minutes is not enough time to show judgement" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Judgement is visible only in choices, and in this round the candidate made none: which mechanism was worth eleven minutes, what was out of scope, what a detour would cost. Option (c) is the near miss and is a different failure with a different symptom — a memorised answer breaks when probed sideways, whereas these answers held up; what was missing was not reasoning but prioritisation."
+  },
+  {
+    "id": "staff-round-q4",
+    "prompt": "A candidate finishes a notification-platform design and closes with \"and then the six teams migrate onto it.\" Why is this the weakest sentence in an otherwise good answer?",
+    "options": [
+      { "id": "a", "text": "Migrations should never be mentioned in a design round" },
+      { "id": "b", "text": "Six teams is too many to migrate, so the design should serve only new senders" },
+      {
+        "id": "c",
+        "text": "Retiring six existing implementations is the hard part of this problem, and stating it as a completed step hides a first team, a facade, a progress measure and a decommission owner"
+      },
+      { "id": "d", "text": "It uses the passive voice, which reads as avoiding responsibility" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A platform that does not retire the six systems it was built to replace is a seventh sender, which is a worse position than the one the company started from. The sentence skips the part that decides whether the design pays off. Option (b) is the near miss and sounds like scoping, but it is a scope cut that removes the problem rather than an adjacent system: serving only new senders leaves every original cost in place."
+  },
+  {
+    "id": "staff-round-q5",
+    "prompt": "Mid-round the interviewer says the per-tenant quota should be enforced at the gateway rather than in the worker. The candidate thinks the worker is right because the quota is per provider account. What is the strongest move?",
+    "options": [
+      { "id": "a", "text": "Implement the gateway version without comment, since the interviewer sets the requirements" },
+      { "id": "b", "text": "Explain for several minutes why the worker is the correct place, with the provider's documentation as evidence" },
+      {
+        "id": "c",
+        "text": "Name the criterion that decides it — whether the limit is per provider account or per tenant-facing API — agree which one holds, and build whichever the answer implies"
+      },
+      { "id": "d", "text": "Offer to do both and let the interviewer pick at the end" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Converting a disagreement about an option into a question about a criterion settles it in one sentence and shows the reasoning behind your choice, which is the thing being scored. Option (a) is the near miss: following the interviewer's input is often right, and the lesson says to follow the answer once the criterion is agreed — but doing it silently leaves you defending a design you did not choose and shows no judgement at all."
+  },
+  {
+    "id": "staff-round-q6",
+    "prompt": "Compared with a senior round, which pair of phases grows most in a staff round, and why?",
+    "options": [
+      { "id": "a", "text": "Estimation and bottlenecks, because staff engineers are expected to be more numerate" },
+      {
+        "id": "b",
+        "text": "Requirements and consequences, because the ambiguity is the exercise and the migration, ownership and operational burden are the answer rather than a postscript"
+      },
+      { "id": "c", "text": "High-level design and deep dives, because more components must be covered" },
+      { "id": "d", "text": "Deep dives and evolution, because depth is the only staff signal" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The six phases and their order are unchanged; the budget moves towards choosing the problem and towards what the design costs the organisation that receives it. Option (d) is the near miss because depth genuinely is a staff signal — but deep dives get fewer minutes, not more: two mechanisms worked properly, chosen by consequence, rather than a wider sweep."
+  }
+]

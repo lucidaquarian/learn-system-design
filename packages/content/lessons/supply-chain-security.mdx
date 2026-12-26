@@ -1,0 +1,144 @@
+---
+slug: supply-chain-security
+title: Dependencies, Signing, and Provenance
+module: m8-security-and-tenancy
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [workload-identity]
+go_deeper: [data-residency]
+video: supply-chain-security
+widgets: []
+quiz: supply-chain-security.quiz.json
+exercise: supply-chain-security.exercise.md
+glossary_terms:
+  [
+    software supply chain,
+    transitive dependency,
+    lockfile,
+    reproducible build,
+    software bill of materials,
+    provenance,
+    artifact signing,
+    typosquatting,
+    blast radius,
+  ]
+summary: 'Most of the code you ship was written by people you will never meet. What a lockfile actually buys you, why generating a bill of materials is the easy half, what signing and provenance prove, and how to answer "are we affected?" on the morning a vulnerability is disclosed.'
+---
+
+Install a mid-sized web framework and count what arrives. One direct
+dependency, and then four hundred more that came with it, written by several
+hundred people, almost none of whom you will ever interact with. That code
+runs with the same privileges as the code your team wrote, in the same
+process, on the same production hosts.
+
+Nobody reviewed it. Nobody could. That is the <Term>software supply chain</Term>,
+and the problem it poses is not that the code is bad — overwhelmingly it is
+not — but that you have no idea what is in it, where it came from, or how you
+would find out.
+
+## What you actually depend on
+
+A dependency you chose is a direct dependency. Everything it pulled in is a
+<Term>transitive dependency</Term>, and in most ecosystems transitive
+dependencies outnumber direct ones by two orders of magnitude.
+
+This matters because the dangerous changes arrive there. A package with two
+hundred million downloads a week is well watched. A four-line utility it
+depends on, maintained by one person who has lost interest, is not.
+<Term>Typosquatting</Term> — publishing `reqeusts` next to `requests` and
+waiting for a typo — works for the same reason: nobody is reading the names in
+a lockfile.
+
+So the first control is to know exactly what you install. A
+<Term>lockfile</Term> records the resolved version and a content hash for
+every package in the tree, direct and transitive, so that `install` fetches
+the same bytes on every machine and in every build. Without one, two builds a
+week apart contain different code and nobody can say which code is in
+production.
+
+A lockfile is the precondition for everything else in this lesson. You cannot
+sign what you cannot reproduce, you cannot usefully inventory a tree that
+changes under you, and you cannot answer a vulnerability question about a
+version you do not know you have.
+
+The stronger form is a <Term>reproducible build</Term>: the same source and
+the same dependencies produce byte-identical output, every time, on any
+machine. That is harder than it sounds — timestamps, file ordering, absolute
+paths and build-machine details all leak in — but what it buys is the ability
+to check a claim. If anyone can rebuild your artifact and get the same bytes,
+then the artifact contains what the source says it contains.
+
+## Inventory, and the hard half
+
+A <Term>software bill of materials</Term> is a list of every component in an
+artifact, with versions and relationships: a parts list for a build. Standard
+formats exist, the tooling is mature, and your build system will produce one
+with a single command.
+
+Generating it is the easy half.
+
+The hard half is everything downstream. An inventory is worth having only if
+you can answer questions with it, which means it has to be produced for every
+artifact, stored somewhere queryable, linked to what is actually deployed
+where, and kept current as things ship. A bill of materials generated during
+the build and then discarded is a compliance artifact, not a security control.
+The question it exists to answer is "which running systems contain version 2.3
+of this library", and most organisations that generate bills of materials
+cannot answer it, because the inventory was never connected to the deployment
+record.
+
+So build toward the question. Produce it for every artifact, key it by the
+digest of the image, and keep a record of which digests are running in which
+environments. That is three unglamorous pieces of plumbing, and together they
+turn a disclosure from an archaeology project into a query.
+
+## Proving where an artifact came from
+
+Signing and provenance address a different attack: not a bad dependency, but a
+substituted artifact.
+
+<Term>Artifact signing</Term> attaches a signature to an image or package so a
+consumer can verify it was published by the holder of a particular key. That
+proves who published it, which is useful and limited — a compromised publisher
+signs malicious artifacts perfectly.
+
+<Term>Provenance</Term> goes further: a signed statement, produced by the
+build system itself, saying which source commit, which builder and which
+parameters produced this exact artifact digest. It moves the thing you trust
+from a person's key to a build service's attestation, and it makes a specific
+and common attack visible — an artifact built on someone's laptop, or in a
+pipeline step nobody reviewed, and pushed to the registry under a legitimate
+name.
+
+The control that makes either of these worth anything is enforcement at
+deploy time. A registry full of signed images with no admission check is a
+registry full of signed images, and the unsigned one deploys just as happily.
+Verify the signature and the provenance before the artifact runs, and fail
+closed.
+
+## The morning of a disclosure
+
+A serious vulnerability is announced in a library. The only questions that
+matter for the next two hours are: do we use it, where, and in what version.
+
+If you have lockfiles, per-artifact inventories keyed by digest, and a record
+of what is deployed, this is a query and the answer arrives in minutes. If you
+do not, it is a scramble through repositories and build logs, under pressure,
+reaching an answer that nobody is confident in.
+
+Two things make the scramble worse than it needs to be. The first is not
+knowing the difference between present and reachable: a vulnerable library
+that is installed but never called is a lower priority than one on the
+request path, and without that distinction every finding is urgent, which
+means none of them are. The second is having no route to ship a patched
+version quickly — the fix is usually a version bump, and the time to find out
+whether you can get one to production in an hour is not during an incident.
+
+The honest summary is that supply chain security is mostly inventory, mostly
+boring, and mostly done before you need it. The <Term>blast radius</Term> of a
+compromised dependency is set by what the process it runs in can reach, so the
+other half of the answer lives in the lessons on least privilege and workload
+identity: assume one of those four hundred packages will eventually be hostile,
+and make sure that it cannot read the whole database when it is.

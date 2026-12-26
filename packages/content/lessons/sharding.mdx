@@ -1,0 +1,131 @@
+---
+slug: sharding
+title: Sharding and Partition Keys
+module: m2-storage-fundamentals
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [replication]
+go_deeper: [consistent-hashing]
+video: sharding
+widgets: [ShardRouter]
+quiz: sharding.quiz.json
+exercise: sharding.exercise.md
+glossary_terms: [shard, partition key, range partitioning, hash partitioning, scatter-gather, skew, hotspot]
+summary: Sharding splits one dataset across machines so that writes and storage scale. The partition key decides which queries are a single hop and which are a fan-out, and no key is good for every query — so you choose for the query you cannot afford to be slow.
+---
+
+import { ShardRouter } from '@course/diagram-kit';
+
+You added replicas and the read latency came down. The write latency did not,
+because every write still goes through one machine, and that machine is now at
+80% disk utilisation with a dataset that doubles every nine months.
+
+There is no replica configuration that fixes this. You need the data to stop
+being on one machine.
+
+## Replication copies; sharding divides
+
+Replication gives every node the whole dataset. <Term>Sharding</Term> gives
+each node a slice of it. The two solve different problems and are almost always
+used together: a production system has N shards, and each shard is itself a
+small replicated cluster.
+
+Sharding is what you reach for when the constraint is write throughput, total
+dataset size, or the working set no longer fitting in one machine's memory.
+Replication is what you reach for when the constraint is read throughput or
+surviving a machine. Confusing them wastes a quarter.
+
+## The partition key is the entire design
+
+Every row is assigned to a shard by a function of one field: its
+<Term>partition key</Term>. That one choice decides which of your queries are a
+single hop, which have to ask every shard, how evenly the rows land, and how
+evenly the traffic lands — which are not the same thing.
+
+The useful procedure is short. Write down the query you cannot afford to be
+slow. Choose the key that makes that query single-shard. Accept that everything
+else will fan out, and check that you can live with it.
+
+<ShardRouter />
+
+Notice what the widget does *not* let you do: there is no key that makes all
+three queries single-shard. That is not a limitation of the example. A shard
+boundary is a line drawn through your data, and any query whose answer lies on
+both sides of the line has to cross it.
+
+## Range or hash
+
+<Term>Range partitioning</Term> gives each shard a contiguous span of key
+values: A-F here, G-M there. Range queries are then single-shard, and a shard
+that grows too large can be split in two without touching the others. The
+failure mode is sequential keys. Partition by `created_at` and every write in
+the system lands on the newest shard while the others sit idle — you have built
+a one-machine database with extra machines attached.
+
+<Term>Hash partitioning</Term> runs the key through a hash and uses the result
+to pick the shard. Rows and writes spread evenly almost regardless of the key's
+distribution. What you lose is order: adjacent keys land on different shards, so
+a range query becomes a question asked of every shard. You also lose the ability
+to add a shard cheaply, because changing the shard count re-decides where
+everything lives — the problem the next lesson is entirely about.
+
+The arrangement that gets the most out of both is to hash the partition key and
+then keep rows *sorted within* the partition by a second field. One user's
+events are then on one shard, in time order. This is exactly the wide-column
+data model, and it is why that family exists.
+
+## What a shard boundary costs
+
+**<Term>Scatter-gather</Term> queries.** A query that cannot be narrowed to one
+shard is sent to all of them and the results merged. Its latency is the slowest
+of the N responses, not the average — so with enough shards, a query's p99
+approaches the p999 of a single shard. Fan-out is how a system with healthy
+per-shard latency ends up with terrible tail latency.
+
+**Cross-shard transactions.** Two rows on two machines cannot be updated
+atomically by one node. You need two-phase commit, which is slow and blocks on
+a coordinator failure, or a saga with compensating actions. Most teams design
+the partition key so that anything which must be transactional lands on one
+shard — which is another way of saying the transaction boundary is a partition
+key requirement, discovered late if nobody asks early.
+
+**Secondary indexes.** An index on a non-key field is either local to each
+shard, in which case searching by that field is a scatter-gather, or global,
+in which case it is a second distributed structure to keep in step with the
+first.
+
+**Uniqueness.** Enforcing that an email address appears once is trivial on one
+machine and genuinely hard across thirty, unless the email is the partition key.
+
+## The celebrity problem
+
+Hashing balances *keys*. It does not balance *traffic*.
+
+If one tenant is forty per cent of your business, one product is on the front
+page, or one account has forty million followers, then that key hashes to one
+shard and that shard takes the load — and no amount of rebalancing moves it,
+because the problem is a single key, not an uneven boundary. That is a
+<Term>hotspot</Term>, and <Term>skew</Term> in traffic is far more common than
+skew in row counts.
+
+The fixes are all forms of refusing to let one key be one key. Append a bucket
+suffix so the hot key becomes ten keys across ten shards, and fan out the reads
+for it. Put a cache in front of it. Give that one tenant its own shard. Or
+change the model so the hot thing is not addressed by a single row.
+
+What none of them is: a better hash function.
+
+<Callout kind="warning" title="Two distributions, not one">
+Measure rows per shard *and* requests per shard. A key chosen because the rows
+spread evenly can still send a third of your traffic to one machine, and the
+row-count dashboard will look perfect the whole time.
+</Callout>
+
+## What to ask
+
+Two questions, before any sharding plan is worth reading. **Which query must be
+answered by a single shard?** — that names your partition key. And **which key
+is the hottest, and how much hotter is it than the median?** — that tells you
+whether the key you just named will survive contact with your actual traffic.

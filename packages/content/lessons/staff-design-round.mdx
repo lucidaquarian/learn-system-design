@@ -1,0 +1,209 @@
+---
+slug: staff-design-round
+title: How the Design Round Changes at Staff Level
+module: s6-staff-interview-craft
+order: 1
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [answering-a-design-question, spotting-the-bottleneck]
+go_deeper: [handling-ambiguity, pushing-back-on-requirements]
+video: staff-design-round
+widgets: []
+quiz: staff-design-round.quiz.json
+exercise: staff-design-round.exercise.md
+glossary_terms: [depth on demand, driving the round, scoring signal, consequence budget]
+summary: "The six-phase method does not change at staff level; what changes is where the time goes and what is being scored. Ambiguity stops being an obstacle and becomes the test, every box you draw has to survive three levels of follow-up, and the consequences nobody asked about - who operates this, what happens to the six systems it replaces - are the answer rather than a postscript. The characteristic failure is a senior answer delivered with more confidence."
+---
+
+The method does not change. [Answering a design
+question](/learn/answering-a-design-question) gives six phases in a fixed order,
+and that order is as correct in a staff round as in a senior one. What changes
+is the trade the round is making with you.
+
+A senior round trades coverage for correctness: you are asked about a system
+with a known answer shape, and you are scored on whether the design works. A
+staff round trades correctness for consequence. The design is assumed to work —
+that is table stakes by the time you are in this room — and the round is spent
+finding out whether you picked the right problem, whether you can defend the
+choice against the organisation it has to land in, and whether the parts you
+drew are real to you three levels down.
+
+The cost of that trade is that you can produce a complete, accurate, well-argued
+design and still fail, because a senior answer delivered with more confidence is
+the characteristic staff failure. It does not look like a failure from the
+inside. That is what makes it worth a lesson.
+
+## The same six phases, weighted differently
+
+Take a real staff prompt: **six product teams each send their own email, SMS and
+push notifications; design a notification platform.**
+
+Nothing about that is a system description. There is no scale, no latency
+budget, no statement of who the users are, and — crucially — six existing
+implementations that someone will have to turn off. A senior framing hears
+"design a notification service". A staff framing hears "decide what the actual
+problem is, and say what happens to the six things that already exist".
+
+The phases survive; the budget moves.
+
+| Phase             | Senior round | Staff round | Why it moves                                   |
+| ----------------- | ------------ | ----------- | ---------------------------------------------- |
+| Requirements      | 15%          | 25%         | The ambiguity is the test, not the preamble     |
+| Estimation        | 10%          | 8%          | Two numbers still, and they still decide things |
+| High-level design | 25%          | 20%         | Assumed; drawn quickly and not admired          |
+| Deep dives        | 30%          | 22%         | Fewer, deeper, chosen by consequence            |
+| Bottlenecks       | 15%          | 10%         | Still unprompted, still yours to find           |
+| Consequences      | 5%           | 15%         | Migration, ownership, operations — the answer   |
+
+Those percentages are illustrative; nobody holds a stopwatch. The shape is what
+matters, and the shape has two large moves in it. Requirements grows because an
+unscoped prompt is the exercise. And the phase that was called evolution and got
+two minutes becomes a <Term>consequence budget</Term> worth three times as much.
+
+## Ambiguity is the test
+
+At senior level an under-specified prompt is a nuisance you clear up with three
+questions. At staff level it is the whole first act, because the thing being
+examined is the choice you make inside it.
+
+For the notification prompt, the scoping move sounds like this. "Six teams
+sending their own notifications gives you three different problems that look
+alike: the duplicate engineering, the fact that nobody can answer *did this
+customer get the message*, and the compliance exposure from six separate
+unsubscribe lists. They need different systems. I think the second and third are
+the expensive ones and the first is the one everybody notices, so I am going to
+design for deliverability and preference management and treat the shared sending
+code as a consequence rather than the goal. Tell me if the duplicate engineering
+is what you actually care about and I will swap."
+
+That is forty seconds and it does four things at once: it names the problem, it
+separates problems that are genuinely separate, it commits, and it hands over a
+cheap redirect. [Handling ambiguity](/learn/handling-ambiguity) is the whole
+subject; the point here is only that the round starts at that sentence and not
+after it.
+
+## Depth on demand
+
+The second thing that changes is what a box on the board is worth. At staff
+level any box you draw can be opened, and the expectation is <Term>depth on
+demand</Term>: three levels down, on the box they choose, not the one you
+prepared.
+
+Suppose you drew a box labelled "delivery worker". Three levels look like this.
+
+**One.** It reads from a queue and calls the provider's API. Failures go to a
+[dead letter queue](/learn/dead-letter-queues) and the send is retried.
+
+**Two.** Providers rate-limit per account, so the worker needs a token bucket
+keyed per tenant rather than per worker, or one noisy tenant consumes the shared
+quota — the mechanism is in
+[rate limiting](/learn/rate-limiting), and the retry needs jitter for the reason
+[retries and timeouts](/learn/retries-and-timeouts) gives.
+
+**Three.** An SMS provider returns 429 both for throttling and for hitting a
+spend cap, and those want opposite responses: back off and retry, or stop and
+page someone. So the retry budget is per provider *per error class*. And because
+a retried SMS may have been delivered the first time, delivery is at-least-once
+and the only safe deduplication key is the one you generated before the first
+attempt — which makes [idempotency](/learn/idempotency) a property of the send
+request, not of the provider call.
+
+The weak answer is "we would add retries with exponential backoff". It is true
+at every level, which is exactly the problem: it is the same sentence at level
+one and level three, so it demonstrates nothing about the second and third.
+
+You cannot prepare depth on every box, and you are not expected to. What you are
+expected to do is draw boxes you can open. A component on your diagram that you
+cannot take two levels down is a component you should either not have drawn or
+should name as borrowed: "assume a managed queue with at-least-once delivery, I
+am not designing it" is a legitimate and strong sentence. Drawing it and then
+being hollow about it is the thing that costs you.
+
+## Driving the round rather than answering it
+
+<Term>Driving the round</Term> means that at every moment you have said what the
+next stretch is for. The interviewer's questions become probes into a direction
+you chose, rather than the agenda.
+
+Three concrete moves, each a sentence:
+
+- **Declare the agenda.** "I have the shape. The two things worth the remaining
+  time are the preference store and what happens to the six existing senders. I
+  will start with preferences."
+- **Price the detour.** When asked something peripheral: "I can do the templating
+  pipeline, it is about five minutes, and it costs us the migration discussion.
+  Your call." You have answered, and you have made the cost of the answer
+  visible.
+- **Close each phase out loud.** "That is the data model. It is wrong if a user
+  can have per-channel preferences per product, which I have assumed they
+  cannot." Naming your own exit condition is cheaper than being caught by it.
+
+The failure mode is subtler than rambling. It is a candidate who answers every
+question well, in order, accurately, and never once decides what the next
+twenty minutes are about. The interviewer leaves with good answers and no
+evidence of judgement, because every decision in the round was theirs.
+
+## The consequences nobody asked about
+
+Then the part that most clearly separates the two rounds. Bring up, unprompted,
+three things:
+
+**Who operates it.** A notification platform used by six teams has a pager. Say
+whose it is, what wakes them, and what the [service level
+objective](/learn/slos-and-error-budgets) is for a send — and notice that
+"delivered" and "accepted for delivery" need different numbers, because only one
+of them is inside your control.
+
+**What happens to the six that exist.** Not "and then teams migrate to it". That
+sentence is the entire problem in four words. Say it the way [the strangler
+fig](/learn/strangler-fig) does: which team goes first and why, what the facade
+is, which number tells you the migration is moving, and who owns the
+decommission date. A platform that ends up as a seventh sender is a worse
+outcome than the six you started with.
+
+**What you are declining.** Scope cuts earn credit in any round; at staff level
+the credit is for the ones with organisational teeth. "I am not building
+in-app inbox, and I am not taking over marketing's campaign tool — that is a
+different product with a different compliance surface, and merging them is how
+this becomes a two-year project."
+
+<Callout kind="insight" title="The organisational consequence is part of the design, not a postscript">
+A design that cannot be operated by the people who will have it, or that leaves
+six systems running, has not solved the problem it was given. Saying so
+unprompted is the clearest available evidence that you have shipped something at
+this scale before.
+</Callout>
+
+## What is actually being scored
+
+Interview rubrics differ, but the <Term>scoring signal</Term>s behind them are
+remarkably consistent, and none of them is "knew more things".
+
+- **Did they choose the problem?** Given an ambiguous prompt, did a defensible
+  scope appear in the first few minutes, with a reason attached?
+- **Does the depth go where it is pointed?** Three levels on a box the
+  interviewer picked, not a rehearsed deep dive on the one the candidate likes.
+- **Did a cost arrive unasked?** Every real decision has one. A design presented
+  with no costs reads as a design that has not been operated.
+- **Did they change their mind without collapsing?** New information should move
+  part of the design and leave the reasoning intact. Scrapping everything and
+  defending everything are the same failure.
+- **Would I put them in a hard room?** The one nobody writes down: a tense design
+  review with a principal engineer who disagrees. Most of the signals above are
+  proxies for it.
+
+The anti-signal is breadth used as a substitute for depth — naming eight
+technologies, covering every component, finishing early with everything
+mentioned and nothing examined. It is the most common way a strong senior
+engineer produces an unconvincing staff answer, and it is produced by preparing
+coverage when the round is scoring consequence.
+
+## The question to carry
+
+So the staff version of the question is not "does my design work". Assume it
+does; everyone at this stage can produce one that does.
+
+It is: **what did I decide, what did it cost, and who has to live with it?** If
+you can answer that about every box on your board, you are having a staff
+conversation. If you can answer it about none of them, you have drawn a diagram.

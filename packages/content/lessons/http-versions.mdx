@@ -1,0 +1,128 @@
+---
+slug: http-versions
+title: "HTTP/1.1 vs 2 vs 3"
+module: m1-networking-and-delivery
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [tcp-and-tls]
+go_deeper: [cdns]
+video: http-versions
+widgets: [HttpVersionCompare]
+quiz: http-versions.quiz.json
+exercise: http-versions.exercise.md
+glossary_terms: [multiplexing, http stream, domain sharding, server push, connection coalescing]
+summary: Each HTTP version changes one thing about how many requests can be in flight and what happens when one of them stalls. Knowing which version you are on tells you whether bundling assets and sharding hostnames still help, or now actively hurt.
+---
+
+import { HttpVersionCompare } from '@course/diagram-kit';
+
+A team splits their JavaScript bundle into forty small files, on the reasonable
+grounds that a browser can cache them separately and a change to one does not
+invalidate the rest. On the office network it is marginally faster. On a phone
+on a train it is dramatically slower.
+
+Whether that split helps or hurts is not a question about bundlers. It is a
+question about which HTTP version is carrying the files, and what that version
+does when forty requests arrive at once.
+
+## HTTP/1.1: one response at a time
+
+An HTTP/1.1 connection carries one request and its response, then the next. The
+protocol has no way to interleave two responses on one connection, so a slow
+response holds up everything queued behind it on that connection. This is
+<Term>head-of-line blocking</Term>, and in HTTP/1.1 it happens at the request
+level.
+
+Browsers worked around it the obvious way: open about six connections to the
+same host and run six requests at once. Forty files on six connections is seven
+waves, and each new connection pays its own handshakes.
+
+That constraint produced a generation of optimisations. <Term>domain
+sharding</Term> spread assets across `static1.example.com`,
+`static2.example.com` and so on, because the six-connection limit is per host —
+so more hosts meant more parallelism. Sprites packed many small images into one
+file. Bundlers concatenated scripts. All of them were buying fewer requests at
+the cost of worse caching, and all of them were right at the time.
+
+<HttpVersionCompare />
+
+## HTTP/2: many streams, one connection
+
+HTTP/2 introduces <Term>multiplexing</Term>. The connection carries frames, each
+tagged with an <Term>http stream</Term> id, and frames from different streams
+interleave freely. Forty requests go out on one connection and the responses
+come back as they are ready, in any order.
+
+Headers are compressed with a shared table, which matters more than it sounds:
+the same long cookie on forty requests is sent once and referenced thereafter.
+
+So the HTTP/1.1 workarounds stop paying. Sharding hostnames is now actively
+harmful — each extra host is another connection, another handshake, and a
+smaller compression table. Bundling forty files into one still helps a little,
+by compressing better and spending fewer frames, but far less than it did, and
+it costs you the fine-grained caching that motivated the split in the first
+place.
+
+<Callout kind="tradeoff" title="Where head-of-line blocking went">
+HTTP/2 removes head-of-line blocking at the request level. It cannot remove it
+at the transport level, because TCP delivers bytes in order: one lost packet
+stops every stream on that connection until it is retransmitted. On a clean
+network you never see it. On a lossy one, forty multiplexed streams can be
+slower than six connections, because six connections only lose one sixth of
+their progress to any one dropped packet.
+</Callout>
+
+That is the honest version of the HTTP/2 story, and it is why the phone on the
+train behaves differently from the office.
+
+HTTP/2 also shipped <Term>server push</Term>, which let a server send resources
+the client had not asked for. It was hard to use without wasting bandwidth on
+things the client already had cached, and browsers have since removed support.
+Treat it as a cautionary tale rather than a tool.
+
+One thing worth knowing: a browser may reuse a single HTTP/2 connection for
+several hostnames when they resolve to the same address and the certificate
+covers both. That is <Term>connection coalescing</Term>, and it quietly undoes
+some old sharding setups for you.
+
+## HTTP/3: streams that fail independently
+
+HTTP/3 keeps HTTP/2's model — streams, frames, header compression — and changes
+what runs underneath. It uses QUIC over UDP instead of TCP.
+
+QUIC tracks loss per stream. A packet carrying stream 7 going missing delays
+stream 7 and nothing else. That is the transport-level head-of-line blocking
+gone, which is the single reason HTTP/3 exists.
+
+Two smaller wins come along. A new connection takes one round trip rather than
+two, because the transport and cryptographic handshakes happen together. And a
+connection is identified by a connection id rather than by the four-tuple of
+addresses and ports, so moving from wi-fi to mobile data does not break it —
+which matters for exactly the phone on the train.
+
+The costs are real. QUIC runs in user space, so it uses more processor time per
+byte than a kernel TCP stack. Some networks block or throttle its UDP port, so
+clients must be able to fall back to HTTP/2 over TCP, and both paths need
+testing. Debugging tools are still thinner.
+
+## What this changes about your decisions
+
+Check which version you are actually serving before optimising anything. A CDN
+may offer HTTP/3 at the edge while talking HTTP/1.1 to your origin, which means
+the two halves of the path want opposite things.
+
+On HTTP/2 or HTTP/3: stop sharding hostnames, bundle for compression rather
+than for request count, and let caching granularity drive how you split assets.
+On HTTP/1.1, the old advice still holds.
+
+And no version changes the number of sequential round trips your own design
+requires. If the browser must fetch a document, then a script, then an API
+response, then an image named in that response, that is four round trips on
+every version. Multiplexing makes parallel requests cheap; it does nothing for
+requests that cannot start until an earlier one finishes.
+
+When somebody proposes an asset strategy, the question to ask is not whether it
+makes the page smaller. It is: **which version is carrying this, and does the
+change reduce round trips or only reduce requests?**

@@ -78,10 +78,12 @@ in a live video call. Ports live at this layer.
 **Application.** What the bytes mean. HTTP, SMTP, your own protocol.
 
 The reason to hold the layers in your head is that failures announce themselves
-at the layer where they happen. "No route to host" is the network layer.
-"Connection refused" is the transport layer, and means the packet arrived and
-nothing was listening. A 500 is the application layer, and means everything
-underneath worked perfectly.
+at the layer where they happen. "No route to host" and "network is unreachable"
+are both the network layer: both are verdicts about routing, and you usually
+get them from your own routing table, without a packet leaving. "Connection
+refused" is the transport layer, and usually means the packet arrived and
+nothing was listening. A 500 is the application
+layer, and means everything underneath worked perfectly.
 
 ## Public and private addresses
 
@@ -93,6 +95,11 @@ These are deliberately *not* routable on the public internet. They are meant to
 be reused, and they are — your home network, your neighbour's, and a few million
 corporate networks are all quietly using `192.168.1.x` right now, with no
 conflict, because those addresses never leave their own networks.
+
+You will also see those three written `10.0.0.0/8`, `172.16.0.0/12` and
+`192.168.0.0/16`. The number after the slash is how many leading bits are
+fixed, which is why the middle one covers `172.16.` to `172.31.` rather than
+all of `172.`.
 
 Two of them have their own jobs. `127.0.0.1`, the <Term>loopback
 address</Term>, always means "this machine, talking to itself" and never leaves
@@ -136,11 +143,17 @@ per the first lesson in this module, is what tells you it is different from the
 case above.
 
 **You are connecting to an address you cannot route to.** A private address from
-outside its network goes nowhere. No route to host, or a timeout.
+outside its network goes nowhere. If no route covers it, nothing is sent at all
+and the error is "network is unreachable". If a default route carries it off to
+be dropped somewhere else, you wait and time out instead.
 
 Same symptom, three causes, and the speed of the failure plus the exact error
 splits them apart. That is the whole trick, and it works because each message
 comes from a different layer.
+
+One catch: since version 7.86, `curl` ends every one of these with the same
+summary, `Couldn't connect to server`, and keeps the real error for `curl -v`.
+Run it verbose, or the three look alike.
 
 Naming is the piece still missing: people type `api.example.com`, not
 `203.0.113.15`. Turning names into addresses is its own system, with its own

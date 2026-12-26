@@ -74,7 +74,22 @@ export function NodeFrame({
   const emphasis = highlightAmount(highlight);
   const effectiveOpacity = opacity * (dimmed ? 0.32 : 1);
   const dot = statusColor(palette, status);
-  const textDy = labelDy ?? height / 2 + 18;
+  /**
+   * The label clears the focus ring; it does not sit tight under the box.
+   *
+   * The ring is stroked `STROKE.base` wide around a rect inset 7px (`Database`
+   * passes its own at 8), so its bottom stroke reaches `height / 2 + 9` at the
+   * deepest. Ascenders and capitals at `FONT.label` reach 12px above the
+   * baseline — measured in the render browser, not estimated — so the old
+   * `+ 18` put the tops of "links", "database" and "cache" inside that stroke,
+   * and the ring struck through them on every highlighted node. `+ 24` leaves
+   * 3px of background between the two.
+   *
+   * Tightening the ring instead cannot work: clearing a 12px ascender needs an
+   * inset of 3px or less, which leaves 1px between the ring and the node's own
+   * 2px border and reads as a second border rather than a focus ring.
+   */
+  const textDy = labelDy ?? height / 2 + 24;
 
   return (
     <g transform={`translate(${x} ${y})`} opacity={effectiveOpacity}>

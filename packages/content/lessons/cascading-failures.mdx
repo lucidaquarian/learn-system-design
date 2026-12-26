@@ -1,0 +1,170 @@
+---
+slug: cascading-failures
+title: Cascading Failures
+module: s3-failure-analysis
+order: 1
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [circuit-breakers, retries-and-timeouts]
+go_deeper: [graceful-degradation, cell-based-architecture]
+video: cascading-failures
+widgets: [IncidentReplay]
+quiz: cascading-failures.quiz.json
+exercise: cascading-failures.exercise.md
+glossary_terms:
+  [
+    cascading failure,
+    metastable failure,
+    work amplification,
+    bulkhead,
+    load shedding,
+    connection pool,
+  ]
+summary: 'One slow dependency can take down a service that does not need it, because they share a thread pool: the trade is between the efficiency of pooling every request together and the independence of carving the pool up. The harder half is recovery — a cascade usually outlives its own trigger, and the system will not come back until somebody takes load away from it.'
+---
+
+import { IncidentReplay } from '@course/diagram-kit';
+
+Pooling is the default because it is efficient. One pool of two hundred request
+threads serves every endpoint a service exposes, and because the endpoints are
+busy at different moments, two hundred threads do the work that two hundred per
+endpoint would otherwise need. Carving that pool into per-dependency shares
+wastes capacity: each share has to be sized for its own peak, so the total is
+larger and the average utilisation is lower.
+
+The cost of the efficient choice is that every endpoint now shares a fate. A
+<Term>cascading failure</Term> is what that costs on its worst day — a failure
+that spreads from the component that had the problem to components that did
+not, through a resource they hold in common. This lesson is about the mechanism,
+the three defences, and the part people prepare for least: why the system often
+does not recover when the original fault is repaired.
+
+## Slow is worse than down
+
+The intuition that needs replacing first is that a dependency failing is the
+dangerous case. A dependency that fails is easy. It returns in a millisecond,
+the error is visible, the [circuit breaker](/learn/circuit-breakers) sees it,
+and the fallback fires.
+
+A dependency that is merely slow returns nothing, holds the caller's thread
+while it does so, and reports no error anywhere. Take a product page serving
+1,400 renders a second from a pool of two hundred threads, each render holding a
+thread for about 90 ms. If one of the calls that render makes goes from 90 ms to
+eight seconds, the arithmetic is immediate: two hundred threads divided by eight
+seconds is twenty-five renders a second. The page can serve twenty-five of the
+1,400 requests arriving, and it serves none of the rest — including the seventy
+percent of the page that never touched the slow dependency at all.
+
+That is the whole mechanism. Nothing was overloaded, nothing crashed, no error
+rate rose on the dependency's own dashboard. A resource with a fixed size was
+held for longer, and the number of renders it could finish each second fell by
+a factor of ninety.
+
+A <Term>connection pool</Term> behaves identically and is often the tighter
+constraint: a service with two hundred threads and a pool of fifty database
+connections saturates the pool first, and then every endpoint waits on a
+connection regardless of whether it needed the database. Any bounded shared
+resource will do — threads, connections, file handles, a semaphore around a
+client library, memory for in-flight request bodies.
+
+## Retries are load, and queues are where latency hides
+
+Two things turn a saturated pool into an outage that outlasts its cause.
+
+The first is retries. A caller that treats a timeout as a failure and retries
+twice turns one request into three, and it does so precisely when the callee is
+least able to take them. Offered load triples while capacity is already short,
+which is the subject of the [retries lesson](/learn/retries-and-timeouts) and
+the next lesson in this module.
+
+The second is queues, which are harder to see. A pool is a queue with a maximum,
+and work that cannot start sits in it. From outside, a long queue is
+indistinguishable from a slow service: the request's latency is mostly time
+spent waiting to be looked at. This is why a dashboard can show a healthy
+dependency and a hopeless caller at the same time, and why queue depth is worth
+a graph of its own. An unbounded queue is the worst of both — it absorbs the
+overload rather than reporting it, and converts a capacity problem into a
+latency problem that points at the wrong component.
+
+<IncidentReplay scenario="cascade" />
+
+## Reading the graph
+
+Two lines are worth separating on every incident graph: the rate of requests
+that arrived and the rate that got an answer. An incident is the span where
+those two come apart, and the shape of the gap says which mechanism you are in.
+
+A cascade from a shared resource has a characteristic signature. The offered
+rate is flat — nothing about user behaviour changed — and the served rate
+collapses on its own. Compare that with a herd, where the offered rate is what
+moved, or with a retry storm, where offered load climbs as a consequence of the
+failure rather than as its cause. Flat arrivals and a falling success rate point
+inward, at something the service is doing to itself with the capacity it has.
+
+## Three defences that are not substitutes
+
+Each defence answers a different question, which is why a system usually needs
+all three and why having one is not evidence of being protected.
+
+**A circuit breaker answers: should I call this at all?** After a run of
+failures it stops calling for a cooldown, which returns the threads to the
+pool. It is the one of the three that most directly gives the dependency room
+to recover. It also needs the timeout to be short enough that a failure is
+declared before the pool is gone — a breaker set to trip after five failures,
+in front of a thirty-second timeout, trips after the outage.
+
+**A <Term>bulkhead</Term> answers: how much of my capacity may this dependency
+take?** Give the slow call its own allowance of thirty threads out of two
+hundred, and when it saturates, it saturates thirty. The other hundred and
+seventy still serve the endpoints that do not need it. This is the defence that
+directly denies the mechanism, and it is the one people skip, because it
+requires giving up the pooling efficiency the service was built on.
+
+**Load shedding answers: should this request be admitted?** Under
+<Term>load shedding</Term> the service refuses a share of arriving traffic in a
+millisecond, cheaply and deliberately, so that the share it accepts gets a real
+answer. Refusing four fifths of traffic feels like surrender and is usually the
+fastest route back, because a request refused immediately holds nothing.
+
+A fourth, quieter discipline underpins all of them: a deadline that travels with
+the request. If the caller will give up after 300 ms, nothing downstream should
+be working on that request at 900 ms. Work nobody is waiting for is the cheapest
+capacity in the system to reclaim.
+
+## Why it will not come back on its own
+
+The hardest property of a cascade is that repairing the trigger does not end it.
+Watch the replay above: recommendations is healthy again at T+11 and the product
+page serves nothing until somebody sheds load at T+15.
+
+This is a <Term>metastable failure</Term>. The system has two stable states — one
+serving traffic, one not — and enough load to stay in either. Getting into the
+bad one takes a trigger. Getting out of it takes an intervention, because the
+bad state generates its own load: retries from clients that got nothing, caches
+that emptied while nothing was being served and must now be refilled from the
+database, queued work that is already past its deadline and will be computed
+anyway, health checks failing on hosts that are merely busy, and the
+<Term>work amplification</Term> of all of it arriving at once.
+
+The two reliable exits are both subtractive. Take load away — shed at the edge,
+turn client retries off, disable the expensive feature — or throw away the
+accumulated work, by draining the queue or restarting the fleet so the pools and
+the backlogs start empty.
+
+This is also why adding capacity often makes things worse. More instances means
+more connections to the same database, more cold caches to fill, and more hosts
+joining a herd. Scaling up answers a capacity question; a cascade is not one.
+
+<Callout kind="warning" title="Recovery has an order, and it is not the obvious one">
+Restore the dependency, then reduce the load, then restart to clear the
+backlog, then restore load gradually. Restarting before load is reduced puts
+empty pools straight back under the full offered rate, and the fleet re-enters
+the bad state in seconds — which is how a thirty-minute outage becomes a
+three-hour one.
+</Callout>
+
+So the question to ask of a design is not whether it has a circuit breaker. It
+is: **which bounded resource does every request share, what happens to the
+endpoints that do not need this dependency when it is slow rather than down, and
+what takes load off the system when the cascade has outlived its cause?**

@@ -1,0 +1,175 @@
+---
+slug: data-residency
+title: Data Residency and Compliance Boundaries
+module: m8-security-and-tenancy
+order: 7
+layer: depth
+tracks: [core, staff]
+duration_minutes: 12
+prerequisites: [multi-tenancy]
+go_deeper: []
+video: data-residency
+widgets: []
+quiz: data-residency.quiz.json
+exercise: data-residency.exercise.md
+glossary_terms:
+  [
+    data residency,
+    data sovereignty,
+    data classification,
+    regional partitioning,
+    right to erasure,
+    crypto-shredding,
+    pseudonymisation,
+    tenant isolation,
+    blast radius,
+  ]
+summary: 'A legal constraint becomes a system constraint: which bytes may sit where. Classifying data so the rule applies to the right subset, partitioning by region and paying for it in global features, erasing data that has reached backups and logs, and designing so the next jurisdiction is configuration rather than a rewrite.'
+---
+
+The trade-off in this lesson is between a system that is cheap, fast and
+global, and one that can prove where every byte of a customer's data has been.
+You cannot have both at full strength, and the usual mistake is not choosing
+the wrong side — it is applying the expensive side to all of your data when
+the rule covers a fraction of it.
+
+<Term>Data residency</Term> is the requirement that certain data be stored,
+and sometimes processed, within a particular country or region. It arrives as
+a legal or contractual obligation, and it lands on engineers as a question
+about bytes: which rows, in which store, in which data centre, and what
+happens when a background job reads them from somewhere else.
+
+A related and stronger idea is <Term>data sovereignty</Term> — the claim that
+data is subject to the laws of the country it sits in, which is why some
+customers care not only where the disk is but who operates it and under which
+jurisdiction the operator can be compelled. Treat the two as different
+requirements, because satisfying the first does not satisfy the second.
+
+## Start by classifying, not by partitioning
+
+The instinct on hearing "our data must stay in the European Union" is to
+start drawing regional architecture. That is the second step. The first is
+<Term>data classification</Term>: deciding which data the rule applies to.
+
+Almost no residency obligation covers everything. It covers personal data, or
+health records, or payment details, or a defined category in a contract — and
+a running system contains a great deal besides. Product catalogues, feature
+flags, pricing rules, service configuration, aggregate metrics with no
+individual in them, and the code itself are typically unconstrained.
+
+So classify in three bands, and be able to defend the boundaries.
+
+The first band is data that must stay in region: the identified personal data
+the obligation names. The second is data derived from it that still identifies
+someone — a search index over customer names, an analytics table keyed by
+account, a cache of user profiles. This band is where teams get caught,
+because the obligation follows the information rather than the table it
+started in, and a derived copy in a different region is the same disclosure as
+the original one. The third band is everything else, which can be global.
+
+The classification has to be recorded somewhere a system can read, not only in
+a document. A field-level annotation in your schema definitions, propagated
+into the data pipeline, is the version of this that stays true; a wiki page
+listing the sensitive tables is the version that is wrong within a quarter.
+
+## Partitioning, and what it costs
+
+With a classification in hand, <Term>regional partitioning</Term> is the
+structural answer: a full stack per region, with the in-region data held only
+in that region's stores, and a routing layer that sends each request to the
+region that holds its subject's data.
+
+Three things need deciding.
+
+Routing has to work before you know who the user is. The lookup from account
+to region therefore has to be global and consistent, and it is the one piece
+of per-user state that lives everywhere. Keep it small — an account identifier
+and a region, nothing else — and treat it as the only thing you are willing to
+replicate globally.
+
+Writes that span regions have to be designed away rather than handled. A
+transaction that must atomically update a row in Frankfurt and a row in
+Virginia is both a residency problem and a latency problem; the usual
+resolution is that the cross-region relationship becomes an asynchronous,
+eventually consistent one carrying identifiers rather than personal data.
+
+And global features stop being global. Search is the clearest case: a single
+index over all customers is a copy of band-one data in whatever region hosts
+the index. The honest options are a per-region index with cross-region search
+degraded or unavailable, or a global index over band-three fields only, which
+returns matches an in-region query then resolves. Analytics is the same shape:
+aggregate in region, export only aggregates that cannot identify anyone, and
+accept that some product questions become harder to answer than they were.
+
+<Term>Pseudonymisation</Term> is useful here and often overclaimed. Replacing
+a name with a stable identifier lets you move the identifier around and keep
+the mapping in region. It does not make the data anonymous while the mapping
+exists, and a dataset of pseudonymous rows with enough columns re-identifies
+people without needing the mapping at all. Use it to reduce exposure, not to
+exit the obligation.
+
+## Erasure, which is where backups bite
+
+The <Term>right to erasure</Term> is where residency designs usually meet
+reality. A request arrives to delete a person's data. Deleting the rows is
+straightforward. The rest is not.
+
+The data has reached a replica, a search index, a cache, a warehouse, an
+event log, the logs your services write, and — hardest — backups that are
+immutable by design and retained for months because some other obligation says
+they must be.
+
+There are two honest approaches, a weaker one that regulators accept for
+backups, and one that only looks honest.
+
+The first is to track every derived copy and delete from each, which means
+maintaining a map of where the information flows and accepting that the map is
+a permanent piece of engineering. The second is
+<Term>crypto-shredding</Term>: encrypt each subject's data under a key unique
+to them, and erase by destroying the key — after which the ciphertext
+everywhere, backups included, is unrecoverable. It is the strongest answer
+about an immutable backup. It also demands a key hierarchy from the start, and
+a careful answer about what else that key protects. The weaker answer
+regulators also accept is to put the backup beyond use — never read, never
+restored for anything else — until retention overwrites it.
+
+The approach that only looks honest is a deletion flag. A row marked deleted
+that still holds the data has not been erased; it has been hidden from the
+application. That may satisfy a product requirement and it does not satisfy a
+legal one, and the gap between the two is a liability nobody notices until an
+audit.
+
+Logs deserve their own decision. Application logs are full of personal data by
+accident — identifiers, email addresses in error messages, request bodies in a
+debug trace — and they are usually shipped to a central system in one region.
+The tractable answer is to keep personal data out of logs by construction, and
+to set a retention short enough that erasure is a matter of waiting rather
+than searching.
+
+## Making the next jurisdiction configuration
+
+A residency design built for one region is a design that will be rebuilt for
+the second one. The goal is that adding a region is deployment and
+configuration, not architecture.
+
+That means region is a parameter everywhere rather than a branch: no code path
+that says "if European Union", no hardcoded endpoints, nothing that assumes
+one or two regions. It means the account-to-region lookup, the per-region
+stacks and the data pipeline all take the region list from configuration. It
+means the classification travels with the schema, so a new region inherits
+the rules automatically.
+
+Two things resist this and are worth planning for. Some obligations differ in
+kind rather than in location — a requirement that data be processed only by
+staff in a country, or only on hardware operated by a local entity, is not
+satisfied by deploying the same stack in a new place. And latency between
+regions is a physical fact, so a design that quietly depends on a fast
+cross-region call will be found out by the first region that is far away.
+
+The honest summary is that residency is mostly a data-flow problem wearing a
+legal costume. If you know what each piece of data is, where it may live, and
+every path by which it leaves, the architecture follows. If you do not, no
+amount of regional infrastructure will give you an answer you can defend —
+and the <Term>blast radius</Term> of getting it wrong is measured in
+regulatory exposure rather than downtime, which is a currency most engineering
+teams are poorly calibrated for.

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "config-q1",
+    "prompt": "What makes a dynamic configuration change more dangerous than a binary release that makes the same behavioural change?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Configuration is harder to write correctly than code"
+      },
+      {
+        "id": "b",
+        "text": "It has the same effect on production but passes through none of review, build, tests, staging, canary or gradual rollout, and reaches every host within one polling interval"
+      },
+      {
+        "id": "c",
+        "text": "Configuration cannot be version controlled"
+      },
+      {
+        "id": "d",
+        "text": "Configuration is read more often than code, so errors in it are amplified"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The danger is not in the values; it is that the pipeline which exists to catch a bad binary does not exist for a bad value, and the change arrives faster than any of those gates could run. Option (c) is the near miss: configuration often is version controlled, and that is worth doing — but a version history records what happened, it does not stop it, which is the control the comparison is actually about."
+  },
+  {
+    "id": "config-q2",
+    "prompt": "A connection limit was raised from 200 to 2,000 and six hundred hosts ran out of memory. Which control, added beforehand, would have been the cheapest way to prevent this specific change from ever being stored?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A schema with a declared maximum for that field, validated at the point of entry"
+      },
+      {
+        "id": "b",
+        "text": "A canary covering twelve hosts"
+      },
+      {
+        "id": "c",
+        "text": "A second reviewer on configuration changes"
+      },
+      {
+        "id": "d",
+        "text": "More memory on each host"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A limit has a type, a range and a unit, so 2,000 can be rejected mechanically before anything is applied — no hosts involved, no detection needed. Option (b) is the near miss and would also have contained the incident, but it contains it by breaking twelve hosts and noticing; a schema prevents it with no production impact at all, which is why it is the cheaper of the two."
+  },
+  {
+    "id": "config-q3",
+    "prompt": "The responders spent seven minutes examining the binary, which had not changed in nine days. What should the postmortem change about this?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Train responders to suspect configuration first"
+      },
+      {
+        "id": "b",
+        "text": "Put configuration changes in the same timeline as deploys, so that \"what changed?\" has one answer covering both"
+      },
+      {
+        "id": "c",
+        "text": "Page the person who made the configuration change automatically"
+      },
+      {
+        "id": "d",
+        "text": "Freeze configuration changes during business hours"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The responders were not careless; they looked where changes are recorded, and configuration changes were not recorded there. Option (a) is the near miss and sounds reasonable, but it asks people to remember something under pressure instead of making the information available — a training item where a tooling item will do is a weak action."
+  },
+  {
+    "id": "config-q4",
+    "prompt": "The rollback failed because the configuration console ran on the same fleet the change had killed. Which property of a rollback path does this violate?",
+    "options": [
+      {
+        "id": "a",
+        "text": "That the path back must be fast"
+      },
+      {
+        "id": "b",
+        "text": "That clients should keep the last good value when the service is unreachable"
+      },
+      {
+        "id": "c",
+        "text": "That the path back must not depend on the thing it controls"
+      },
+      {
+        "id": "d",
+        "text": "That rollback should be a single action rather than a re-entered value"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The undo died with the thing it undoes, which is the one dependency a rollback path cannot have. Option (b) is the near miss and is a genuine property of a good path back — it would have kept the surviving hosts serving — but it describes what clients do when the service is unreachable, not why the service was unreachable in the first place."
+  },
+  {
+    "id": "config-q5",
+    "prompt": "The incident ended when an engineer wrote the old value directly into the key-value store, past the console. How should the postmortem treat that?",
+    "options": [
+      {
+        "id": "a",
+        "text": "As the resolution, and as evidence the team responds well under pressure"
+      },
+      {
+        "id": "b",
+        "text": "As the resolution and as an action item: it was an unreviewed, unvalidated, unlogged write to production configuration made under pressure"
+      },
+      {
+        "id": "c",
+        "text": "As a procedure violation to be addressed with the engineer"
+      },
+      {
+        "id": "d",
+        "text": "As the documented break-glass procedure, needing no further action"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "It was the right call in the moment and it is also a second incident waiting to happen, and a postmortem can hold both. Option (c) is the near miss and is exactly the move a blameless postmortem avoids: the engineer did the only thing available, and treating that as a personal failing teaches the next responder to hesitate rather than teaching the system to offer a safer route."
+  },
+  {
+    "id": "config-q6",
+    "prompt": "Your team canaries configuration changes on three hosts, all of the smallest instance type, held for thirty seconds. Why might this canary have passed the 2,000-connection change?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Three hosts is too small a sample to be statistically meaningful"
+      },
+      {
+        "id": "b",
+        "text": "Thirty seconds is too short for any metric to move"
+      },
+      {
+        "id": "c",
+        "text": "The canary population was not representative, and whether the change is survivable depends on the memory of the instance type it lands on"
+      },
+      {
+        "id": "d",
+        "text": "Canaries cannot detect memory problems"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The canary measures whatever population it runs on; if that population differs from the fleet in the dimension the change interacts with, a pass means nothing. Option (b) is the near miss and matters too — a hold has to outlast the slowest signal — but here even an hour on the wrong instance type would have reported a clean result."
+  }
+]

@@ -18,18 +18,24 @@ panels and the exercise based on the learner's placement. The rules live in
 ## On every run
 
 1. Read this file, `DECISIONS.md`, and `PROGRESS.md`.
-2. Continue from the current phase. Do not rebuild finished work.
+2. The build is finished — all four phases, 155 of 155 lessons. Do not rebuild finished work, and
+   do not treat the phase table below as a queue; it is a record of how the course got here.
 3. Do not stop to ask questions unless truly blocked. Pick the simpler option, record it in
-   `DECISIONS.md`, and continue. The one deliberate stop is the Phase 2 review gate.
+   `DECISIONS.md`, and continue.
 
 ## Phases
 
 | Phase | What                                                                        | State                       |
 | ----- | --------------------------------------------------------------------------- | --------------------------- |
 | 1     | Pipeline: monorepo, schemas, diagram-kit, Remotion, database, web app       | complete                    |
-| 2     | Reference lesson `consistent-hashing`, end to end, then **stop for review** | see PROGRESS.md             |
-| 3     | Fan-out: all remaining modules, one worker per module                       | blocked on Phase 2 approval |
-| 4     | Polish: full render, content review, final README                           | not started                 |
+| 2     | Reference lesson `consistent-hashing`, end to end, then **stop for review** | complete, approved          |
+| 3     | Fan-out: all remaining modules, one worker per module                       | complete, 155/155           |
+| 4     | Polish: full render, content review, final README                           | complete                    |
+
+All four phases are done: 155 of 155 lessons, every video rendered, `pnpm run ci` green. There is
+no "current phase" to continue from. Work from here is maintenance — a lesson to revise, a widget
+to fix, a claim to re-check — and the rules below still govern it. `PROGRESS.md` is the live
+state; this table is history.
 
 ## Commands
 
@@ -147,6 +153,11 @@ harness built exactly that way scored a scene at 95% when the rendered frame was
   all 155 videos: client blue, compute green, data purple, cache amber, queue teal, routing
   indigo, edge pink. Change these in `packages/diagram-kit/src/theme/palette.ts` and nowhere
   else — and changing them is a separate commit that re-renders everything.
+- **Line style carries no meaning.** A dashed `Arrow` is de-emphasis and nothing more; say what
+  you mean with the label, the colour, or a mark beside the line. Async in particular is a queue
+  box, never a line style — `boxes-and-arrows` teaches that explicitly. A dashed `Region` is the
+  exception and does mean something: a grouping you chose, against a solid one you cannot redraw.
+  See `DECISIONS.md` D-030.
 - **Accuracy over flourish.** If unsure of a claim, phrase it conservatively and add it to
   `CONTENT-REVIEW.md`.
 - **No new dependencies** outside the decided stack without a justification in the commit
@@ -164,10 +175,11 @@ harness built exactly that way scored a scene at 95% when the rendered frame was
 Glossary terms go in `packages/content/glossary/<module-id>.yaml` fragments, which
 `pnpm validate` merges and fails on conflicting definitions.
 
-## Fan-out (Phase 3)
+## Fan-out (Phase 3, done — kept as the rule for any future module)
 
-Begins only after the reference lesson is approved. One worker per module, in the spawn order
-recorded in `PROGRESS.md` (b0, b1, b2, m0, m1, m1a, m2…m9, m10, m11, s1…s7), 4-6 concurrently. Each worker:
+All 23 modules were built this way: one worker per module, in the spawn order recorded in
+`PROGRESS.md` (b0, b1, b2, m0, m1, m1a, m2…m9, m10, m11, s1…s7), 4-6 concurrently. Anyone adding a
+module later works under the same constraints. Each worker:
 
 - owns exactly one module and builds every lesson in it;
 - implements only the widgets `PROGRESS.md` assigns it, and never reimplements one another
@@ -175,6 +187,11 @@ recorded in `PROGRESS.md` (b0, b1, b2, m0, m1, m1a, m2…m9, m10, m11, s1…s7),
 - writes glossary terms to its own fragment file and notes to `progress/<module-id>.md`;
 - never edits `modules.yaml`, `PROGRESS.md`, the diagram-kit primitives, or the theme tokens.
 
-A change to a diagram-kit primitive or a theme token invalidates every render, so it is a
-separate commit landed before dependent module work — `pnpm render --changed` detects this and
-re-renders everything.
+A change to a diagram-kit **primitive** or a theme token invalidates every render, so it is a
+separate commit landed before dependent module work. A change to a **widget** does not:
+`diagramKitCoreMtime()` in `scripts/render-lesson.ts` deliberately excludes `widgets/`, and
+`widgetMtimeFor(slug)` resolves each composition's named imports to the widget files it actually
+reaches, so editing four widgets re-rendered 44 compositions rather than 155. Do not read the
+`--changed` log line as the true count: `sharedVisualsChanged()` widens the candidate list to all 155
+on any diagram-kit edit and prints "rendering every composition", then the per-slug freshness
+check narrows it again. See D-041.

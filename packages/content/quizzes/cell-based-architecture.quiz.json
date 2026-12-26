@@ -1,0 +1,74 @@
+[
+  {
+    "id": "cell-based-architecture-q1",
+    "prompt": "Your cells each have their own compute, data store and cache, but all of them authenticate against one shared identity service. What have you built?",
+    "options": [
+      { "id": "a", "text": "A correct cell architecture: identity is infrastructure, not application state" },
+      { "id": "b", "text": "Cells with a shared failure domain on the request path — the identity service's failure is still a total outage" },
+      { "id": "c", "text": "A control-plane violation, which only affects deployments" },
+      { "id": "d", "text": "Nothing is wrong, as long as the identity service is highly available" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "What cells must not share is anything on the request path, because anything on the request path is a route for one failure to reach everyone — and the blast radius of a cell architecture is whatever its largest shared component is. Option (d) is the near miss and describes what teams actually do: making the shared thing very reliable is a real mitigation, and it is also a bet that your cells were supposed to make unnecessary."
+  },
+  {
+    "id": "cell-based-architecture-q2",
+    "prompt": "What determines how many cells you should have?",
+    "options": [
+      { "id": "a", "text": "The number of availability zones in your region" },
+      { "id": "b", "text": "The share of customers the business is willing to have affected by a single failure" },
+      { "id": "c", "text": "The number of teams that own services" },
+      { "id": "d", "text": "The largest customer's size, since a cell must hold at least one customer" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The blast radius is the design parameter and it is a business question with a business answer: 5% affected means roughly twenty cells, and everything else — routing, deployment waves, operational cost — follows from that number. Option (d) is the near miss and is a genuine constraint that bounds the answer from the other side: if one customer is larger than a cell, your cell count has a ceiling and that customer needs its own treatment."
+  },
+  {
+    "id": "cell-based-architecture-q3",
+    "prompt": "Why must a cell router be drastically simpler than the services it routes to?",
+    "options": [
+      { "id": "a", "text": "Because it is written by the platform team rather than product teams" },
+      { "id": "b", "text": "Because it is on every request path, so its failure is a total outage — and it is the one component cells cannot protect you from" },
+      { "id": "c", "text": "Because routing is latency-sensitive and simple code is faster" },
+      { "id": "d", "text": "Because routers cannot be deployed in waves" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Cells bound the damage from a failure inside a cell; the router sits above all of them, so nothing bounds the damage from a failure in the router, and the only defence is that there is very little in it to go wrong — a lookup on a stable key, cacheable and stale-tolerant, ideally resolved in DNS. Option (c) is the near miss: latency does matter, but a slow router is an inconvenience and a broken router is the whole company."
+  },
+  {
+    "id": "cell-based-architecture-q4",
+    "prompt": "A team runs 12 cells and deploys to all of them in a rolling update that completes in 4 minutes. What is wrong?",
+    "options": [
+      { "id": "a", "text": "Nothing: rolling updates are the standard safe practice" },
+      { "id": "b", "text": "They have paid for 12 cells and kept one blast radius, because 4 minutes is shorter than the time most failure modes take to appear" },
+      { "id": "c", "text": "12 cells is too many to deploy to reliably" },
+      { "id": "d", "text": "The rollback will take 4 minutes as well" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Cells bound damage only if the thing that causes damage is prevented from reaching all of them, and a change that lands everywhere in 4 minutes reaches every cell long before a memory leak, a lock-contention problem at peak, or a gradual data corruption has shown itself. Option (a) is the near miss and is why this is so common: a rolling update is genuinely safer than a simultaneous one, and it is still a single wave with a bake time of zero."
+  },
+  {
+    "id": "cell-based-architecture-q5",
+    "prompt": "With 9 workers and each customer assigned a random pair, roughly what share of customers is affected when one customer's traffic poisons both of its workers?",
+    "options": [
+      { "id": "a", "text": "Two ninths, because two of nine workers are down" },
+      { "id": "b", "text": "About one in 36, because only customers assigned that exact pair lose both of their workers" },
+      { "id": "c", "text": "All of them, because every customer uses every worker" },
+      { "id": "d", "text": "One ninth, as with nine ordinary cells" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "There are 36 distinct pairs from 9 workers, so a customer loses everything only if its combination is exactly the poisoned one; customers overlapping on one worker still have the other, and a client that retries reaches it. Option (a) is the near miss and counts the right workers in the wrong unit: two ninths of capacity is indeed gone, but capacity lost and customers fully out are different numbers, and the gap between them is what shuffle sharding buys."
+  },
+  {
+    "id": "cell-based-architecture-q6",
+    "prompt": "Which workload is shuffle sharding least suited to?",
+    "options": [
+      { "id": "a", "text": "A pool of stateless connection handlers" },
+      { "id": "b", "text": "A fleet of cache nodes" },
+      { "id": "c", "text": "A primary data store where each tenant's data must be writable on any assigned node" },
+      { "id": "d", "text": "A queue of anonymous background jobs" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Each customer's work must be servable by every member of its combination, which is cheap for stateless or cache-like workers and expensive for a primary store, where it means replicating writable tenant data across every node in every combination. Option (b) is the near miss and is worth separating: caches do hold state, but it is derived and reconstructible, so a cache node that lacks a tenant's data misses rather than fails — which is exactly the property a primary store does not have."
+  }
+]

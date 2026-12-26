@@ -1,0 +1,146 @@
+[
+  {
+    "id": "why-cache-q1",
+    "prompt": "A cache lookup costs 0.5 ms and the origin query it would replace costs 50 ms. Below roughly what hit rate does adding the cache make the *average* request slower than no cache at all?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Below 50% \u2014 a cache that misses more often than it hits is a net loss"
+      },
+      {
+        "id": "b",
+        "text": "Below 1%, the ratio of lookup cost to origin cost"
+      },
+      {
+        "id": "c",
+        "text": "Below 10%, because the cache adds a network hop"
+      },
+      {
+        "id": "d",
+        "text": "Never \u2014 a cache can only reduce average latency"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Average latency with the cache is c + (1 - h) * o and without it is o, so the cache helps exactly when c < h * o, i.e. h > c / o = 0.5 / 50 = 1%. Option (a) is the intuitive answer and the common mistake: a hit rate below 50% sounds like failure, but each hit saves 50 ms while each miss wastes only 0.5 ms, so the arithmetic tips far earlier than the halfway point. Note what this does *not* say \u2014 1% is where the cache stops hurting, not where it is worth its memory, its staleness and its failure mode."
+  },
+  {
+    "id": "why-cache-q2",
+    "prompt": "Two services both report a 50% cache hit rate. Service A doubles its cache memory and the hit rate jumps to 93%. Service B doubles its cache memory and the hit rate does not move. What best explains the difference?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Service B is using a worse eviction policy"
+      },
+      {
+        "id": "b",
+        "text": "Service B's hash function distributes keys less evenly"
+      },
+      {
+        "id": "c",
+        "text": "Service A's working set was just above its old cache size; Service B's requests mostly do not repeat at all"
+      },
+      {
+        "id": "d",
+        "text": "Service B's time to live is longer, so entries are not being refreshed"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Hit rate falls out of the workload: how lopsided the popularity curve is, how the working set compares to the cache, and how long entries live. When the working set sits just above capacity, entries are evicted and then immediately wanted again, so a little more memory moves the hit rate a long way. When requests do not repeat, no amount of memory helps, because there is nothing to reuse. Option (a) is the tempting answer \u2014 eviction policy does matter, and a later lesson is about it \u2014 but a better policy cannot manufacture repeats that the traffic does not contain. A *longer* time to live as in (d) would raise the hit rate, not hold it down."
+  },
+  {
+    "id": "why-cache-q3",
+    "prompt": "A read-heavy service has a 90% cache hit rate and its database is comfortable. You are asked whether raising the hit rate to 99% is worth a week of work. What is the strongest argument that it might be?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Average latency would improve by another nine percentage points"
+      },
+      {
+        "id": "b",
+        "text": "Traffic reaching the database would fall by a factor of ten, which is the headroom that decides whether the database survives a traffic spike"
+      },
+      {
+        "id": "c",
+        "text": "The p99 would improve roughly tenfold, since most slow requests are misses"
+      },
+      {
+        "id": "d",
+        "text": "The cache would need ten times less memory to hold the same working set"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "What reaches the origin is 1 - h, so 90% to 99% is 10% to 1% \u2014 a tenfold cut in database read load, and headroom is usually the thing being bought. Option (a) has the right instinct but the wrong size: average latency only moves from c + 0.1o to c + 0.01o, which against a 30 ms origin is about 2.7 ms. The tail argument in (c) is wrong in a more interesting way: a miss still costs what a miss always cost, so a higher hit rate moves which percentile of the distribution the p99 lands on rather than making any individual miss faster."
+  },
+  {
+    "id": "why-cache-q4",
+    "prompt": "Which of these is the weakest candidate for a cache?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The rendered HTML of a news site's front page, requested 40,000 times a minute and regenerated every 30 seconds"
+      },
+      {
+        "id": "b",
+        "text": "A per-user data export, built on demand from a 20-second query, downloaded once and never requested again"
+      },
+      {
+        "id": "c",
+        "text": "A product catalogue read on every page view and written by merchandisers a few times a day"
+      },
+      {
+        "id": "d",
+        "text": "The result of an expensive permissions calculation, reused across every request in a session"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A cache is a bet that a request repeats. An export requested exactly once has no repeat to win, so every entry is stored, never read, and evicted \u2014 pure cost, and the 20-second build time does not change that. The near-miss is (d): permissions are exactly the kind of data where staleness is dangerous, which makes it a *careful* cache with a short expiry and explicit invalidation on revocation, not a weak one \u2014 the requests genuinely do repeat. The other two are textbook: high read volume over a small, slowly changing set."
+  },
+  {
+    "id": "why-cache-q5",
+    "prompt": "A service has run with a cache for two years. Nothing about the code has changed, but the team now describes the cache as \"load-bearing\". What has changed?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The cache's hit rate has fallen, so more requests reach the origin"
+      },
+      {
+        "id": "b",
+        "text": "Traffic has grown past the point where the origin could serve the full load alone, so losing the cache is now an outage rather than a slowdown"
+      },
+      {
+        "id": "c",
+        "text": "The cache has accumulated enough data that restarting it takes too long"
+      },
+      {
+        "id": "d",
+        "text": "The team has added more cache nodes, making the cache itself a single point of failure"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Cache-aside degrades to \"slower\" only while the origin can still carry 100% of the reads. Traffic growth moves a system across that line silently \u2014 there is no deploy, no alert and no code change to mark the day it happens. Option (c) describes a real and related problem, slow warm-up after a restart, but a cache that takes a long time to fill is only fatal *because* the origin cannot absorb the misses meanwhile; the load-bearing property is the cause and the slow warm-up is the symptom. Adding nodes as in (d) reduces the blast radius of one failure rather than creating the dependency."
+  },
+  {
+    "id": "why-cache-q6",
+    "prompt": "Item popularity in a workload follows a Zipf-like curve, and you measure that the most popular 1% of keys serve about two thirds of the requests. What does that tell you about cache sizing?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A cache holding 1% of the data could serve about two thirds of the reads, so the hot end is worth sizing for rather than the whole dataset"
+      },
+      {
+        "id": "b",
+        "text": "The cache must hold at least two thirds of the data to reach a two-thirds hit rate"
+      },
+      {
+        "id": "c",
+        "text": "The remaining 99% of keys can be ignored, since they are never requested"
+      },
+      {
+        "id": "d",
+        "text": "Hit rate scales linearly with cache size, so caching 2% of the keys would serve about twice as many requests"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The whole value of a steep popularity curve is that hit rate buys out of proportion to memory: holding the hot end buys most of the benefit of holding everything. Option (b) inverts the relationship \u2014 the share of *requests* served has no reason to equal the share of *data* held, and on a flat curve it would take far more than two thirds of the data to get there. The tail in (c) is not unrequested, it is merely rare, which is why the hit rate stops well short of 100%, and under a logarithmic model (d) doubling the cached share adds only a few points rather than doubling anything."
+  }
+]

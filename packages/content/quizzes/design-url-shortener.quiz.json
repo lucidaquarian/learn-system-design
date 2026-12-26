@@ -1,0 +1,146 @@
+[
+  {
+    "id": "design-url-shortener-q1",
+    "prompt": "In a shortener serving 400 writes and 36,000 reads per second at peak, what does the ratio most directly justify?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sharding the link table, because 36,000 operations per second is past one machine"
+      },
+      {
+        "id": "b",
+        "text": "A cache in front of an immutable key-value lookup, since the mapping never changes once written"
+      },
+      {
+        "id": "c",
+        "text": "Asynchronous writes, so creation does not block on the database"
+      },
+      {
+        "id": "d",
+        "text": "A message queue between the redirect handler and the store"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The mapping is written once and never modified, which makes it the rare data where a long cache time-to-live costs nothing in correctness, and the read-heavy ratio means almost all traffic is served from it. Option (a) is the near miss: 36,000 reads per second really is past one machine, but reads scale with replicas and cache, so the read rate is not what forces a shard — the 9 TB of five-year storage is the argument for that, and it is a different number."
+  },
+  {
+    "id": "design-url-shortener-q2",
+    "prompt": "Why is hashing the long URL to seven base62 characters not the simplest scheme, despite being stateless?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Hashes cannot be represented in base62"
+      },
+      {
+        "id": "b",
+        "text": "Collisions require looking up the candidate key before writing, and that read must be strongly consistent"
+      },
+      {
+        "id": "c",
+        "text": "The same URL would get a different key each time it is submitted"
+      },
+      {
+        "id": "d",
+        "text": "Hash output is too long to shorten usefully"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Eighteen billion keys in a 3.5-trillion space makes some collision near-certain, so creation becomes read-then-write, and the read cannot come from a lagging replica without risking two URLs claiming one key. Option (c) is the near miss and is the opposite of true — a hash gives the same URL the same key every time, which is one of the scheme's genuine attractions, and is exactly why people reach for it before noticing the consistent read it smuggles onto the write path."
+  },
+  {
+    "id": "design-url-shortener-q3",
+    "prompt": "A team ships 301 permanent redirects and later finds their click counts are far below reality. What happened?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The cache in front of the database is absorbing the counting increments"
+      },
+      {
+        "id": "b",
+        "text": "Browsers cached the redirect, so repeat follows never reached the service to be counted"
+      },
+      {
+        "id": "c",
+        "text": "301 responses are not followed by some clients"
+      },
+      {
+        "id": "d",
+        "text": "Counting on the read path is inherently lossy at this rate"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A permanent redirect tells the browser the mapping will never change, so the browser stops asking — which is excellent for latency and removes your ability to observe or alter anything about that link. Option (a) is the near miss and describes a real class of bug, but a cache between the service and the database sits behind the counter, not in front of it: the request still arrives, so it can still be counted. The same cached-at-the-browser fact is why a 301 link cannot be switched off."
+  },
+  {
+    "id": "design-url-shortener-q4",
+    "prompt": "Requests for keys that do not exist are served straight from the database on every attempt. Why does that matter?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It makes the hit rate statistics misleading"
+      },
+      {
+        "id": "b",
+        "text": "Scanning the keyspace becomes a cheap way to put full load on the database, since no miss is ever absorbed"
+      },
+      {
+        "id": "c",
+        "text": "Missing keys cannot be distinguished from expired ones"
+      },
+      {
+        "id": "d",
+        "text": "The redirect will be slower for legitimate users by a few milliseconds"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Without negative caching, every nonexistent key is a guaranteed cache miss and therefore a guaranteed database read, so an attacker — or a crawler — gets to choose how much database load to generate. Option (d) is the near miss: latency for the unlucky requester does rise, but that is a cost paid by the attacker, whereas the load lands on everyone. Caching the absence for a short period removes the amplification while keeping newly created keys visible quickly."
+  },
+  {
+    "id": "design-url-shortener-q5",
+    "prompt": "What changes on the write path when custom aliases are added?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing; an alias is just a key chosen by the user"
+      },
+      {
+        "id": "b",
+        "text": "Creation becomes a claim on a name that may already exist, so it needs an atomic uniqueness check and a reserved-word blocklist"
+      },
+      {
+        "id": "c",
+        "text": "The key generation scheme must switch to hashing"
+      },
+      {
+        "id": "d",
+        "text": "The link table needs a second index on the long URL"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A generated key is unique by construction; a user-chosen one is a race between two people wanting the same word, which a unique constraint on the key column settles if the insert is the claim. Option (a) is the near miss and is true of the read path — a follow cannot tell the difference — but creation changes from \"take the next key\" to \"claim this specific one or fail\", and it also opens the question of which names you must refuse before anyone takes them."
+  },
+  {
+    "id": "design-url-shortener-q6",
+    "prompt": "The team proposes a read-only replica in each region to cut redirect latency. What does that cost?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Follows may be counted twice, once per region"
+      },
+      {
+        "id": "b",
+        "text": "A newly created link can 404 in a distant region until replication catches up"
+      },
+      {
+        "id": "c",
+        "text": "Custom aliases can be claimed twice, once per region"
+      },
+      {
+        "id": "d",
+        "text": "Nothing, because the mapping is immutable"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Writes still go to one region, so a region's replica does not have a link until the replication lag has passed — a user who creates a link and immediately shares it with someone on another continent can produce a 404. Option (d) is the near miss and is nearly right: immutability removes the hard problem of conflicting updates, which is what makes this replication topology easy, but it says nothing about a row that has not arrived yet. This is why the requirements deliberately allowed creation to take a second or two to become visible."
+  }
+]

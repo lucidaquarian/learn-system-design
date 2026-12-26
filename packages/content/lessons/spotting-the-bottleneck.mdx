@@ -121,10 +121,11 @@ somewhere you can afford it, and to know at what number it gives way.
 Two passes over any picture.
 
 First, find what everything depends on. Put your thumb over each box in turn and
-ask whether a request can still be served. Every box where the answer is no sits
-on the <Term>critical path</Term> for every request, and those are your
-candidates — typically the shared database, the one cache, the auth service that
-every call checks, a single gateway, or a lock that serialises writes.
+ask whether a request can still be served, and served fast enough. Every box
+where the answer is no sits on the <Term>critical path</Term> for every request,
+and those are your candidates — typically the shared database, the one cache,
+the auth service that every call checks, a single gateway, or a lock that
+serialises writes.
 
 Second, ask of each candidate: which of the four resources does it run out of,
 and at what number? The diagram cannot answer that — it has no capacities on it

@@ -1,0 +1,38 @@
+# Owned by the m3-caching module worker. Terms shared with other modules belong
+# in _core.yaml instead; validate-content fails on two fragments defining the
+# same term differently.
+#
+# cache-aside, hit rate and stale read are defined by b2-first-system.yaml
+# (add-a-cache); this module uses them rather than redefining them.
+
+# why-cache
+locality: The tendency of requests to concentrate on a small part of the data, either because the same item is asked for repeatedly or because it was asked for recently.
+working set: The set of keys a workload actually asks for within some window of time, which is the thing a cache has to be big enough to hold.
+origin: The source of truth a cache sits in front of, and the place a miss has to go.
+miss penalty: What a cache miss costs beyond the cost of going to the origin directly - the wasted lookup, and the work of storing the answer.
+
+# cache-strategies
+read-through: A caching pattern in which the application only ever talks to the cache, and the cache itself fetches from the origin on a miss.
+write-through: A write pattern in which every write updates the cache and the origin together before the write is acknowledged.
+write-back: A write pattern in which a write is acknowledged once the cache holds it, and the origin is updated later. Also called write-behind.
+write-around: A write pattern in which writes go only to the origin and the cached entry is left to expire or be invalidated.
+
+# eviction-policies
+eviction: Removing an entry from a full cache to make room for a new one, as opposed to removing it because it expired or was invalidated.
+time to live: The maximum age an entry is allowed to reach before a cache stops serving it, set when the entry is written.
+admission control: Deciding whether a newly fetched value is worth caching at all, rather than only deciding what to remove once it is in.
+scan resistance: The property of an eviction policy that a single pass over a large body of rarely reused data does not displace the entries the workload actually reuses.
+
+# cache-invalidation
+versioned key: A cache key that includes a version or content identifier, so that changing the data produces a new key rather than requiring the old entry to be removed.
+negative caching: Caching the fact that something does not exist, so that repeated requests for a missing item do not each reach the origin.
+
+# cache-stampedes
+cache stampede: The burst of identical origin requests that arrives when a popular cached entry becomes unavailable and every concurrent reader misses at once.
+thundering herd: Many waiters being released at the same instant by one event, so they contend for the same resource together instead of arriving spread out.
+request coalescing: Collapsing concurrent misses for the same key into a single origin fetch that all of the waiters share the result of. Also called single-flight.
+stale-while-revalidate: Serving an expired entry to the caller while a background refresh fetches a new value, so no request waits on the origin.
+
+# cache-tiers
+cache tier: One layer of caching in a stack of them, distinguished by how close it sits to the reader and therefore by how fast and how hard to invalidate it is.
+cache key: The exact string a cache looks an entry up by, which decides what counts as the same request and therefore what can be reused.

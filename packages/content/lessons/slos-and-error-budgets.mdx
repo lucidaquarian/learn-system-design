@@ -1,0 +1,136 @@
+---
+slug: slos-and-error-budgets
+title: SLOs and Error Budgets
+module: m6-reliability-and-ops
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [availability-and-nines, observability]
+go_deeper: [graceful-degradation, chaos-engineering]
+video: slos-and-error-budgets
+widgets: [SloBudget]
+quiz: slos-and-error-budgets.quiz.json
+exercise: slos-and-error-budgets.exercise.md
+glossary_terms:
+  [service level indicator, service level objective, service level agreement, error budget, burn rate, toil]
+summary: Availability arithmetic tells you how many minutes a month a target allows. This lesson is about what comes next — picking an indicator that reflects what a user felt rather than what a server reported, turning a target into a budget that is spent rather than a line that is crossed, and alerting on how fast you are spending rather than on whether you are over.
+---
+
+import { SloBudget } from '@course/diagram-kit';
+
+A service targets 99.9% and has used 41 of its 43 allowed minutes this month,
+on the eleventh. Two engineers are arguing. One wants to freeze the risky
+migration until next month. The other points out that nobody has complained.
+
+They are both arguing about reliability without having agreed what is being
+measured, who promised it, and what is supposed to happen when it runs out.
+Those are three separate questions, and the first is the one everyone skips.
+
+## Three acronyms, and only one has lawyers
+
+A <Term>service level indicator</Term> is a measurement: the fraction of
+requests that succeeded, the fraction served under 300 ms. It is a number you
+can compute from data you already have.
+
+A <Term>service level objective</Term> is a target for that indicator, chosen
+by you: 99.9% of requests succeed, over 30 days. It is internal, it is a
+promise to yourselves, and it is the one that changes what you do.
+
+A <Term>service level agreement</Term> is a contract with a customer, with a
+consequence — usually a refund — when it is missed. It has lawyers. It should
+be looser than your SLO, always, because the point of the objective is to give
+you time to react before the agreement is at risk. If your SLO and your SLA are
+the same number, you find out you have a problem at the same moment your
+customer does.
+
+## Pick an indicator a user would recognise
+
+The most common failure is an indicator that measures the server rather than
+the service.
+
+"CPU under 80%" is not an SLI: no user has ever noticed a CPU. "Instances
+healthy" is not one either — the checkout service in the circuit-breaker lesson
+had every instance healthy and was serving nothing. Even "HTTP 200 rate" can
+mislead, because a 200 containing an empty result set where there should have
+been data is a failure the user felt and the metric did not.
+
+A good indicator is measured as close to the user as you can get and is phrased
+as a proportion of *events the user cared about*: "of all checkout requests,
+the fraction that returned a complete response in under 2 seconds". Measure it
+at the load balancer or in the client, not inside the service that might be the
+thing that is broken.
+
+The percentile matters too. Averages hide everything: a service with a 100 ms
+mean can have 2% of its users waiting 4 seconds. State the objective as a
+proportion over a threshold — "99% of requests under 300 ms" — not as "mean
+latency under 300 ms".
+
+## The budget is the same number, said usefully
+
+If the objective is 99.9% over 30 days, then 0.1% of requests are allowed to
+fail. That allowance is the <Term>error budget</Term>, and the shift is from a
+line you must not cross to a quantity you are permitted to spend.
+
+<SloBudget />
+
+This reframing does real work. A target of 99.9% invites the answer "be as
+reliable as possible", which has no stopping point and makes every outage a
+failure of discipline. A budget invites the question "what is the best use of
+the 43 minutes?" — and the honest answer is usually a risky migration, a
+dependency upgrade, or a load test in production, because an unspent budget is
+reliability you bought and did not use.
+
+That is also the argument against 100%. Each nine costs roughly an order of
+magnitude more than the last: a second region, a second vendor, a slower
+release process, an on-call rota that burns people out. Users cannot tell the
+difference between 99.99% and 100% anyway, because their own network is less
+reliable than either. The right target is the one where another nine costs more
+than the unreliability it removes, and that number is a business decision with
+an owner.
+
+<Callout kind="insight" title="What exhausting a budget should change">
+If nothing changes when the budget is gone, you do not have an error budget —
+you have a chart. The change has to be written down in advance, agreed by the
+people it will inconvenience, and enforced the same way every time: typically
+that feature releases stop and reliability work takes priority until the
+rolling window recovers.
+</Callout>
+
+## Alert on the burn rate, not the threshold
+
+Alerting when the budget is exhausted is alerting after the fact: you find out
+on the 28th that you missed the month. Alerting on every error is noise, which
+trains people to ignore the alert.
+
+The useful signal is <Term>burn rate</Term>: how fast you are spending relative
+to the rate that would exactly exhaust the budget over the window. A burn rate
+of 1 means you will land exactly on target. A burn rate of 14.4 means you will
+spend the entire 30-day budget in about 2 days — and over a one-hour window
+that is 2% of the budget, which deserves a page.
+
+The standard arrangement uses two windows. A fast one — a high burn rate over
+an hour — catches the sharp outage and pages someone. A slow one — a lower rate
+over six hours or a day — catches the gradual leak that would never trip the
+fast alert but will still cost you the month. Requiring a shorter window to
+agree as well is what makes the alert clear minutes after a blip ends, rather
+than staying lit for the rest of the hour.
+
+Burn-rate alerting has a property that threshold alerting does not: the alert
+is proportional to the consequence. A 0.5% error rate on a service with a tight
+objective is an emergency; the same rate on a batch pipeline with a loose one
+is not. The same alert rule expresses both, because both are expressed in
+budgets.
+
+## What this is for
+
+The budget exists to end a particular argument — the one between the two
+engineers above — by converting it into arithmetic that was agreed when nobody
+was under pressure. It also gives reliability work a currency, so that
+<Term>toil</Term> and fragility have a cost that appears on the same ledger as
+features, rather than being an engineering preference that loses every
+prioritisation meeting.
+
+It is not a tool for blame. A spent budget means the system behaved the way the
+system is built, and the useful next question is what it would cost to change
+that — not who shipped on the 11th.

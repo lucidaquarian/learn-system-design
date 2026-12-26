@@ -1,0 +1,74 @@
+[
+  {
+    "id": "graceful-degradation-q1",
+    "prompt": "At four times peak, a site returns responses for everything: carts take 18 seconds, checkouts time out, and the recommendation carousel renders instantly on every page. What is the underlying problem?",
+    "options": [
+      { "id": "a", "text": "The carousel service is over-provisioned relative to checkout" },
+      { "id": "b", "text": "Nothing is choosing what to drop, so capacity is divided evenly across requests of very different value and cost" },
+      { "id": "c", "text": "The checkout service needs a longer timeout" },
+      { "id": "d", "text": "The load balancer is routing unevenly" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Past capacity, something is shed either way; left alone, what survives is whatever was cheapest to produce and whatever happened to arrive when the queue was not full, which is close to the worst possible selection. Option (a) is the near miss and may even be literally true, but rebalancing capacity between services is a slow fix for a problem that is live right now, and it does not answer what should happen the next time demand is four times what you provisioned for."
+  },
+  {
+    "id": "graceful-degradation-q2",
+    "prompt": "Why is rejecting a request at the edge so much better than letting it time out downstream?",
+    "options": [
+      { "id": "a", "text": "Because the edge has more capacity than the services behind it" },
+      { "id": "b", "text": "Because a request that is queued, dispatched and given a database connection before being abandoned has cost nearly as much as a success and produced nothing" },
+      { "id": "c", "text": "Because the edge can return a cached response instead" },
+      { "id": "d", "text": "Because timeouts are harder to monitor than rejections" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Shedding only helps if the shedding is cheap: a refusal that costs 1 ms instead of 2 seconds is the difference between a system that sheds load and one that is destroyed by trying to. Option (c) is the near miss and is a genuinely good move where a cached answer exists — but it is a different technique, degrading the response rather than refusing it, and it is unavailable for anything personalised or transactional."
+  },
+  {
+    "id": "graceful-degradation-q3",
+    "prompt": "A service sheds load based on CPU above 90%. Why is that usually the wrong signal?",
+    "options": [
+      { "id": "a", "text": "CPU is expensive to measure at high request rates" },
+      { "id": "b", "text": "CPU is a lagging indicator and sits at 100% for perfectly healthy reasons; queue depth says directly that arrivals exceed service" },
+      { "id": "c", "text": "CPU is the wrong resource — memory is always the real constraint" },
+      { "id": "d", "text": "CPU cannot be measured per priority class" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A fully utilised CPU is a well-used CPU, and by the time it is pinned the queue has usually been growing for a while; queue depth or in-flight concurrency is the direct statement that work is arriving faster than it leaves. Option (d) is the near miss and is a real secondary problem — you do want to shed per class — but it is a consequence of choosing the wrong signal rather than the reason the signal is wrong."
+  },
+  {
+    "id": "graceful-degradation-q4",
+    "prompt": "Under load shedding, which traffic needs a reserved allowance that is never shed?",
+    "options": [
+      { "id": "a", "text": "Analytics exports, because they are batch and will retry anyway" },
+      { "id": "b", "text": "Health checks and control-plane traffic, because shedding them gets instances removed from rotation and concentrates the load on fewer machines" },
+      { "id": "c", "text": "Search, because it is the most-used feature" },
+      { "id": "d", "text": "Nothing: every class should be shed proportionally" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Control traffic has to succeed under exactly the conditions that make everything else fail, and a service that refuses its own health checks is marked unhealthy and pulled, so the remaining instances get a larger share of the same load — a feedback loop that turns overload into an outage. Option (d) is the near miss and sounds fair, but proportional shedding is a way of saying you have not prioritised, which is the thing the technique exists to fix."
+  },
+  {
+    "id": "graceful-degradation-q5",
+    "prompt": "After an incident, a dashboard shows p99 latency down from 1,840 ms to 210 ms, error rate down from 4.1% to 0.3%, and orders per minute down from 1,420 to 390. What is this?",
+    "options": [
+      { "id": "a", "text": "A successful recovery: two of three key metrics improved sharply" },
+      { "id": "b", "text": "A degraded system that reads as a healthy one — the expensive work is not happening, and shed requests return clean responses" },
+      { "id": "c", "text": "A measurement error in the orders metric" },
+      { "id": "d", "text": "Evidence that the orders service needs more capacity" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Degradation improves exactly the metrics people watch — latency falls because the slow path is skipped, errors fall because shed requests are a clean 503 and fallbacks are a clean 200 — while the business metric is the only one that tells the truth. Option (a) is the near miss and is how this gets missed in practice: two of three improving looks like recovery unless someone has decided in advance which metric is the one that counts."
+  },
+  {
+    "id": "graceful-degradation-q6",
+    "prompt": "What stops a degradation applied during an incident from quietly becoming permanent?",
+    "options": [
+      { "id": "a", "text": "A runbook entry describing how to re-enable it" },
+      { "id": "b", "text": "An expiry on every manual switch, a metric named after the feature rather than the mechanism, and the degraded state visible in the response itself" },
+      { "id": "c", "text": "Reverting all feature flags at the end of every incident review" },
+      { "id": "d", "text": "Keeping the number of degradable features small" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each of the three attacks a different way the knowledge gets lost: the expiry means forgetting restores the feature rather than removing it, the metric name means it appears on a dashboard as a feature being off rather than as a generic call-rate dip, and the response field means anyone looking at a single request can see it. Option (c) is the near miss and is good practice that depends on a human remembering during the least reliable hour of the week; the expiry gets the same result without that dependency."
+  }
+]

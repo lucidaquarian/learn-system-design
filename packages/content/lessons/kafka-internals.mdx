@@ -1,0 +1,142 @@
+---
+slug: kafka-internals
+title: 'Kafka: Partitions, Consumer Groups, Offsets'
+module: m4-async-systems
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [queues-vs-streams]
+go_deeper: [delivery-guarantees, backpressure]
+video: kafka-internals
+widgets: [KafkaPartitions]
+quiz: kafka-internals.quiz.json
+exercise: kafka-internals.exercise.md
+glossary_terms:
+  [
+    topic,
+    topic partition,
+    consumer group,
+    partition rebalance,
+    consumer lag,
+    log compaction,
+    in-sync replica,
+    offset,
+  ]
+summary: A Kafka topic is a set of partitions, and the partition is simultaneously the unit of parallelism, the unit of ordering, and the unit of assignment to a consumer. Almost every surprising thing about Kafka — the idle consumer, the duplicate after a crash, the ordering that did not hold — follows from those three facts being the same fact.
+---
+
+import { KafkaPartitions } from '@course/diagram-kit';
+
+A <Term>topic</Term> is one named stream. If it were literally one log file,
+every consumer of that topic would be reading the same file in the same order,
+and the topic's throughput would be whatever one reader can manage. That is a
+low ceiling, and the way out of it determines nearly everything else about how
+the system behaves.
+
+## A topic is partitions
+
+A topic is split into <Term>topic partition</Term>s. Each is its own
+append-only log with its own sequence of record numbers, and a published record
+goes into exactly one of them. If the record has a key, the partition is chosen
+by hashing the key; if it does not, the producer spreads records across
+partitions as it pleases.
+
+That is the whole mechanism, and three separate properties fall out of it.
+
+**The partition is the unit of parallelism.** Four partitions can be read by
+four consumers at once, because four independent logs can be read
+independently.
+
+**The partition is the unit of ordering.** Records within one partition are
+read in the order they were appended. Records in *different* partitions have no
+defined order relative to each other, because there is no shared clock and no
+shared sequence to define one.
+
+**The partition is the unit of assignment.** A partition goes to exactly one
+member of a reading group at a time.
+
+<KafkaPartitions />
+
+## Consumer groups
+
+A <Term>consumer group</Term> is a set of processes that share a topic between
+them. Every partition is assigned to one member, and every member may hold
+several partitions. The group as a whole reads each record once; two different
+groups reading the same topic each read everything, independently.
+
+This is the knob people reach for first, and it has a hard stop in it. If a
+topic has four partitions, a group of four has one partition each. A group of
+five has a member with nothing to do — not a member doing less work, a member
+doing *no* work, because a partition is never split between two consumers.
+Scaling a consumer group past the partition count does nothing at all.
+
+Partition count is therefore a capacity decision made at topic creation, and an
+awkward one to revise: adding partitions changes which partition a key hashes
+to, so records for a key that used to be ordered behind each other land in two
+different logs from then on. The usual advice is to over-provision partitions
+early, within reason — each one costs file handles, memory and rebalance time.
+
+## Offsets and commits
+
+A reader's position in a partition is an <Term>offset</Term>: the number of the
+next record it has not read. Reading advances it in memory. *Committing* it
+writes it down, so that a consumer which restarts knows where to resume. The
+gap between the newest offset and the committed one is <Term>consumer lag</Term>,
+which is the single most useful number to alert on in a streaming system.
+
+The commit is the interesting part, because its timing decides what a crash
+costs. Commit the offset *before* doing the work and a crash loses the records
+in flight: they are never processed and nothing records that. Commit *after*
+the work and a crash reprocesses them: the records run twice. Those are the two
+options, and there is no third — which is why the next lesson is about delivery
+guarantees and the one after that is about making work safe to repeat.
+
+## What a rebalance does
+
+When a member joins, leaves, or stops responding to heartbeats, the group
+performs a <Term>partition rebalance</Term>: assignments are recomputed and
+handed out again. In the classic protocol every member stops consuming while
+this happens, which is why a group that rebalances often spends a visible
+fraction of its time doing nothing. Cooperative and static assignment schemes
+exist to narrow that, and a consumer that takes longer than its configured poll
+interval to process a batch will be declared dead and trigger a rebalance it
+did not need, which is a common and confusing production failure.
+
+Work in flight during a rebalance is not transferred. The partition moves to a
+new owner, and the new owner starts from the last *committed* offset — so
+anything processed but not committed is processed again. A rebalance is a
+routine, expected source of duplicates.
+
+## Ordering, and therefore the key
+
+Ordering holds within a partition and nowhere else. The practical form of that
+rule is: **records that must be ordered relative to each other must share a
+key.**
+
+Put the account id on every balance change for that account and all of them
+land in one partition, in order, behind each other. Use a random key, or no
+key, and two updates to the same account can be processed by two consumers at
+the same time, in either order.
+
+The cost of this is the same cost as any partition key. If one key is far
+busier than the rest — the account that is really a payment processor, the
+tenant that is a quarter of your revenue — then its partition is hot and no
+amount of consumer scaling helps, because that partition cannot be split. The
+choice of key is the design decision; the partition count is only its budget.
+
+## Replication, briefly
+
+Each partition has a leader and a configured number of followers. Followers
+that are currently caught up are the <Term>in-sync replica</Term>s, and a
+producer that asks for `acks=all` is acknowledged once the in-sync set has the
+record. If the leader fails, one of the in-sync replicas takes over without
+losing records the producer was told were safe. `min.insync.replicas` is the
+floor: set it to 1 and a single surviving replica may acknowledge writes that
+a later failure loses.
+
+Finally, retention. The default is to discard by age or by size.
+<Term>Log compaction</Term> is the alternative: keep the most recent record for
+each key and discard older ones, so the log converges on a snapshot of current
+state. That is what makes a compacted topic usable as a table a new consumer
+can read from the beginning.

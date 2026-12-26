@@ -1,0 +1,147 @@
+---
+slug: api-styles
+title: REST, RPC, and GraphQL
+module: m1a-api-design
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [api-gateways]
+go_deeper: [api-design-principles]
+video: api-styles
+widgets: [HttpVersionCompare]
+quiz: api-styles.quiz.json
+exercise: api-styles.exercise.md
+glossary_terms: [over-fetching, under-fetching, resolver]
+summary: REST models resources, RPC models procedures, and GraphQL hands the caller a query language. The three differ most in who pays for a mismatch between what the client needs and what the server offers — and that is decided by the caller, not by taste.
+---
+
+import { HttpVersionCompare } from '@course/diagram-kit';
+
+One backend, three teams asking for an interface. The partner team wants
+something they can document and hand to a company you will never meet. The
+payments team wants to call a function in another service and get a typed answer
+back. The mobile team wants one round trip where today there are three,
+because the third one happens on a train.
+
+Those are three different requests, and the industry has three answers to them.
+None of the three is a better version of the others.
+
+## Three ways to say the same thing
+
+Fetch order 42, with its customer and its line items.
+
+```
+REST     GET /orders/42
+         GET /orders/42/items
+         GET /customers/19
+
+RPC      OrderService.GetOrderDetail({ order_id: 42 })
+
+GraphQL  query { order(id: 42) { total customer { name } items { sku qty } } }
+```
+
+The difference is what the interface is made of. **REST** is made of nouns:
+resources with addresses, acted on by a small fixed verb set you did not choose.
+**RPC** is made of verbs: named procedures with typed arguments, where the
+transport is an implementation detail. **GraphQL** is neither — it is a query
+language over a graph the server publishes, and the caller writes the shape of
+the response.
+
+That choice decides who absorbs a mismatch between what the client wants and
+what the server offers. Under REST the client absorbs it, by making several
+calls and discarding fields. Under RPC the server absorbs it, by growing a new
+procedure for each new need. Under GraphQL nobody absorbs it, and the cost
+shows up as server complexity instead.
+
+## REST: a verb set you did not choose
+
+Fixing the verbs is the point, not a limitation. `GET` is safe and cacheable,
+so every proxy, CDN and browser between the client and your service already
+knows it may serve a stored copy — and knows it may not do that for `POST`.
+`PUT` and `DELETE` can be retried without asking you what they do. You get that
+behaviour from intermediaries that have never heard of your API, which is worth
+more than it first appears.
+
+The strain shows on anything that is not storage. "Refund this payment" is not
+a noun, and the three available ways to express it — `POST /refunds`,
+`PATCH /payments/42 {status: refunded}`, `POST /payments/42/refund` — are each
+slightly wrong in a different way. Most real REST APIs end up with a handful of
+action-shaped endpoints, and that is fine. It is a tax on a model that pays for
+itself elsewhere.
+
+## RPC: a contract with a compiler
+
+gRPC writes the interface in a schema file, then generates client and server
+code from it in each language. What you buy for that:
+
+- **A contract a compiler checks.** A field renamed in the schema breaks the
+  build, not a customer's integration at 3 a.m.
+- **Smaller, faster frames.** Protocol Buffers encode fields by number rather
+  than by name, so there is no repeated `"customer_id":` in the bytes, and no
+  JSON parse at either end.
+- **Streaming in both directions**, because it runs over HTTP/2 and uses one
+  connection with many concurrent streams rather than one response at a time
+  per connection.
+
+<HttpVersionCompare />
+
+What it costs. The wire is now opaque: you cannot read a request in a log, and
+`curl` is no longer the debugging tool. Browsers cannot speak gRPC directly, so
+a public API needs a proxy translating to gRPC-Web or to JSON. Every caller
+needs your schema, which means you now ship a schema to people, and a caller
+built against last month's copy is a coupling you have to manage deliberately.
+And because every call is a `POST` with a binary body, a cache cannot store
+the response, even though a proxy can still route by method.
+
+Those costs are nearly free inside your own network, where every caller is a
+service you deploy and nothing between the two hosts needs to understand the
+payload. They are expensive at the edge. That is why gRPC's natural home is
+service-to-service.
+
+## GraphQL: one round trip, and the bill for it
+
+The mobile screen that needed three REST calls needs one GraphQL query. The
+client stops <Term>under-fetching</Term> — making a call, reading an id out of
+the response, and making another call for it — and stops
+<Term>over-fetching</Term> too, because the response contains the fields it
+asked for and nothing else. On a slow link, collapsing three dependent round
+trips into one is the difference between a screen that loads and a screen that
+spins.
+
+Then the bill arrives on the server. Each field in the query is backed by a
+<Term>resolver</Term>, a function that fetches that field. Ask for fifty orders
+and each order's customer, and the naive execution runs one query for the orders
+and then fifty more, one per customer — the client's N+1 problem moved, not
+removed. The fix is batching: a resolver does not query immediately, it records
+what it was asked for, and at the end of the tick one query fetches all fifty
+customers by id. Every production GraphQL server needs an answer to this
+problem, and batching is the usual one.
+
+Two more costs follow. HTTP caching mostly stops working, because every query is
+a `POST` to one URL, so the cacheable unit is no longer the response — teams
+move caching inside the server, or publish a fixed set of persisted queries and
+cache those. And a caller can now write an expensive query by accident:
+arbitrary nesting means arbitrary cost, so a public GraphQL endpoint needs depth
+limits, a complexity budget, or an allow-list.
+
+## Choosing by caller
+
+| Caller                              | Usually                             | Because                                                              |
+| ----------------------------------- | ----------------------------------- | -------------------------------------------------------------------- |
+| Public or partner API               | REST over JSON                      | Every HTTP client works, it caches, and it documents itself           |
+| Service to service inside your fleet| gRPC                                | A checked contract and cheap frames; nobody reads the wire            |
+| Mobile or aggregating client        | GraphQL, or a backend-for-frontend  | Round trips are the constraint, and the server can shape the response |
+
+Read the middle column as a default rather than a rule. A partner API with
+twelve enterprise integrators and a code-generation story can reasonably be
+gRPC. An internal service with two callers and no latency problem should not
+grow a GraphQL layer to prove a point.
+
+These also compose. The common production shape is REST or GraphQL at the edge
+and gRPC behind it, with the gateway doing the translation — which is one more
+reason to think about an interface in terms of who calls it rather than which
+style is current.
+
+The question to carry into the next lesson is not "which style". It is: **who
+is the caller, and what can they not change?**

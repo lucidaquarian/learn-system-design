@@ -1,0 +1,62 @@
+[
+  {
+    "id": "incident-redesign-q1",
+    "prompt": "Replaying the incident, the served line rises only when the edge sheds 80% of requests. What does that tell you about the system's design?",
+    "options": [
+      { "id": "a", "text": "That the capacity of the product page needs to be increased" },
+      { "id": "b", "text": "That shedding is an effective mitigation and should be automated" },
+      { "id": "c", "text": "That the only thing that ended the outage was refusing work, and nothing in the design made refusing work cheap or owned" },
+      { "id": "d", "text": "That recommendations should have been fixed faster" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The gap between offered and served closed from above, not below: the recovery came from pushing demand down rather than lifting throughput. A capability used in every serious incident, operated by hand and named in no design document, is itself a structural finding. Option (b) is the near miss — automating the shed is part of the answer, but stated alone it skips the ownership and threshold questions that make the lever usable at three in the morning."
+  },
+  {
+    "id": "incident-redesign-q2",
+    "prompt": "Which of these four findings belongs in the structural bin?",
+    "options": [
+      { "id": "a", "text": "The runbook linked to a dashboard deleted in March" },
+      { "id": "b", "text": "It took twenty-three minutes to identify the cause" },
+      { "id": "c", "text": "One thread pool is shared by every dependency on the render path" },
+      { "id": "d", "text": "The status page was not updated for twenty minutes" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A structural finding lets you describe the next incident without naming this one's trigger: with one shared pool, any dependency that slows down takes the whole page. Option (b) is the near miss and is the one most often promoted into the structural bin — slow diagnosis is a real, fixable problem, but fixing it shortens the next outage rather than changing the odds of having one, and conflating the two is how a quarter is spent on dashboards while the pool stays shared."
+  },
+  {
+    "id": "incident-redesign-q3",
+    "prompt": "The structural bin yields three candidate designs: a bulkhead plus a shorter timeout (two days), asynchronous recommendations (six weeks), and replacing the thread-per-request server model (a quarter). What should the plan be?",
+    "options": [
+      { "id": "a", "text": "Do the bulkhead now and close the incident's actions; the class of failure is contained" },
+      { "id": "b", "text": "Do the bulkhead this week, schedule the six-week work, and state in writing that the bulkhead is containment rather than the answer; do not claim this incident justifies the quarter" },
+      { "id": "c", "text": "Skip the bulkhead and go straight to the asynchronous design, which is the better engineering" },
+      { "id": "d", "text": "Use the incident's visibility to get all three funded while attention is high" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The three sit on three clocks, and writing down that the quick fix is not the answer is what stops it becoming the reason the real work is never funded. Option (a) is the near miss and is the most common outcome: the bulkhead genuinely does contain the failure, which is exactly why nobody returns to the dependency that should not be on the render path at all."
+  },
+  {
+    "id": "incident-redesign-q4",
+    "prompt": "In the roadmap meeting, a product manager with a committed quarter asks why this work should displace a feature. What is the strongest move?",
+    "options": [
+      { "id": "a", "text": "Describe the severity of the outage and the risk of it happening again" },
+      { "id": "b", "text": "Escalate to the director, since reliability decisions should not be made by product" },
+      { "id": "c", "text": "Give the cost of the outage in the room's own units, the frequency of the class, the price in engineer-days, and attach the fix to the features that make the problem worse" },
+      { "id": "d", "text": "Point to the error budget and invoke the freeze" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Converting to money, frequency and days turns the choice into arithmetic, and framing the fix as a precondition for the planned features gets it scheduled rather than ranked against them. Option (a) is the near miss and is what most engineers do: severity and risk are the engineer's units, not the room's, so the argument becomes a feeling weighed against a written plan, and the written plan wins."
+  },
+  {
+    "id": "incident-redesign-q5",
+    "prompt": "The redesign introduces per-dependency thread limits, a shedding threshold and a saturation dashboard. What does the plan still need?",
+    "options": [
+      { "id": "a", "text": "Documentation for each, in the team's design repository" },
+      { "id": "b", "text": "A named person and a review cadence for each, because these are tuning surfaces that go stale as traffic changes" },
+      { "id": "c", "text": "An owning team for each, recorded in the service catalogue" },
+      { "id": "d", "text": "Alerting on each, so that drift is detected automatically" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Limits are wrong the moment traffic shifts and dashboards rot, so these artefacts need a person who revisits them on a schedule — and the evidence is already in the document, since the stale runbook link was itself an action item from an earlier incident. Option (c) is the near miss and is nearly right: a team is better than nothing, but an action item owned by a team is owned by nobody, which is the failure the postmortem has just finished describing."
+  }
+]

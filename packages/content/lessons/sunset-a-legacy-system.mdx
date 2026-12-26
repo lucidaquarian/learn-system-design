@@ -1,0 +1,197 @@
+---
+slug: sunset-a-legacy-system
+title: Sunset a Legacy System
+module: s7-senior-capstones
+order: 8
+layer: depth
+tracks: [staff]
+duration_minutes: 14
+prerequisites: [deprecation, strangler-fig]
+go_deeper: [api-versioning, disaster-recovery]
+widgets: [MigrationTimeline]
+video: sunset-a-legacy-system
+quiz: sunset-a-legacy-system.quiz.json
+exercise: sunset-a-legacy-system.exercise.md
+glossary_terms: [forcing function, archive obligation, trial shutdown, sunset date, decommission]
+summary: 'Reports Classic has been replaced for seven years and nobody knows who still uses it. Finding the users is the first project, the last few will never move voluntarily, and switching the service off is not the end — the data obligations outlive it.'
+---
+
+import { MigrationTimeline } from '@course/diagram-kit';
+
+Reports Classic shipped in 2012. Its replacement shipped in 2019. Seven years
+later Classic is still running, on an operating system that left support in
+March, maintained by nobody, and costing about £40,000 a month in capacity that
+mostly sits idle.
+
+The decision to shut it down is easy and was made two years ago. What has not
+happened is the work, and the reason is the sentence everybody says out loud at
+the start: *we do not actually know who is still using it.*
+
+## The first project is the inventory
+
+You cannot plan a migration for a population you cannot name. Before any
+schedule exists, build the usage picture from three independent sources, because
+each one is wrong in a different direction.
+
+**Request logs, by authenticated account.** The truth about traffic, and it
+flatters you: a third of the calls come from service accounts and shared API
+keys that tell you nothing about which human or which business process is
+behind them.
+
+**Entitlement records.** Who is *allowed* to use it, which overcounts
+enormously — most of those accounts have not made a request in years — but it is
+the list that contracts and renewals are written against, so it is the list
+account managers will quote at you.
+
+**Billing lines.** Who is paying for it, which is the list that gets attention
+when you propose removing it.
+
+Reconcile the three. The shape they produced here: 412 accounts entitled, 180
+with a request in the last quarter, 31 with one in the last week, and six of
+those thirty-one are internal scheduled jobs that nobody owns.
+
+Then the finding that changes the plan. One account called one endpoint once in
+ninety days, which puts it at the very bottom of any volume-ranked list. That
+call is the quarterly regulatory filing of the largest customer in the company.
+
+<Callout kind="insight" title="Rank by consequence of removal, not by call volume">
+Frequency and importance are uncorrelated in a legacy system, and often
+inverted: the high-volume callers are dashboards nobody reads, while the
+once-a-quarter call is a filing with a legal deadline. Sort the inventory by
+what breaks when the call fails, and do that sort with people who know the
+customers, not from the logs alone.
+</Callout>
+
+Budget real time for this. Instrumenting a system nobody maintains, in order to
+find out who depends on it, is weeks of work on a codebase everyone has
+forgotten — and it is the step that makes every later estimate meaningful.
+
+## A ladder, not a deadline
+
+With the population known, the move is a ladder. Each rung costs more
+credibility than the one below it, so climb in order and do not skip.
+
+**Make the new thing better, and do the migration for them.** For accounts on
+standard report definitions, convert them yourself and show them the result. A
+migration you perform is worth ten you request, and this is the rung that moves
+the bulk of the population.
+
+**Incentives.** Free migration support while the window is open; the new
+product's features; in some organisations a price difference. Incentives work on
+the people who were going to move anyway and need a reason to do it this
+quarter.
+
+**Announce the <Term>sunset date</Term> and write it into renewals.** New
+accounts cannot have Classic at all. Every renewal from now on contains the
+date. This is the rung where the date becomes real to people outside
+engineering.
+
+**A <Term>trial shutdown</Term>.** Classic is switched off for two hours on an
+announced date, well inside business hours, repeated at a longer duration a
+month later. Nothing finds a forgotten dependency like it not working, and
+every message you have sent so far has been read by people who were not the
+ones using the system. Announce it widely, choose the window with the customer
+teams, and staff it like an incident — because for someone it will be one.
+
+**Read-only, then off.** The last rung, and the first irreversible one.
+
+That ladder is a <Term>forcing function</Term>, and the whole thing rests on the
+date. Say it early, repeat it unchanged, and move it at most once. A date moved
+twice is not a date, it is a preference, and every deadline you set afterwards
+is discounted by everyone who noticed.
+
+## The ones who will never move
+
+Plan for them explicitly, because they exist in every sunset and because the
+alternative is an engineer making a commercial decision at eleven at night on
+the final day.
+
+Three honest options, and the choice belongs to someone who is allowed to lose
+revenue.
+
+**Carry them.** A frozen, read-only instance with a defined support level and,
+usually, a price attached. This is a real option and it has a real cost: you
+have not sunset the system, you have made it smaller and quieter, and it still
+has an owner and a pager.
+
+**Pay to move them.** Fund the engineering on their side. For a large account
+this is cheaper than carrying the system, and the arithmetic is usually easy to
+show.
+
+**Lose them.** Sometimes the right trade. It must be a priced decision with a
+name against it, taken in advance and in daylight.
+
+What is not an option is discovering on the last day that two accounts are still
+calling and quietly extending the deadline by a quarter, which is the outcome
+when none of the three has been chosen in advance.
+
+## Switching it off is not the end
+
+<MigrationTimeline />
+
+The phases are the standard ones, and for a sunset the mapping is worth stating
+plainly: the reversible steps are everything up to and including turning the
+service off, because a service can be turned back on. The step with no way back
+is deleting the data.
+
+So separate them, by months if you can. Switch the service off, keep the data,
+and wait. A fortnight of silence after shutdown is worth more than any
+pre-shutdown review, and it costs only storage.
+
+Then the part that outlives the product: the <Term>archive obligation</Term>.
+Contracts and regulations have retention periods written against the *data*, not
+against the system that served it, and those periods routinely run years past
+the shutdown. Four questions, answered before you
+<Term>decommission</Term> anything.
+
+**What must be kept, and for how long?** By contract, by regulation, by the
+company's own policy — and the three will disagree, so someone has to decide
+which governs.
+
+**In what form?** An export in a documented format beats a database dump that
+only the retired application can interpret. Formats whose only reader is the
+thing you are deleting are not archives.
+
+**Who can read it, and have they?** Restore the archive and open it, on new
+infrastructure, before the old system is destroyed. An untested restore is a
+hope.
+
+**What must be deleted?** Deletion obligations are as real as retention ones,
+and a sunset is the moment they get noticed. A full copy kept forever "just in
+case" can be a breach rather than a precaution.
+
+An archive has a running cost and an owner, for years, and that is the part of
+the sunset's economics that never makes it into the original proposal.
+
+## Who holds the pager on the last day
+
+The team shrinks as the system shrinks, and the pager cannot shrink to zero
+before the system is off. The recognisable failure is a reassignment at the
+"ninety per cent migrated" mark, after which the last ten per cent is operated
+by people who have other jobs and no context.
+
+So name, per phase, a team that holds the pager — through the trial shutdowns,
+through read-only, and on the final day, when something will go wrong and
+whoever is on call will need to be the person who knows what Classic does.
+
+Two more assignments, both commonly forgotten.
+
+**Who can turn it back on, and until when.** The person who switched it off
+should retain that ability for a stated window, and the window should be written
+down and then expire. An undo nobody has defined is an undo nobody will dare to
+use.
+
+**Who owns the archive afterwards.** A different and much longer assignment than
+owning the service was, and one that cannot sit with a team that is being
+disbanded. It needs a home that will still exist in five years, and a review
+date, or the archive quietly becomes a bucket with a bill and no reader.
+
+Finally, when it is actually finished, say so. Not an email — a line in the
+system inventory, a removed entitlement, a cancelled capacity reservation, a
+deleted alert. A sunset that is complete in everyone's belief and incomplete in
+the systems of record is the one that produces an invoice eighteen months later
+for an account nobody can explain.
+
+So before a date is announced: **who still calls this, ranked by what breaks
+when it fails; which of the three options have you chosen for the people who
+will not move; and who owns the archive two years after the servers are gone?**

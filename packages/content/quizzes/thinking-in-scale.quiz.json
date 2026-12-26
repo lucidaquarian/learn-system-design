@@ -1,0 +1,146 @@
+[
+  {
+    "id": "thinking-in-scale-q1",
+    "prompt": "A service receives 400 requests a second and each request spends 250 ms in the system. Roughly how many requests are in flight at any instant?",
+    "options": [
+      {
+        "id": "a",
+        "text": "100"
+      },
+      {
+        "id": "b",
+        "text": "1,600"
+      },
+      {
+        "id": "c",
+        "text": "400"
+      },
+      {
+        "id": "d",
+        "text": "You cannot tell without knowing the number of CPU cores"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Little's law: in flight = arrival rate x time in system = 400/s x 0.25 s = 100. Option (b) is the near miss and it is the same two numbers divided rather than multiplied (400 / 0.25); the giveaway is that it claims more requests are in flight than arrive in a second, which would mean each one lasts four seconds. The core count (d) does not enter it — Little's law is a statement about arrivals and residence time, and it holds whatever the work is waiting on."
+  },
+  {
+    "id": "thinking-in-scale-q2",
+    "prompt": "A nightly job ships 400 TB of archive data between two datacentres by courier on physical disks, arriving the next morning. What does that tell you about the link?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It has very high bandwidth and very high latency, which is the right trade for a bulk transfer"
+      },
+      {
+        "id": "b",
+        "text": "It is faster than a network link in every way that matters"
+      },
+      {
+        "id": "c",
+        "text": "It has very high throughput, which is the same thing as bandwidth here"
+      },
+      {
+        "id": "d",
+        "text": "It is a bad idea, because nothing slower than a network can be worth using"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Bandwidth is bytes per unit time and the courier moves an enormous number of them; latency is the delay before any single byte arrives, and here it is hours. For a nightly bulk copy with no reader waiting, that is exactly the right trade. Option (c) is the tempting one and it conflates two different quantities: throughput is operations per second, bandwidth is bytes per second, and a courier maximises the second while completing exactly one operation. Nothing here is faster or slower overall (b, d) — the two links are fast at different things."
+  },
+  {
+    "id": "thinking-in-scale-q3",
+    "prompt": "A product expects 2 million writes a day. What is the average write rate, estimated to the precision a design decision needs?",
+    "options": [
+      {
+        "id": "a",
+        "text": "About 20 a second"
+      },
+      {
+        "id": "b",
+        "text": "23.15 a second"
+      },
+      {
+        "id": "c",
+        "text": "About 560 a second"
+      },
+      {
+        "id": "d",
+        "text": "About 1,400 a minute, which cannot be converted without the traffic shape"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A day is 86,400 seconds, which rounds to 100,000; 2 million divided by 100,000 is 20 a second, and that is as precise as the answer needs to be. Option (b) is arithmetically closer and is the wrong answer to give, because carrying four significant figures through a calculation whose input was a guess is false confidence: nothing in the design changes between 20 and 23. Option (c) divides by 3,600 and so gives a per-hour figure's worth of seconds."
+  },
+  {
+    "id": "thinking-in-scale-q4",
+    "prompt": "You estimated 3,000 requests a second. Which of these errors would actually change the design?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The truth is 4,000 a second"
+      },
+      {
+        "id": "b",
+        "text": "The truth is 2,200 a second"
+      },
+      {
+        "id": "c",
+        "text": "The truth is 300,000 a second"
+      },
+      {
+        "id": "d",
+        "text": "Any error above about 20%, because capacity planning needs tight bounds"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "At 3,000 and at 4,000 you build the same thing: the same machines, the same database, the same cache. At 300,000 nothing survives — the data has to be partitioned and the partitioning becomes the dominant decision. The errors worth defending against are the hundredfold ones, and they come from a wrong assumption rather than wrong arithmetic. Option (d) is the plausible-sounding discipline and it is the wrong instinct here: tightening an estimate from 30% to 10% error costs real time and changes no decision, while the assumption that nobody questioned is still off by two orders of magnitude."
+  },
+  {
+    "id": "thinking-in-scale-q5",
+    "prompt": "Which threshold is the one that forces an application to become stateless?",
+    "options": [
+      {
+        "id": "a",
+        "text": "When the dataset no longer fits in memory"
+      },
+      {
+        "id": "b",
+        "text": "When one machine is no longer enough, so there is more than one serving traffic"
+      },
+      {
+        "id": "c",
+        "text": "When request rates pass about 100,000 a second"
+      },
+      {
+        "id": "d",
+        "text": "When the database needs a read replica"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The moment there are two instances, a request can land on either, so nothing a later request depends on may live in one instance's memory. That is what statelessness means and it is forced by the instance count, not by the traffic figure. Option (c) is the near miss: 100,000 a second is a real threshold, but it is the one where the *data* has to be split, which is a later and larger change. A dataset outgrowing memory (a) and a read replica (d) are storage decisions and leave a single application instance perfectly able to keep state."
+  },
+  {
+    "id": "thinking-in-scale-q6",
+    "prompt": "Why is over-estimating scale by two orders of magnitude a real cost rather than harmless caution?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is not; spare capacity is always cheaper than an outage"
+      },
+      {
+        "id": "b",
+        "text": "Because the cloud bill grows linearly with the estimate, and nothing else changes"
+      },
+      {
+        "id": "c",
+        "text": "Because the team carries the operational and change cost of a partitioned, distributed system for years while serving traffic one machine could have handled"
+      },
+      {
+        "id": "d",
+        "text": "Because autoscaling cannot scale down past the originally provisioned size"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Over-building does not only cost money; it costs every future change, because each one now has to be correct across partitions, replicas and coordination that the traffic never required. That cost is paid every week, by the people on call. Option (b) is the easy half-answer: the bill is the visible part and the smaller part, and a design that is hard to change is the expensive part. Option (a) states the comparison the lesson rejects — both errors are real, and over-building is the one teams inflict on themselves voluntarily."
+  }
+]

@@ -96,7 +96,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "Cover each box and ask whether a request can still be served: the four shared, single components all fail that test, and each is a candidate. Option (a) inverts the test — six interchangeable replicas are the part of this picture that is least likely to constrain you, because losing one is survivable and adding a seventh is easy. Note what the diagram still cannot tell you: which of the four candidates runs out first. That takes measurement."
+    "explanation": "Cover each box and ask whether a request can still be served, and served fast enough: the four shared, single components all fail that test, and each is a candidate. Option (a) inverts the test — six interchangeable replicas are the part of this picture that is least likely to constrain you, because losing one is survivable and adding a seventh is easy. Note what the diagram still cannot tell you: which of the four candidates runs out first. That takes measurement."
   },
   {
     "id": "spotting-the-bottleneck-q7",

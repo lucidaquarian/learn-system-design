@@ -12,7 +12,7 @@ video: what-is-a-server
 widgets: []
 quiz: what-is-a-server.quiz.json
 glossary_terms: [server, port, socket, process, accept queue]
-summary: "A server is not a kind of machine. It is a program that claims a port and runs a loop, accepting a connection, reading a request, doing the work and writing a response. Once you see it that way, one machine running six servers makes sense, one server spanning forty machines makes sense, and the sentence the server is down splits into four different problems with four different fixes."
+summary: "A server is not a kind of machine. It is a program that claims a port and runs a loop, accepting a connection, reading a request, doing the work and writing a response. Once you see it that way, one machine running six servers makes sense, one server spanning dozens of machines makes sense, and the sentence the server is down splits into four different problems with four different fixes."
 ---
 
 Someone messages you: **the server is down.**
@@ -47,7 +47,7 @@ kind.
 
 ## The loop
 
-Strip away the framework and every server ever written is this:
+Strip away the framework and almost every server is this:
 
 ```
 bind to an address and a port
@@ -103,7 +103,7 @@ Now turn it around.
 
 `api.example.com` looks like one server to anyone using it. Behind the name
 there may be a load balancer, and behind that forty identical copies of the same
-program running across a dozen machines. Any of them can answer. They take turns.
+program running across a couple of dozen machines. Any of them can answer. They take turns.
 
 From outside there is one server. From inside there are forty. That gap is where
 a great deal of system design lives: the single server a client believes in is a

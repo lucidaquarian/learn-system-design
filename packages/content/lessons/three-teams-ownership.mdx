@@ -1,0 +1,207 @@
+---
+slug: three-teams-ownership
+title: Split One System Across Three Teams
+module: s7-senior-capstones
+order: 4
+layer: depth
+tracks: [staff]
+duration_minutes: 13
+prerequisites: [service-and-team-boundaries, conways-law]
+go_deeper: [ownership-models, monolith-vs-microservices]
+widgets: [TeamTopology]
+video: three-teams-ownership
+quiz: three-teams-ownership.quiz.json
+exercise: three-teams-ownership.exercise.md
+glossary_terms: [data seam, custodial ownership, interim owner, collective ownership]
+summary: 'One system, forty engineers, and a reorganisation into three teams — with no budget for a rewrite. The request is for ownership, not for microservices, and those are different projects. The boundaries have to be found in the data before they are drawn in the code, and the parts nobody wants still have to be owned by somebody.'
+---
+
+import { TeamTopology } from '@course/diagram-kit';
+
+A field-service platform has one Java application, one PostgreSQL database with
+190 tables, and forty engineers who were a single team until last month. They
+are now three: Jobs, Scheduling, and Billing. There is no budget for a rewrite
+and no appetite for one. The request from the engineering director is specific:
+make it so that each team can work without blocking the other two.
+
+That is a request for ownership, not for an architecture. The two get confused
+constantly, and the confusion is expensive in both directions. Splitting the
+deployable is one way to get clear ownership and it is the most expensive one.
+Clear ownership inside one deployable is cheap, unglamorous, and almost never
+proposed — so it is where this starts.
+
+The trade being made is between **coupling in the code**, which is visible and
+annoying, and **coupling in the schedule**, which is invisible and is what
+actually makes three teams slower than one. A single deployable with enforced
+internal boundaries has the first and not necessarily the second. Three services
+with a shared database have the second and pretend not to.
+
+## Find the seams in the data first
+
+Code boundaries are easy to draw and they lie. A module boundary can be redrawn
+in an afternoon and says nothing about whether two teams can deploy
+independently; the database decides that.
+
+So the first artefact is not a package diagram. It is a table, with one row per
+database table and three columns: which component writes it, which components
+read it, and which invariants a write must hold. Produce it from the code, not
+from memory, and expect it to take two weeks and to be the most useful thing the
+project produces.
+
+A <Term>data seam</Term> is a cut through that table where everything on one
+side is written by one prospective team, and nothing on the other side needs to
+be modified in the same transaction. Where the cut is clean, ownership can be
+assigned today. Where it is not, one of three things is true, and they have
+different fixes:
+
+**The table is mis-assigned.** Two teams write it only because of where the code
+happens to live. Move the write path, not the data.
+
+**It is two tables wearing one name.** `job` holds the dispatch fields that
+Scheduling owns and the billing fields that Billing owns, and nobody split them
+because it was one form on one screen. Split the table or split the columns into
+two owned groups with one owner each.
+
+**It is a genuinely shared concept.** The availability calendar is read by the
+customer portal, written by dispatch, and consulted by invoicing for
+out-of-hours rates. This is the real case, and the answer is not to share it: it
+is to give it one owner and an interface, and to make the other two go through
+that interface.
+
+<Callout kind="insight" title="An invariant that spans two prospective owners is the boundary telling you where it is">
+If a single transaction has to write tables that two different teams would own,
+either the boundary is in the wrong place or one of the two teams is not real.
+Move the boundary. Reaching for a distributed transaction, or for "we will just
+coordinate", is how a shared database survives a reorganisation unchanged.
+</Callout>
+
+## Three teams, one map
+
+With the seams known, the ownership map can be drawn — and the useful version of
+it is not an org chart with components listed under names. It is the call graph
+with the team boundary laid over it, because every call that leaves a team's
+column is an interface whether or not anyone wrote one down.
+
+<TeamTopology
+  teams={[
+    { id: 'jobs', name: 'Jobs', kind: 'stream-aligned' },
+    { id: 'scheduling', name: 'Scheduling', kind: 'stream-aligned' },
+    { id: 'billing', name: 'Billing', kind: 'stream-aligned' },
+  ]}
+  services={[
+    { id: 'portal', name: 'Customer portal', owners: ['jobs'], calls: ['intake', 'availability'] },
+    { id: 'intake', name: 'Job intake', owners: ['jobs'] },
+    { id: 'availability', name: 'Availability', owners: [], calls: [] },
+    { id: 'dispatch', name: 'Dispatch', owners: ['scheduling'], calls: ['availability', 'intake'] },
+    { id: 'routing', name: 'Routing', owners: ['scheduling'] },
+    { id: 'invoicing', name: 'Invoicing', owners: ['billing'], calls: ['intake'] },
+    { id: 'rates', name: 'Rate card', owners: ['jobs', 'billing'] },
+  ]}
+  aligned={[
+    { id: 'portal', name: 'Customer portal', owners: ['jobs'], calls: ['intake', 'availability'] },
+    { id: 'intake', name: 'Job intake', owners: ['jobs'] },
+    { id: 'availability', name: 'Availability', owners: ['scheduling'], calls: [] },
+    { id: 'dispatch', name: 'Dispatch', owners: ['scheduling'], calls: ['availability', 'intake'] },
+    { id: 'routing', name: 'Routing', owners: ['scheduling'] },
+    { id: 'invoicing', name: 'Invoicing', owners: ['billing'], calls: ['intake'] },
+    { id: 'rates', name: 'Rate card', owners: ['billing'] },
+  ]}
+/>
+
+Four numbers in that readout do not appear on any org chart, and all four are
+worth arguing about.
+
+**Components nobody owns.** Availability is the scheduling engine, it is called
+by two other teams, and it belongs to nobody because it predates all three of
+them. An alert from it pages whoever is nearest. This is the single most common
+finding and it is usually the most important component on the page.
+
+**Components owned by two teams.** The rate card is claimed by Jobs, who put the
+prices on the quote, and by Billing, who charge them. Two owners means a change
+is a negotiation, which means changes stop happening, which is why the rate card
+has not been touched in a year.
+
+**Calls that cross a boundary.** Four of five, before anything moves. After the
+boundary is redrawn, three of five — and that is the point, not a failure. The
+remaining crossings are the interfaces worth designing deliberately, and a map
+that drove them to zero would mean the three teams were one team again.
+
+**The heaviest team's load.** Not a measure of effort but of how many things one
+group has to hold in its head at once. If moving a boundary fixes the first two
+numbers by piling everything onto one team, nothing has been fixed.
+
+## The three interfaces
+
+Three teams produce three pairwise interfaces, and each one needs the same four
+things written down. Not a document each — four lines each, in the same place.
+
+**One provider.** The team that owns the data behind it. The provider publishes;
+consumers do not reach in. Inside a single deployable this is enforced with a
+module boundary and a build-time check, which is cheaper and more reliable than
+a code review convention.
+
+**A stability promise.** "Additive changes without notice, breaking changes with
+a quarter's notice and a migration path." The promise can be weak — it just has
+to exist, because the cost of no promise is that consumers assume the strongest
+one and are surprised.
+
+**Tests owned by the consumer.** Scheduling writes the tests that say what Jobs
+must not break about job intake, and those tests run in Jobs' pipeline. This is
+the mechanism that turns a promise into something that fails a build rather than
+an apology.
+
+**A route for changes the consumer needs.** Usually a pull request into the
+provider's code, reviewed by the provider. The absence of this route is what
+makes teams build shadow copies of other teams' data.
+
+## The parts nobody wants
+
+Every system of this age has a layer that is used by everyone and wanted by
+nobody: the build pipeline, the auth middleware, the shared component library,
+the database itself, the twelve-year-old batch scheduler. Declaring it
+<Term>collective ownership</Term> is how it becomes nobody's, and the symptom is
+that it is upgraded only during incidents.
+
+Three workable answers, in order of preference at this size.
+
+**<Term>Custodial ownership</Term>.** One team owns it, with stated capacity —
+"Scheduling owns the batch scheduler, and that is counted as 15% of their
+quarter." The owner sets the roadmap and reviews changes; the other teams may
+contribute, and usually do. The crucial half is the capacity, because ownership
+awarded without time is a title and a resentment.
+
+**A time-boxed steward.** One named person for two quarters, rotating. Weaker
+than custodial ownership and better than nothing; it works for components that
+are stable and badly documented, and fails for components that need decisions.
+
+**A platform team.** The right answer at 150 engineers and the wrong one at 40,
+because it takes people from three teams that are already the smallest viable
+size and produces a fourth team with no product to show for it.
+
+What does not work is a rota, a shared channel, or a wiki page listing everyone.
+The test is simple: for each component, name the person who would be woken up.
+If the answer takes more than a sentence, it has no owner.
+
+## The months when it is genuinely unclear
+
+Between the reorganisation and the finished map there is a period — three to six
+months here — in which ownership is real for some things and fictional for
+others. The failure mode is to pretend otherwise, publish the final map on day
+one, and let everyone discover piece by piece which parts of it are not true
+yet.
+
+Make the uncertainty explicit instead. Every component with no permanent owner
+gets an <Term>interim owner</Term>: a named team, a date by which the question is
+settled, and an explicit statement that the interim owner is responsible for
+keeping it running but not for its future. The list is reviewed fortnightly and
+is only allowed to shrink.
+
+Two rules make the period survivable. An alert that would page nobody blocks the
+release that introduced it — which stops the list growing from the other end.
+And when ownership is disputed, the team that would be woken by the failure gets
+it, because that is the only vote that is paid in sleep.
+
+So before the first boundary is drawn, the question is not which components go
+to which team. It is: **where does one transaction cross two prospective owners,
+who owns the parts nobody asked for, and what is the date by which the word
+"interim" is gone?**

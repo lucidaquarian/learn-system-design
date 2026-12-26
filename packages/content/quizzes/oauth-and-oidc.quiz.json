@@ -1,0 +1,98 @@
+[
+  {
+    "id": "oauth-and-oidc-q1",
+    "prompt": "A service validates an OAuth access token's signature and expiry, then reads the `sub` claim and treats it as the signed-in user's identity. What is wrong with that?",
+    "options": [
+      { "id": "a", "text": "Nothing: `sub` is the user identifier" },
+      {
+        "id": "b",
+        "text": "An access token is a statement about permission, not about who is present; identity belongs in an ID token obtained through OIDC"
+      },
+      { "id": "c", "text": "`sub` is only populated for confidential clients" },
+      { "id": "d", "text": "Access tokens are opaque and cannot be read" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "OAuth 2 delegates authority. The token says the bearer may do something; it does not assert that a particular person is at the keyboard now, which is the question a sign-in is asking. OIDC exists precisely to add that assertion. Option (a) is the near miss and is tempting because `sub` usually does hold a user identifier — the problem is not the field's contents but what the token is evidence of: a token issued months ago to a background job carries a `sub` too. Access tokens are often opaque, but not always, and that is not the flaw here."
+  },
+  {
+    "id": "oauth-and-oidc-q2",
+    "prompt": "An attacker captures the authorization code from a redirect. The client used PKCE. What happens when the attacker posts the code to the token endpoint?",
+    "options": [
+      { "id": "a", "text": "It succeeds; PKCE protects the token, not the code" },
+      {
+        "id": "b",
+        "text": "It fails, because the attacker cannot supply the verifier whose hash the authorization server stored at the start of the flow"
+      },
+      { "id": "c", "text": "It succeeds, but the token is issued with no scopes" },
+      {
+        "id": "d",
+        "text": "It fails, because the authorization server recognises the attacker's IP address"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "PKCE binds the code to whoever started the flow: the server holds a hash, the client holds the original, and the exchange only succeeds if they match. The attacker has the code, which travelled through the browser, and not the verifier, which never did. Option (a) is the near miss and inverts the mechanism — PKCE is a protection on the *code exchange* and nowhere else. Nothing in the protocol considers the IP address, and a code redemption either happens in full or not at all; there is no scopeless success case."
+  },
+  {
+    "id": "oauth-and-oidc-q3",
+    "prompt": "Why was the implicit flow deprecated?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It returned an access token directly in the browser redirect, putting a usable credential somewhere it cannot be protected"
+      },
+      { "id": "b", "text": "It used symmetric signatures, which were broken" },
+      { "id": "c", "text": "It required a client secret that browsers could not keep" },
+      { "id": "d", "text": "It did not support refresh tokens" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The implicit flow handed the token itself through the URL fragment, which means browser history, referrer headers, and any script on the page. Option (c) is the near miss and describes the problem implicit was invented to *solve*: browser applications could not hold a secret, so the flow skipped the code exchange altogether. What changed is that CORS made the token endpoint reachable from a browser and PKCE removed the need for a secret, so the compromise stopped being necessary. Lack of refresh tokens was a real limitation but not the security reason for deprecation."
+  },
+  {
+    "id": "oauth-and-oidc-q4",
+    "prompt": "An internal service validates the signature, issuer and expiry of every token it receives, but does not check the audience. What can go wrong?",
+    "options": [
+      { "id": "a", "text": "Expired tokens will be accepted" },
+      {
+        "id": "b",
+        "text": "A token issued for a different service that trusts the same issuer will be accepted here, so a narrow grant becomes a broad one"
+      },
+      { "id": "c", "text": "Tokens from other issuers will be accepted" },
+      { "id": "d", "text": "Nothing: the issuer check already covers it" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The issuer check answers \"who minted this?\" and the audience check answers \"was it minted for me?\" Without the second, any token the same authorization server issued — for a partner integration, for a different internal service — is replayable here. Option (d) is the near miss and is the reasoning behind most real instances of this bug: the issuer check feels like it has established trust, and it has, but it has established trust in the mint rather than in the token's destination. Expiry and issuer are both still being checked in the scenario, so (a) and (c) do not follow."
+  },
+  {
+    "id": "oauth-and-oidc-q5",
+    "prompt": "A product owner asks: \"When a user revokes our app's access, how fast does it stop working?\" What is the honest answer for a typical OAuth deployment?",
+    "options": [
+      { "id": "a", "text": "Immediately, because revocation is propagated to every service" },
+      {
+        "id": "b",
+        "text": "Refresh stops at once, but existing access tokens keep working until they expire, so the window is the access token's lifetime"
+      },
+      { "id": "c", "text": "Never: tokens cannot be revoked" },
+      { "id": "d", "text": "At the next sign-in, whenever that happens" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Revoking a grant stops new access tokens being minted, but the ones already issued are validated by signature, not by lookup, so they remain good until `exp`. That window is why short lifetimes are the norm. Option (a) is the near miss and is true only if every service checks a revocation list or introspects on each call — which re-introduces the per-request lookup the self-contained token was chosen to avoid, and is a design decision worth naming rather than assuming."
+  },
+  {
+    "id": "oauth-and-oidc-q6",
+    "prompt": "An authorization server matches registered redirect URIs by prefix, so `https://app.example/callback` also permits `https://app.example/callback/anything`. Why does this matter?",
+    "options": [
+      { "id": "a", "text": "It does not; the path is on the registered host" },
+      {
+        "id": "b",
+        "text": "The code is delivered to whatever the parameter says, so any path on that host that reflects or forwards the request becomes a way to steal codes"
+      },
+      { "id": "c", "text": "It breaks the state parameter" },
+      {
+        "id": "d",
+        "text": "It causes the authorization server to issue tokens with the wrong audience"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Exact matching is the only thing standing between a code and an attacker-chosen destination; a loose match means any open redirect, path-traversal reflection or user-content endpoint on that host can be aimed at. Option (a) is the near miss and is how this gets shipped — same host feels like same trust — but a host is not a single piece of software, and the one path the client registered is the only one known to handle a code correctly. The state parameter and audience assignment are unaffected by the match rule."
+  }
+]

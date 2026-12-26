@@ -1,0 +1,152 @@
+---
+slug: monolith-vs-microservices
+title: Monolith, Modular Monolith, Microservices
+module: m7-scaling-compute
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 10
+prerequisites: [stateless-services, api-styles]
+go_deeper: [service-mesh, sagas]
+video: monolith-vs-microservices
+widgets: [MonolithVsServices]
+quiz: monolith-vs-microservices.quiz.json
+exercise: monolith-vs-microservices.exercise.md
+glossary_terms: [modular monolith, microservice, distributed monolith, service boundary, cross-cutting concern]
+summary: Splitting a system into services buys independent deploy, independent scaling and independent failure, and charges network calls, partial failure, split data and much harder debugging. Most teams reach for the split to fix a coupling problem a modular monolith would also fix, for a tenth of the cost. This lesson prices both honestly, shows where boundaries actually belong - along the data and the teams, not the noun list - and gives the test for when a split is worth paying for.
+---
+
+import { MonolithVsServices } from '@course/diagram-kit';
+
+Six teams share one repository. A change to the shipping label format is ready
+on Tuesday and goes out on Thursday, with everything else that merged this
+week. On Thursday the deploy is rolled back, because of a change to the
+recommendations ranking that nobody on the shipping team has read.
+
+Nothing here is a scaling problem. The machines are fine. What has run out is
+the ability of six teams to move without waiting for each other, and splitting
+the system into services is the usual answer.
+
+It is often the right answer. It is also the expensive one, and there is a
+cheaper thing with most of the same benefit that teams skip because it has a
+less exciting name.
+
+## What a service boundary actually buys
+
+Three things, and it is worth being precise, because a team that wants one of
+them will often pay for all three.
+
+**Independent deploy.** Shipping can release on Tuesday without waiting for
+recommendations, and a rollback affects one capability instead of the week.
+This is the benefit people usually mean, and the one that tracks team count
+most directly.
+
+**Independent scaling.** The capability with ten times the traffic gets ten
+times the instances, rather than every capability getting them because they
+share a process.
+
+**Independent failure.** When recommendations stops answering, the rest of the
+system can still take orders — *if* the calling code was written to survive it.
+This is a licence to be resilient, not resilience. A split system with no
+timeouts and no fallbacks fails together anyway, and now does so in ways that
+are harder to see.
+
+## The option that gets skipped
+
+A <Term>modular monolith</Term> is one deploy unit with boundaries inside it
+that are enforced rather than hoped for: each module owns its own tables, other
+modules reach it only through a declared interface, and the build fails if
+anything reaches around that.
+
+It gives you the thing most teams are actually missing — a boundary a change
+cannot leak across — without a network between the parts. Code review is not an
+enforcement mechanism; a compiler, a module system or a lint rule is, and a
+monolith can have all three.
+
+What it does not give you is independent deploy or independent scaling. If the
+pain is the Thursday release train, a modular monolith does not fix it. If the
+pain is that a change to recommendations broke shipping, it fixes it
+completely, and at roughly a tenth of the cost.
+
+<Callout kind="insight" title="The order that works">
+Modularise first, split second. The module boundaries you find by living with
+them for six months are far better than the ones you guess at on a whiteboard,
+and a module that turned out to be in the wrong place is a refactor rather than
+a migration.
+</Callout>
+
+## What the split costs
+
+<MonolithVsServices />
+
+Four costs, and the widget prices the first three.
+
+**Every call becomes a network call.** An in-process call is tens of
+nanoseconds; a call to another service in the same cluster is a millisecond at
+the median and ten or more at the tail. Three calls on a request path is thirty
+milliseconds of tail you did not have, and the tail is what users notice.
+
+**Partial failure becomes the normal case.** In one process, a function either
+returns or throws. Over a network a call can also time out, succeed after the
+caller gave up, or succeed while the response is lost — so every call site
+needs a timeout, a retry policy, and an answer to "what do we do without this?"
+Multiply components on the request path and the arithmetic of availability
+works against you: eight things at 99.95% each is 99.6%, which is close to
+three hours a month rather than forty minutes.
+
+**Debugging gets much harder.** A stack trace covered the whole request. Now
+one request is a dozen log streams on a dozen hosts, and you cannot see it at
+all without distributed tracing, correlation ids and aggregated logs — which is
+work you must do *before* the split, not after the first incident.
+
+**The data splits, and that is the hard part.** Two tables in one database can
+be joined and updated in one transaction. In two services they cannot. A join
+becomes a call, or a copy that must be kept current; a transaction becomes a
+saga with compensating actions. This is where most of the real cost lives, and
+it is the part a diagram of boxes hides completely.
+
+## Where the boundaries go
+
+Not by noun. Listing the entities — user, order, product, invoice — and making
+one service each produces services that cannot answer a question without
+calling three others, which is a <Term>distributed monolith</Term>: all the
+costs of the split and none of the independence.
+
+Two better guides.
+
+**Follow the data.** A good <Term>service boundary</Term> has data on one side
+of it that the other side does not need to read consistently. If two capabilities
+have to update the same rows in one transaction, the boundary between them is in
+the wrong place — move it, or keep them together.
+
+**Follow the teams.** A boundary between two teams is cheap to maintain,
+because the people on each side want it. A boundary down the middle of one
+team's daily work is expensive, because every feature crosses it and both parts
+ship together anyway. Conway's law is usually quoted as a warning; it is more
+useful as a design input.
+
+A <Term>microservice</Term> is small in responsibility, not in lines. The
+useful size is the largest one that still has a single owner and a single
+reason to change.
+
+## When to split, and when not to
+
+Split when teams are blocked on each other's releases, or when one capability's
+scaling or availability needs genuinely differ from the rest — and when you can
+name the data that moves with it.
+
+Do not split to make the code tidier, because a module does that. Do not split
+because the system is slow, because a network makes it slower. Do not split
+before you have tracing, aggregated logs and automated deploys, because the
+split makes every one of those a prerequisite rather than an improvement. And
+do not split a system one team owns: you will pay the distributed-system tax to
+coordinate with yourself.
+
+Every <Term>cross-cutting concern</Term> — authentication, logging, rate
+limiting, configuration — now has to be solved once per service or once for all
+of them, which is the next lesson's subject.
+
+Before you draw a boundary, ask:
+
+**what is on each side that the other side must never need to read inside a
+transaction?**

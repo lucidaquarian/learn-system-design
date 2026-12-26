@@ -1,0 +1,86 @@
+[
+  {
+    "id": "rate-limiting-q1",
+    "prompt": "An API advertises 100 requests per minute and enforces it with a fixed window counter aligned to the clock minute. What is the most a single caller can send in any 60-second span?",
+    "options": [
+      { "id": "a", "text": "100, which is what the limit says" },
+      { "id": "b", "text": "200, by sending 100 at the end of one minute and 100 at the start of the next" },
+      { "id": "c", "text": "101, because the boundary request is counted twice" },
+      { "id": "d", "text": "Unbounded, because a fixed window does not actually limit anything" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A clock-aligned counter resets at the boundary, so a caller that sends its whole allowance just before the reset and its next allowance just after has sent 200 requests inside a 60-second span while never exceeding the count in either window. Option (a) is the near miss and is what the documentation implies — it is true of each clock-aligned minute and false of every other 60-second span, which is the distinction the algorithm hides. The limiter was never wrong; the promise it was asked to keep was never the one anybody read."
+  },
+  {
+    "id": "rate-limiting-q2",
+    "prompt": "A client has been idle for a minute and then sends 14 requests at once, against a limit of 10 per 10 seconds. Which limiter sends the burst straight to the backend?",
+    "options": [
+      { "id": "a", "text": "The leaky bucket, because it has drained empty while the client was idle" },
+      { "id": "b", "text": "The token bucket, because it refilled to its maximum while the client was idle" },
+      { "id": "c", "text": "Neither: both hold the burst and release it at one request per second" },
+      { "id": "d", "text": "Both, because an idle client has no counter to exceed" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The token bucket banked tokens during the idle period up to its capacity of 10, so 10 requests go through immediately and the backend sees a spike of 10. Option (a) is the near miss worth being precise about: the leaky bucket is also empty, but emptiness in a leaky bucket means there is room in the queue, not that requests may leave quickly — it releases one a second however empty it is. That is the whole difference between tolerating a burst and smoothing one."
+  },
+  {
+    "id": "rate-limiting-q3",
+    "prompt": "You move a limiter from one gateway to three, and keep a shared counter in Redis so the limit stays exact. What have you bought and what have you paid?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Exactness, paid for with a network round trip on every request and a new hard dependency on the request path"
+      },
+      { "id": "b", "text": "Exactness, at no cost, since Redis is fast" },
+      { "id": "c", "text": "Higher throughput, because the counter is no longer in the gateway process" },
+      { "id": "d", "text": "Nothing: a shared counter cannot be exact across three nodes" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Every request now asks the counter, including the ones that will be allowed, so the counter's latency is on the request path and its availability is the service's availability. Option (b) is the near miss and is how this decision is usually made: Redis is fast, but \"fast\" is a latency claim and the problem is a dependency claim — when the counter is unreachable you must have already decided whether to fail open and lose the limit or fail closed and lose the service."
+  },
+  {
+    "id": "rate-limiting-q4",
+    "prompt": "A documents API charges one unit per request. One endpoint returns a document by id; another runs a full-text search that can scan millions of rows. A tenant stays inside its 1,000-requests-a-minute limit and still exhausts the cluster. What is the fix?",
+    "options": [
+      { "id": "a", "text": "Lower the limit for everyone until the cluster copes" },
+      { "id": "b", "text": "Move the limiter closer to the database so it sees the real load" },
+      {
+        "id": "c",
+        "text": "Price requests in a unit that tracks their cost — rows scanned, bytes returned — and spend from a bucket denominated in that"
+      },
+      { "id": "d", "text": "Add a separate request-count limit for the search endpoint" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The limit was on a quantity that does not predict load, so no value of it is correct: set it low enough to make search safe and you have crippled the id lookups. Counting cost rather than requests makes one limit govern both, and you can charge an estimate up front and settle afterwards. Option (d) is the near miss and genuinely helps — a separate, tighter limit on the expensive endpoint is a real mitigation and a common first move — but it still prices every search the same, so a tenant issuing only the most expensive searches is back where it started."
+  },
+  {
+    "id": "rate-limiting-q5",
+    "prompt": "Your limiter starts returning 429 with an empty body during a load spike, and the spike gets worse. What is the most likely mechanism?",
+    "options": [
+      { "id": "a", "text": "The 429 responses are themselves consuming the remaining capacity" },
+      {
+        "id": "b",
+        "text": "Clients cannot tell how long to wait, so their default retry policies re-send promptly and add load to a system that is already over"
+      },
+      { "id": "c", "text": "429 is cached by intermediaries, so later requests are served the error" },
+      { "id": "d", "text": "The limiter is counting the rejected requests against the caller's budget twice" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A 429 with no Retry-After tells a client that something went wrong and gives it nothing to wait for, so the client falls back to its default — usually a prompt retry — and so does every other client at the same moment. The limiter held and the service fell over anyway. Option (a) is the near miss and is not nothing: rejections do cost something to produce, which is exactly why they must be cheap. But a 429 costs a tiny fraction of a served request, so it is the extra arrivals rather than the cost of refusing them that closes the loop."
+  },
+  {
+    "id": "rate-limiting-q6",
+    "prompt": "Which keying choice protects a login endpoint against credential stuffing from a botnet?",
+    "options": [
+      { "id": "a", "text": "Per user id, because that is who is being attacked" },
+      { "id": "b", "text": "Per tenant id, because the tenant owns the accounts" },
+      {
+        "id": "c",
+        "text": "Per IP address and per account being targeted, because there is no authenticated caller yet"
+      },
+      { "id": "d", "text": "Per API key, because unauthenticated requests still carry one" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Before a login succeeds there is no authenticated identity, so any key derived from one is unavailable precisely where you need it; what you have is the source address and the account name being attempted, and limiting on both covers the two shapes of the attack. Option (a) is the near miss and describes the right victim — it is simply not a key you can compute on a request that has not authenticated yet, which is why the login endpoint always needs its own limiting rules."
+  }
+]

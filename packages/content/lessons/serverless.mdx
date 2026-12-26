@@ -1,0 +1,143 @@
+---
+slug: serverless
+title: Serverless Trade-offs
+module: m7-scaling-compute
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [stateless-services, autoscaling]
+go_deeper: [multi-region, cost-modelling]
+video: serverless
+widgets: []
+quiz: serverless.quiz.json
+exercise: serverless.exercise.md
+glossary_terms: [cold start, provisioned concurrency, function-as-a-service, execution time limit, scale to zero]
+summary: Serverless moves the unit of deployment to a function and the unit of billing to a request, which makes idle free and makes a cold start part of the latency distribution. The resulting shape is excellent for spiky and intermittent work and poor for steady load, and the constraints it enforces - no local state, a time limit, a connection per concurrent execution - decide which workloads fit before cost does.
+---
+
+Two bills, same company, same month. The image-processing service runs on four
+instances provisioned for the worst hour of the week and costs $380. The
+webhook receiver gets 1.2 million invocations, runs for about 40 milliseconds
+each, and costs $7.
+
+They are not the same workload, and that is the whole lesson.
+
+## What actually changes
+
+Two units move at once.
+
+**The unit of deployment becomes a function.** You do not ship a server that
+runs forever and receives requests; you ship a handler, and the platform
+decides when a copy of it exists. This is <Term>function-as-a-service</Term>,
+and the thing you no longer do is the point: no instances to patch, no
+autoscaling policy to tune, no capacity to hold for the worst hour.
+
+**The unit of billing becomes a request.** You pay for invocations and for
+milliseconds of execution, not for time a machine was switched on. Idle costs
+nothing, which is what <Term>scale to zero</Term> means, and it is the single
+largest change to the economics: a service that handles 400 requests a day
+costs roughly nothing, where an instance costs the same whether or not anyone
+calls it.
+
+## The cold start
+
+When no copy of your function is running, the platform has to create one:
+allocate the sandbox, load the runtime, load your code, run whatever your
+handler does on first invocation. That is a <Term>cold start</Term>, and the
+request that triggers it waits for all of it.
+
+The range is wide and it mostly depends on your choices. A small handler in a
+runtime without a virtual machine to start is typically tens of milliseconds to
+a couple of hundred. A large dependency tree on a JVM, with a framework that
+scans the classpath at startup, can be several seconds. Deployment package
+size, runtime, and how much work happens outside the handler all move it.
+
+What matters is where it lands in your latency distribution. If a few percent
+of invocations are cold, that is not a p50 problem — it is a p99 problem, and
+it is the kind that does not show up in a load test, because a load test keeps
+instances warm.
+
+<Callout kind="warning" title="Cold starts cluster exactly where you do not want them">
+They happen at the start of a traffic ramp, after a deploy, and when the
+platform scales out — which is to say during the three moments when the system
+is already under the most stress. A quiet service with one user a minute may be
+cold on most requests.
+</Callout>
+
+<Term>Provisioned concurrency</Term> buys the problem away: you pay to keep a
+number of copies initialised and waiting. It works, and it reintroduces exactly
+the thing serverless removed — a capacity decision, made in advance, paid for
+whether or not it is used.
+
+## Constraints that are not negotiable
+
+**No state between invocations.** A copy may handle the next request, or may
+not exist by then. Anything you want to survive has to be somewhere else. This
+is the previous lesson's statelessness, enforced by the platform rather than by
+discipline.
+
+**An <Term>execution time limit</Term>.** Platforms cap a single invocation,
+commonly in the range of a few minutes to about fifteen. A job that takes
+twenty minutes usually does not fit, and splitting it into resumable chunks is
+real work, not a configuration change.
+
+**Connections are per concurrent execution.** This is the one that surprises
+people. A thousand concurrent invocations means a thousand function copies,
+each wanting its own database connection, against a database that accepts two
+hundred — and no amount of pooling inside a copy helps, because the copies do
+not share a pool. The answer is a connection proxy that multiplexes on the
+database's behalf, and you need it before the spike, not after.
+
+## The cost curve
+
+The economics are not "serverless is cheaper" or "serverless is dearer" — they
+are a shape. Per unit of compute, a function invocation is several times the
+price of the same work on a rented instance. What you buy for that premium is
+paying for nothing when nothing is happening.
+
+So the question is utilisation. A workload that runs flat out all day pays the
+premium on every second and gets no idle back; the same workload on reserved
+instances is substantially cheaper. A workload that is busy for twenty minutes
+a day pays for twenty minutes.
+
+The crossover depends on your platform's prices and your request profile, so
+work it out rather than reasoning from the shape alone — but the shape tells
+you where to look. Spiky, intermittent, unpredictable, or new-and-unmeasured
+favours functions. Steady and high favours instances.
+
+<Callout kind="insight" title="New services are all on the good side of the curve">
+A service with no users yet has no idea what its load looks like, and pays
+almost nothing to find out. That is a genuinely good reason to start
+serverless — and a reason to re-run the arithmetic once the traffic is real
+rather than treating the first decision as permanent.
+</Callout>
+
+## The operational trade
+
+You stop operating instances, which is a real reduction in work: no patching,
+no capacity planning, no autoscaling policy, no rolling deploy.
+
+You also stop controlling them. You cannot attach a profiler to a running copy,
+rely on a warm in-process cache or a held connection, or choose the kernel.
+Debugging moves entirely to logs, traces and metrics, because there is no host
+to log into — which is why a service with weak observability gets worse to
+operate on functions, not better.
+
+And the coupling is real. The handler signature, the event formats, the
+identity model, the deployment tooling and the local testing story are all
+platform-specific. The business logic ports; the shape around it does not.
+Treat that as a cost with a number attached — weeks of work to move — rather
+than as a reason never to adopt it.
+
+## Choosing
+
+Functions fit event handlers, webhooks, scheduled jobs, glue between services,
+and anything whose traffic is spiky or unknown. Instances fit steady
+high-throughput services, anything latency-sensitive at the tail, long-running
+work, and anything that needs a connection or a cache held open.
+
+Before choosing, ask:
+
+**what is this workload's utilisation, and what does a cold start do to the
+request that hits one?**

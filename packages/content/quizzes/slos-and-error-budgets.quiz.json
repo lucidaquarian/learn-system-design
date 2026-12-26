@@ -1,0 +1,74 @@
+[
+  {
+    "id": "slos-and-error-budgets-q1",
+    "prompt": "Your SLO is 99.9% and your SLA with customers is also 99.9%. What is wrong with that?",
+    "options": [
+      { "id": "a", "text": "Nothing: a consistent number is easier to explain" },
+      { "id": "b", "text": "You find out you have a problem at the same moment your customer does, with no margin to react before money is owed" },
+      { "id": "c", "text": "SLAs must always be stricter than SLOs" },
+      { "id": "d", "text": "The SLO should be measured over a different window than the SLA" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The objective exists to give you a margin — it should be the tighter number, so that breaching it is an internal signal with time left to act before the contractual one is at risk. Option (c) is the near miss and has the relationship backwards: a stricter SLA than SLO means you have agreed to something you are not even trying to hit."
+  },
+  {
+    "id": "slos-and-error-budgets-q2",
+    "prompt": "Which of these is a usable SLI for a checkout service?",
+    "options": [
+      { "id": "a", "text": "CPU utilisation below 80% across the fleet" },
+      { "id": "b", "text": "The fraction of instances passing their health check" },
+      { "id": "c", "text": "Mean response time under 300 ms" },
+      { "id": "d", "text": "The fraction of checkout requests returning a complete response in under 2 seconds, measured at the load balancer" }
+    ],
+    "correct_option_id": "d",
+    "explanation": "It is a proportion of events a user cared about, has a threshold rather than an average, and is measured outside the service that might be the broken thing. Option (c) is the near miss and is the one most teams pick: a mean is an aggregate that a long tail hides inside — a service with a 100 ms mean can have 2% of its users waiting 4 seconds, and those 2% are the people filing tickets."
+  },
+  {
+    "id": "slos-and-error-budgets-q3",
+    "prompt": "A team is at 99.97% against a 99.9% objective with a week left in the window. What does the error budget framing suggest they do?",
+    "options": [
+      { "id": "a", "text": "Nothing: they are comfortably above target, so the system is working as intended" },
+      { "id": "b", "text": "Raise the objective to 99.95%, since they are evidently capable of it" },
+      { "id": "c", "text": "Spend the remaining budget deliberately — ship the risky migration, run the load test — because unspent budget is reliability they paid for and did not use" },
+      { "id": "d", "text": "Reduce monitoring, since nothing is going wrong" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The budget reframes reliability as a quantity with a best use rather than a line to stay behind, and the best use of slack is the risky work that has to happen sometime and is cheapest to do when there is room for it to go wrong. Option (b) is the near miss and is a tempting conclusion from the same data, but one good month is not evidence of a sustainable level, and ratcheting the target up after every good month converts the budget back into a line nobody is allowed to approach."
+  },
+  {
+    "id": "slos-and-error-budgets-q4",
+    "prompt": "What does a burn rate of 14.4 over a one-hour window mean for a 99.9% / 30-day objective?",
+    "options": [
+      { "id": "a", "text": "14.4% of the budget has been consumed" },
+      { "id": "b", "text": "At this rate the entire 30-day budget is spent in about 2 days, and one hour at that rate spends 2% of the budget" },
+      { "id": "c", "text": "The error rate is 14.4 times the SLO threshold of 0.1%, so 1.44%" },
+      { "id": "d", "text": "14.4 alerts have fired in the last hour" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Burn rate is measured against the rate that would exactly exhaust the budget over the window, so 14.4 times that rate consumes 30 days of allowance in 30/14.4, about 2 days. Option (c) is the near miss and gets the arithmetic exactly right — the error rate is indeed 14.4 times 0.1%, which is 1.44% — but it answers a different question: the figure that makes a burn rate alertable is the time to exhaustion, because that is what says whether a human needs to be woken up."
+  },
+  {
+    "id": "slos-and-error-budgets-q5",
+    "prompt": "Why does the standard burn-rate alert require a shorter window to agree with the longer one?",
+    "options": [
+      { "id": "a", "text": "To reduce the number of metrics that must be stored" },
+      { "id": "b", "text": "So that the alert for a brief blip, which is still visible in the long window after it has ended, clears when the problem does" },
+      { "id": "c", "text": "Because long windows are computed less accurately" },
+      { "id": "d", "text": "To make the alert fire sooner" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A one-hour window keeps showing a high burn rate for an hour after a 60-second incident is over, so requiring a 5-minute window to agree makes the alert clear as soon as the problem does. Option (d) is the near miss and inverts the purpose: the short window is a confirmation, not an accelerator, and if anything it adds a small delay in exchange for an alert that resolves itself honestly."
+  },
+  {
+    "id": "slos-and-error-budgets-q6",
+    "prompt": "A team publishes an error budget, tracks it carefully, and changes nothing when it is exhausted. What do they have?",
+    "options": [
+      { "id": "a", "text": "A working error budget, since visibility is the main benefit" },
+      { "id": "b", "text": "A chart: without an agreed consequence, the budget cannot change any decision" },
+      { "id": "c", "text": "An SLA without a contract" },
+      { "id": "d", "text": "A correct setup, as long as the budget is reported to management" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The budget's purpose is to settle, in advance and without pressure, what happens when reliability runs out — typically that feature work stops until the window recovers — and without that agreement it is a number that loses every argument it is brought to. Option (a) is the near miss and is not worthless: visibility is a real precondition, and a team that measures nothing cannot act. It is just the easy half, and the half that changes no behaviour on its own."
+  }
+]

@@ -1,0 +1,86 @@
+[
+  {
+    "id": "design-rag-service-q1",
+    "prompt": "Which requirement should be settled first, because it changes the size of the project rather than a component inside it?",
+    "options": [
+      { "id": "a", "text": "Corpus size" },
+      { "id": "b", "text": "How wrong the system is allowed to be" },
+      { "id": "c", "text": "The answer latency budget" },
+      { "id": "d", "text": "The document update rate" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Tolerance for error decides whether citations and a visible refusal path are enough, or whether a human has to be in the path — which is the difference between a three-month project and a twelve-month one. Option (a) is the near miss and is the most commonly asked first; it sizes the index, but an index that is ten times larger is a known, bounded engineering problem."
+  },
+  {
+    "id": "design-rag-service-q2",
+    "prompt": "400,000 documents averaging 3,000 words, chunked at 400 tokens with 15% overlap, embedded at 1,024 dimensions. Roughly what has to be held in memory?",
+    "options": [
+      { "id": "a", "text": "About 2 GB" },
+      { "id": "b", "text": "About 30 GB, counting the graph index over roughly 19 GB of vectors" },
+      { "id": "c", "text": "About 300 GB" },
+      { "id": "d", "text": "It depends entirely on the index type and cannot be estimated" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "1.6 billion tokens at a stride of about 340 gives roughly 4.7 million chunks; at 1,024 dimensions and four bytes that is about 19 GB, and a graph index adds roughly half again. Option (d) is the near miss and is the answer that sounds rigorous: the index type changes the figure by a factor of two or so, which is exactly why a rough estimate is still decisive — it tells you this fits on one machine."
+  },
+  {
+    "id": "design-rag-service-q3",
+    "prompt": "3,000 engineers ask about 20 questions a day each. What does that tell you about scaling the index?",
+    "options": [
+      { "id": "a", "text": "Shard the index, since 60,000 queries a day is substantial" },
+      {
+        "id": "b",
+        "text": "Query load is under one per second, so replicas exist for availability — the constraint is memory, not throughput"
+      },
+      { "id": "c", "text": "Cache aggressively, since the same questions will repeat" },
+      { "id": "d", "text": "Autoscale the index replicas on query volume" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The arithmetic inverts the usual instinct: a single replica handles this load comfortably, and you add more so that losing one does not take the service down. Option (c) is the near miss and is worth doing, but caching is an optimisation on a system that is not under query pressure in the first place."
+  },
+  {
+    "id": "design-rag-service-q4",
+    "prompt": "Why keep ingestion and serving as separate pipelines rather than one service?",
+    "options": [
+      { "id": "a", "text": "Because they are written by different teams" },
+      {
+        "id": "b",
+        "text": "Because ingestion is throughput-bound and may fall behind, while serving is latency-bound and must be up — and you need to re-run ingestion over the whole corpus without touching serving"
+      },
+      { "id": "c", "text": "Because the embedding model differs between them" },
+      { "id": "d", "text": "Because ingestion requires more memory" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "They have opposite operational properties, and the separation is what makes a full re-index possible without an outage. Option (c) is the near miss and is in fact the opposite of true — queries and documents must be embedded by the same model and version, which is precisely why a model change forces a full re-index."
+  },
+  {
+    "id": "design-rag-service-q5",
+    "prompt": "You can only track one quality metric at first. Which one, and why?",
+    "options": [
+      { "id": "a", "text": "Answer accuracy judged by a model, because it measures what the user receives" },
+      {
+        "id": "b",
+        "text": "Recall at 20 on a labelled question set, because retrieval is the upstream bound on everything downstream"
+      },
+      { "id": "c", "text": "Thumbs-up rate, because it is cheapest to collect" },
+      { "id": "d", "text": "Median answer latency, because it is objective" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "If the right chunk never reaches the model, no prompt or model change can recover it, so retrieval recall bounds answer quality and distinguishes a retrieval bug from a generation bug — which otherwise look identical. Option (a) is the near miss and is the right second metric; as the only metric it tells you something is wrong without telling you where."
+  },
+  {
+    "id": "design-rag-service-q6",
+    "prompt": "The abstention rate — how often the service declines to answer — has been exactly zero since launch. What should you conclude?",
+    "options": [
+      { "id": "a", "text": "Retrieval is working well" },
+      {
+        "id": "b",
+        "text": "The threshold is wrong, because questions with no good answer in the corpus certainly arrive and are being answered anyway"
+      },
+      { "id": "c", "text": "The corpus covers the question space completely" },
+      { "id": "d", "text": "Users have learned which questions to ask" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Questions about undocumented decisions and unfamiliar vocabulary arrive constantly, so a zero abstention rate means those are being answered from something other than your corpus. Option (d) is the near miss and does genuinely happen over time, but it would show as a falling abstention rate, not an absent one — zero from day one is a threshold that never fires."
+  }
+]

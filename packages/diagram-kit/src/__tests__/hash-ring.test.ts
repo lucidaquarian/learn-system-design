@@ -86,6 +86,20 @@ describe('remapFraction — the claim the lesson is built on', () => {
     expect(moved).toBeLessThan(0.26);
   });
 
+  it('moves 28.4% at one position per node, which is the figure the lesson quotes', () => {
+    // "What a new server actually costs" is the one-position-per-server ring,
+    // and 28.4% against modulo's 80.1% is the only pair of figures the lesson
+    // states outright. Every other case here builds its rings with 200
+    // replicas, so until this test existed the quoted number was the one
+    // number in the lesson that nothing pinned - and it shipped wrong.
+    const keys = sampleKeys(200_000);
+    const moved = remapFraction(buildRing(NODES, 1), buildRing([...NODES, 'node-e'], 1), keys);
+    const modulo = moduloRemapFraction(NODES, [...NODES, 'node-e'], keys);
+
+    expect(moved).toBeCloseTo(0.284, 3);
+    expect(modulo).toBeCloseTo(0.801, 3);
+  });
+
   it('moves nearly everything under modulo hashing, for the same change', () => {
     const moved = moduloRemapFraction(NODES, [...NODES, 'node-e'], KEYS);
     // hash % 4 to hash % 5 rearranges almost the entire keyspace.

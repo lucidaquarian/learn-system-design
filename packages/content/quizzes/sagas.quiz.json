@@ -1,0 +1,77 @@
+[
+  {
+    "id": "sagas-q1",
+    "prompt": "Why is refunding a card not the same as rolling back the charge?",
+    "options": [
+      { "id": "a", "text": "Refunds are asynchronous and rollbacks are synchronous" },
+      {
+        "id": "b",
+        "text": "A rollback erases a transaction before anyone could observe it; a refund is a second transaction that leaves the charge visible on the statement, holds funds for days, and does not return conversion fees"
+      },
+      { "id": "c", "text": "A refund requires the customer's consent" },
+      { "id": "d", "text": "They are the same, which is why the pattern works" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The distinction is the whole reason compensations have to be designed as business operations rather than generated mechanically. Option (a) is the near miss and names a real difference that is not the important one: a synchronous refund is still a new transaction with the same visible residue."
+  },
+  {
+    "id": "sagas-q2",
+    "prompt": "A saga sends a shipment-confirmation email as its second step of five. What is the problem?",
+    "options": [
+      { "id": "a", "text": "Email is slow and will dominate the saga's latency" },
+      {
+        "id": "b",
+        "text": "An email has no compensation — you cannot un-send it — so if a later step fails the saga cannot return to a consistent state; it belongs last, after everything that can fail"
+      },
+      { "id": "c", "text": "Email providers do not support idempotency keys" },
+      { "id": "d", "text": "Nothing, provided a correction email is sent on failure" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Ordering steps by reversibility is a design lever with a price, and an irreversible step early in a saga removes the lever entirely. Option (d) is the near miss and is what teams actually do — it is a mitigation, not a compensation, because the customer has already read the first email and the state it described never existed."
+  },
+  {
+    "id": "sagas-q3",
+    "prompt": "A team runs an eight-step saga by choreography. A support ticket asks why a particular order has been stuck for two hours. What does the architecture cost them here?",
+    "options": [
+      { "id": "a", "text": "Nothing; the event log contains the full history" },
+      {
+        "id": "b",
+        "text": "The saga is written down nowhere, so answering the question means correlating logs across eight services rather than reading one record"
+      },
+      { "id": "c", "text": "Choreography cannot express eight steps" },
+      { "id": "d", "text": "Events are delivered out of order at that length" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Choreography's cost is observability rather than correctness: no component knows the sequence, so no component can report on it. Option (a) is the near miss and is true in principle — the events do exist — but they are spread across eight services' logs with no shared correlation unless someone built that, which is the work orchestration does for you."
+  },
+  {
+    "id": "sagas-q4",
+    "prompt": "While a booking saga runs, the UI shows 'Booking confirmed' after the second of four steps. How should this be treated?",
+    "options": [
+      { "id": "a", "text": "As a UI bug, fixed by hiding the booking until the saga completes" },
+      {
+        "id": "b",
+        "text": "As a product decision: the intermediate state is real and visible for as long as the slowest step takes, so it needs an honest name such as 'Securing your booking'"
+      },
+      { "id": "c", "text": "As a reason to use two-phase commit instead" },
+      { "id": "d", "text": "As harmless, since the saga almost always completes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Sagas expose intermediate states by construction, so the only question is what the product calls them. Option (a) is the near miss and is a reasonable instinct that fails in practice: hiding the booking means a customer who was charged sees nothing at all, which generates more support contact than an honest pending state."
+  },
+  {
+    "id": "sagas-q5",
+    "prompt": "A saga's compensating refund is rejected because the customer's card has been closed. What does a well-designed saga do?",
+    "options": [
+      { "id": "a", "text": "Run a compensation for the compensation" },
+      { "id": "b", "text": "Retry indefinitely until the card is reopened" },
+      {
+        "id": "c",
+        "text": "Retry with backoff for the transient cases, then write a durable record to a queue a human owns, because there is no further automated step"
+      },
+      { "id": "d", "text": "Mark the saga complete and log a warning" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "There is no compensation for a compensation, so the backward pass has to terminate somewhere a person can see it, and designing that destination is part of designing the saga. Option (b) is the near miss and is what unconfigured retry logic actually does: it is indistinguishable from (c) for the first few minutes and then quietly becomes a loop that nobody is watching."
+  }
+]

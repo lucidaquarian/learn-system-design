@@ -1,0 +1,89 @@
+[
+  {
+    "id": "pushback-q1",
+    "prompt": "Which requirement is contradictory rather than merely expensive, and how can you tell?",
+    "options": [
+      { "id": "a", "text": "\"99.99% availability\" — four nines is unachievable for most teams" },
+      {
+        "id": "b",
+        "text": "\"Every event strictly ordered globally\" together with \"writes accepted in three regions and acknowledged under 100 ms\" — the agreement round trip is most of the budget before anything else happens, and its length is set by the distance rather than the spend"
+      },
+      { "id": "c", "text": "\"The dashboard must be real time\" — nobody needs sub-second figures" },
+      { "id": "d", "text": "\"Thirty days of retention\" — storage costs grow without bound" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The test is whether more budget would buy it. Four nines and thirty days of retention are expensive and purchasable; a globally ordered write that must also complete inside a hundred milliseconds across distant regions is not, because a quorum spanning regions pays at least one cross-region round trip, and the length of that round trip is set by the distance between the regions rather than by the budget. Option (c) is the near miss: it is a real finding, but the dashboard is unnecessary rather than contradictory, and unnecessary requirements are solved by finding the need, not by naming a collision."
+  },
+  {
+    "id": "pushback-q2",
+    "prompt": "A staff engineer thinks a four-nines target is wrong for an internal tool. What should they say first?",
+    "options": [
+      { "id": "a", "text": "\"Four nines is overkill for an internal tool\"" },
+      {
+        "id": "b",
+        "text": "\"Four nines is 52 minutes a year including deploys, which means two zones active, everything stateful duplicated and a monthly failover test — roughly double the bill. Three nines is 8.8 hours and one region. Which are we buying?\""
+      },
+      { "id": "c", "text": "\"Who asked for four nines?\"" },
+      { "id": "d", "text": "\"I can do four nines, but I will need two more engineers\"" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Pricing the requirement converts your opinion into the other person's decision, and leaves you with a budget rather than a grievance whichever way it goes. Option (d) is the near miss and does contain a cost, but it states only the part that is convenient for you and still reads as a condition you are imposing; the price has to cover the structure and the running cost, and it has to end with the choice handed back."
+  },
+  {
+    "id": "pushback-q3",
+    "prompt": "A product manager insists the revenue dashboard must be real time. Which question most reliably surfaces the underlying need?",
+    "options": [
+      { "id": "a", "text": "\"How real time is real time?\"" },
+      { "id": "b", "text": "\"Do you know what a streaming pipeline costs to run?\"" },
+      { "id": "c", "text": "\"What would you do differently if this number were five minutes newer?\"" },
+      { "id": "d", "text": "\"Can we do this in phase two?\"" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "If no action changes with fresher data, the need is confidence that a figure is final rather than freshness — and an hourly batch with a visible as-of marker meets it for a fraction of the cost. Option (a) is the near miss and is worth asking eventually, but it accepts the premise: it negotiates the number inside the chosen solution instead of asking what the solution was chosen for."
+  },
+  {
+    "id": "pushback-q4",
+    "prompt": "After agreeing to an availability target you argued against, what makes the acceptance honest rather than merely quiet?",
+    "options": [
+      { "id": "a", "text": "Raising it again in the design document so the objection is on the record" },
+      { "id": "b", "text": "Implementing the minimum that technically meets the number" },
+      {
+        "id": "c",
+        "text": "A short record in the decision log naming what was chosen, what it costs, and what would change the answer"
+      },
+      { "id": "d", "text": "Telling the team privately that you disagreed" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A written cost and a revisit condition let the decision be reopened on evidence in a year rather than relitigated from memory, and they tell whoever inherits the system that the cost was chosen. Option (a) is the near miss and is the specific thing not to do: accepting in the room and reopening in the document is a second argument with a longer lead time, not a record."
+  },
+  {
+    "id": "pushback-q5",
+    "prompt": "An engineer replaces a \"real-time inventory count\" requirement with a five-minute batch. The count also drives an automated stop that must pull an advert within sixty seconds of stock running out. What went wrong?",
+    "options": [
+      { "id": "a", "text": "Nothing; five minutes is close enough to real time" },
+      { "id": "b", "text": "Batch processing is never an acceptable substitute for streaming" },
+      {
+        "id": "c",
+        "text": "The substitute was offered before the underlying need was confirmed, and it misses one of the needs the requirement was serving"
+      },
+      { "id": "d", "text": "The sixty-second stop should have been treated as a separate project" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A cheaper thing that does not meet the need is not cheaper; it is a different and worse system, and this one breaks an automated control. The move is to confirm the need first and then offer the substitute. Option (d) is the near miss and may even be a reasonable design later, but splitting the work does not rescue a substitution made on an unverified assumption — the engineer would still have shipped a count that cannot drive the stop."
+  },
+  {
+    "id": "pushback-q6",
+    "prompt": "In a design round the interviewer states a requirement you believe is wrong. You price it, offer an alternative, and they keep the original. What is the strongest next move?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Accept in one sentence, say you would record the cost and what would change it, and design against the stated requirement"
+      },
+      { "id": "b", "text": "Make the case once more with a worked example, since the cost is significant" },
+      { "id": "c", "text": "Design both versions so the interviewer can compare them at the end" },
+      { "id": "d", "text": "Design the cheaper version and explain at the end why it is better" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The failure mode is arguing twice: identical content, completely different signal — the first pass reads as diligence, the second as an inability to be overruled. Option (b) is the near miss because the cost really may be significant, but the significance is exactly why you already priced it; repeating the case spends round time you need and converts a strength into a weakness."
+  }
+]

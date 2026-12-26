@@ -1,0 +1,122 @@
+[
+  {
+    "id": "event-sourcing-and-cqrs-q1",
+    "prompt": "A team adds an append-only `order_events` table alongside their existing `orders` table. The application updates `orders` and inserts an event row in the same transaction, and all reads come from `orders`. Is this event sourcing?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yes: events are stored immutably and in order"
+      },
+      {
+        "id": "b",
+        "text": "No: the events are an audit log, since state is still authoritative and the events could be dropped without losing it"
+      },
+      {
+        "id": "c",
+        "text": "No, but only because there is no event bus publishing them"
+      },
+      {
+        "id": "d",
+        "text": "Yes, and it is the recommended incremental path to full event sourcing"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The test is which one is the source of truth. Here the `orders` row is, and the events are derived from the same write — delete the event table and no state is lost. In event sourcing the events *are* the state, so deleting them loses everything and the row is the thing you can rebuild. Option (a) is the near miss: immutability and ordering are properties of the storage, not of the architecture, and an audit log has both. This pattern is a perfectly good audit log and should be called one."
+  },
+  {
+    "id": "event-sourcing-and-cqrs-q2",
+    "prompt": "Version 1 of `OrderPlaced` had no `currency` field. The company now sells in three currencies. What is the correct way to handle the six years of existing events?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Run a migration over the event store, adding `currency: GBP` to the old events"
+      },
+      {
+        "id": "b",
+        "text": "Leave the old events as they are and add an upcaster that reads the v1 shape and returns the current one, defaulting currency to GBP"
+      },
+      {
+        "id": "c",
+        "text": "Snapshot every aggregate at the current version and delete the events before the snapshot"
+      },
+      {
+        "id": "d",
+        "text": "Add the field as nullable and have every consumer handle a null currency"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Events are facts that already happened, so rewriting them destroys the property the whole approach exists for — you can no longer prove what the system was told. An upcaster keeps the stored bytes intact and does the translation on read, in one place. Option (a) is the near miss and is what people reach for out of habit from relational schemas, where a migration is the right move; here it is the one thing you must not do. Option (d) pushes the same translation into every consumer forever, which is the cost without the containment."
+  },
+  {
+    "id": "event-sourcing-and-cqrs-q3",
+    "prompt": "An account has 412,000 events. Loading it to process a command takes nine seconds. A snapshot is added at version 390,000. What property must the snapshot have?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It must be written in the same transaction as the event that triggered it"
+      },
+      {
+        "id": "b",
+        "text": "It must be deletable and recomputable, containing nothing that is not derivable from the events"
+      },
+      {
+        "id": "c",
+        "text": "It must be the authoritative state, so that the events before it can be archived"
+      },
+      {
+        "id": "d",
+        "text": "It must be updated on every append, so it never falls behind"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A snapshot is a cache of a fold, and the cache rules apply: if it is ever wrong or corrupt you delete it and recompute from the events, which is only possible if it holds no independent information. Option (c) is the near miss and is a tempting next step — archiving old events seems to be the payoff — but once the events behind a snapshot are gone, the snapshot cannot be verified or recomputed, new projections cannot reach that history, and you have a state-storing system with extra machinery. Updating on every append, option (d), removes the performance benefit it exists for."
+  },
+  {
+    "id": "event-sourcing-and-cqrs-q4",
+    "prompt": "Which statement about CQRS and event sourcing is accurate?",
+    "options": [
+      {
+        "id": "a",
+        "text": "CQRS requires an event store, because the read model has to be built from something"
+      },
+      {
+        "id": "b",
+        "text": "Event sourcing tends to force CQRS, because state is a fold over a log and reads cannot be served from the log — but CQRS needs no events at all"
+      },
+      {
+        "id": "c",
+        "text": "They are two names for the same pattern, differing only in emphasis"
+      },
+      {
+        "id": "d",
+        "text": "CQRS requires eventual consistency between the two sides"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "CQRS says only that the model you write through and the model you read through are separate. A single database with normalised write tables and a denormalised read view satisfies it completely — no log, no bus, no replay. The implication runs one way: event sourcing nearly forces a read model into existence, which is why the two are so often seen together and so often conflated. Option (d) is the near miss and is true of most event-sourced systems but not of CQRS itself: a read view maintained in the same transaction as the write is strongly consistent and still CQRS."
+  },
+  {
+    "id": "event-sourcing-and-cqrs-q5",
+    "prompt": "After submitting a form, a user reloads the page and sees their old data, because the projection has not caught up. Which response addresses the complaint most directly?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Reduce projection lag by scaling the projection consumers"
+      },
+      {
+        "id": "b",
+        "text": "Serve that user's next read from the write side or from the command's return value, so the person who just acted sees their own change"
+      },
+      {
+        "id": "c",
+        "text": "Add a two-second delay before the page reloads"
+      },
+      {
+        "id": "d",
+        "text": "Make the projection update synchronously inside the command transaction"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Read-your-own-writes targets the only person who can tell the difference. Other users have no idea the change happened and are not harmed by a second of lag; the one who just pressed the button notices immediately. Option (a) is the near miss and is worth doing anyway, but it makes the window smaller rather than closing it, so the complaint recurs at the tail. Option (d) buys consistency by coupling every write to every projection, which reintroduces the problem CQRS was separating, and option (c) guesses at a number that will be wrong under load."
+  }
+]

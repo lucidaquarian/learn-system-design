@@ -1,0 +1,147 @@
+---
+slug: cache-invalidation
+title: Invalidation and Staleness
+module: m3-caching
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [cache-strategies]
+go_deeper: [cache-tiers, consistency-models]
+video: cache-invalidation
+widgets: []
+quiz: cache-invalidation.quiz.json
+exercise: cache-invalidation.exercise.md
+glossary_terms: [cache key, time to live, versioned key, stale read, origin]
+summary: "Invalidation looks like one line of code and is the hard problem in caching, because the list of cache keys a write invalidates exists only in the head of whoever wrote the code. This lesson works through what a time to live actually guarantees, the race between writing and invalidating that a delete cannot close, versioned keys as a way to never invalidate at all, and the product decision underneath all of it: how long this particular fact may be wrong."
+---
+
+There are only two hard things in computer science, runs the line usually
+attributed to Phil Karlton: cache invalidation and naming things. The joke
+survives because the first half is true, and it is worth being precise about
+*why*, because "deleting a key is hard" sounds absurd.
+
+Deleting a key is trivial. Knowing which keys to delete is not.
+
+## One write, five keys, and no list of them
+
+A merchandiser edits the price of product 42. Which cached entries are now
+wrong?
+
+```
+product:42                     the product record
+category:shoes:page:1          a listing that includes it
+search:"blue trainers"         a result set that mentions the price
+frag:product-card:42           a rendered HTML fragment
+home:featured                  today's featured block
+```
+
+Five <Term>cache key</Term>s, in at least three different caches, and nothing in
+the system holds that list. You derived it by reading code. The next engineer
+will add a sixth cached view and not know this list exists.
+
+That is the hard part. Not the delete — the *dependency graph from data to cache
+keys*, which is implicit, undocumented and changes every time someone adds a
+feature. Everything below is a strategy for living with that fact.
+
+## A time to live bounds how wrong you can be
+
+The simplest answer is to invalidate nothing and let entries expire. A
+<Term>time to live</Term> of 60 seconds is a promise: any cached value is at
+most a minute behind the origin, every value, with no code to write.
+
+What makes it valuable is not simplicity but *independence*. It needs no message
+to arrive, no queue to drain and no process to stay alive. Explicit invalidation
+is a delivery problem, and delivery problems fail; expiry is a property of the
+entry itself. That is why a time to live belongs under every other strategy here
+as a backstop, even when you also invalidate explicitly.
+
+Two things it is not. It is not a measure of staleness — it is an upper bound,
+and the average entry is far fresher. And it is not free: shorter expiries mean
+more misses, so the staleness budget and the hit rate are the same dial, turned
+in opposite directions.
+
+## Explicit invalidation, and the race it cannot close
+
+The common case is easy: write the origin, then delete the key. The next reader
+misses and repopulates from the source of truth. The window of wrongness shrinks
+from a minute to a few milliseconds.
+
+Order matters, and the obvious ordering is the wrong one. Deleting *before* the
+write means a reader can miss, read the pre-write value and cache it, all before
+your write commits — and now the stale value is freshly stored, with its full
+expiry ahead of it. Write first, then delete.
+
+Even in the right order there is a race that no amount of care removes:
+
+1. A reader misses and reads v1 from the origin.
+2. A writer commits v2 and deletes the key — which deletes nothing, because the
+   reader has not stored anything yet.
+3. The reader stores v1.
+
+The cache now holds v1, and no further event is coming to correct it. The
+mitigations are all partial. A second, delayed delete a few hundred milliseconds
+after the write narrows the window. Storing with a compare-and-set on a version
+closes it, at the cost of a cache that understands versions. Doing the
+invalidation from a durable change feed rather than from application code makes
+it retryable, which fixes a different and more common failure — the delete that
+never happened because the cache was briefly unreachable.
+
+<Callout kind="warning" title="Invalidation is at-most-once by default">
+A delete issued from application code is a fire-and-forget message to another
+system. If it fails, nothing retries it and nothing records that it failed.
+Whatever else you do, keep an expiry behind it.
+</Callout>
+
+## Or change the key, and never invalidate
+
+The way out of the problem is to stop reusing keys. If the key contains a
+version, writing new data produces a *new key*, and the old entry is not stale —
+it is simply never requested again, and ages out on its own.
+
+```
+product:42:v7      ->  product:42:v8
+/static/app.3f9ac1.js  ->  /static/app.b204e6.js
+```
+
+This is a <Term>versioned key</Term>, and the second line is why every asset
+pipeline fingerprints filenames: with the content hash in the name, the file can
+be cached for a year by every browser and every CDN on the path, and a deploy
+invalidates nothing because it asks for different names.
+
+The same trick works on whole groups. Keep a generation counter per tenant, put
+it in every key for that tenant, and incrementing it invalidates everything that
+tenant owns in one write — useful when the alternative is enumerating keys you
+cannot enumerate.
+
+It costs two things. Old entries linger until evicted, so you pay memory for
+history. And the reader has to know the current version before it can build the
+key, which is one more lookup unless the version arrives with something it was
+already fetching — which, in practice, it usually does.
+
+## How stale may this be?
+
+All of the above is machinery. The decision underneath is not an engineering
+one.
+
+"A product description may be up to five minutes out of date" is a statement
+about the product, with a cost attached, and the person who owns that cost should
+be the one who agrees to it. Write the budget down next to the key, because the
+alternative is that it gets set by whoever picked the expiry, which is usually
+whoever typed `3600` first.
+
+The budgets differ per field, and often inside one object. A description, five
+minutes. A price, a few seconds, and re-read at checkout. A permission that has
+just been revoked, never — which does not mean "do not cache permissions", it
+means cache them with a revocation path that does not depend on an expiry.
+
+One nuance is worth more than the rest: people forgive staleness far more easily
+than they forgive *inconsistency*. A value that is a minute old is invisible. A
+value that you just changed yourself and that has reverted is a bug report. If
+you take one rule from this lesson, make it that a user's own writes should be
+visible to that user immediately, even when everyone else waits.
+
+<Callout kind="insight" title="The question to ask of every cached field">
+How long may this be wrong, who notices, and what does it cost when they do? If
+nobody can answer, you have not chosen an expiry — you have inherited one.
+</Callout>

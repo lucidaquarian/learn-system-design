@@ -1,0 +1,161 @@
+---
+slug: oauth-and-oidc
+title: OAuth 2 and OIDC Flows
+module: m8-security-and-tenancy
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [authn-vs-authz]
+go_deeper: [workload-identity]
+video: oauth-and-oidc
+widgets: [OAuthFlow]
+quiz: oauth-and-oidc.quiz.json
+exercise: oauth-and-oidc.exercise.md
+glossary_terms:
+  [
+    delegated authorization,
+    authorization code flow,
+    PKCE,
+    access token,
+    refresh token,
+    ID token,
+    scope,
+    audience,
+    redirect URI,
+  ]
+summary: OAuth hands an application a narrow, expiring permission instead of your password, and OIDC adds a second token that says who you are. This lesson walks the authorization code flow, explains what PKCE binds, and names the four places real deployments break.
+---
+
+import { OAuthFlow } from '@course/diagram-kit';
+
+A scheduling tool wants to add events to your work calendar. The obvious
+implementation is to ask for your calendar password and log in as you.
+
+That gives the tool everything: your mail, your contacts, the ability to change
+your password. It keeps a copy of a credential you can only revoke by changing
+it everywhere. And your calendar provider cannot tell the tool's traffic from
+yours, so when something goes wrong there is no way to say which of you did it.
+
+OAuth 2 exists to replace that exchange with a narrower one.
+
+## Delegation, not identity
+
+OAuth 2 is a protocol for <Term>delegated authorization</Term>: a way for you
+to grant an application a specific, limited, expiring permission to act on your
+behalf — without the application ever seeing your credentials.
+
+Note what that sentence does not contain. It does not say who you are. An
+<Term>access token</Term> is a permission, not an identity document. Reading a
+user's identity out of one is the single most common way OAuth is misused: the
+token means "the bearer may read this calendar", which is a statement about
+authority, not a statement about a person.
+
+OpenID Connect (OIDC) is the layer that adds the missing half. It is a small
+specification built on top of OAuth 2 that defines one extra scope (`openid`),
+one extra token (the <Term>ID token</Term>), and a standard place to look up
+the keys needed to verify it. If a product offers "sign in with" something,
+that is the question OIDC answers — though some providers, GitHub among them,
+still answer it with plain OAuth. If it offers "connect your account so we can
+read X", that is OAuth.
+
+They are usually spoken of as one thing because one server implements both.
+They remain two questions, and `authn-vs-authz` is the lesson about why that
+matters.
+
+## The flow, and what PKCE binds
+
+<Term>Authorization code flow</Term> is the exchange nearly every deployment
+should use. It is worth walking once.
+
+The application sends your browser to the authorization server with a
+`client_id`, a `redirect_uri`, the scopes it wants, a random `state`, and — this
+is <Term>PKCE</Term> — the SHA-256 hash of a random secret it just generated and
+kept. You sign in there, not at the application, and approve what is being
+asked for. The authorization server sends your browser back to the
+`redirect_uri` with a short-lived **code**.
+
+The code is not the credential. It is a voucher, redeemable once, and the
+application redeems it on a *back channel* — a direct server-to-server request
+your browser is not part of — presenting the code along with the original
+secret. The authorization server hashes that secret, compares it with the hash
+it was given at the start, and only then issues tokens.
+
+<OAuthFlow />
+
+That comparison is the whole of PKCE, and it answers a specific attack. The
+code travels through the browser, which is to say through redirects, address
+bars, referrer headers and anything else on the device. An attacker who
+captures it holds something redeemable. PKCE binds the code to whoever started
+the flow: an attacker has the code and not the secret, so the exchange returns
+`invalid_grant` and the code is burned.
+
+<Callout kind="note" title="Why the implicit flow is gone">
+The implicit flow skipped the code and returned an access token directly in the
+redirect — in the URL fragment, in the browser, in history. It existed because
+browser applications could not keep a client secret and could not make
+cross-origin requests to the token endpoint. Both constraints disappeared:
+CORS made the back channel reachable, and PKCE removed the need for a secret.
+It is deprecated for the reason it was invented: it puts a usable credential
+somewhere it cannot be protected.
+</Callout>
+
+## Three tokens, three jobs
+
+The flow produces up to three tokens, and conflating them causes real bugs.
+
+The **access token** is presented to an API. It is short-lived — minutes — and
+it says what may be done, not who is doing it.
+
+The **refresh token** buys new access tokens. It is long-lived, which is why it
+belongs on a back end rather than in a browser, and why it is the token
+providers bother to revoke.
+
+The **ID token** says who signed in, and when, and how. It is for the
+application that requested it and should never be forwarded to an API as a
+credential. The audience check is what enforces that.
+
+## Validating a token you did not issue
+
+A <Term>scope</Term> is what the application asked for: `calendar.events.write`.
+An <Term>audience</Term> is who the token is for. The two answer different
+questions, and both have to be checked.
+
+A service receiving a token must verify, at minimum: the signature, against the
+issuer's published keys; the issuer, against the one it expects; the audience,
+against *itself*; the expiry; and the scope required by the endpoint being
+called.
+
+The audience check is the one most often skipped, and it is what stops a token
+being replayed somewhere it was never meant for. Without it, a token your
+service issues for a partner integration is accepted by every other service
+that trusts the same issuer, and a partner with a narrow permission suddenly
+has a broad one.
+
+## Where real deployments break
+
+**Redirect URI handling.** The authorization server must match the
+<Term>redirect URI</Term> exactly against a registered value. Wildcards, prefix
+matches and open redirects on the registered host all turn into code theft,
+because the code is delivered to wherever the parameter says.
+
+**Token storage in a browser.** `localStorage` is readable by any script on the
+page, so one compromised dependency is one stolen token. Tokens held by a back
+end, with a cookie that is `HttpOnly`, `Secure` and `SameSite`, move the problem
+to a place that has defences.
+
+**Revocation.** Self-contained access tokens, validated by signature rather
+than by lookup, are not revoked; they expire. That is the trade the design
+makes, and it means the question to ask a provider is not "can I revoke?" but
+"how long is the window between my revoking a grant and its access actually
+stopping?" The answer is the access token's lifetime, and it is why that
+lifetime is short.
+
+**Consent that means nothing.** A scope list nobody reads is a user interface
+problem with security consequences. Ask for the narrowest scopes that make the
+feature work, and ask for them when the feature is used rather than all at once
+at sign-up.
+
+The question to carry: **if this token leaked right now, what could the finder
+do, where, and for how long?** Scope answers what, audience answers where, and
+expiry answers how long. A design that cannot answer all three is not finished.

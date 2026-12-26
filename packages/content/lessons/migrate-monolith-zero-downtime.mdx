@@ -1,0 +1,215 @@
+---
+slug: migrate-monolith-zero-downtime
+title: Migrate a Monolith to Services With Zero Downtime
+module: s7-senior-capstones
+order: 1
+layer: depth
+tracks: [staff]
+duration_minutes: 14
+prerequisites: [strangler-fig, monolith-vs-microservices]
+go_deeper: [zero-downtime-migrations, service-and-team-boundaries]
+widgets: [MigrationTimeline, TeamTopology]
+video: migrate-monolith-zero-downtime
+quiz: migrate-monolith-zero-downtime.quiz.json
+exercise: migrate-monolith-zero-downtime.exercise.md
+glossary_terms: [point of no return, extraction pair, strangler fig, change data capture]
+summary: 'A nine-year-old dispatch monolith has to become services with no maintenance window and a team that will not grow. The constraint does most of the designing: every step has to be reversible while live, which rules out the plans people reach for first, and leaves one genuinely irreversible decision to find and name.'
+---
+
+import { MigrationTimeline, TeamTopology } from '@course/diagram-kit';
+
+A freight brokerage runs a dispatch monolith: nine years old, four thousand
+trucking firms booking loads through it, one PostgreSQL database with 310 tables.
+The business wants services, with independent deploys per capability. You have
+six engineers, and that number is not going to change. There is no hour of the
+week with no traffic — the heaviest single hour is four in the morning, when
+drivers plan their day.
+
+Two plans fit on a slide. Carve the monolith into eight services over eighteen
+months and move everyone at the end. Or extract one capability at a time, living
+with both shapes for as long as it takes. The first is cheaper in total effort
+and concentrates all of its risk into one evening that is not available. The
+second costs more in total and spends that cost buying reversibility.
+
+The constraint decides it, and this lesson is about what the constraint actually
+forbids — which is more than people assume. "Zero downtime" does not mean a
+careful deploy. It means that at no point may the correct response to a problem
+be *stop serving traffic and fix it*, which makes reversibility a property every
+single step has to have, not a plan you hold in reserve.
+
+## What the two constraints rule out
+
+**No maintenance window** rules out any step whose rollback is longer than the
+time you are willing to serve errors. That is a sharper test than it sounds. A
+schema change that takes a lock on a 40-million-row table is not forbidden
+because it is slow; it is forbidden because while it runs, the only way back is
+to wait. The same test kills a big-bang data copy, a deploy that cannot be
+reverted because the new code wrote rows the old code cannot read, and any
+cutover whose rollback requires a second cutover.
+
+**Six engineers, permanently** rules out parallelism. Three extractions in
+flight means three teams holding two designs each, and with six people it means
+three pairs with no one left to answer a page from the monolith. The honest plan
+is one extraction in flight at a time, two people on it, and the remaining four
+keeping the monolith alive and shipping the features that pay for the migration.
+Eighteen months at one slice a quarter is six slices, not eight. Say that number
+out loud at the start; it is the single most useful thing a staff engineer
+contributes to this project.
+
+Those two together produce the shape: a <Term>strangler fig</Term>, a facade in
+front of the monolith, and one capability moving at a time. That is not an
+interesting conclusion — it is the only arrangement that survives the
+constraints. The interesting decisions are which capability goes first, how its
+data moves, and who is accountable for the monolith while it shrinks.
+
+## Choosing the first extraction
+
+The first extraction answers a question. Not "can we build a service" — the team
+can build a service. The question is whether *this* monolith can give up
+ownership of a table while continuing to run.
+
+Four candidates, with what each would teach:
+
+**Notifications.** Sends email and SMS. No tables anyone else reads, no
+synchronous callers on the booking path. It would be out in three weeks and
+would prove that the team can deploy a service, which was not in doubt.
+
+**Pricing.** Read-heavy, called on every search, and reads eleven tables that
+four other capabilities write. Extracting it means either reading across the
+boundary indefinitely or moving eleven tables at once. Too much at once to be
+first.
+
+**Load matching.** The product. Highest value, highest traffic, and the thing
+that must not break. Last, not first.
+
+**Carrier onboarding.** Writes four tables; one of them, `carrier`, is read by
+six other capabilities and written by exactly one. Moderate traffic, a tolerant
+latency budget, and a rollback that is a routing change.
+
+Carrier onboarding goes first, and the defence is specific: it is the smallest
+slice that makes the monolith a *reader* of a table it used to own. That is the
+mechanic every later slice depends on, and it is the one nobody has evidence
+for. The easiest slice would have been finished sooner and would have left the
+same question open with a quarter less time to answer it.
+
+<Callout kind="insight" title="The first slice is chosen for what it proves, not for what it costs">
+Rank candidates by the unknown they resolve, then take the cheapest one in the
+top rank. A slice that cannot fail is not a cheap slice; it is a slice that
+spends three weeks and returns no information.
+</Callout>
+
+## The code moves in a week; the data takes a quarter
+
+Pulling the onboarding handlers into a new service is a week of work, most of it
+mechanical. Then the new service needs the `carrier` table, which six other
+capabilities read inside the monolith's own transactions, and that is the actual
+project.
+
+There are three honest positions, and a slice usually passes through all three.
+
+**The new service reads the monolith's database.** Fastest, and it imports the
+schema coupling the migration exists to remove. Defensible as a first step with
+a written end date and an owner; corrosive as a default, because nothing
+external forces it to end.
+
+**Both sides hold the data, kept in step.** <Term>change data capture</Term> from
+the monolith's write-ahead log into the new service's own store, or a dual write
+while the backfill runs. The copy is stale by some amount and somebody has to
+say how stale is acceptable for this slice — a question nobody asks until a
+support ticket asks it for them.
+
+**The monolith calls the new service.** The new service owns the table outright
+and the monolith becomes its client. The most work, the least to unwind, and the
+only one of the three that is finished when the slice is finished.
+
+The sequence that gets from the first to the third without a window is the same
+one a shard split uses, and it is worth walking phase by phase.
+
+<MigrationTimeline />
+
+The phase that matters is the last one. Everything up to and including *cut
+reads* is reversible by changing a value: both copies are current, so pointing
+reads back at the old one is a configuration change that takes effect in
+seconds. The moment dual writes stop, the old copy begins to rot, and going back
+stops being a rollback and becomes a migration in the other direction.
+
+That step is the <Term>point of no return</Term>, and the mistake is that it does
+not look like one. It looks like cleanup. It is usually done by whoever notices
+the duplicate write path in a code review, on a Thursday, as a tidy-up ticket.
+It belongs to a named person, on a planned day, with the old copy retained
+read-only for a stated period afterwards.
+
+<Callout kind="warning" title="Name the irreversible step before you start, not when you reach it">
+Write down, per slice, the one change that cannot be undone by editing
+configuration. If a slice has more than one, the slice is too big. If it has
+none, something has been missed — every real migration retires something.
+</Callout>
+
+## Rollback, stage by stage
+
+The plan is only as good as its worst step, so each stage gets its answer
+written down before the stage begins.
+
+Dual writes are on and reads come from the old side: rollback is turning off the
+new write path, and the new store is discarded. Shadow reads run and are
+compared but not served: rollback is deleting a comparison job. Reads move at
+one percent, then ten, then half: rollback is lowering a number, and the budget
+for lowering it is stated as an error rate per route rather than as somebody's
+judgement at two in the morning. Reads are fully moved and writes still go to
+both: rollback is still a number, and this is the last stage where that is true.
+
+Then the point of no return, and after it a different kind of plan: not a
+rollback but a forward fix, with the old copy readable for thirty days so that a
+discovered discrepancy can at least be investigated.
+
+The useful discipline is that *every* row of that list is a configuration value
+in the same place, read the same way, by the same people, at three in the
+morning. A migration with five different rollback mechanisms has no rollback
+mechanism.
+
+## Who owns the monolith while it shrinks
+
+The failure that stalls these projects is not technical. The new services get
+owners, because they are new and interesting and someone chose them. The
+monolith becomes nobody's, because every individual decision to move a person
+onto an extraction is correct and the aggregate leaves a nine-year-old system
+with four thousand paying firms on it and no name against it.
+
+Three rules settle it.
+
+**The monolith has a named owner for the whole migration.** Not a rota — an
+owner, with the authority to refuse a change and the obligation to keep it
+deployable. Its deploy pipeline, test suite and on-call runbook are that
+person's product until the day it is decommissioned.
+
+**One <Term>extraction pair</Term> owns both sides of a slice for its duration.**
+The same two engineers write the new service and change the monolith's calls into
+it. Splitting that across two teams turns every mismatch into a scheduling
+negotiation, and the facade is where unowned decisions accumulate.
+
+**A service is handed over on the day its data is handed over.** Not when the
+code ships. Ownership of a service whose rows still live in the monolith's
+database is ownership of a façade, and the receiving team finds that out during
+its first incident.
+
+<TeamTopology />
+
+The map above is worth reading for its readout rather than its boxes. Two of the
+numbers — services nobody owns, services several teams own — are the ones that
+do not appear on an org chart, and both are produced by exactly this kind of
+migration. The third, calls that cross a team boundary, does not go to zero when
+the boundary is drawn well; the remaining crossings are the interfaces worth
+designing deliberately.
+
+## What to report
+
+Two numbers, monthly. The share of traffic on extracted services, which moves
+early and flatters, because the dispatch board is most of the traffic and will
+be extracted last. And the share of capability retired — endpoints the monolith
+no longer serves, tables it no longer writes, jobs no longer scheduled in it.
+The second is the migration.
+
+The project is finished when the monolith is gone, not when the services exist.
+So the question to answer on day one is not which capability goes first. It is:
+**which step cannot be undone, who signs it off, and what is the plan for the
+quarter after the easy slices run out?**

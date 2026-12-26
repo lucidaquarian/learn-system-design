@@ -109,6 +109,9 @@ and Vitest. Next does not resolve the `./x.js` form that Node's ESM resolver wan
 well-formed email and no password, JWT sessions, and no adapter. The `TODO(auth)` block names
 exactly what has to change before deployment.
 
+**Amended by D-036.** That provider is now absent from a production build, and a production
+build without `AUTH_SECRET` refuses to start, so the thinness is confined to development.
+
 Separately, `getDb()` returns `null` when `DATABASE_URL` is unset and every caller handles that.
 The app builds, renders, and passes its smoke test with no Postgres running — which is what lets
 `pnpm ci` run anywhere — while `docker compose up -d` turns persistence on.
@@ -568,3 +571,493 @@ catch one sample, and that is what these are.
 via Next.js, it is the standard Node image library, and the alternative was
 hand-rolling a PNG decoder to read back frames the course's own stated
 verification method depends on.
+
+## D-030 — a dashed line means nothing, and `progress` now trims one
+
+`Arrow.dashed` was the only undocumented prop on its interface, and fourteen
+call sites across nine compositions had each decided for themselves what it
+meant: seven a failed or blocked path, two a cache-miss path now rarely taken,
+two a read as against a write, two an annotation that is not a network link at
+all, and exactly one a genuinely asynchronous handoff. With Phase 3 about to add
+141 lessons on top of that, the choice was to settle it or to inherit fourteen
+private conventions.
+
+Dashed-for-async is the obvious candidate and is wrong here. It fits one of the
+fourteen sites, is contradicted by nine, and the lesson that teaches the visual
+vocabulary argues against it by name: `boxes-and-arrows` justifies drawing a
+queue as a teal box on the grounds that async is "drawn as its own box rather
+than as a style of line", and then says "a bare arrow, by default, means
+somebody is waiting". Encoding async in a line style would contradict the
+sentence the course uses to explain why it does not.
+
+Dashed-for-failure is the plurality at seven of fourteen, which still leaves
+seven sites wrong and a full re-render to make them right — and it does not
+survive contact with the cases: a cache-miss path is not a failure, and neither
+is a read.
+
+So the rule is that **a dashed line carries no meaning**. It draws the line down
+relative to the solid ones around it, and whatever is being said comes from the
+label, the colour, or a mark beside it — which is what all fourteen sites were
+already doing. Nothing changes and nothing re-renders. `Region` keeps its own
+dashed/solid distinction, which is documented and does mean something; a line
+style and a boundary style are different vocabularies and there is no collision.
+
+**A real defect fell out of the survey.** `Arrow` set `strokeDasharray` as a
+presentation attribute and then overrode it with an inline `style`, which wins
+in the cascade, leaving `strokeDashoffset` with nothing to act on. A dashed
+arrow therefore ignored `progress` entirely and spanned the full distance
+however low it was set; only the arrowhead stopped partway. Four scenes cap
+`progress` precisely to show a request that did not arrive — a refused
+connection, an unsolicited inbound packet, a process reaching into another's
+memory, a payment response that never came — and all four drew a line that
+plainly did arrive, with a cross hanging in the middle of it.
+
+The fix is `polylineUpTo(points, t)`: a dash pattern cannot be trimmed with
+`strokeDashoffset`, because the offset shifts the pattern along the line rather
+than hiding its tail, so a partial dashed line has to come from a shorter path.
+This is a change to a diagram-kit primitive, so it invalidates every render and
+lands as its own commit.
+
+## D-031 — lesson titles stay Title Case, and the three copies are now checked
+
+Raised as a loose end on the premise that titles are Title Case while the design
+system calls for sentence case. Both halves of that premise were wrong, and the
+survey is worth recording because the wrong version is the intuitive one.
+
+The corpus is not mixed. All 155 Appendix titles are Title Case; the three that
+look like exceptions — "HTTP/1.1 vs 2 vs 3", "CAP and PACELC", "Backups, RPO,
+and RTO" — carry only acronyms after the first word and so read identically
+under either convention. There is no drift to repair.
+
+And no design system here asks for sentence case on titles. D-026 records the
+house rules as supplied: no tracked-out capitals, no eyebrow labels, no
+middle-dot meta, nothing said twice. Sentence case is not among them. CLAUDE.md
+scopes its own rule to "every label and heading", which the app's labels already
+honour — "On this page", "Assumed known", "Go deeper", "Terms used here". A
+lesson title is a work's name, not a label.
+
+Converting would also cost more than it returns. The title renders on screen at
+60px in every video's opening card, so touching the composition copy marks all
+fourteen MP4s stale. The 23 module titles in `modules.yaml` are Title Case too,
+and module workers may not edit that file, so converting lessons alone would
+print sentence case directly under Title Case in the sidebar. And the rule is
+genuinely ambiguous over this corpus — mTLS, B-Trees, Conway's Law, Bloom
+Filters, Strangler Fig, Change Data Capture — which would hand 141 independent
+workers 141 judgement calls and manufacture exactly the drift the change claims
+to prevent. CONTENT-REVIEW.md item 3 already declined to pay a re-render for a
+cosmetic text change; this is the same trade, larger.
+
+**The real defect was underneath.** Every title exists in three uncoordinated
+copies — the Appendix plans it, the MDX frontmatter declares it, the composition
+bakes it into the video's title card — and `validate-content.ts` did not mention
+the word `title` anywhere. All three agree today only because one author wrote
+them. Renaming a lesson in the Appendix and regenerating would have left the
+MDX and the video card on the old name, silently, and the composition copy is
+the expensive one to notice late, because fixing it re-renders the video.
+
+`pnpm validate` now compares all three and fails on a mismatch, so the
+convention is enforced rather than merely observed. Verified by breaking one
+title and watching both errors fire.
+
+## D-032 — a stateful widget in a long scene froze, and the fix is a key at the call site
+
+The frame review of the re-composed Phase 2 videos turned up a defect no check
+in this repository could see. In the delivered `consistent-hashing.mp4`, the
+62-second ring scene drew the first beat's four nodes for all 62 seconds. At 70s
+the headline read "Virtual nodes: many small arcs each" and the sub-head "128
+positions per server, so the arcs average out", over a panel reading **"4 nodes,
+1 position each"**, a busiest-node figure of 1.94x, the verdict "lopsided — add
+virtual nodes", and a four-arc ring. The video spent the back half of its main
+scene arguing for a change it never drew.
+
+`ConsistentHashRing` seeds its configuration into state —
+`useState(initialNodes)`, `useState(initialReplicas)` — and reads the state, not
+the props. In the browser that is right: the buttons drive it. In a video render
+React keeps one instance for the whole `<Scene>`, so new props never reach it.
+
+Three things hid it. `pnpm stills` could not see it, because every still is a
+fresh mount and therefore always correct. `pnpm coverage` could not see it,
+because the frame is completely full — it is the _wrong_ full frame. And
+`pnpm validate` does not look at pixels at all. Only a frame pulled out of the
+encoded MP4 shows it.
+
+A scan of all 155 compositions found 26 widget mounts, and `ConsistentHashRing`
+is the only widget in the library that reads a composition-driven prop
+exclusively through state. The other twenty-five either pass literals or use the
+convention the rest of the library follows:
+
+```ts
+const activePattern = presentation ? pattern : patternState;
+```
+
+`ConsistentHashRing` applies that split to `sweepRing` and `handover` and not to
+`nodeCount` and `replicas`. That is the whole bug.
+
+The root fix is to give those two the same split. It was not taken, because a
+change under `packages/diagram-kit/src/` sets `sharedVisualsChanged()` and
+invalidates all 155 renders for a defect with exactly one live instance. The
+videos are gitignored apart from this one lesson's, so that re-render would cost
+hours of compute and change nothing that is pushed.
+
+So the fix is a remount at the call site — `key={`${beat.nodes}x${beat.replicas}`}`
+— which gives the widget fresh seeds on each beat and leaves the other 154
+renders alone. The composition already pushes `staticFrame` past the widget's
+entrance on every frame, so the remount replays no animation: the two remount
+frames, 41s and 66s, are both fully drawn rings.
+
+The widget gap stays open. It belongs in its own commit, landed before any new
+composition mounts this widget, and it is the kind of thing a second lesson
+using `ConsistentHashRing` would walk straight into.
+
+**And the general lesson: a video is not verified until a frame has been pulled
+out of the encoded file.** Stills verify composition. Only the MP4 verifies the
+render.
+
+---
+
+## D-033 — the focus ring struck through the node's own label, and the ring could not move
+
+`NodeFrame` drew the standard focus ring as a rect inset 7px outside the node box
+and put the node's label on a baseline 18px below the box. The ring's bottom
+stroke therefore occupied `height/2 + 6` to `height/2 + 8`. Measured in the render
+browser with canvas `actualBoundingBoxAscent` against the real `FONT_STACK`, the
+tallest ink at `FONT.label` 15px/600 rises 12px above its baseline — so the tops of
+"links", "instance", "client" and every digit landed at `height/2 + 6`, inside the
+stroke. Rendered frames of `add-a-cache` at 16s, 30s and 77s and of
+`spotting-the-bottleneck` at 14s and 78s all show the ring running through the
+glyphs it was meant to frame.
+
+The obvious fix is to tighten the ring, because that moves no text. The arithmetic
+refuses it: to clear a 12px ascender with any gap at all, the inset would have to
+go below the node's own border, so the "ring" would be drawn inside the box. So the
+label moved instead, from `height / 2 + 18` to `height / 2 + 24`.
+
+That is the higher-risk option and it is taken with eyes open: it moves every node
+label and sublabel in all 155 videos. Fifteen after-frames across five lessons and
+six node shapes were rendered and measured pixel row by pixel row against freshly
+rendered before-frames, with an automated check for label ink newly landing on
+saturated diagram content. No new collision. The tightest gap left anywhere is a
+sublabel descender 3px above a card border in `reading-a-request-path` — clear,
+with nothing to spare.
+
+Two lessons had hand-rolled their way around this bug. `spotting-the-bottleneck`
+carried a local `NodeLabel` helper whose comment said, correctly, that "`Database`'s
+focus ring ends ten pixels above the baseline of the label the primitive draws for
+itself". With the root cause fixed, both call sites went back to the primitive's own
+label and the helper is gone.
+
+**The general lesson: a primitive that two separate lessons quietly worked around
+is not a lesson-level quirk. The workaround comment is the bug report.**
+
+---
+
+## D-034 — `Region` shouted, the house rule says it should not, and the labels stay lower case
+
+`Region` rendered every boundary caption through `.toUpperCase()`, so a lesson that
+drew "availability zone a" got "AVAILABILITY ZONE A". CLAUDE.md is explicit — sentence
+case for every label and heading, no tracked-out capitals — and the primitive had been
+breaking that rule in all 24 labelled region mounts across nine lessons.
+
+The `.toUpperCase()` is gone. The 24 literals were left exactly as their authors wrote
+them, which means they now render lower case rather than with a capital first letter.
+That is deliberate: every frame that draws a labelled region already carries lower-case
+annotations beside it — "copies of the database", "arrives unprompted", "a different
+city, a different grid" — and node labels are `label="client"`, `label="gateway"`. A
+capitalised boundary caption would have been the one shouted word in its own frame.
+"Sentence case" in the house rules is the instruction not to track out capitals, not a
+requirement to capitalise a two-word annotation.
+
+`multi-region-payments` had hand-drawn its boundary as a plain `rect` plus a `Label`
+precisely to keep its caption in sentence case; it now uses the real primitive, and
+takes the dashed default, because which state moves together in a failover is a
+grouping the design chose (D-030).
+
+Six other local workarounds survive, and they are being kept. Each draws its caption at
+14-16px where `Region`'s own corner caption is 12px — "Trust boundary" in
+`authn-vs-authz`, "Key management service" in `secrets-and-keys`, the shard names in
+`sharding`. Those are the subject of their scenes, not an annotation on them, so
+collapsing them onto `label=` would shrink six lessons' captions to make a diff
+smaller. Their comments, which all claimed `Region` uppercases its label, were rewritten
+to say what is actually true.
+
+---
+
+## D-035 — `RequestLifecycle` called the database the largest hop, and its own bars said otherwise
+
+The widget draws a request hop by hop — DNS 20ms, TCP + TLS 60ms, load balancer 2ms,
+application 8ms, cache 1ms, database 30ms — and then printed "the database is the largest
+single hop". It is not. TCP + TLS is twice it, and DNS is close behind. A learner reading
+the bars could see the widget pointing at the third-largest one and calling it the
+biggest. The doc comment repeated the error, and `clients-and-requests` repeated it in
+prose: "Removing a single hop removes the largest bar on the chart."
+
+The honest framing turned out to be the more interesting one, and it is now two lines on
+a miss: getting connected costs 80 of the 121ms and no cache can remove any of it; the
+database is 30 of the remaining 41ms and is the one large hop a cache _can_ remove. The
+cache-hit line is unchanged, with a second line saying what the cache does not touch.
+
+Of the five lessons that embed the widget, only `clients-and-requests` had to change.
+`reading-a-request-path` was already correct and became the model for the new framing —
+it had been saying "the largest bar is not the database" beside a widget insisting it was.
+
+**The general lesson: when a widget computes its own numbers, its captions are claims
+about those numbers and go stale silently. Nothing in the gate compares a sentence to
+the arithmetic beside it.**
+
+---
+
+## D-036 — the dev sign-in cannot reach production, and the exercise rubric now does something
+
+Two deferred items in `apps/web`, taken together because both were promises the code did
+not keep.
+
+**Auth.** `lib/auth.ts` accepted any well-formed email with no password and fell back to a
+secret committed to this repository. It documented itself as dev-only, but nothing
+enforced that: a production build ran exactly as development did. The policy now lives in
+`lib/auth-policy.ts`, deliberately free of `next-auth` and of anything that reaches the
+database so it can be imported and tested directly. In production an unset `AUTH_SECRET`
+throws at module load, naming what to set; the dev credentials provider is simply absent
+from the provider list, with no env var that can switch it back on, and `/signin` renders
+a notice instead of a form that would post nowhere. `pnpm smoke` generates a throwaway
+secret for its production build, because that build now genuinely requires one. This
+supersedes the second paragraph of D-010.
+
+**Grading.** `submitExerciseAction` stored every staff-track submission with
+`rubricScores: null` and told the learner "rubric grading is not wired up yet", while the
+five-criterion rubric sat on screen above the box, parsed and validated and unused. Model
+grading is still the eventual intent and is still not possible here. Rather than fake it,
+the learner now scores their own answer against each criterion on the 0-3 scale after
+submitting. The scores are validated server-side against that lesson's own criterion names
+— a wrong name, a 4, a 2.5 or a missing criterion is rejected — and written to the
+existing `rubricScores` column, with the total out of 15 shown and labelled as
+self-assessment rather than grading. At staff level, judging your own design against a
+rubric is part of the skill. The `TODO(grading)` and its criterion-to-0-3 interface are
+untouched, so the model grader still drops in without touching anything else.
+
+A related loose end closed with it: the mobile smoke test that checks the rubric renders
+as cards rather than a cramped table selected `lessons[0]`, which is a foundations lesson,
+so it had skipped every run since it was written. It now picks a staff-track lesson and
+runs.
+
+## D-037 — the caption band blinked at every cue change, and adjacent cues now cut
+
+`Captions.tsx` faded the band in and out at both ends of every cue:
+
+```ts
+const opacity = Math.min(1, (frame - start) / fadeFrames, (end - frame) / fadeFrames);
+```
+
+At `frame === start` the first term is exactly 0. Every cue therefore opened on one fully
+blank frame, and because the ramp is five frames wide at each end, the band dipped through
+zero for about ten frames around each boundary.
+
+That would be a small blemish if cues were separated by silence. They are not: a sweep of
+all 155 narration files found 2,423 cues and **2,268 cue-to-cue boundaries, every single
+one of them back to back**, with no gap anywhere in the course. So the blink fired 12 to 18
+times per video, in all 155 videos — the caption vanishing and returning under a diagram
+that had not changed.
+
+The fix is not a shorter fade. A fade at an internal boundary is the wrong effect
+altogether: nothing is arriving or leaving, one line of text is replacing another over a
+diagram that is still being drawn. The band now fades only where it genuinely empties — in
+at the first cue after the lead-in, out at the last cue into the tail, and either side of a
+gap if a narration ever leaves one — and **cuts between adjacent cues**. That is D-028's
+finding applied to text: a cut between two composed states reads as nothing at all, and a
+dissolve hand-rolled over the join reads worse than the join.
+
+Two smaller things came with it. The fade-out ramp is written against `end - 1` rather than
+`end`, because `end` is exclusive, so the last cue of a video used to pop from a fifth of
+full opacity to an empty band instead of reaching zero on screen. And the opacity is now a
+pure exported function, `captionOpacity` in `lib/narration.ts`, rather than three lines
+inside the component.
+
+**The general lesson: this defect was invisible to everything the project checks.**
+`pnpm validate` checks cue ordering and timing, and the cues were correctly ordered and
+timed. `pnpm coverage` samples the content area, which excludes the caption band. A still
+at any round second lands on a frame where the band is full. It was visible only at exactly
+the frame a cue began. So `captionOpacity` is pinned by `narration.test.ts`, and pinned
+twice: on fixtures, and as a property of the real corpus — every back-to-back boundary in
+all 155 narration files is asserted to render at full opacity, so a lesson added later that
+reintroduces the blink fails the gate rather than shipping.
+
+## D-038 — when a lesson and its widget disagree, the one that can be derived wins
+
+The corpus audit turned up dozens of cases where a lesson's prose, its narration, its
+on-screen text and the widget embedded beside it gave different numbers for the same thing.
+Somebody has to decide which is authoritative, and "the widget, because it is code" is the
+wrong rule — it is only right when the widget actually computes the figure.
+
+The rule used, in order:
+
+1. **A figure a function produces is authoritative.** `consistent-hashing` quoted 19.4% for
+   a one-position ring where `hash-ring.ts` gives 28.4%; the lesson changed. `cost-modelling`
+   said a 4 KB response makes the bill a compute bill where `costModel()` makes it 95%
+   storage; the caption changed. Run the function before deciding.
+2. **Hand-written widget data is not evidence.** `IncidentReplay`'s retry-storm series peaks
+   at 4,350 attempts a second, which nothing computes — and which 900 originals under the
+   lesson's own two-retry policy cannot reach, the ceiling being 2,700. The widget changed,
+   not the lesson, because the lesson's figure is derivable and the widget's is a literal
+   somebody typed.
+3. **Where neither is derivable, the lesson wins and the widget follows**, because the script
+   is where the reasoning is written down and the widget is an illustration of it. That is
+   how `incident-to-redesign` went from ninety per cent to seventy in two on-screen strings
+   rather than the other way.
+
+The corollary is the expensive one: **a figure a lesson quotes should be pinned by a test.**
+Every `remapFraction` case in `hash-ring.test.ts` built its rings with 200 replicas, so the
+single figure `consistent-hashing` states outright was the only number in the lesson nothing
+asserted — and it was the number that was wrong. The test now asserts 28.4% against modulo's
+80.1% directly.
+
+Module workers may not edit `packages/diagram-kit/**`, so the appliers reported widget
+changes rather than making them and those landed in their own commit ahead of the content,
+per the rule at the top of this file about shared visuals invalidating renders.
+
+## D-039 — `sublabel` stays 17px under the label, tight and measured rather than moved
+
+The 875-frame legibility sweep raised a question it could not answer: in `circuit-breakers` at
+five seconds, three node labels sit directly above their sublabels, and the descenders of the
+label look like they touch the ascenders of the line beneath. `node-base.tsx` draws a sublabel
+at `textDy + 17` with `FONT.sublabel` 12 against `FONT.label` 15, so if that gap is wrong it is
+wrong in all 37 compositions that pass a `sublabel`, and the fix is one line.
+
+It was measured before it was changed. Profiling the ink rows of that frame put white label
+glyphs at rows 191-203 and red sublabel glyphs at rows 202-216 — a two-row interleave, and the
+interleave is a descender stem crossing distant ascender stems rather than one string sitting on
+another. Both strings read cleanly at 400%. None of the sweep's second readers flagged it, which
+is the right call against the standard they were given.
+
+So the offset stays. The reasoning is worth recording because the measurement cut both ways:
+17px is genuinely tight and a future lesson with a long descender over a tall ascender could
+lose a glyph to it. What settles it is cost, not comfort — `node-base.tsx` is a diagram-kit
+primitive, so a one-line change there is a separate commit that invalidates all 155 renders and
+costs a four-hour re-render pass. Tight-but-readable does not buy that. If a composition ever
+does collide there, the fix is `labelDy` on that node, which the primitive already accepts.
+
+The general rule this is an instance of: **measure the image before changing a primitive.** The
+first report of this defect, written from the frame but without profiling it, called it three
+labels with subtitles on their descenders and a single root cause in the primitive. It was
+neither. The actual defect in that frame is the summary panel guillotining "requests waiting for
+a thread", which is local to the composition and was fixed there.
+
+## D-040 — 44 nearly-empty frames are one closing card, and the convention stays
+
+The sweep's single largest finding class was `frame-nearly-empty`: 44 confirmed, across 44
+different lessons, which read as the worst systemic defect in the course until the frames were
+grouped. Every one of the 44 is the _last_ sampled frame of its lesson. Each lesson ends on a
+sparse statement card — a short line of text on a mostly empty field, held under the closing
+narration — and the sweep sampled every other cue, so it caught that card once per lesson and
+never caught it anywhere else.
+
+That is one deliberate device reported 44 times, not 44 bugs, and the device earns its place:
+the frame before it is a full diagram, and the course's own rule is that a scene must be
+composed at every frame. A closing card is the one place where blank space is the composition —
+the viewer is being left with a sentence, not asked to read a diagram. Rewriting 44 endings to
+raise their pixel coverage would be following a metric off a cliff.
+
+Two consequences to live with:
+
+- `pnpm coverage --all` reports per-frame coverage against `THIN = 0.35` and flags these cards.
+  Measured on the finished course, it warns on **111 of the 155 lessons, 269 thin frames in
+  total, and every one of the 269 falls inside the last 8 seconds of its video** — not one
+  mid-scene frame in any lesson. That is expected output, not a regression. Judge a coverage
+  report by whether a _mid-scene_ frame is thin; across 155 compositions and roughly 4,900
+  sampled stills, none is.
+- A reader given "more than two thirds blank" as a defect will report a closing card every time.
+  Any future sweep of this kind should exclude each lesson's last cue from the empty-frame check
+  and keep it for the collision checks, otherwise the real findings drown in it.
+
+The sweep's other 108 confirmed findings were collisions, and those were real: 42 distinct
+defects across 26 lessons, 13 of them blocking. Sorting the one convention out of the pile is
+what made the other number usable.
+
+**Two of this entry's own numbers were wrong.** It was written between the two waves of the
+sweep and before the digest bug in `CONTENT-REVIEW.md` was found, and both errors are corrected
+here rather than edited away above.
+
+- "the sweep's other 108 confirmed findings were collisions" conflates two figures. 108 was the
+  first wave's confirmed *total* before the digest was corrected; the real total is 103, of
+  which 44 were this closing card and 59 were collisions.
+- Across both waves: 218 claims, 72 refuted, 146 confirmed — 57 closing cards and 89 collision
+  findings, resolving to 72 distinct defects across 41 lessons, 17 of them blocking.
+
+The closing card was the last sampled frame of its lesson in all 57 cases, in the two waves
+independently, and its count grew in step with the videos sampled rather than clustering
+anywhere. That proportionality is the evidence that it is a convention and not a defect.
+
+## D-041 — a widget is not a primitive, and the ban on editing diagram-kit was too wide
+
+The brief given to every fix agent in the legibility sweep said: never touch
+`packages/diagram-kit/`. That is the rule from the top of this file, and for primitives and
+theme tokens it is right — they are drawn by all 155 compositions, so changing one invalidates
+every render and has to be its own commit landed first.
+
+Applied to **widgets** it is wrong, and four of the forty-one agents proved it. Each hit a
+defect whose root cause was inside a shared widget rather than inside the lesson, found no prop
+or wrapper that moved the offending text, and did the only thing the rule left open:
+
+- `change-data-capture` and `quorums` drew an overlay on top of the widget from the composition,
+  in the widget's own coordinate space, clearing a band and repainting the strings verbatim.
+- `retry-storm-postmortem` did the same over the incident playhead.
+- `clocks-and-ordering` went further and stopped compositing the widget at all, redrawing the
+  whole space-time diagram locally — 239 lines to fix one overlapping label.
+
+Every one of those works, in the video. Every one of them also ships the bug, because the same
+widget renders interactively on the lesson page, where no overlay drawn by a Remotion
+composition reaches it. Two of the four authors said so in their own notes. An overlay keyed to
+a widget's internal coordinates is also silently wrong the moment the widget's geometry moves —
+nothing fails, the repaint just lands somewhere else.
+
+All four were reverted and fixed at source instead: 44 lines across four widget files, against
+roughly 390 lines of workaround. `VectorClocks` had a note anchored inside the stamp it sat
+beside; `QuorumCalculator` sized a band from its replicas and not from its label; `OutboxPattern`
+put the verdict on the stat values' own baseline, and routed an arrow whose midpoint label landed
+on the subtitle; `IncidentReplay` drew the playhead after the phase ribbon, so the line crossed
+whichever label it was parked inside.
+
+**The rule, corrected.** Primitives (`primitives/`, `theme/`, `anim/`, `lib/`, `index.ts`) stay
+off limits to lesson work and change only in their own commit. Widgets (`widgets/`) are fixable
+where the defect is theirs — and a defect that reproduces on the lesson page is theirs by
+definition. Prefer the widget fix: it is almost always smaller, and it is the only one that
+reaches both renderings.
+
+The render pipeline already drew this exact line and was ahead of the brief. `renderIsFresh`
+takes `diagramKitCoreMtime()`, which deliberately excludes `widgets/` — the comment there says
+so — and separately `widgetMtimeFor(slug)`, which parses the composition's named imports and
+resolves them to the widget files it actually reaches. So editing four widgets re-rendered 44
+compositions, not 155. (`sharedVisualsChanged()` in `scripts/lib/git.ts` is coarser and widens
+`--changed` to every composition on any diagram-kit edit, but the per-slug freshness filter in
+the render loop narrows it again, so the cost is a misleading log line and not an actual
+four-hour re-render.)
+
+## D-042 — the tree is left unformatted, because formatting it buys a two-hour no-op
+
+`pnpm format:check` fails on 205 files: 103 under `packages/animations/src/compositions`
+(spanning 73 composition directories), 5 diagram-kit widgets, most of the quiz JSON, 8 progress
+notes, 2 scripts and one test file. Prettier is configured in `packages/config` and both
+`format` and `format:check` exist, but `format:check` is deliberately not a stage of the gate —
+`scripts/ci.ts` lists what is, and this is not on it.
+
+Leaving 205 files unformatted looks like neglect, so the reason belongs on the record. Prettier
+rewrites a composition's source file, and `renderIsFresh` in `scripts/render-lesson.ts` decides
+staleness by comparing the video's mtime against the newest mtime in that composition's
+directory. A whitespace-only commit therefore marks **73 compositions stale** and makes the next
+`pnpm render --changed` — which the gate runs — re-render all of them, about two hours at the
+measured ~100 seconds a video. (Only one of the five dirty widgets is imported by any
+composition, `monolith-vs-microservices`, and it is already inside the 73, so the widgets add
+nothing to the bill. `widgetMtimeFor` is what keeps that honest; see D-041.)
+
+That re-render cannot change a single frame, and this is measured rather than assumed.
+`kafka-internals` was reformatted — one `<Label>` collapsed from seven lines to one, with
+identical props and children — then re-rendered with `--force`. The MP4 came back as
+`2aed94fa83a7480c20bb90fd1d5b806110589184e7fb09addc3643f01ef2fbed`: byte for byte the file that
+was already there. Remotion's output is a function of the compiled render tree, and Prettier
+does not touch it. The source was then reverted and that one composition re-rendered, so the
+tree is clean and all 155 videos are current.
+
+So the trade is two hours of compute that provably reproduces the same 155 files, against a
+`format:check` that stays red. That was not worth spending inside Phase 4, whose scope is the
+full render, the content review and the README. Anyone who does want the tree formatted should
+land it as its own commit and simply pay the re-render — and should **not** dodge it by touching
+the MP4 mtimes, which is only honest while nobody slips a real change into the same pass, and
+nothing enforces that.

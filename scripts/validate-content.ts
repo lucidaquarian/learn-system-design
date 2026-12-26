@@ -16,7 +16,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { darkPalette } from '@course/diagram-kit';
 import { lessonFiles, loadAllLessons, loadGlossary, loadModules } from '@course/content';
-import { EXERCISES_DIR, QUIZZES_DIR, DIAGRAM_KIT_DIR } from './lib/paths';
+import { EXERCISES_DIR, QUIZZES_DIR, DIAGRAM_KIT_DIR, COMPOSITIONS_DIR } from './lib/paths';
 import { APPENDIX, lessonsWithoutScope } from './lib/appendix';
 import { SCOPE } from './lib/scope';
 import { readCatalog } from './lib/catalog';
@@ -27,6 +27,18 @@ import { Report, heading, info } from './lib/report';
 const args = process.argv.slice(2);
 const requireVideo = args.includes('--require-video');
 const slugFilter = args.includes('--slug') ? args[args.indexOf('--slug') + 1] : undefined;
+
+/**
+ * The `export const title` a composition bakes into its video title card.
+ * Returns undefined for a lesson whose composition does not exist yet, which is
+ * the normal state for a planned lesson rather than a fault.
+ */
+function compositionTitle(slug: string): string | undefined {
+  const file = join(COMPOSITIONS_DIR, slug, 'index.tsx');
+  if (!existsSync(file)) return undefined;
+  const match = /export const title = '((?:[^'\\]|\\.)*)'/.exec(readFileSync(file, 'utf8'));
+  return match ? match[1]?.replace(/\\'/g, "'") : undefined;
+}
 
 const report = new Report();
 
@@ -127,8 +139,32 @@ function main(): number {
     requireVideo,
   };
 
+  // A lesson's title is written three times over: the Appendix plans it, the
+  // MDX frontmatter declares it, and the composition bakes it into the video's
+  // title card at `LessonVideo`'s 60px opening. Nothing compared them, so a
+  // rename in one place drifted silently — and with 141 lessons incoming from
+  // independent workers, drift was a question of when, not whether. The
+  // composition copy is the expensive one to fix, because correcting it marks
+  // the MP4 stale. See DECISIONS.md D-031.
+  const plannedTitles = new Map(
+    APPENDIX.flatMap((module) => module.lessons.map((l) => [l.slug, l.title] as const))
+  );
+
   for (const lesson of targets) {
     report.section(`lessons/${lesson.frontmatter.slug}.mdx`);
+
+    const { slug, title } = lesson.frontmatter;
+    const planned = plannedTitles.get(slug);
+    if (planned !== undefined && planned !== title) {
+      report.error(`title drift: the Appendix plans "${planned}" but this file declares "${title}"`);
+    }
+    const onScreen = compositionTitle(slug);
+    if (onScreen !== undefined && onScreen !== title) {
+      report.error(
+        `title drift: this file declares "${title}" but the video's title card reads "${onScreen}"`
+      );
+    }
+
     const status = evaluateLesson(lesson, context);
     for (const check of status.checks) {
       if (check.ok) continue;

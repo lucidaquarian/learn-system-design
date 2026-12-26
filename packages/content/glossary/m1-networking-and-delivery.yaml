@@ -1,0 +1,49 @@
+# Owned by the m1-networking-and-delivery module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# Deliberately NOT claimed here, because another module owns them as lesson
+# topics and this module only uses them: 'time to live' and 'origin'
+# (m3-caching), 'health check' (b2-first-system), 'round trip time'
+# (m0-foundations-of-scale), 'idempotent' (m4-async-systems),
+# 'backpressure' (m4-async-systems).
+recursive resolver: The name server a client asks, which walks the chain of referrals on the client's behalf and caches what it learns.
+authoritative name server: The server that holds a zone's records and answers for them directly, rather than referring the asker elsewhere.
+a record: A DNS record mapping a name to an IPv4 address; AAAA is the same thing for IPv6.
+cname: A DNS record mapping one name to another name, which the resolver then has to look up in turn.
+zone apex: The bare domain itself, such as example.com, as against any name underneath it - the one place a CNAME cannot go.
+anycast: Announcing the same address from several locations at once, so the network delivers each packet to whichever instance is nearest the sender.
+three-way handshake: The SYN, SYN-ACK and ACK exchange that opens a TCP connection, during which both ends agree on the sequence numbers everything else depends on.
+tls: The protocol that encrypts a connection and proves the server owns the name you asked for, negotiated in its own exchange on top of the transport.
+session resumption: Reusing keys agreed in an earlier TLS session, by way of a ticket, so that a new connection skips sending the certificate - and, if it sends early data, skips the handshake round trip too.
+head-of-line blocking: One delayed or lost item stalling everything queued behind it, because what is behind cannot be delivered out of order.
+quic: A transport that runs over UDP and rebuilds ordering, retransmission and congestion control per stream, with the cryptographic handshake folded into the transport one.
+keep-alive: Holding a connection open after a response so that the next request can reuse it rather than pay for a new handshake.
+multiplexing: Carrying several independent exchanges over one connection at the same time, interleaved, rather than one after another.
+http stream: One request and its response inside a multiplexed HTTP connection, identified so that its frames can be interleaved with other streams' frames.
+domain sharding: Spreading assets across several hostnames so a browser's per-host connection limit allows more of them to be fetched at once - a workaround for HTTP/1.1 that costs more than it saves on later versions.
+server push: An HTTP/2 feature letting a server send a resource the client did not request; hard to use without waste, and since removed from browsers.
+connection coalescing: A browser reusing one connection for several hostnames that resolve to the same address and are covered by the same certificate.
+layer 4 load balancing: Choosing a backend using only transport information - addresses and ports - without reading the request, which makes it fast and limits what it can decide.
+layer 7 load balancing: Choosing a backend after reading the request itself, so method, path, headers and cookies are available to the decision, at the cost of decrypting and parsing every request.
+round robin: Sending each request to the next backend in turn, regardless of what any of them is currently doing.
+least connections: Sending each request to the backend currently handling the fewest, so a backend that has slowed down stops being given new work.
+connection draining: Stopping new requests to a backend while letting the ones it is already handling finish, so removing it does not sever them.
+sticky session: Pinning a user to one backend for the life of their session, usually with a cookie, which makes a stateful application work behind a balancer at the cost of making that backend a single point of failure for them.
+tls termination: Decrypting a TLS connection at a balancer or proxy, so that what is behind it receives plain requests and the balancer can read them.
+content delivery network: A fleet of caching servers in many cities, so that a copy of a response can be served from near the user rather than from the one place that produced it.
+point of presence: One location of a content delivery network, holding caching servers close to a population of users.
+edge cache: The cache at a point of presence, which answers a request without the long trip to the origin whenever it holds the object asked for.
+cache purge: An instruction to drop a cached object before its time to live expires, which on a content delivery network has to reach every location holding it.
+surrogate key: A tag attached to a cached response so that related objects can be purged together by meaning rather than one URL at a time.
+edge compute: Running small pieces of your own code at a point of presence, close to the user and far from your data.
+reverse proxy: A server that accepts requests on behalf of other servers, forwards each to whichever one should handle it, and returns the response as though it had produced it.
+api gateway: A reverse proxy that also carries the concerns every service behind it shares - authentication, rate limiting, routing and request shaping - so that each service does not implement them separately.
+cross-cutting concern: Something every service needs and none of them is really about, such as authentication, request logging or rate limiting, which therefore has to live either in one shared place or in all of them.
+rate limiting: Capping how many requests a client may make in a period, enforced where all of that client's traffic can be seen so the cap means what it says.
+backend for frontend: A gateway built for one kind of client, shaping responses for what that client needs, rather than one gateway trying to serve every client at once.
+long polling: Pushing by having the client make an ordinary request that the server does not answer until it has something to say, after which the client immediately asks again.
+server-sent events: Pushing by having the server start a response it never finishes, writing messages into the open body - one request, one direction, ordinary HTTP.
+websocket: A connection that begins as an HTTP request, is upgraded, and then carries messages in both directions with no request-response structure.
+connection upgrade: The exchange that turns an HTTP connection into something else, such as a WebSocket - answered with 101 over HTTP/1.1, and done with an extended CONNECT on HTTP/2 and HTTP/3.
+last event id: The position a client reports on reconnecting, so the server can resume from the message after it rather than from the beginning or from now.

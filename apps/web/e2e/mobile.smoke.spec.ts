@@ -3,6 +3,12 @@ import { smokeLessons } from './lessons';
 
 const lessons = smokeLessons();
 const first = lessons[0];
+/**
+ * The exercise only exists on staff-track lessons, and the first lesson in the
+ * course is a foundations one — so this has to be picked out by track rather
+ * than taken from the top of the list, or the rubric checks never run.
+ */
+const staffLesson = lessons.find((lesson) => lesson.tracks.includes('staff'));
 
 /**
  * Phone-width checks. These exist because the desktop smoke test asserts that
@@ -37,8 +43,17 @@ test.describe('mobile', () => {
       }
     });
 
+    test('nothing overflows the viewport horizontally', async ({ page }) => {
+      await page.goto(`/learn/${first.slug}`);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, 'page should not scroll sideways on a phone').toBeLessThanOrEqual(1);
+    });
+  }
+
+  if (staffLesson) {
     test('the rubric renders as cards, not a cramped table', async ({ page, context }) => {
-      test.skip(!first.tracks.includes('staff'), 'no exercise on this lesson');
       await context.addCookies([
         {
           name: 'course_track',
@@ -46,19 +61,11 @@ test.describe('mobile', () => {
           url: `http://127.0.0.1:${process.env.SMOKE_PORT ?? 3210}`,
         },
       ]);
-      await page.goto(`/learn/${first.slug}`);
+      await page.goto(`/learn/${staffLesson.slug}`);
 
       const exercise = page.locator('#exercise');
       await expect(exercise.locator('table')).toBeHidden();
       await expect(exercise.locator('ol > li')).toHaveCount(5);
-    });
-
-    test('nothing overflows the viewport horizontally', async ({ page }) => {
-      await page.goto(`/learn/${first.slug}`);
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow, 'page should not scroll sideways on a phone').toBeLessThanOrEqual(1);
     });
   }
 });

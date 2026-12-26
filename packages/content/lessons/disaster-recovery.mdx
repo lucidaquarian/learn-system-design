@@ -1,0 +1,162 @@
+---
+slug: disaster-recovery
+title: Backups, RPO, and RTO
+module: m6-reliability-and-ops
+order: 9
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [replication, cell-based-architecture]
+go_deeper: [chaos-engineering]
+video: disaster-recovery
+widgets: [MultiRegionFailover]
+quiz: disaster-recovery.quiz.json
+exercise: disaster-recovery.exercise.md
+glossary_terms:
+  [recovery point objective, recovery time objective, backup, point-in-time recovery, cold standby, warm standby, restore drill]
+summary: Two numbers define the requirement — how much data you can lose and how long you can be down — and everything else is a cost ladder priced against them. This lesson separates backups from replicas from snapshots, insists that a backup you have never restored is not a backup, prices cold against warm against active-active, and goes through what a region loss actually involves, including the DNS and certificate dependencies nobody draws.
+---
+
+import { MultiRegionFailover } from '@course/diagram-kit';
+
+At 03:14 a migration script runs `UPDATE accounts SET balance = 0` without its
+`WHERE` clause. It replicates to all three replicas in 40 milliseconds.
+
+The replication worked. That is the problem.
+
+## The two numbers
+
+Every disaster-recovery conversation that goes anywhere starts by fixing two
+numbers, and both are business decisions.
+
+The <Term>recovery point objective</Term> is how much recent data you accept
+losing, as a span of time. An RPO of five minutes means a disaster may cost you
+the last five minutes of writes. It sets how often data must be copied
+somewhere the disaster cannot reach.
+
+The <Term>recovery time objective</Term> is how long you accept being unable
+to serve. An RTO of one hour means you are serving again an hour after the
+disaster begins. It sets how much standby capacity must exist and how automated
+the switch has to be.
+
+They are independent and independently expensive. A business can reasonably
+want an RPO of zero and an RTO of four hours — losing no orders, but able to be
+offline for an afternoon — or the reverse, which is what an analytics dashboard
+wants. Ask for both per data set: payment records, user content and a
+recommendation model have very different answers, and giving all of them the
+strictest one is how disaster recovery becomes unaffordable and so unbuilt.
+
+## Backup, replica, snapshot: three different things
+
+These get used interchangeably and they defend against different disasters.
+
+A **replica** is a live copy kept current by streaming changes. It protects
+against losing a machine, a rack or a region, and is how you get an RPO near
+zero and an RTO in minutes. It protects against nothing that is itself a write:
+a `DELETE` arrives at the replica as faithfully as any other statement.
+
+A **snapshot** is a point-in-time image of a volume or database, taken by the
+storage layer and cheap because it shares unchanged blocks. It is fast to take
+and fast to restore, and it typically lives in the same account and region as
+the thing it images — so it defends against your mistakes, not against losing
+the place it is stored.
+
+A <Term>backup</Term> is a copy deliberately separated from the system that
+produced it: a different account, region and set of credentials, separate
+enough that one compromised identity cannot delete both. It is the only one of
+the three that defends against deletion, corruption and compromise — which is
+exactly what the `UPDATE` above was.
+
+<Callout kind="warning" title="Separation is the property that matters">
+A backup in the same account, deletable by the credentials that run the
+application, is a convenience copy: ransomware and a bad script both delete it
+in the same breath as the original. Separate the credentials, make retention
+immutable where you can, and keep one copy where the production role cannot
+write.
+</Callout>
+
+Most systems settle on all three: replicas for availability, snapshots for
+fast rollback of your own mistakes, and offsite backups with
+<Term>point-in-time recovery</Term> — a periodic copy plus the change log,
+replayed to any chosen moment — for the disasters that are somebody's fault.
+That turns a nightly backup's 24-hour worst-case RPO into minutes, and lets you
+restore to 03:13:59, one second before the migration ran.
+
+## A backup you have never restored is not a backup
+
+It is a file you believe in. The ways this fails are boring and common. The backup has the schema but not
+the extensions it depends on. It is encrypted with a key held in the system
+that is down. The restore takes eleven hours, which nobody measured, against an
+RTO of two. The job has been failing for five weeks and nobody wired up an
+alert. The database restores, and the object store holding the files its rows
+refer to was never in scope.
+
+A <Term>restore drill</Term> finds these: restore into a fresh environment,
+run the application against it, verify the data, record how long it took. That
+time is your real RTO contribution, and usually the number that embarrasses the
+plan.
+
+Do it on a schedule, after any change to the storage layer, and automatically
+if you can. A weekly restore that checks a row count is worth more than a
+perfect plan nobody has executed.
+
+## The cost ladder
+
+Once you know the two numbers, the arrangement follows from them.
+
+<MultiRegionFailover />
+
+A <Term>cold standby</Term> is backups and a plan. Nothing runs elsewhere;
+after a disaster you provision, restore and repoint. It is cheapest by a wide
+margin — a few percent of production spend — and its RTO is hours, honestly
+measured, because provisioning and restore are both slow.
+
+A <Term>warm standby</Term> keeps a smaller copy of the stack running
+elsewhere, with data replicating continuously. Failover is promote, scale up,
+repoint: tens of minutes, and an RPO in seconds. You pay for perhaps a third of
+a second environment, all the time.
+
+Active-active runs real traffic everywhere, so there is nothing to promote.
+RTO is however long it takes to stop routing to the failed region, and a
+failure affects only that region's share of users — a third with three regions,
+a fifth with five. The cost the widget does not show is that every region needs
+the data, which means accepting replication lag and its conflicts, or paying
+cross-region latency on every write.
+
+Note the spare capacity. Two regions, one idle, means a whole second copy to
+use once. Three active regions each need headroom for half of a failed
+region's traffic; five need a quarter each. More regions is less waste per
+region — until running them costs more than the headroom saved.
+
+## What a region loss actually looks like
+
+The diagram has two boxes and an arrow. The reality has a list.
+
+**DNS.** Failover usually means changing a record, and resolvers cache for the
+TTL. A 300-second TTL adds five minutes to your RTO, and more for the callers
+that do not honour TTLs. Lower it in advance: it cannot be usefully lowered
+during the incident, because the old value is already cached.
+
+**Certificates.** The standby needs valid certificates for the same names, and
+a renewal process that works when the primary is gone. An ACME client that
+validates through the primary region's load balancer is a dependency you did
+not know you had.
+
+**Capacity.** The surviving region must be able to take the traffic, which
+means idle headroom or scaling within your RTO. Cloud regions do run out of
+instance types during a correlated event, precisely when everybody else is
+failing over too.
+
+**Data direction.** After failover the standby takes writes. When the primary
+returns, each has writes the other never saw. Deciding how to reconcile that,
+and testing it, is almost always skipped — and is why some failovers are never
+failed back.
+
+**The things that are not in the region.** The identity provider, the CI that
+builds the image you need, the secret store, the status page, and the runbook —
+if it lives in a wiki hosted in the region that is down.
+
+That last category is the one that finds teams, because it is invisible on
+every architecture diagram anyone has drawn. The way to find it is to run the
+failover deliberately — the previous lesson's subject, and the only honest way
+to know any of these numbers.

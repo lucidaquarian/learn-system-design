@@ -1,21 +1,41 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import type { Exercise } from '@course/content-schema';
-import { submitExerciseAction } from '@/lib/actions';
+import { RUBRIC_LEVELS, type Exercise } from '@course/content-schema';
+import {
+  saveSelfAssessmentAction,
+  submitExerciseAction,
+  type SelfAssessmentResult,
+} from '@/lib/actions';
+
+/** The 0-3 scale comes from the schema, so the form and the validator cannot drift apart. */
+const LEVELS = RUBRIC_LEVELS;
+type Level = (typeof RUBRIC_LEVELS)[number];
 
 /**
  * The design exercise, shown only to learners on the staff track. The rubric is
  * visible before writing on purpose: at staff level, knowing what a good answer
  * has to cover is most of the skill being practised.
+ *
+ * Nothing here grades the answer. After submitting, the learner scores it
+ * against the same rubric themselves — judging your own design against a stated
+ * bar is part of what the exercise is practising — and that is what gets
+ * stored. It is labelled as a self-assessment everywhere it appears, because
+ * that is what it is.
  */
-const LEVELS = [0, 1, 2, 3] as const;
-
 export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exercise }) {
   const [body, setBody] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [showRubric, setShowRubric] = useState(true);
+  const [submitted, setSubmitted] = useState(false);
+  const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [scores, setScores] = useState<Record<string, Level>>({});
+  const [assessment, setAssessment] = useState<SelfAssessmentResult | null>(null);
+  const [saving, startSaving] = useTransition();
+
+  const scored = exercise.rubric.filter((criterion) => criterion.name in scores).length;
+  const complete = scored === exercise.rubric.length;
 
   return (
     <section id="exercise" className="mt-14 scroll-mt-20">
@@ -117,6 +137,10 @@ export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exer
             startTransition(async () => {
               const result = await submitExerciseAction(slug, body);
               setMessage(result.message);
+              setSubmissionId(result.submissionId);
+              setSubmitted(true);
+              // A second submission is a new row: any total shown belongs to the old one.
+              setAssessment(null);
             })
           }
           className="rounded-control bg-app-accent px-4 py-2 t-body font-semibold text-app-on-accent disabled:opacity-40"
@@ -129,6 +153,86 @@ export function ExercisePanel({ slug, exercise }: { slug: string; exercise: Exer
       </div>
 
       {message ? <p className="mt-3 t-body text-app-ink-muted">{message}</p> : null}
+
+      {submitted ? (
+        <div className="mt-9 border-t border-app-ink pt-6">
+          <div className="flex items-baseline justify-between gap-4">
+            <h3 className="t-body font-semibold">Score your own answer</h3>
+            <p className="t-tick text-app-ink-muted">
+              {scored} of {exercise.rubric.length} scored
+            </p>
+          </div>
+          <p className="t-body measure mt-2 text-app-ink-muted">
+            Nothing marks this for you. Read the level descriptions again and say where your answer
+            actually landed — the gap between what you meant and what you wrote down is the thing
+            worth finding.
+          </p>
+
+          <div className="mt-5">
+            {exercise.rubric.map((criterion, index) => {
+              const chosen = scores[criterion.name];
+              return (
+                <div key={criterion.name} className="border-t border-app-border py-4">
+                  <fieldset>
+                    <legend className="t-body font-medium">{criterion.name}</legend>
+                    <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                      {LEVELS.map((level) => (
+                        <label
+                          key={level}
+                          className="t-body flex cursor-pointer items-center gap-2"
+                        >
+                          <input
+                            type="radio"
+                            name={`rubric-score-${index}`}
+                            value={level}
+                            checked={chosen === level}
+                            onChange={() => {
+                              setScores((prev) => ({ ...prev, [criterion.name]: level }));
+                              // A saved total next to changed radios would be a
+                              // readout disagreeing with the picture.
+                              setAssessment(null);
+                            }}
+                            className="shrink-0 accent-[var(--app-accent)]"
+                          />
+                          <span className="tabular-nums">{level}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {chosen === undefined ? null : (
+                    <p className="t-label measure mt-2 text-app-ink-muted">
+                      {criterion.levels[chosen]}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-5 border-t border-app-border pt-5">
+            <button
+              type="button"
+              disabled={!complete || saving}
+              onClick={() =>
+                startSaving(async () => {
+                  setAssessment(await saveSelfAssessmentAction(slug, scores, submissionId));
+                })
+              }
+              className="t-label rounded-control bg-app-accent px-4 py-2.5 font-medium text-app-on-accent disabled:opacity-40"
+            >
+              {saving ? 'Saving…' : 'Save self-assessment'}
+            </button>
+            {assessment && assessment.total !== null ? (
+              <p className="t-readout tabular-nums">
+                {assessment.total} / {assessment.max}
+              </p>
+            ) : null}
+          </div>
+          {assessment ? (
+            <p className="mt-3 t-body text-app-ink-muted">{assessment.message}</p>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

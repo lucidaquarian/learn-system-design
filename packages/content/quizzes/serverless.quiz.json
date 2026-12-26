@@ -1,0 +1,83 @@
+[
+  {
+    "id": "serverless-q1",
+    "prompt": "A service runs at roughly constant load, 24 hours a day, at high throughput. Its team proposes moving it to functions to save money. What should you expect?",
+    "options": [
+      { "id": "a", "text": "A saving, because they will stop paying for idle capacity" },
+      {
+        "id": "b",
+        "text": "A higher bill, because there is no idle to reclaim and a function pays a premium per unit of compute"
+      },
+      { "id": "c", "text": "Roughly the same bill, since the work is the same" },
+      { "id": "d", "text": "A saving only if the service is also rewritten to be stateless" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Scale to zero is the product, and a workload that never goes idle never collects on it — it pays the per-invocation premium on every second instead. Option (a) is the near miss and describes exactly the right mechanism applied to the wrong workload: there is idle to reclaim only if there is idle. Statelessness (d) is a prerequisite for running on functions at all, not a lever on the price."
+  },
+  {
+    "id": "serverless-q2",
+    "prompt": "A function-backed API shows a p50 of 45 ms and a p99 of 1.4 s in production, while the load test showed a p99 of 60 ms. What is the most likely cause?",
+    "options": [
+      { "id": "a", "text": "The load test used fewer concurrent clients" },
+      {
+        "id": "b",
+        "text": "Cold starts, which production hits on a small fraction of invocations and a sustained load test largely does not"
+      },
+      { "id": "c", "text": "The database is slower in production" },
+      { "id": "d", "text": "Network latency between the client and the platform" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A sustained load test keeps copies warm, which hides the one latency source unique to this platform, and the signature — a normal median with a tail two orders of magnitude out — is what a few percent of cold invocations look like. Option (c) is the near miss and is always worth checking, but a slower database would move the median too, not only the tail. Higher concurrency (a) would cause more cold starts rather than fewer, so it points the wrong way."
+  },
+  {
+    "id": "serverless-q3",
+    "prompt": "A function scales to 1,200 concurrent executions during a spike. The Postgres instance behind it accepts 200 connections and starts refusing connections. What is the correct fix?",
+    "options": [
+      { "id": "a", "text": "Increase the connection pool size inside the function" },
+      { "id": "b", "text": "Put a connection proxy in front of the database that multiplexes many clients onto few connections" },
+      { "id": "c", "text": "Add a retry with backoff around the connection attempt" },
+      { "id": "d", "text": "Move the database to a larger instance" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each concurrent copy is its own process with its own pool, so the number of pools scales with concurrency and the database sees 1,200 clients — only something between them that multiplexes fixes the arithmetic. Option (a) is the near miss and makes it worse: a bigger pool per copy multiplies by concurrency. Retries (c) add load during the exact moment the database is refusing, and a larger instance (d) raises a limit that concurrency will cross again."
+  },
+  {
+    "id": "serverless-q4",
+    "prompt": "What does provisioned concurrency actually trade away?",
+    "options": [
+      { "id": "a", "text": "Nothing; it removes cold starts for free" },
+      {
+        "id": "b",
+        "text": "Scale to zero: you are again making a capacity decision in advance and paying for it whether or not it is used"
+      },
+      { "id": "c", "text": "Statelessness, because the copies now persist" },
+      { "id": "d", "text": "The execution time limit, which no longer applies" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Keeping copies initialised and waiting is provisioning under another name — the capacity decision and the standing charge both come back, which is precisely what moving to functions removed. Option (c) is the near miss and is a real trap in practice: a warm copy can be reused, which tempts people to cache in it, but the platform still gives no guarantee that any particular copy survives, so the statelessness requirement is unchanged. The time limit (d) is unaffected."
+  },
+  {
+    "id": "serverless-q5",
+    "prompt": "Which of these is the weakest argument against adopting functions for a new service with no traffic yet?",
+    "options": [
+      { "id": "a", "text": "Vendor coupling in the handler signature, event formats and deployment tooling" },
+      { "id": "b", "text": "The team has no distributed tracing, so debugging will be hard" },
+      { "id": "c", "text": "Cold starts will dominate the latency of a service with very low traffic" },
+      { "id": "d", "text": "Functions cost several times more per unit of compute than instances" }
+    ],
+    "correct_option_id": "d",
+    "explanation": "A service with no traffic has nearly no compute to multiply, so a unit-price premium on almost nothing is almost nothing — this is the side of the curve where functions are strongest. Option (c) is the near miss and is a genuine concern for a quiet service, since low traffic means more invocations are cold. Vendor coupling (a) and weak observability (b) are both real costs that do not shrink with traffic, which is what makes them better arguments than price."
+  },
+  {
+    "id": "serverless-q6",
+    "prompt": "A nightly job takes about 40 minutes on an instance. The team wants to move it to functions. What is the first problem to solve?",
+    "options": [
+      { "id": "a", "text": "The cost, since 40 minutes of execution is expensive" },
+      { "id": "b", "text": "The execution time limit, which on most platforms caps an invocation well below 40 minutes" },
+      { "id": "c", "text": "Cold starts, which will add to the runtime" },
+      { "id": "d", "text": "Statelessness, since the job holds data in memory" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "On most platforms the job cannot run as one invocation, so everything else is downstream of splitting it into resumable chunks with their state somewhere durable — which is real engineering, not a setting. Option (d) is the near miss and is the second problem, and the two are connected: the chunking is what forces the state out of memory. A single cold start (c) is negligible against 40 minutes, and the cost (a) is a question you can only ask once the job fits."
+  }
+]

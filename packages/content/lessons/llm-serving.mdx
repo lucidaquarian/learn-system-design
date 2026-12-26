@@ -1,0 +1,140 @@
+---
+slug: llm-serving
+title: 'Serving a Model: Batching, KV Cache, and GPU Scheduling'
+module: m11-ai-infrastructure
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [backpressure, stateless-services]
+go_deeper: [inference-latency-and-cost, design-llm-gateway]
+video: llm-serving
+widgets: [BackpressureSim]
+quiz: llm-serving.quiz.json
+exercise: llm-serving.exercise.md
+glossary_terms: [token, key-value cache, prefill, decode, continuous batching, tokens per second]
+summary: A model server's capacity is GPU memory, not requests - weights are resident and every in-flight request holds a key-value cache that grows with each token. Prefill and decode bottleneck on different hardware, continuous batching is the largest single throughput win, and a queue that cannot burst needs admission control.
+---
+
+import { BackpressureSim } from '@course/diagram-kit';
+
+You put the model behind an HTTP service and run it like any other stateless
+one. The dashboards disagree immediately. Utilisation is pinned at four
+concurrent requests. Latency is fine at twenty and unusable at twenty-four. And
+when the autoscaler finally reacts, the new replica takes six minutes to serve
+anything.
+
+None of that is a misconfiguration. It is what a model server is.
+
+## The capacity is memory, and it is in bytes
+
+Two things live in a GPU's memory. The model weights, which load once and stay
+resident for the life of the process — tens of gigabytes that never move. And,
+for each request currently in flight, a <Term>key-value cache</Term>: the
+intermediate state for every <Term>token</Term> that request has processed so
+far, kept so the next token does not recompute the whole sequence.
+
+The weights are a fixed cost. The key-value cache is the variable one, and it
+grows with every token generated. So the real capacity question is not "how many
+requests per second" but:
+
+```
+concurrent requests ≈ (GPU memory − weights) / KV cache per request
+```
+
+That is why utilisation pins at a number that looks absurdly low, and why the
+cliff is so sharp: one more request than fits is not slightly slower, it is
+evicted, queued, or an out-of-memory error. A request with a long prompt and a
+long reply occupies several times the memory of a short one, so the number of
+"requests" you fit is not even constant.
+
+The consequence for planning is to stop counting requests. Capacity is
+<Term>tokens per second</Term>, and a tenfold spread in request length is
+normal.
+
+## One server, two different machines
+
+A generation request runs in two phases that stress completely different
+hardware.
+
+<Term>Prefill</Term> processes the entire prompt in one pass. Every token is
+available at once, so the work parallelises beautifully and saturates the
+arithmetic units. It is compute-bound, and its cost grows with prompt length.
+
+<Term>Decode</Term> then emits output one token at a time. Each step must read
+the model weights and the key-value cache to produce a single token, so the
+machine spends its time moving bytes rather than multiplying them. It is
+memory-bandwidth-bound, and the arithmetic units sit mostly idle.
+
+That asymmetry explains most of what a model server does. It is why batching
+helps so much — several requests decoding together share one pass over the
+weights, so the expensive read is amortised across all of them. It is why a
+2,000-token prompt from one caller delays everyone else's tokens: prefill
+monopolises the arithmetic units while it runs. And it is why the two phases are
+increasingly scheduled, or even hosted, separately.
+
+## Continuous batching
+
+Batching decode steps is the single largest throughput change available, and how
+you batch decides how much of it you get.
+
+Static batching collects N requests, runs them together, and returns when the
+last one finishes. If one request generates 800 tokens and the other seven
+generate 40, seven slots sit idle for the remaining 760 steps — and no new
+request can start until the batch drains.
+
+<Term>Continuous batching</Term> works at the step level instead. When any
+request in the batch finishes, its slot is freed immediately and a waiting
+request takes it. The batch is a rolling population rather than a cohort. In
+published results and in practice this is worth a large multiple on throughput
+for mixed-length traffic, which is the only kind of traffic there is.
+
+<Callout kind="insight" title="Why the gain is so large">
+It is not that batching makes any single request faster — it usually makes each
+one slightly slower. It is that the weight read, which dominates decode, is paid
+once per step for the whole batch instead of once per request.
+</Callout>
+
+## Capacity that cannot burst
+
+Every reliability lesson in this course assumes you can add an instance. Here you
+mostly cannot, fast enough to matter: a replica has to load tens of gigabytes of
+weights before it serves a token, and accelerators are the one resource your
+cloud may genuinely not have spare.
+
+So the queue in front of the server is not an implementation detail. It is the
+control surface, and it is the `backpressure` lesson applied to a system where
+the consumer's rate is hard-capped.
+
+<BackpressureSim />
+
+An unbounded queue converts an overload into a latency disaster: requests sit
+for thirty seconds and then get answered by a client that gave up at ten,
+burning capacity on replies nobody will read. A bounded queue with admission
+control refuses at the door, immediately, and tells the caller how long to wait.
+
+Three decisions make that work. Bound the queue by *predicted tokens* rather than
+by request count, since that is what actually consumes capacity. Refuse with a
+retry hint instead of timing out. And prioritise explicitly if interactive and
+batch traffic share a server, because without a priority they share it by
+accident.
+
+## More than one model
+
+Loading a second model's weights is not a cheap context switch. It takes seconds
+to minutes, and it evicts the memory the key-value caches of in-flight requests
+are using. Swapping models per request is not a strategy.
+
+The two arrangements that work: give each model its own replicas and route to
+them, which is simple and costs you idle capacity per model; or run many small
+fine-tuned adapters over one shared base model, which keeps a single set of
+weights resident and swaps only a small per-adapter tensor. The first is the
+default. The second is what makes per-customer models affordable, and it only
+applies when the adapters share a base.
+
+## What to ask
+
+Of any model-serving plan: **how many tokens a second does this fit in memory,
+what happens to the request that does not fit, and how long does one more
+replica take to become useful?** The three answers together are the capacity
+model. Requests per second is not one of them.

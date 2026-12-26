@@ -1,0 +1,98 @@
+[
+  {
+    "id": "replication-q1",
+    "prompt": "A service is at 100% CPU on its database because of write volume. The team adds three read replicas. What happens?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Write capacity roughly quadruples, because the load is now spread over four machines"
+      },
+      {
+        "id": "b",
+        "text": "Write capacity is unchanged, and the leader now also has to produce and ship a change log"
+      },
+      { "id": "c", "text": "Writes get faster, because reads move off the leader" },
+      { "id": "d", "text": "Writes fail until the replicas have finished their initial sync" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every write still passes through the one node that accepts writes, so replication adds read capacity and nothing else; it also adds a small amount of work on the leader. Option (c) is the near miss and is partly true — moving read traffic off the leader does free resources, and can help — but if the bottleneck is genuinely write volume, the ceiling has not moved, and the fix is sharding. Replicas syncing initially do add load, but writes continue throughout."
+  },
+  {
+    "id": "replication-q2",
+    "prompt": "Under asynchronous replication, what exactly does a successful write acknowledgement promise?",
+    "options": [
+      { "id": "a", "text": "That a majority of nodes have durably stored the write" },
+      { "id": "b", "text": "That one machine — the leader — has durably stored the write" },
+      { "id": "c", "text": "That the write is in the leader's memory and will be flushed shortly" },
+      { "id": "d", "text": "That every follower has applied the write" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The leader commits locally and answers; shipping to followers happens afterwards. So the guarantee is exactly one durable copy, and a leader failure in the window before shipping loses acknowledged writes. Option (c) is the near miss: local durability is a separate setting (whether the commit is fsynced), and most systems do make the write durable on the leader before answering — the thing that has not happened is the copy to another machine."
+  },
+  {
+    "id": "replication-q3",
+    "prompt": "A system uses fully synchronous replication to two followers. One follower's disk becomes very slow. What happens to writes?",
+    "options": [
+      { "id": "a", "text": "Nothing; the leader proceeds once a majority has confirmed" },
+      {
+        "id": "b",
+        "text": "Commit latency rises to the slow follower's speed, and if it stops responding entirely, writes stall until a timeout demotes the configuration to asynchronous"
+      },
+      {
+        "id": "c",
+        "text": "The slow follower is automatically removed from the cluster with no effect on writes"
+      },
+      { "id": "d", "text": "Writes are rejected with an error so the client can retry elsewhere" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Waiting for everyone means the slowest participant sets the commit latency, and an unresponsive participant blocks commits outright until some timeout fires — at which point most systems fall back to asynchronous, which silently restores the weaker promise. Option (a) describes quorum replication, which is a different scheme and genuinely does proceed on a majority; fully synchronous replication to a named set does not. This is why semi-synchronous — wait for one — is the common production setting."
+  },
+  {
+    "id": "replication-q4",
+    "prompt": "Which of these reliably fixes the 'I saved my profile and it showed the old value' problem?",
+    "options": [
+      { "id": "a", "text": "Retrying the read once after a short delay" },
+      {
+        "id": "b",
+        "text": "Routing that user's reads to the leader for a period after they write, or having the replica wait until it has reached the write's log position"
+      },
+      { "id": "c", "text": "Switching the followers to a faster disk" },
+      { "id": "d", "text": "Caching the write in the browser's local storage" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Read-your-writes is a routing or waiting problem: either send the reader somewhere that definitely has the write, or make the replica catch up to a known position before answering. Option (a) is the near miss and is what teams usually reach for first — it reduces the frequency of the bug without bounding it, so it reappears whenever lag is worse than the delay you guessed. Faster disks lower typical lag but guarantee nothing, and a client-side cache fixes the display for one device and not the data."
+  },
+  {
+    "id": "replication-q5",
+    "prompt": "During a failover, why does it matter which follower is promoted?",
+    "options": [
+      { "id": "a", "text": "Only for performance; any follower holds identical data" },
+      {
+        "id": "b",
+        "text": "Followers are at different positions in the log, so promoting one that is further behind discards more acknowledged writes"
+      },
+      { "id": "c", "text": "Because only one follower has a copy of the schema" },
+      { "id": "d", "text": "Because the promoted node must be in the same rack as the old leader" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each follower has applied some prefix of the leader's log, and the amount of data lost is the distance between the promoted node's position and the leader's. Choosing a node that is further behind is a choice to lose more. Option (a) is the intuition this question exists to break: replicas are eventually identical, and 'eventually' is precisely what a failover interrupts."
+  },
+  {
+    "id": "replication-q6",
+    "prompt": "An old leader is repaired and rejoins the cluster holding writes that were never replicated, while a new leader has accepted new writes. What is the usual resolution?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The old leader's unreplicated writes are merged into the new leader's history"
+      },
+      {
+        "id": "b",
+        "text": "The old leader rejoins as a follower and its unreplicated writes are discarded, because there is no safe way to insert them into a history that has moved on"
+      },
+      { "id": "c", "text": "Both nodes continue accepting writes until an operator decides" },
+      { "id": "d", "text": "The new leader steps down and the old leader resumes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The new leader has assigned later positions in the log to other writes, so the orphaned ones have no consistent place to go — and if primary keys are sequential, those positions may already be occupied by different rows. Discarding them is standard, and is the concrete form the failover's data loss takes. Option (a) sounds reasonable and is what an operator often asks for; what it actually requires is conflict resolution, which is the multi-leader problem, and leader-based replication has no mechanism for it."
+  }
+]

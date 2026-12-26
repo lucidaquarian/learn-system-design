@@ -8,7 +8,7 @@ import type { Point } from '../anim/geometry';
 import { withAlpha } from '../theme/palette';
 import { usePalette } from '../theme/theme';
 import { Stage } from '../primitives/Stage';
-import { Label } from '../primitives/Label';
+import { Caption, Label } from '../primitives/Label';
 import { Arrow } from '../primitives/Arrow';
 import { Packet } from '../primitives/Packet';
 import { Client } from '../primitives/Client';
@@ -32,11 +32,30 @@ interface Hop {
   kind: 'client' | 'route' | 'compute' | 'cache' | 'data';
   /** Skipped on a cache hit. */
   onMissOnly?: boolean;
+  /**
+   * Paid to reach the service at all, before any of its own work starts — and
+   * paid once per connection, not once per request. No cache removes these.
+   */
+  connectionSetup?: boolean;
 }
 
 const HOPS: Hop[] = [
-  { id: 'dns', label: 'DNS', detail: 'resolve the name', ms: 20, kind: 'route' },
-  { id: 'tcp', label: 'TCP + TLS', detail: 'handshake', ms: 60, kind: 'route' },
+  {
+    id: 'dns',
+    label: 'DNS',
+    detail: 'resolve the name',
+    ms: 20,
+    kind: 'route',
+    connectionSetup: true,
+  },
+  {
+    id: 'tcp',
+    label: 'TCP + TLS',
+    detail: 'handshake',
+    ms: 60,
+    kind: 'route',
+    connectionSetup: true,
+  },
   { id: 'lb', label: 'Load balancer', detail: 'pick an instance', ms: 2, kind: 'route' },
   { id: 'app', label: 'Application', detail: 'run the handler', ms: 8, kind: 'compute' },
   { id: 'cache', label: 'Cache', detail: 'look for the answer', ms: 1, kind: 'cache' },
@@ -49,6 +68,10 @@ const HOPS: Hop[] = [
     onMissOnly: true,
   },
 ];
+
+/** Every figure in the readout is derived, so the prose cannot drift off the bars. */
+const SETUP_MS = HOPS.filter((hop) => hop.connectionSetup).reduce((sum, hop) => sum + hop.ms, 0);
+const DB_MS = (HOPS.find((hop) => hop.id === 'db') as Hop).ms;
 
 const WIDE = { width: 800, height: 450, scale: 1, panelX: 470, panelY: 62, chainY: 150 } as const;
 const COMPACT = {
@@ -71,8 +94,13 @@ const NODE_FOR = {
 /**
  * The life of a request, hop by hop, with where the time actually goes.
  *
- * The cache-hit toggle is the teaching moment: skipping one hop removes the
- * single largest bar, which is the whole argument for caching in one gesture.
+ * The readout under the total makes two claims and the bars carry both. A cold
+ * request spends most of itself getting connected — DNS and the handshake are
+ * the two tallest bars and no cache touches either. Of the work the service
+ * then does, the database is far and away the largest part, and that part is
+ * exactly what the cache-hit toggle removes. Calling the database the largest
+ * hop on the path, which this widget used to do, is false by its own figures:
+ * a reader who adds the bars up can see it pointing at the third-tallest one.
  */
 export function RequestLifecycle({ staticFrame, presentation = false }: StaticFrameProps) {
   const palette = usePalette();
@@ -218,17 +246,29 @@ export function RequestLifecycle({ staticFrame, presentation = false }: StaticFr
           >
             {`${total} ms total`}
           </text>
-          <Label
+          {/* Two lines, because the honest reading of these bars takes two: what
+              dominates a cold request, and what a cache can actually remove.
+              The wide layout gives this column about 330px; the longest line
+              here is 44 characters and measured about 275px, so 52 is the
+              ceiling. Checked on a rendered frame, not counted in the source. */}
+          <Caption
             x={0}
             y={fs(26) + active.length * fs(30) + fs(54)}
             size={fs(FONT.small)}
             color={palette.textMuted}
             anchor="start"
-          >
-            {cacheHit
-              ? 'the database hop is skipped entirely'
-              : 'the database is the largest single hop'}
-          </Label>
+            lines={
+              cacheHit
+                ? [
+                    'the database hop is skipped entirely',
+                    'a cache cannot touch DNS or the handshake',
+                  ]
+                : [
+                    `DNS and the handshake are ${SETUP_MS} of these ${total} ms`,
+                    `the database is ${DB_MS} of the remaining ${total - SETUP_MS} ms`,
+                  ]
+            }
+          />
         </g>
 
         {presentation ? null : (

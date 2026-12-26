@@ -6,6 +6,7 @@ import {
   clockwiseDelta,
   pointOnCircle,
   pointOnPolyline,
+  polylineUpTo,
   pointOnCubic,
 } from '../anim/geometry';
 import { fadeIn, fadeInOut, packetTravel, sequence, stagger, typewriter } from '../anim/helpers';
@@ -113,6 +114,62 @@ describe('geometry', () => {
     const p3 = { x: 10, y: 10 };
     expect(pointOnCubic(p0, { x: 0, y: 10 }, { x: 10, y: 0 }, p3, 0)).toEqual(p0);
     expect(pointOnCubic(p0, { x: 0, y: 10 }, { x: 10, y: 0 }, p3, 1)).toEqual(p3);
+  });
+});
+
+describe('polylineUpTo — a dashed line is trimmed by its path, not its dashoffset', () => {
+  const path = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+  ];
+
+  it('returns the whole polyline at or past 1', () => {
+    expect(polylineUpTo(path, 1)).toEqual(path);
+    expect(polylineUpTo(path, 2)).toEqual(path);
+  });
+
+  it('returns only the first point at or below 0', () => {
+    expect(polylineUpTo(path, 0)).toEqual([{ x: 0, y: 0 }]);
+    expect(polylineUpTo(path, -1)).toEqual([{ x: 0, y: 0 }]);
+  });
+
+  it('cuts mid-segment at the right point', () => {
+    // Half of this 20-unit path is the corner itself.
+    expect(polylineUpTo(path, 0.5)).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+    ]);
+    // Three quarters is the corner plus half of the second segment.
+    expect(polylineUpTo(path, 0.75)).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 5 },
+    ]);
+  });
+
+  it('ends where pointOnPolyline says it should', () => {
+    for (const t of [0.1, 0.33, 0.56, 0.9]) {
+      const cut = polylineUpTo(path, t);
+      const end = cut[cut.length - 1] as { x: number; y: number };
+      const expected = pointOnPolyline(path, t);
+      expect(end.x).toBeCloseTo(expected.x, 6);
+      expect(end.y).toBeCloseTo(expected.y, 6);
+    }
+  });
+
+  it('survives degenerate input', () => {
+    expect(polylineUpTo([], 0.5)).toEqual([]);
+    expect(polylineUpTo([{ x: 3, y: 4 }], 0.5)).toEqual([{ x: 3, y: 4 }]);
+    expect(
+      polylineUpTo(
+        [
+          { x: 1, y: 1 },
+          { x: 1, y: 1 },
+        ],
+        0.5
+      )
+    ).toEqual([{ x: 1, y: 1 }]);
   });
 });
 

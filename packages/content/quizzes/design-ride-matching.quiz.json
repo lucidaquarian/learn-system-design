@@ -1,0 +1,74 @@
+[
+  {
+    "id": "design-ride-matching-q1",
+    "prompt": "Location pings arrive at 150,000 a second. Why does this not need a durable write path?",
+    "options": [
+      { "id": "a", "text": "Because the data is small enough to fit in memory" },
+      { "id": "b", "text": "Because a lost ping is superseded by a better one within four seconds, so losing it breaks nothing" },
+      { "id": "c", "text": "Because positions are reconstructed from the trip record afterwards" },
+      { "id": "d", "text": "Because drivers resend any ping that is not acknowledged" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Durability is about what must survive a crash, and nothing here does: four seconds later a fresher position arrives, so the write-ahead log, the fsync and the backup can all come off the system's highest-volume path. Option (a) is the near miss and is a true and useful fact — 36 MB holds every current position — but fitting in memory is an argument about where to put the data, not about whether it may be lost; a 36 MB dataset that mattered would still be replicated and persisted."
+  },
+  {
+    "id": "design-ride-matching-q2",
+    "prompt": "Why is a latitude index plus a longitude index not an answer to \"drivers within three kilometres\"?",
+    "options": [
+      { "id": "a", "text": "Coordinates cannot be indexed as numbers" },
+      { "id": "b", "text": "Each index returns a stripe across the whole world, and the system must intersect two enormous sets to find a small answer" },
+      { "id": "c", "text": "Latitude and longitude are not comparable units" },
+      { "id": "d", "text": "The index would have to be rebuilt on every ping" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A range on one dimension selects a band of the planet, so the two bands intersect in a huge candidate set relative to the handful of drivers actually nearby — which is why every practical scheme names cells instead and turns proximity into a set of key lookups. Option (d) is the near miss and points at a real cost of any spatial index under a firehose of updates, but it is a write-path problem; the reason the two-index approach fails is on the read path, and it fails even with no updates at all."
+  },
+  {
+    "id": "design-ride-matching-q3",
+    "prompt": "A fixed grid index works in testing and falls over in production. What is the likeliest reason?",
+    "options": [
+      { "id": "a", "text": "Total driver count grew beyond what the index can hold" },
+      { "id": "b", "text": "Density varies enormously, so the cells covering busy areas hold thousands of drivers while most cells hold none" },
+      { "id": "c", "text": "Cell names collide at scale" },
+      { "id": "d", "text": "Queries near the equator behave differently" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The workload is concentrated precisely where the product is used most, so uniform cells produce hot partitions in city centres at peak — the fix is variable resolution plus sharding by market rather than more machines. Option (a) is the near miss and is what capacity planning would predict, but total volume is the easy part: 600,000 positions are tiny in aggregate, and the system fails on the distribution rather than the sum."
+  },
+  {
+    "id": "design-ride-matching-q4",
+    "prompt": "What does batched matching buy over greedy matching, and what does it cost?",
+    "options": [
+      { "id": "a", "text": "Buys lower latency for every request; costs more computation" },
+      { "id": "b", "text": "Buys a lower total pickup time across the batch; costs the window of latency that everyone waits, including requests that would have matched instantly" },
+      { "id": "c", "text": "Buys fairness guarantees; costs correctness under concurrency" },
+      { "id": "d", "text": "Buys the ability to match across cities; costs index complexity" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Solving the assignment over a window optimises the set rather than each arrival, so the aggregate improves while the luckiest individual request is made slightly worse by waiting for the window to close. Option (c) is the near miss: fairness really is easier to express once you are optimising a batch, since it becomes a term in the objective — but batching does not by itself provide it, and correctness under concurrency is settled by the compare-and-set on the trip, not by the matching strategy."
+  },
+  {
+    "id": "design-ride-matching-q5",
+    "prompt": "Two drivers accept the same offer at the same instant. What makes the outcome correct?",
+    "options": [
+      { "id": "a", "text": "The matcher only ever sends an offer to one driver" },
+      { "id": "b", "text": "Each transition is a conditional update on the trip's current state, so the second accept fails its compare and that driver is freed" },
+      { "id": "c", "text": "Offers carry a timestamp and the earlier one wins" },
+      { "id": "d", "text": "The location index prevents two drivers being in the same cell" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A compare-and-set on the trip's state makes \"one driver, one trip\" an invariant of the data rather than a property of the matcher's behaviour, which is what you want for the only strict requirement in the system. Option (c) is the near miss, and timestamp ordering is exactly the wrong tool here: the two phones' clocks disagree, the later message may be the earlier action, and nothing about comparing timestamps prevents both updates from being applied."
+  },
+  {
+    "id": "design-ride-matching-q6",
+    "prompt": "A concert ends and a thousand ride requests arrive in one cell within a minute. Beyond batching, what belongs in the answer?",
+    "options": [
+      { "id": "a", "text": "Autoscaling the matcher until the queue drains" },
+      { "id": "b", "text": "Shedding: a short time-to-live on queued requests, so a rider who cannot be matched in seconds is told so rather than matched to a car twenty minutes away" },
+      { "id": "c", "text": "Expanding the search radius until a driver is found" },
+      { "id": "d", "text": "Pausing location pings to free capacity" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The shortage is cars, not compute, so draining the queue eventually produces matches that are worse than no match — a rider who waited two minutes for a twenty-minute pickup cancels, and the cancellation arrives after the driver has already started. Option (c) is the near miss and is what systems do by default; widening the radius is reasonable for a few seconds and becomes actively harmful once the nearest car is far enough away that the rider would rather be told to try again."
+  }
+]

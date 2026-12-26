@@ -1,0 +1,95 @@
+[
+  {
+    "id": "database-families-q1",
+    "prompt": "A team needs to store a per-user activity feed: append-only, always read newest-first for one user at a time, tens of thousands of writes per second. Which family is shaped for that access pattern, and why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Relational, because the feed has a clear schema and foreign keys to users"
+      },
+      {
+        "id": "b",
+        "text": "Wide-column, because a partition key of user and a clustering key of time gives cheap writes and ordered reads inside one partition"
+      },
+      { "id": "c", "text": "Key-value, because the feed can be stored as one value per user" },
+      { "id": "d", "text": "Document, because each activity event is a self-contained record" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The query is always 'the newest N events for one user', which is exactly the shape a partition key plus a clustering key serves: the rows are already stored in the order the query wants, inside a single partition, and the write path is an append. Option (d) is the near miss — each event genuinely is a self-contained record, so a document store would hold the data happily — but a document store gives you no guarantee that one user's events sit together in clustering order, so the read becomes a query across the collection rather than a scan of one partition. Option (c) breaks the moment the feed is long enough that you do not want to rewrite the whole value on every append."
+  },
+  {
+    "id": "database-families-q2",
+    "prompt": "What is the most accurate statement about why many non-relational stores shard more easily than a traditional relational database?",
+    "options": [
+      { "id": "a", "text": "Their storage engines are newer and written in faster languages" },
+      {
+        "id": "b",
+        "text": "They forbid the operations that are hard to shard — joins and multi-key transactions — so every query can be answered from one partition"
+      },
+      { "id": "c", "text": "They do not use a query language, and parsing SQL is the bottleneck" },
+      { "id": "d", "text": "Relational databases cannot be run across more than one machine" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Sharding is easy when every query touches one partition, and the non-relational systems achieve that by removing the operations that would touch several. The restriction comes first; the scalability is downstream of it, and you inherit the same restriction in your application. Option (d) is the common overstatement: Vitess, Citus and Spanner all shard relational data, and plenty of production Postgres runs partitioned. Query parsing (c) is nowhere near the cost of a cross-shard join."
+  },
+  {
+    "id": "database-families-q3",
+    "prompt": "A service moves its orders table from Postgres to a document store and denormalises the customer's name into each order so it can render an order without a second lookup. What has it taken on?",
+    "options": [
+      { "id": "a", "text": "Nothing significant; the name rarely changes" },
+      {
+        "id": "b",
+        "text": "A second copy of the customer name that the application must keep in step on every rename, forever"
+      },
+      { "id": "c", "text": "A slower read path, because the order document is now larger" },
+      { "id": "d", "text": "A loss of durability, because document stores do not fsync" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Denormalisation buys the single-partition read by making a copy, and the copy is a second place the truth lives. Updating it is now the application's job on every write path that can change a name, including ones written next year by someone who does not know the copy exists. Option (a) is the near miss and the reason this bites: the name really does change rarely, so the bug is rare, which means it is found in production rather than in review. The larger document (c) is real but marginal, and durability (d) is a configuration question in every family."
+  },
+  {
+    "id": "database-families-q4",
+    "prompt": "Which requirement is the strongest argument for keeping data in a relational store rather than moving it?",
+    "options": [
+      { "id": "a", "text": "The data volume will grow to several terabytes" },
+      { "id": "b", "text": "Reads must be served in under a millisecond" },
+      {
+        "id": "c",
+        "text": "The business will keep asking questions nobody has anticipated, and some invariants must never be violated"
+      },
+      { "id": "d", "text": "The records have a stable, well-known shape" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Ad-hoc queryability and enforced invariants — above all referential integrity, which no other family enforces — are the two things you would be giving up, and both are expensive to rebuild in application code. Option (d) is the near miss: a stable schema is comfortable in a relational store, but it is equally comfortable in a document store, so it does not decide anything. Terabytes (a) is not a differentiator at this point, and sub-millisecond reads (b) argue for a cache or a key-value store in front, not against relational storage."
+  },
+  {
+    "id": "database-families-q5",
+    "prompt": "A team proposes running Postgres, MongoDB, Cassandra and Redis, one per access pattern. What is the strongest objection?",
+    "options": [
+      { "id": "a", "text": "Using more than one database is always an anti-pattern" },
+      {
+        "id": "b",
+        "text": "Each store adds operational surface — backups, upgrades, monitoring, on-call knowledge — and any data held in two of them becomes a consistency problem the team now owns"
+      },
+      { "id": "c", "text": "The application cannot open connections to four different databases" },
+      { "id": "d", "text": "Query languages differ, so the code will be harder to read" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Polyglot persistence is a real pattern and sometimes correct; the objection is that its cost is operational and recurring rather than a one-off integration cost, and it is usually paid by a smaller group than the one that chose it. Option (d) is the near miss — it is true, and it is the least important of the costs, because the learning curve is paid once while the operating burden is paid every week. Option (a) overstates: at sufficient scale, separate stores for separate patterns is the right answer."
+  },
+  {
+    "id": "database-families-q6",
+    "prompt": "Which is the best description of what a key-value store gives up in exchange for its speed?",
+    "options": [
+      { "id": "a", "text": "Durability — values are held only in memory" },
+      {
+        "id": "b",
+        "text": "Any knowledge of what is inside the value, so it cannot index, filter, or validate on its contents"
+      },
+      { "id": "c", "text": "The ability to store more than a few gigabytes" },
+      { "id": "d", "text": "Concurrency, since only one client may hold a key at a time" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The value is opaque bytes: there is nothing to parse, nothing to index, and nothing to validate, which is precisely where the latency saving comes from, and it means every query must already know the key. Option (a) is the near miss, because Redis is often used as an in-memory cache — but durability is a configuration choice (Redis has AOF and snapshots, DynamoDB is durable by default) rather than a property of the family. Stores in this family routinely hold terabytes, and they serve many clients concurrently."
+  }
+]

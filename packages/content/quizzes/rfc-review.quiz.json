@@ -1,0 +1,146 @@
+[
+  {
+    "id": "rfc-review-q1",
+    "prompt": "An RFC collects twenty-two comments. At the review meeting, all twenty-two are discussed and the hour runs over. What went wrong?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Too many people were invited, so there were too many comments"
+      },
+      {
+        "id": "b",
+        "text": "The author did not answer the comments in writing beforehand, so the meeting had to do work a comment thread could have done"
+      },
+      {
+        "id": "c",
+        "text": "The document was too long, which invites more comments than a short one"
+      },
+      {
+        "id": "d",
+        "text": "The meeting was not long enough for a design of this size"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The review starts when the document goes out. If the author replies to every comment in the thread, most of them close there and the meeting handles only what is left — which is also what makes the open list, rather than the document, the agenda. Option (a) is the near miss, and it is the fix most teams reach for: fewer reviewers does produce fewer comments. It also removes the objections you most needed, and twenty-two comments from six readers is a sign of a document being taken seriously, not a problem to engineer away."
+  },
+  {
+    "id": "rfc-review-q2",
+    "prompt": "Which of these comments on a rate-limiting RFC is a blocking objection?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"Why a token bucket rather than a sliding window?\""
+      },
+      {
+        "id": "b",
+        "text": "\"Nit: the config key should be ratelimit.tenant.burst to match the others.\""
+      },
+      {
+        "id": "c",
+        "text": "\"This adds a Redis round trip to every request. What happens when Redis is unavailable?\""
+      },
+      {
+        "id": "d",
+        "text": "\"I would have put this behind a feature flag from the start.\""
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The test is whether the commenter can name a consequence they are not willing to accept, and this one does: the API's availability would now depend on a component it did not depend on before. Option (a) is the near miss. It sounds substantive — it names two real algorithms and asks the author to justify a choice — but as written it is a question, and it only becomes blocking if the asker can say which tenant behaviour the bucket gets wrong. Treating every well-informed question as blocking is exactly what makes reviews take four weeks."
+  },
+  {
+    "id": "rfc-review-q3",
+    "prompt": "Six minutes into the hour, a reviewer says they would build the whole thing as a sidecar instead of in the gateway. What is the best response?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Work through the comparison now, while everyone is in the room and engaged"
+      },
+      {
+        "id": "b",
+        "text": "Explain why the gateway approach was chosen, and move on once the reviewer accepts it"
+      },
+      {
+        "id": "c",
+        "text": "Note what the sidecar is better at, name the single criterion the choice turns on, say who settles it and by when, and continue with the other items"
+      },
+      {
+        "id": "d",
+        "text": "Agree to rewrite the RFC around the sidecar, since a reviewer with a different design has usually seen something the author missed"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "An alternative design is an option that belongs in the options section, not a comment on the draft, and the three moves — what it is better at, the criterion, who decides by when — convert it from a contest into a comparison while protecting the rest of the agenda. Option (a) is the near miss and is what usually happens: the room is engaged, the question is interesting, and it feels wasteful to defer it. A new design expands to fill whatever time it is given, so the other open items are then never discussed and the meeting ends having resolved nothing. Option (b) defends the draft, which turns the review into an argument the author has to win."
+  },
+  {
+    "id": "rfc-review-q4",
+    "prompt": "A reviewer comments: \"Our largest customer is already running at about four times the proposed default limit.\" How should this be classified?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Non-blocking — it is a fact, not an objection to the design"
+      },
+      {
+        "id": "b",
+        "text": "Blocking — the design does not dispute it, but a premise the design rests on turns out to be wrong"
+      },
+      {
+        "id": "c",
+        "text": "An alternative-design objection, since serving that customer needs a different approach"
+      },
+      {
+        "id": "d",
+        "text": "A preference about where default values should be set"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The most valuable comments in a review often say nothing about the design at all; they invalidate something the design assumed. Shipping the proposed default would rate-limit the largest customer on day one, which is a consequence nobody will accept, so it blocks. Option (a) is the near miss, and the distinction it draws is real — the comment genuinely is a fact and genuinely is not a criticism of the author's work. Blocking is about whether the design can proceed as written, not about whether the commenter is finding fault, which is why the word has to stay unembarrassing to use."
+  },
+  {
+    "id": "rfc-review-q5",
+    "prompt": "The review has finished. Which closing record is most likely to prevent the same discussion happening again in two months?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"Agreed to proceed with the gateway approach. Thanks everyone for the thorough review.\""
+      },
+      {
+        "id": "b",
+        "text": "A full transcript of the meeting, posted in the team channel"
+      },
+      {
+        "id": "c",
+        "text": "\"Decided: enforcement stays in the gateway, revisit if gateway deploys go above weekly. Deferred: per-endpoint limits, until two customers ask. Open: Sam, default limits, Friday.\""
+      },
+      {
+        "id": "d",
+        "text": "An updated RFC with the agreed design, and the rejected options removed for clarity"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Each entry carries what makes it durable: the decision carries its reason and the condition that would reopen it, the deferral carries a trigger rather than being forgotten politely, and the open item carries one person and one date. Option (d) is the near miss and is what a tidy author does: the document is cleaner, and it reads better. Removing the rejected options deletes the only record of why they lost, so the next engineer proposes one in good faith and the comparison has to be done again from scratch. Option (a) records an outcome and none of the reasoning that produced it."
+  },
+  {
+    "id": "rfc-review-q6",
+    "prompt": "A review consistently ends with everyone agreeing and no changes to the design. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The team writes unusually good documents, and the reviews are confirming that"
+      },
+      {
+        "id": "b",
+        "text": "Objections are being treated as blocking the author rather than improving the design, so people are withholding them"
+      },
+      {
+        "id": "c",
+        "text": "The reviewers are too junior to find problems with a senior engineer's design"
+      },
+      {
+        "id": "d",
+        "text": "The documents are being circulated too early, before there is anything concrete to object to"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "When a review is read as an approval gate, raising a concern costs the author time and the reviewer social capital, so the concerns that get raised are the safe ones and the design ships with its worst assumption unexamined. The fix is structural: separate blocking from non-blocking explicitly, answer comments in writing, and record disagreement that did not win. Option (a) is the near miss and is occasionally true for a small change — but as a sustained pattern across reviews it is the explanation a team tells itself, and it is indistinguishable from the failure right up until the first incident caused by something nobody said out loud."
+  }
+]

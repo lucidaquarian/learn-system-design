@@ -1,0 +1,128 @@
+---
+slug: agentic-systems
+title: Tool Use, Long-Running State, and Human in the Loop
+module: m11-ai-infrastructure
+order: 8
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [sagas, idempotency]
+go_deeper: [evals-and-guardrails, design-llm-gateway]
+video: agentic-systems
+widgets: [SagaOrchestrator]
+quiz: agentic-systems.quiz.json
+exercise: agentic-systems.exercise.md
+glossary_terms: [agent loop, tool call, step budget, approval gate, human in the loop]
+summary: An agent is a loop with side effects and no natural duration, which makes it a long-running job rather than a request. That changes the unit of work, forces explicit budgets, and turns waiting for a person into a state the system holds rather than an error it raises.
+---
+
+import { SagaOrchestrator } from '@course/diagram-kit';
+
+Everything in this module so far has been request and response. You send a
+prompt, you get an answer, the exchange is over.
+
+An <Term>agent loop</Term> is not that. The model proposes a <Term>tool
+call</Term>, your code executes it, the result goes back in, and the model
+decides what to do next. It repeats until the model says it is finished, or
+until you stop it.
+
+Three things follow from that, and all three are architecture.
+
+## The loop has no natural duration
+
+One task resolves in four seconds. Another makes nine tool calls, two of which
+are slow, and takes six minutes. The variance is not noise — it is the whole
+point of letting the model decide the steps.
+
+So the HTTP request cannot be the unit of work. A request that holds a
+connection open for six minutes fails every intermediary between you and the
+user, and a timeout set for the median kills the tasks that most needed the
+agent. The run becomes a job with its own identifier: start it, return the
+identifier immediately, and let the client poll or subscribe for progress.
+
+This is the same shape as any long-running job in this course. What is new is
+that you cannot predict which requests will need it, so everything goes through
+the job path, including the four-second ones.
+
+## Bound it on three axes
+
+A loop that cannot finish will not tell you it cannot finish. It will keep
+going, convincingly, until something external stops it. Three bounds, because
+they catch three different failures.
+
+A <Term>step budget</Term> — a maximum number of iterations — catches the agent
+that ping-pongs between two tools, each time deciding the other one will help.
+
+A cumulative token budget catches the run whose transcript keeps growing: every
+step appends the tool result to the context, so a long run gets more expensive
+per step as it goes, and the cost curve is superlinear.
+
+A wall-clock deadline catches the tool that is slow rather than wrong, which
+neither of the other two will notice.
+
+Decide what happens at each bound before you need it. The useful behaviour is
+almost never a bare error: it is a partial result that says what was done, what
+was not, and what the user can do next.
+
+## State that outlives the request
+
+The run's state is its transcript — the steps taken, the tool results, the
+budgets consumed — and it has to be persisted after every step, keyed by the
+run identifier, not held in memory.
+
+That is what makes resuming possible, and once runs last minutes, resuming is
+the normal case rather than the exception. Deploys happen. Processes restart.
+A run that cannot survive a rolling deploy will not survive a Tuesday.
+
+<Callout kind="warning" title="Resume is not the same as retry">
+Retrying a run from the beginning re-executes every tool call it already made.
+Resuming continues from the last persisted step, with the results it already
+has. If the state is not durable enough to resume from, your only recovery is
+the one that duplicates side effects.
+</Callout>
+
+## Tool calls are side effects
+
+This is the difference that matters most, and the one most often discovered
+late. A chat turn that is generated twice produces two paragraphs. A tool call
+executed twice sends two emails, issues two refunds, opens two tickets.
+
+So every tool call needs an idempotency key, and the natural one is already
+available: the run identifier plus the step index. A retried step presents the
+same key and gets the original result back instead of executing again. This is
+exactly the mechanism from `idempotency`, applied at a boundary people do not
+expect to need it.
+
+The harder problem is unwinding. A run that has sent three messages and booked
+a room, then hits its deadline, has left the world in a state that needs
+undoing. That is the saga problem from `sagas` — compensating actions, in
+reverse order — with one extra difficulty: the model chose the sequence, so you
+cannot write the compensation chain in advance. Each tool has to declare its
+own compensating action, and the orchestrator walks the steps the run actually
+took.
+
+<SagaOrchestrator />
+
+## Waiting for a person is a state
+
+Some steps should not execute without a human: spending above a threshold,
+anything irreversible, anything a regulator will ask about.
+
+An <Term>approval gate</Term> is where the run stops and waits. The temptation
+is to implement it as an exception — throw, return an error, let the caller
+retry later — and that is wrong in a way that shows up at three in the morning.
+Waiting is a state the run is in, like any other. It is persisted, it is
+resumable, it has an owner, and it has its own timeout with its own defined
+behaviour when nobody answers.
+
+Designed that way, <Term>human in the loop</Term> costs you very little: the
+state machine already exists, approval is one more state in it, and you get an
+audit trail of who approved what as a side effect. Designed as an error path,
+it is the thing that wakes someone up.
+
+## What to ask
+
+Of any agent design: **what bounds the loop, what happens if the process
+restarts mid-run, and which tool calls can safely happen twice?** If the answers
+are "the model will stop", "it starts over" and "all of them", the system has
+not been designed yet — it has been prototyped.

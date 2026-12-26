@@ -1,0 +1,74 @@
+[
+  {
+    "id": "design-video-streaming-q1",
+    "prompt": "Why does chunking the source into short segments make transcoding fast?",
+    "options": [
+      { "id": "a", "text": "Short segments compress better than long ones" },
+      { "id": "b", "text": "Every segment of every rendition becomes an independent job, so an hour of video is thousands of jobs that run at the same time" },
+      { "id": "c", "text": "Segments can be encoded at a lower quality without anyone noticing" },
+      { "id": "d", "text": "The encoder keeps less state in memory" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Wall-clock time falls to roughly the time for one segment plus queueing, which is how a multi-hour encode becomes a few minutes without any improvement to the encoder itself. Option (d) is the near miss and is true — per-segment encoding does bound memory, which is useful operationally — but a lower memory ceiling does not shorten a serial encode; the parallelism is what does."
+  },
+  {
+    "id": "design-video-streaming-q2",
+    "prompt": "In adaptive bitrate streaming, where does the decision about which rendition to fetch live, and why there?",
+    "options": [
+      { "id": "a", "text": "In the server, which measures each connection and selects an appropriate rendition" },
+      { "id": "b", "text": "In the player, because only the client can observe its own throughput and buffer — which lets the server stay stateless" },
+      { "id": "c", "text": "In the CDN, which rewrites segment URLs based on the client's region" },
+      { "id": "d", "text": "In the manifest, which is regenerated per client" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Putting the control loop in the client means the server serves immutable segments with no session state at all, which is exactly what makes the delivery path cacheable at planetary scale. Option (a) is the near miss and sounds more sophisticated, but a server-side decision requires per-session state and still cannot see the client's buffer — and it would destroy the cacheability that the entire economics of the system depends on."
+  },
+  {
+    "id": "design-video-streaming-q3",
+    "prompt": "A player's policy steps bitrate up slowly and down quickly. Why the asymmetry?",
+    "options": [
+      { "id": "a", "text": "Encoders need time to produce higher renditions" },
+      { "id": "b", "text": "Recovering from a stall costs seconds of visible rebuffering, while a lower resolution costs almost nothing in perceived quality" },
+      { "id": "c", "text": "Stepping up uses more CDN bandwidth than stepping down saves" },
+      { "id": "d", "text": "Segment boundaries only allow downward switches" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The requirement is that a stall is worse than a lower resolution, so the policy should be eager to avoid stalls and cautious about committing to a higher bitrate it may not sustain. Option (c) is the near miss and touches a real cost — higher renditions are more expensive to serve — but the asymmetry is about the viewer's experience, and a policy driven by cost alone would simply cap the ladder rather than respond differently in each direction."
+  },
+  {
+    "id": "design-video-streaming-q4",
+    "prompt": "Dropping 2160p from a six-rung ladder removes roughly what share of stored bytes, and why?",
+    "options": [
+      { "id": "a", "text": "One sixth, since it is one of six renditions" },
+      { "id": "b", "text": "Nearly two thirds, because at 16 Mbps it is larger than the other five renditions combined" },
+      { "id": "c", "text": "Almost none, since few videos are available in 4K" },
+      { "id": "d", "text": "About half, since resolution doubles at each rung" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The ladder's bitrates are 0.3, 0.7, 1.2, 2.5, 5 and 16 Mbps, so the top rung alone is 16 of 25.7 — which is why the ladder, rather than the number of videos, is the first thing to revisit when the storage figure lands. Option (a) is the near miss and is what counting renditions suggests; it is wrong because storage is proportional to bitrate, not to the count, and the rungs differ by more than fifty times end to end."
+  },
+  {
+    "id": "design-video-streaming-q5",
+    "prompt": "Why is improving the CDN hit ratio from 95% to 98% worth far more than it sounds?",
+    "options": [
+      { "id": "a", "text": "It reduces viewer latency by 3%" },
+      { "id": "b", "text": "Origin traffic is what the misses leave behind, so going from 5% misses to 2% removes 60% of origin bandwidth" },
+      { "id": "c", "text": "It lets you drop a tier of caching" },
+      { "id": "d", "text": "CDN pricing is tiered on hit ratio" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The quantity that costs money at the origin is the miss rate, and 2% is 60% less than 5% — so a small-sounding gain in hit ratio is a large reduction in the most expensive traffic you have. Option (a) is the near miss, and latency does improve, but the viewer-visible effect of a few per cent more cache hits is modest; the reason this metric is watched by the business is the origin bandwidth it removes."
+  },
+  {
+    "id": "design-video-streaming-q6",
+    "prompt": "Why encode only part of the ladder immediately and generate the top rendition on demand?",
+    "options": [
+      { "id": "a", "text": "Because the top rendition takes longer to encode than viewers will wait" },
+      { "id": "b", "text": "Because most uploads are watched a handful of times, so the expensive rendition is usually compute and storage spent on nobody" },
+      { "id": "c", "text": "Because the top rendition cannot be cached" },
+      { "id": "d", "text": "Because device support for 4K is inconsistent" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The catalogue's long tail means the expected number of views for a given upload is small, so deferring the most expensive rung trades a slower first high-resolution view for a large saving on both compute and storage across the whole corpus. Option (a) is the near miss and is a real constraint on live streaming, where the pipeline must run in seconds — but for on-demand video the encode finishes long before most of these videos are watched at all, and the saving comes from the ones that never are."
+  }
+]

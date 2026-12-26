@@ -1,0 +1,131 @@
+---
+slug: push-vs-pull
+title: Push, Pull, and Fan-out Strategies
+module: m4-async-systems
+order: 10
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [queues-vs-streams, kafka-internals]
+go_deeper: [backpressure, change-data-capture]
+video: push-vs-pull
+widgets: [QueueVsStream]
+quiz: push-vs-pull.quiz.json
+exercise: push-vs-pull.exercise.md
+glossary_terms: [fan-out on write, fan-out on read, celebrity problem, backfill, event stream]
+summary: Distributing an update is either work you do when it is published or work you do when someone asks, and the choice is set by the ratio of writes to reads and by how skewed the audience sizes are. Every real feed ends up doing both, because a single strategy breaks on the one account with forty million followers.
+---
+
+import { QueueVsStream } from '@course/diagram-kit'
+
+Someone posts. Their followers should see it. That sentence hides the entire
+design question: *when* does the work of distribution happen?
+
+## The two strategies
+
+<Term>Fan-out on write</Term> does it at publish time. The post is written once,
+and then a copy — or a reference — is inserted into each follower's own timeline.
+A read is then a single query against one list, already in order, already
+filtered. Reads are trivially fast and cacheable.
+
+<Term>Fan-out on read</Term> does it at query time. The post is written once,
+full stop. When a follower opens their feed, the system looks up who they
+follow, gathers recent posts from each, merges and sorts. Writes are trivially
+cheap; reads do all the work.
+
+The choice is governed by the read-to-write ratio. A social feed is read
+hundreds of times per post, so paying at write time and amortising over many
+reads is obviously right. A group chat read by six people is the opposite. And
+a notification stream that is written constantly and read when somebody opens
+the app may be read *less* than once per write, which makes fan-out on write
+straightforwardly wasteful.
+
+<QueueVsStream />
+
+## What each one costs
+
+Fan-out on write pays in **write amplification**. One post by an account with
+200,000 followers is 200,000 inserts. At a thousand posts a second with an
+average of 300 followers, that is 300,000 inserts a second of pure
+distribution — a different system from the one that stores posts.
+
+It also pays in **storage** (a row per follower per post), and in **change
+cost**: the timelines are a materialised view, so deleting a post, blocking a
+user or changing the ranking means rewriting millions of rows rather than
+changing one query.
+
+Fan-out on read pays in **read latency and fan-in width**. A user following
+2,000 accounts needs 2,000 lookups merged under a 200-millisecond budget, on
+every refresh, and the work cannot be cached per-user for long because any
+followed account can invalidate it.
+
+<Callout kind="insight" title="The question that decides it">
+How many times is this item read, and by whom? High reads per write, bounded
+audience: fan out on write. Low reads per write, or unbounded audience: fan out
+on read.
+</Callout>
+
+## The celebrity problem
+
+The arithmetic above assumes an average, and audience sizes are not normally
+distributed — they are power-law. Most accounts have a few hundred followers;
+a handful have tens of millions.
+
+The <Term>celebrity problem</Term> is what fan-out on write does with the tail.
+A post from an account with 40 million followers is 40 million inserts, issued
+in a burst. It saturates the write path, delays every ordinary user's fan-out
+behind it, and the latency of the system is now set by its most extreme account.
+Worse, most of those 40 million timelines will never be read before the post has
+scrolled away.
+
+The hybrid every large feed converges on: **fan out on write for ordinary
+accounts, and on read for the heavy tail.** Posts from accounts above a
+threshold are not distributed at all; instead, when a user opens their feed, the
+system reads their pre-built timeline and merges in recent posts from the small
+number of celebrities they follow. Each half is doing what it is good at — the
+pre-built part is wide and cheap, the merged part is narrow and fresh.
+
+Two details make it work in practice. The threshold is a tuning parameter, not a
+constant, and it should be expressed in followers *and* in posting rate, because
+a moderately-followed account that posts 400 times a day costs as much as a
+celebrity. And the merge has to be stable, or a post will appear, disappear and
+reappear as an account crosses the threshold.
+
+## Where polling beats pushing
+
+The same question appears one layer out, between server and client. A push
+channel — WebSocket, server-sent events, a mobile push notification — delivers
+within milliseconds and costs a held connection per client, plus reconnection
+logic, plus a fallback for when it fails.
+
+Polling is better than its reputation when:
+
+- **The client cannot hold a connection.** A mobile app in the background, a
+  partner's batch integration, anything behind a corporate proxy.
+- **Updates are frequent but the client only needs the latest.** Polling
+  naturally coalesces; a push channel delivers all forty intermediate values and
+  the client discards thirty-nine.
+- **Freshness requirements are loose.** A badge count that may be thirty seconds
+  stale does not need a connection held open for hours.
+- **The audience is large and mostly idle.** Ten million held connections for
+  users who check twice a day is a lot of infrastructure for very little.
+
+The usual compromise is a thin push: send a small "something changed" signal and
+let the client pull the detail. That keeps the latency of push without making
+the push path carry payloads, ordering or history.
+
+## Backfilling a pushed view
+
+A pushed view is derived state, and derived state drifts. A fan-out worker that
+is down for an hour leaves a hole in every timeline it should have written, and
+nothing in the read path will notice — the timeline looks fine, just missing
+posts.
+
+So a system that fans out on write needs a <Term>backfill</Term> path: recompute
+a user's timeline from the source posts. It is worth building before you need
+it, and it has three requirements. It must be **idempotent**, so running it
+twice does not duplicate entries. It must be **rate-limited**, since rebuilding
+millions of timelines at once is a self-inflicted load spike. And it must be
+**verifiable** — a sampled comparison between the materialised timeline and the
+same query computed from source — because without that, the only way you learn
+about the drift is a user noticing.

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "dead-letter-queues-q1",
+    "prompt": "A queue-backed worker shows a steady, healthy consumption rate on its dashboard, but no orders have been fulfilled for four hours. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The worker has lost its database connection and is failing silently after consuming"
+      },
+      {
+        "id": "b",
+        "text": "The worker is repeatedly receiving and failing one message that is never acknowledged, so the queue head never advances"
+      },
+      {
+        "id": "c",
+        "text": "The queue is empty and the rate shown is from a stale metric"
+      },
+      {
+        "id": "d",
+        "text": "A rebalance loop is reassigning the queue between workers"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A receive rate counts deliveries, not distinct messages, so one poison message redelivered a thousand times looks exactly like a thousand healthy messages. Option (a) is the near miss and would also produce failures, but it would fail across *all* messages, so the symptom would be an error rate proportional to traffic rather than a queue whose head is stuck. The distinguishing check is whether the receive count is concentrated on one message id, and whether the age of the oldest message is growing."
+  },
+  {
+    "id": "dead-letter-queues-q2",
+    "prompt": "A team sets `maxReceiveCount` to 2 with no backoff between attempts. A deploy restarts every consumer mid-batch. What happens?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing: restarting a consumer does not increment the delivery count"
+      },
+      {
+        "id": "b",
+        "text": "A large number of perfectly good messages are dead-lettered, because two interrupted deliveries exhaust the limit immediately"
+      },
+      {
+        "id": "c",
+        "text": "The messages are retried indefinitely, since a restart is not a processing failure"
+      },
+      {
+        "id": "d",
+        "text": "Only messages that were being processed at the instant of the restart are affected, which is a handful"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "An unacknowledged delivery counts whatever the reason, so an in-flight batch that dies with its consumer has burnt an attempt. With a limit of 2 and no backoff, the second attempt arrives during the same rolling restart and burns the other. Option (d) is the near miss and underestimates the batch: consumers hold batches of hundreds, and a rolling deploy touches every consumer, so the affected set is the whole in-flight population rather than a handful. A limit around five, with backoff spreading the attempts over minutes, survives a deploy."
+  },
+  {
+    "id": "dead-letter-queues-q3",
+    "prompt": "A bug is fixed and 60,000 messages are redriven from the dead-letter queue back onto the main queue in one action. What is the most likely immediate consequence?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A load spike into a freshly deployed service, which may fail and refill the dead-letter queue"
+      },
+      {
+        "id": "b",
+        "text": "Nothing: the consumers will work through them at their normal rate"
+      },
+      {
+        "id": "c",
+        "text": "The broker rejects the redrive because the messages exceed their retention"
+      },
+      {
+        "id": "d",
+        "text": "The messages are processed out of order, which is the main risk"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A dead-letter queue accumulates at the rate the system was broken and is drained at whatever rate the redrive chooses, so an unthrottled redrive is a deliberate traffic spike aimed at the component that was just changed. Option (d) is the near miss and is a real effect — redriven messages are no longer in their original order relative to new traffic — but for most consumers ordering was already not guaranteed, whereas the spike reliably hurts. Redrive at a rate, and watch the downstream dependencies rather than the queue."
+  },
+  {
+    "id": "dead-letter-queues-q4",
+    "prompt": "A dead-letter queue stores only the original message bodies. An on-call engineer is paged for a growing depth. What is the practical problem?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The bodies may be large, so storage costs grow quickly"
+      },
+      {
+        "id": "b",
+        "text": "They have the input but not the failure, so there is nothing to distinguish a schema problem from a downstream outage without reproducing each message"
+      },
+      {
+        "id": "c",
+        "text": "The messages cannot be redriven without their original headers"
+      },
+      {
+        "id": "d",
+        "text": "The bodies will have been mutated by the failed consumer before being dead-lettered"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The body is the one thing the team already has — it came from their own publisher. What triage needs is the exception from the final attempt, the attempt count and times, the source and message id, and the consumer version, because those are what say whether this is one bad record, a deploy that broke a parser, or a dependency that was down for an hour. Option (c) is the near miss: headers do matter for routing, but they are recoverable, while the failure context is gone forever once the attempt ends. Wrap the original body in an envelope rather than replacing it."
+  },
+  {
+    "id": "dead-letter-queues-q5",
+    "prompt": "Which alerting setup best matches the two distinct failures a dead-letter queue exhibits?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A single alert when depth exceeds a large threshold, so routine noise is ignored"
+      },
+      {
+        "id": "b",
+        "text": "An alert on depth being non-zero or growing, plus a separate alert on the arrival rate, since a sudden influx usually means a deploy broke something"
+      },
+      {
+        "id": "c",
+        "text": "An alert on consumer error rate only, since that is the upstream cause"
+      },
+      {
+        "id": "d",
+        "text": "An alert on the age of the oldest dead-lettered message only"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Depth answers \"is something stranded\" and rate answers \"did something just break\", and they have different urgencies — one odd message a week is a ticket, two thousand in five minutes is a rollback. Option (d) is the near miss and is a reasonable third signal, but on its own it stays quiet during exactly the worst event: a deploy that dead-letters thousands of *new* messages keeps the oldest-message age low while the queue fills. A large single threshold, option (a), is how a dead-letter queue becomes a silent outage."
+  }
+]

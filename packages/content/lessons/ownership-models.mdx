@@ -1,0 +1,196 @@
+---
+slug: ownership-models
+title: Ownership, On-Call, and Escalation
+module: s4-org-design
+order: 4
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [service-and-team-boundaries, slos-and-error-budgets]
+go_deeper: [platform-teams, scaling-the-org]
+video: ownership-models
+widgets: []
+quiz: ownership-models.quiz.json
+exercise: ownership-models.exercise.md
+glossary_terms: [you build it you run it, ownership record, escalation policy, follow the sun]
+summary: "Putting the pager next to the keyboard closes the feedback loop between the engineer who chose a retry policy and the night it fires, and charges every team a round-the-clock rotation — which sets a floor on team size that small teams cannot meet. This lesson prices the three arrangements honestly, treats rotation sustainability as a question about pages rather than people, specifies the record that gives every alert an unambiguous owner, and gives the artefacts a handover needs before it can happen at all."
+---
+
+The engineer who set the retry policy to three attempts with no backoff is the
+engineer woken at two in the morning when it amplifies a partial outage. That
+sentence is the entire argument for <Term>you build it you run it</Term>: the
+feedback arrives where the decision was made, and it arrives in a form nobody
+forgets.
+
+The cost is that every team now needs a round-the-clock rotation. A rotation
+needs enough people that no individual's share of nights is unreasonable, which
+puts a floor under team size — and a six-person team that owns one service does
+not obviously have more operational capacity than a six-person team that owns
+four, so the floor binds exactly where the organisation is smallest.
+
+The alternative, a separate operations function, pays for one rotation instead
+of twelve and builds deep operational skill in one place. It also breaks the
+feedback loop: the person woken cannot fix the cause, and the person who can is
+asleep and will read about it on Thursday.
+
+Most organisations end up somewhere between those two, and the space between is
+where the design decisions actually live.
+
+## Three arrangements, priced
+
+**You build it you run it.** The team that writes the service is paged for it.
+The feedback loop is closed, so bad operational decisions are expensive to the
+people making them, which is the only reliable pressure against them. You pay
+in rotation floors, duplicated operational skill across twelve teams, and
+twelve different standards of runbook unless something enforces one.
+
+**A separate operations function.** One rotation, one standard, people who are
+good at being woken. You pay for it in the handoff: the operations team can act
+only on what is written down, and what is written down is what has already
+broken. Over time two further things happen. Unowned systems migrate to the
+operations team, because it is the only group with a rotation, which turns it
+into the organisation's orphanage. And product teams stop feeling the cost of
+their own choices, so the choices get worse in exactly the direction that
+generates pages.
+
+**Something between.** The common working arrangement: each team owns its
+service and holds its own business-hours alerts, and a central rotation covers
+the night with a job that is explicitly *triage*, not repair. The first
+responder's remit is to restore service with the documented actions and to
+escalate anything else to the owning team. Two things make this work and their
+absence is what makes it fail — the first responder must be allowed to escalate
+without justifying it, and escalation must be to a *team* with a rotation of its
+own, never to a named individual.
+
+<Term>Follow the sun</Term> is the other shape of between: teams in two or three
+regions hold the pager during their own working day, so nobody is woken at all.
+It is the best arrangement available and the most expensive, because it needs
+real teams in each region with genuine ownership. The failure is a region that
+can only triage, which is the central-operations arrangement with a longer
+handover and more time zones.
+
+## A sustainable rotation is about pages, not people
+
+The instinct when a rotation hurts is to add people to it. Sometimes that is
+right. Usually the rotation hurts because of what it receives.
+
+Two numbers are worth tracking per person per quarter: nights actually
+disturbed, and the share of pages that led to an action. A rotation of six
+receiving two actionable pages a month is sustainable. A rotation of twelve
+receiving forty pages a month, half of which resolve themselves, is not — and
+adding people to it spreads the damage rather than reducing it, while training
+everybody to acknowledge without looking.
+
+The instrument for deciding whether a page is justified already exists. An
+alert should correspond to <Term>error budget</Term> being spent fast enough
+to matter, which is what the burn-rate alerting in `slos-and-error-budgets`
+computes. An alert that fires without the budget moving is measuring something
+the user did not experience. The deliberate exceptions are the cliffs — a
+certificate expiring, a disk filling, a backup that failed — where there is no
+symptom of *almost* running out, and by the time the budget moves the outage
+has happened.
+
+Three concrete commitments worth making, because each is checkable: every page
+has a runbook entry, every page that resolved itself is a defect to be fixed or
+deleted that week, and the <Term>toil</Term> a rotation absorbs is counted
+rather than absorbed quietly.
+
+<Callout kind="warning" title="Adding people to a bad rotation hides it">
+A rotation that is painful because it receives unactionable pages gets quieter
+per person when you enlarge it, and no better. The number to reduce is pages
+that led to no action; the number to protect is the share of people who still
+read an alert before acknowledging it.
+</Callout>
+
+## Every alert has an unambiguous owner
+
+This sounds like a policy and is actually a data structure. An
+<Term>ownership record</Term> maps each service to exactly one owning team and
+that team's rotation, lives in version control beside the code, and is read by
+the alerting pipeline at deploy time. An alert whose owner does not resolve to
+a real rotation does not deploy.
+
+That one rule prevents the three ways alerts become unanswerable: routing to a
+mailing list nobody reads, routing to a person who has left, and routing to a
+team that was dissolved in a reorganisation six months ago. All three are
+invisible until the night they matter.
+
+The harder case is an alert on a *path* rather than a service — checkout is
+failing, and checkout is four services owned by three teams. Nominating all
+three is the shared-ownership failure from `service-and-team-boundaries`,
+where everybody assumes somebody else has it. The workable answer is that the
+path has an owner too, normally the team that owns its entry point, whose job
+on that page is to determine which service is at fault and escalate. That is
+only fair if the entry-point team can see the whole path, which is what
+distributed tracing is for, and it is a reason to give the path its own
+objective rather than leaving each service to meet its own.
+
+An <Term>escalation policy</Term> states, per alert, who is paged first, how
+long before it escalates, and to which team next. Write the timeout down: an
+unacknowledged page that escalates after five minutes is a different system from
+one that waits thirty, and the difference is usually nobody's explicit decision.
+
+## Handing a system over
+
+A handover is not a meeting. It is a set of artefacts, and the system cannot
+move until they exist:
+
+- **What it is for**, in a paragraph, and who its users are.
+- **A runbook for the alerts that actually fire** — not every conceivable
+  failure, which nobody writes and nobody reads.
+- **Dashboards the new owner can read** without the old owner translating.
+- **The alert routing changed**, in the ownership record, as the mechanism
+  rather than as a promise.
+- **A deploy and a rollback performed by the new team**, while the old team
+  watches. Reading about the rollback is not the same as having done one.
+- **The known broken parts, written down honestly**, including the thing
+  everybody knows and nobody has said.
+- **An overlap period** where the old owner is secondary on the rotation, long
+  enough to include at least one real incident.
+
+The test of whether the handover worked is not the meeting. It is whether the
+new team resolves the next incident without calling the old one.
+
+Handing a system over is also the best moment to ask whether it should continue
+to exist, because it is the only time anybody enumerates what it does. A
+surprising share of handover candidates are better deprecated, and
+`deprecation` describes how.
+
+<Callout kind="insight" title="You cannot hand over what you do not understand">
+If the current owner cannot write the paragraph describing what the system is
+for, the handover will transfer the pager and not the ownership. That is worth
+discovering before the transfer rather than during the first incident after it.
+</Callout>
+
+## The things nobody wants
+
+The shared library every service imports. The job that runs quarterly and
+produces a regulatory file. The service written by someone who left. These
+resist ownership for a structural reason: the benefit is spread across everyone
+and the cost lands on one team, so no team volunteering is the rational outcome
+rather than a failure of spirit.
+
+Three arrangements that work, in descending order of how well.
+
+**Assign it to its largest consumer, with the others as contributors.** Other
+teams may send changes; the owner reviews and holds the final say. This is the
+only one of the three that produces durable expertise, and it needs the owning
+team's planning to reserve capacity for it explicitly — ownership of an
+unwanted thing funded by goodwill lasts until the owning team's first busy
+quarter.
+
+**Rotating stewardship with a fixed term.** A team holds it for two quarters
+and hands it on using the full handover checklist above. Weaker, because
+expertise never accumulates, and it degrades into an orphan the first time a
+handover is skipped. Acceptable for something genuinely low-change.
+
+**Retire it.** Often the honest answer. The test is to ask what breaks if it
+stops, and if nobody can say — including the people who would receive the
+output — that is the answer. A quarterly job nobody can describe is a risk
+somebody will eventually inherit at the worst moment.
+
+So the question to carry into the next planning cycle is not whether ownership
+is documented. It is: **take the last ten pages, and for each one say who
+answered it, whether they could act on it, and what changed as a result.** The
+pages nobody could act on are your ownership model, stated more honestly than
+any diagram will state it.

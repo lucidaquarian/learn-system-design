@@ -1,0 +1,75 @@
+[
+  {
+    "id": "design-news-feed-q1",
+    "prompt": "At 3,500 posts per second and an average of 200 followers, what does fan-out on write actually cost?",
+    "options": [
+      { "id": "a", "text": "3,500 writes a second, one per post" },
+      { "id": "b", "text": "About 700,000 feed inserts a second, because each post is written into every follower's list" },
+      { "id": "c", "text": "200 writes a second, one per followed account" },
+      { "id": "d", "text": "Nothing measurable; the cost is in storage rather than writes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The post itself is one write; the fan-out multiplies it by the audience, which is what turns a trivial write rate into the dominant workload in the system. Option (d) is the near miss and contains a half-truth that misleads people: the duplicated storage is real but affordable at about 4.5 TB, and it is the insert rate rather than the bytes that constrains the design."
+  },
+  {
+    "id": "design-news-feed-q2",
+    "prompt": "Why does fan-out on read struggle at 100,000 feed loads a second with 200 follows each?",
+    "options": [
+      { "id": "a", "text": "The post store cannot hold enough data" },
+      { "id": "b", "text": "Each load is a 200-way merge, so the request's latency is set by its slowest of 200 lookups, 100,000 times a second" },
+      { "id": "c", "text": "Posts would have to be written twice" },
+      { "id": "d", "text": "Follows could not take effect immediately" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A scatter-gather waits for its slowest participant, so a tail that is rare per lookup becomes common per request once you fan out 200 ways — and that is on top of 20 million lookups a second in aggregate. Option (d) is the near miss and is the exact opposite of true: instant effect of a follow is one of fan-out on read's genuine advantages, which is why it keeps looking attractive until the read arithmetic is done."
+  },
+  {
+    "id": "design-news-feed-q3",
+    "prompt": "An account with 50 million followers posts. What makes this qualitatively different from a busy day?",
+    "options": [
+      { "id": "a", "text": "The post is larger than an ordinary post" },
+      { "id": "b", "text": "A single event generates work forty times the system's entire steady-state write rate, and it arrives all at once" },
+      { "id": "c", "text": "Followers of celebrities load their feeds more often" },
+      { "id": "d", "text": "The post store's partition for that author becomes hot" },
+      { "id": "e", "text": "Ranking cannot score a post with that many viewers" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Fifty million inserts for one post, landing in five seconds, is ten million writes a second from one button press — not a higher average but a spike no steady-state capacity plan covers, which is why the answer is to stop fanning out rather than to add workers. Option (d) is the near miss and names a real effect of the read-side alternative: once celebrity posts are merged at read time, that author's row is read by millions, which is a hot-key problem with a cache in front of it, and a far cheaper one than the write spike."
+  },
+  {
+    "id": "design-news-feed-q4",
+    "prompt": "Where should the follower threshold for the hybrid be set?",
+    "options": [
+      { "id": "a", "text": "At a round number such as one million, since celebrities are obvious" },
+      { "id": "b", "text": "Where the write-side fan-out cost for an author crosses the read-side merge cost its followers would otherwise pay, with hysteresis" },
+      { "id": "c", "text": "At the median follower count, so half of accounts use each path" },
+      { "id": "d", "text": "As low as possible, since merging at read time is always cheaper" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The threshold is the point where two costs cross, which lands in the tens of thousands of followers and covers a tiny fraction of accounts while removing most of the fan-out volume — and it needs hysteresis so an account at the boundary does not switch models hourly. Option (a) is the near miss and would work in the sense of catching the worst offenders, but it leaves a long tail of accounts with a hundred thousand followers doing expensive fan-outs, which is where most of the avoidable cost actually is."
+  },
+  {
+    "id": "design-news-feed-q5",
+    "prompt": "Why should the ranking score not be written into the materialised feed entries?",
+    "options": [
+      { "id": "a", "text": "Scores take too much storage per entry" },
+      { "id": "b", "text": "Ranking changes far more often than delivery, so every change would rewrite every stored feed — and some signals do not exist until read time anyway" },
+      { "id": "c", "text": "Scores cannot be compared across authors" },
+      { "id": "d", "text": "The feed store does not support sorting" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Keeping the list in a cheap stable order and scoring a few hundred candidates at read time means a ranking change is a deploy rather than a 4.5 TB rewrite, and it is the only way to use signals from the viewer's behaviour since that behaviour happened after the post was written. Option (a) is the near miss: a score really is a few extra bytes per entry, which sounds like the objection, but the bytes are affordable and the rewrite is not."
+  },
+  {
+    "id": "design-news-feed-q6",
+    "prompt": "A post is deleted after it has been fanned out to millions of materialised feeds. What is the usual approach?",
+    "options": [
+      { "id": "a", "text": "Remove it from every feed list it was written into" },
+      { "id": "b", "text": "Filter it out at read time against a tombstone set, accepting a small read cost to avoid an unbounded write one" },
+      { "id": "c", "text": "Rebuild all affected feeds from the post store" },
+      { "id": "d", "text": "Mark the author inactive so their posts stop being served" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The number of lists holding a post reference is unknown and potentially in the millions, so deletion as a write is unbounded work for one user action, whereas a tombstone check on the few hundred candidates a read actually fetches is cheap and bounded. Option (a) is the near miss and is what people reach for because it is the obviously correct thing — and it is exactly the asymmetry fan-out on write creates: cheap to add, expensive to take back."
+  }
+]

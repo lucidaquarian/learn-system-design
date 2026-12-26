@@ -1,0 +1,143 @@
+---
+slug: indexes
+title: "Indexes: B-Trees and LSM Trees"
+module: m2-storage-fundamentals
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [database-families]
+go_deeper: [bloom-filters]
+video: indexes
+widgets: [BTreeVsLsm]
+quiz: indexes.quiz.json
+exercise: indexes.exercise.md
+glossary_terms: [index, B-tree, LSM tree, compaction, write amplification, composite index, covering index]
+summary: An index is a second data structure that buys read speed with write cost and space. B-trees keep everything sorted and update in place; LSM trees append and tidy up later. Which one wins depends entirely on the operation you ask it to do.
+---
+
+import { BTreeVsLsm } from '@course/diagram-kit';
+
+You add an index because one query is slow, and it works: 2.1 seconds becomes
+3 milliseconds. A month later three things are true that nobody connected to
+that change. Writes to the table are measurably slower. The table's disk
+footprint is up by nearly half. And a different query against the same column
+is still doing a full scan, even though everyone can see there is an index on
+it.
+
+All three are the same fact, viewed from different directions.
+
+## An index is a second copy, kept in a different order
+
+A table stores rows in whatever order they happened to arrive. A query that
+filters on a column has no choice but to look at every row — unless there is a
+second structure that already knows where things are.
+
+That is all an <Term>index</Term> is: a separate data structure mapping
+indexed values to row locations, kept in sorted order so that finding a value
+is a search rather than a scan. It is not free, and it is worth naming the
+three prices precisely.
+
+It must be **written**. Every insert, and every update that touches an indexed
+column, updates the index too. A table with six indexes is a table with seven
+write targets.
+
+It takes **space** — often a surprising amount, because an index on a wide
+column stores that column's values a second time.
+
+And it only helps queries whose **shape** it matches. An index the planner
+cannot use for your query is pure cost.
+
+## B-trees: sorted, and updated in place
+
+A <Term>B-tree</Term> is a balanced tree of pages. Each page is a disk block —
+commonly 4 to 16 KB — holding many keys, so the fan-out is in the hundreds and
+three or four levels cover a very large table. A lookup binary-searches each
+level: a handful of page reads, and the same handful whatever the table's size.
+
+The leaves hold the keys in order and are linked to their neighbours. That is
+what makes a range scan cheap: seek once to the start of the range, then walk
+sideways through leaves that are already in the order you wanted.
+
+Writes are where it costs. Find the leaf, modify the page, write the page back
+— a random write, and a whole page of it for a forty-byte row. If the page is
+full it splits, and in the worst case the split propagates upward. Postgres and
+InnoDB are built on this, with a write-ahead log in front so a torn page cannot
+lose data.
+
+## LSM trees: append now, tidy up later
+
+An <Term>LSM tree</Term> inverts the trade. A write goes into a sorted
+structure in memory and a sequential log on disk, and that is the whole write
+path: no seek, no page to find. When the in-memory table fills, it is flushed
+whole to an immutable sorted file. Files are never modified, only written once
+and later replaced.
+
+Reads pay for that. A key could be in memory or in any of the files, so a read
+consults them newest-first until it finds the key — read amplification. The
+mitigation is a small probabilistic filter per file that answers "definitely
+not in this one" cheaply, which removes almost all of those file reads for a
+point lookup. It cannot help a range scan, which has to merge across every file
+that might overlap the range.
+
+The price arrives later, as <Term>compaction</Term>: a background process that
+merges files, drops keys that have been overwritten or deleted, and keeps the
+file count from growing without bound. Compaction is why an LSM tree's cheap
+write is not actually free — the same data is rewritten several times on its
+way down the levels, which is <Term>write amplification</Term> — and why its
+throughput is bursty rather than flat. RocksDB, Cassandra, and most of the
+LevelDB lineage work this way.
+
+<BTreeVsLsm />
+
+## Choosing by workload
+
+The widget above is the whole argument: switch the operation and the advantage
+changes sides.
+
+Write-heavy with point lookups — ingesting events, a key-value store where you
+read one key at a time — favours the LSM tree, because writes are appends and
+the filters make the reads nearly as cheap as a tree's. Read-heavy with range
+scans and a need for predictable latency favours the B-tree, because there is
+no background process that can decide to consume your disk bandwidth during a
+traffic peak.
+
+Be careful with how much of this you actually control. The engine usually comes
+with the database you already chose, and both families have borrowed heavily
+from each other. What you really control day to day is the second half of this
+lesson.
+
+## Composite indexes, and why column order decides everything
+
+A <Term>composite index</Term> on `(tenant_id, created_at)` is sorted by
+tenant, and then by time within each tenant. Picture a phone book sorted by
+surname then first name.
+
+That order decides which queries it serves. It answers "this tenant's rows",
+"this tenant's rows in a date range", and "this tenant's twenty most recent"
+— each one a seek followed by a sequential read. It does not answer "everything
+created yesterday, across all tenants", because those rows are scattered
+through every tenant's section. The rule is the **leftmost prefix**: an index
+on `(a, b, c)` serves queries constrained on `a`, on `a, b`, and on `a, b, c`,
+and nothing that starts at `b`.
+
+The ordering heuristic that follows: equality columns first, then the one
+column you range over, then — if it is worth the space — the columns you only
+select. An index that contains every column a query needs is a
+<Term>covering index</Term>, and the query can be answered from the index
+alone without touching the table at all.
+
+<Callout kind="tradeoff" title="Two indexes, or one composite">
+Two single-column indexes are not a substitute for one composite index. The
+database can combine them, but it does so by intersecting two sets of row
+locations, which is far more work than walking one sorted structure. Equally,
+one composite index on `(a, b)` makes a separate index on `a` redundant — the
+prefix rule means it is already served.
+</Callout>
+
+## What to ask
+
+Before adding an index: **which queries will this serve, and what does every
+write to this table now cost?** Before removing one, check the second question
+in reverse — an index nothing uses is still being written on every insert, and
+that is the cheapest performance win most systems have lying around.

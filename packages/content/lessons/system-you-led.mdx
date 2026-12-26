@@ -1,0 +1,194 @@
+---
+slug: system-you-led
+title: Telling the "System You Led" Story
+module: s6-staff-interview-craft
+order: 4
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [staff-design-round]
+go_deeper: [writing-postmortems, writing-design-docs]
+video: system-you-led
+widgets: []
+quiz: system-you-led.quiz.json
+exercise: system-you-led.exercise.md
+glossary_terms: [ownership boundary, option not taken, inflation tell]
+summary: "The story you most want to tell is your cleanest success, and it is the least useful one you own: a project that went to plan contains no decision that could have gone the other way, so there is nothing to examine. This covers choosing an example with a real trade-off in it, drawing the line between what you decided and what your team built, giving numbers their bases, and treating what went wrong as the question it actually is."
+---
+
+"Tell me about a system you led."
+
+The instinct is to reach for the cleanest success: the project that shipped on
+time, worked as designed, and is still running. It is the least useful story
+you own. A system that went to plan contains no decision that could have gone
+the other way, so there is nothing in it to examine and nothing of yours on
+display — only that you were present while something good happened.
+
+The trade is between a story that is comfortable to tell and a story that
+contains evidence. The second one requires saying out loud that you chose,
+under uncertainty, something that cost you. That is the whole exercise, and
+almost everything below is a way of making that admission legible rather than
+damaging.
+
+## The weak version, in full
+
+> "I led the migration of our monolith to microservices. We cut deploy times by
+> ninety percent and the team was much happier."
+
+Two sentences, four failures, and none of them is about the project.
+
+There is **no constraint**, so nothing in it was hard and nothing had to be
+chosen. There is **no option B** — microservices is stated as though it were
+the only available answer, which means no decision was made. There is **"we"**,
+doing the deciding and the building at once, so neither is attributable. And
+there is **a percentage with no base**: ninety percent faster could be forty
+minutes to four, or four seconds to four hundred milliseconds, and those are
+different projects with different value.
+
+All four are habits rather than facts about what happened. The same project,
+told properly, is a strong answer.
+
+## Four parts, and where the time goes
+
+A ten-minute answer divides roughly like this: ninety seconds of situation,
+four minutes of decisions, two minutes of outcome, ninety seconds on what you
+would change. The proportions are the message — the decisions are the answer
+and everything else is scaffolding for them.
+
+**Situation.** Two sentences, and one of them is the constraint that made it
+hard. "Order management was one eleven-year-old service, four engineers, and
+the retailer trades every day so there was no cutover weekend." Without the
+constraint, every subsequent decision looks like a free choice.
+
+**The decisions you made.** Each one with the alternative attached. This is the
+part being assessed, and it is the part that gets compressed when people run
+long on the situation.
+
+**Outcome.** Numbers with their bases, and the cost. Both.
+
+**What you would change.** Not a rehearsed humility line — the specific thing
+you now know, and the reason you did not know it then.
+
+## Choosing the example
+
+Three tests, and a story has to pass all three.
+
+1. **There was a real option B**, and a reasonable colleague preferred it. If
+   nobody could have disagreed with you, you did not decide anything.
+2. **You can say what it cost.** Every real decision bought something by
+   spending something.
+3. **Something about it is still wrong, and you know what.** A system you have
+   stopped having opinions about is one you have stopped thinking about.
+
+Scale is not one of the tests, and candidates reliably think it is. A
+twelve-person-month project with a genuine argument in it is a better answer
+than a three-year programme you were adjacent to, because the question is about
+your judgement and only one of those contains any.
+
+The <Term>option not taken</Term> is the load-bearing part. "We used change
+data capture to keep the new service's copy current" is a description. "We used
+change data capture rather than having the new service read the old database
+directly, which would have been two weeks faster and would have kept the schema
+coupling we were migrating to escape — I took the two weeks" is a decision, and
+it is the same project.
+
+## "I" and "we"
+
+The rule is short: **"we" for the outcome, "I" for the decision.** If you cannot
+name a decision you personally made, you are describing a project you were on.
+
+There are two symmetrical failures here, and the <Term>ownership boundary</Term>
+is what both of them blur.
+
+**Claiming your engineers' work** is detected in one question, and interviewers
+ask it reliably: "how did you choose the partition key?" The person who made
+that decision has reasons and a rejected alternative. The person who inherited
+it has a description, and it runs out one level down.
+
+**Hiding behind "we"** is the commoner failure and costs just as much. An answer
+in which nothing is attributable reads as modesty for about two minutes and as
+absence after that.
+
+The honest construction names both sides: "The team built the extraction tooling
+and ran the backfill. I decided orders went first rather than the catalogue, I
+decided we would carry two stores for what I thought was six weeks, and I
+deferred the search index, which was wrong."
+
+And credit given specifically costs nothing and buys a great deal. "Priya found
+the ordering bug in the cutover window; I had missed it" is a sentence that
+makes everything else in your story more believable, because a person
+inventing a narrative does not put someone else's name in the one place where
+they look bad.
+
+<Callout kind="insight" title="One level down is where the story is tested">
+Interviewers rarely challenge a claim directly. They ask about the layer
+underneath it, because a decision you made leaves traces — the thing you
+rejected, the number that decided it, the person who disagreed — and a decision
+you inherited does not.
+</Callout>
+
+## Numbers, without inflation
+
+Give the base. "Deploys went from forty minutes to six" says more than "eighty-five
+percent faster" in the same breath, and it cannot be inflated, because the two
+ends are there. "Thirty-eight thousand a month to twenty-three" beats "we cut
+cost by forty percent" for the same reason.
+
+Give the denominator too. "p99 went from nine hundred milliseconds to three
+hundred on the read path, which is about sixty percent of requests; the write
+path did not move" is a stronger sentence than the version without its second
+clause, and the second clause is the part that makes the first believable.
+
+Three <Term>inflation tell</Term>s, all of which an experienced interviewer
+hears immediately: a percentage with no base; a peak reported as a norm
+("millions of users" where it was one afternoon in November); and "we" doing
+double duty across a decision and an outcome.
+
+Then the number nobody volunteers, which is what it cost. Engineer-months, the
+thing that did not get built that year, the on-call rotation you added, the
+second system the team now carries. Volunteering the cost is the single
+cheapest credibility you can buy in this answer, and it is almost never there.
+
+If you do not remember a figure, say so and give the magnitude: "I do not
+remember exactly — somewhere around forty thousand a month." Roundness is
+credible. An invented precise number collapses under one follow-up, and the
+follow-up always comes.
+
+## "What went wrong" is the question, not a trap
+
+Candidates treat this as a character test to be survived. It is the highest
+information density part of the conversation, for a structural reason: success
+is overdetermined — a project can succeed for several reasons at once, most of
+them not yours — while failure is specific and usually has one owner.
+
+A good answer has five parts.
+
+> "We ran dual writes for five months instead of the six weeks I had planned,
+> because I never set a date for moving the read path over. It cost roughly an
+> engineer-month of reconciliation work and one incident where the two stores
+> disagreed about twelve hundred orders. I found out when support escalated a
+> customer complaint, which is later than I should have found out. Since then
+> every migration plan I write has a cutover date and a named owner for it. And
+> what is still true is that I am slower to force a cutover than I should be."
+
+The failure, the cost, **how you found out**, what changed, and what is still
+true. The third of those is the one people skip and the most revealing: a
+customer told you, an alert fired, or a quarterly review surfaced it, and each
+of those is a different statement about the feedback loops you built.
+
+Three answers that do not work. The disguised strength — "we moved too fast
+because we cared" — reads as a refusal to answer. Somebody else's failure reads
+as a refusal to own one. And a failure with no consequence is not a failure; if
+nothing was lost, nothing went wrong, and you have told a story about a minor
+inconvenience in response to a question about judgement.
+
+## The question to carry
+
+Before you tell it, check the story against one sentence:
+
+**What did I decide that a reasonable person would have decided differently,
+and what did it cost?**
+
+If the answer is nothing, you have the wrong example — pick a different project,
+not a better adjective. If the answer is specific, the rest of the story is
+mostly bookkeeping.

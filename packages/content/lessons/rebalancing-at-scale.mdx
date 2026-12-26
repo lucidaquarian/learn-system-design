@@ -1,0 +1,173 @@
+---
+slug: rebalancing-at-scale
+title: Rebalancing Shards Without Downtime
+module: m2-storage-fundamentals
+order: 7
+layer: depth
+tracks: [core, staff]
+duration_minutes: 12
+prerequisites: [consistent-hashing, sharding]
+go_deeper: [zero-downtime-migrations]
+video: rebalancing-at-scale
+widgets: [ConsistentHashRing, MigrationTimeline]
+quiz: rebalancing-at-scale.quiz.json
+exercise: rebalancing-at-scale.exercise.md
+glossary_terms: [shadow read, cutover, reconciliation, logical partition]
+summary: Consistent hashing tells you which keys move when the fleet changes. It says nothing about moving them while the system is serving traffic, which is where the whole difficulty lives — and where the only genuinely irreversible step is the one that looks like cleanup.
+---
+
+import { ConsistentHashRing, MigrationTimeline } from '@course/diagram-kit';
+
+The trade-off in this lesson is between how quickly a rebalance finishes and
+how much of your error budget it spends, and the uncomfortable part is that
+these are the same dial. Turn it up and the move completes in hours while your
+p99 climbs. Turn it down and the move takes a week, during which you are
+running two copies of your data and a code path that exists for no other
+reason.
+
+Nobody chooses the fast setting twice.
+
+## What actually makes it hard
+
+Copying a billion rows between machines is a solved problem, provided nothing
+writes to them while you copy. Something always writes to them.
+
+So every row you copy may have changed behind you, and a bulk copy is stale
+the instant it is taken. Every live migration therefore consists of exactly
+two mechanisms: a **stream** that keeps the new copy current from some moment
+onward, and a **bulk copy** that fills in everything before that moment. The
+entire correctness argument is about the seam between the two.
+
+The ring tells you which keys are involved.
+
+<ConsistentHashRing />
+
+That is the easy half, and it is the half most write-ups cover. Virtual nodes
+make the arcs even, weighting makes them proportional to capacity, and adding
+a node moves about 1/N of the keys onto it. None of that says anything about
+how those keys get there while every one of them is being read and written.
+
+## Dual writes first, backfill second
+
+The order is not arbitrary.
+
+Turn on writing to both sides **first**, and only then copy the history. The
+new copy ends up holding everything written after time T, from the stream, and
+everything written before T, from the bulk copy. The seam is at T: a fixed
+moment, which is a thing you can reason about.
+
+Do it the other way — backfill, then turn on dual writes — and the seam is a
+moving target. Any row written after the scanner passed it but before dual
+writes began is simply lost from the new copy, and the window is as long as
+the backfill. Closing that gap means replaying a change log from the
+backfill's start, which is a strictly larger mechanism than the one you were
+trying to avoid.
+
+Two properties the dual write needs. It must be **idempotent**, because it
+will be retried. And it must **not fail the user's request** when the new side
+errors: you are not depending on that copy yet, and making a customer pay for
+a migration they are not benefiting from is backwards. Record the failure,
+retry it, and let verification catch what the retries miss.
+
+Be honest about the weakness: an application-level dual write is not atomic
+across two stores. If the second write fails and the retry also fails, the
+copies diverge quietly. Where the source database exposes its replication log,
+driving the new copy from that log instead is strictly better, because it
+inherits the ordering and durability the database has already paid for.
+
+<MigrationTimeline />
+
+## Throttle, or the rebalance is the outage
+
+A backfill is an unbounded scan feeding an unbounded write stream. That is the
+exact shape of a workload that saturates a disk, evicts the working set from
+every cache it passes through, and pushes replication lag up on both clusters
+at once.
+
+Budget it from headroom rather than from ambition. Choose the serving latency
+you will not exceed, and let the copy rate be whatever fits underneath it. In
+practice: a token bucket on rows or bytes per second, a hard concurrency limit
+on the copier, and an automatic back-off that watches the serving p99 and the
+replication lag and slows down on its own.
+
+The throttle must be adjustable without a deploy. You will want to change it
+at three in the morning, and the person changing it will not be you.
+
+<Callout kind="insight" title="The success criterion is boredom">
+A backfill that takes four days and that nobody notices is a complete success.
+A backfill that finishes in six hours and raises p99 is a failure, even though
+all the data arrived.
+</Callout>
+
+## Verifying the copy
+
+Three checks, cheapest first, and you want all three.
+
+**Row counts per range.** Catches gross failures — a range never copied, a
+scanner that died at 60% and reported success. Cheap enough to run
+continuously during the backfill.
+
+**Checksums per range.** Catches content differences that counts cannot see.
+Per range, not per table, so that a mismatch localises to something you can
+recopy in minutes rather than restarting everything.
+
+**<Term>Shadow read</Term>s.** Send a sample of real read traffic to both
+sides, compare the answers, serve the old one, and record the mismatches. This
+is the only check that exercises the real query path with the real key
+distribution, and it is the one that finds the bug where a particular query
+shape returns rows in a different order on the new engine.
+
+Expect a small, non-zero mismatch rate from rows written between the two
+reads. Set the threshold accordingly — or ignore rows modified in the last few
+seconds — or you will spend a week chasing races that are not bugs.
+
+<Term>Reconciliation</Term> is the discipline of classifying each mismatch
+before fixing it: a dual-write defect, a backfill defect, or a race. The three
+have different fixes, and a team that patches the symptom without classifying
+usually finds the same mismatch again a month later.
+
+## Rolling back, and the point at which you cannot
+
+Through plan, dual write, backfill and verify, nothing depends on the new
+copy. Rollback is free: turn off the dual write, drop the new shards, and the
+system has not noticed.
+
+<Term>Cutover</Term> — moving reads — is cheap to reverse, because both copies
+are still current. Move reads one key range at a time, or one percentage at a
+time, so that a mismatch you failed to catch is discovered on 1% of traffic
+rather than on all of it.
+
+Then there is the step that is not reversible. The moment dual writes stop,
+the old copy begins to rot: it is a snapshot of a system that has moved on,
+and going back now means running the whole migration in the opposite
+direction.
+
+The failure mode is specific and worth naming. **Turning off the dual write
+looks like cleanup.** It is a line of config removed by someone tidying up two
+weeks after the cutover, who was not in the room for the decision and has no
+reason to think it is special. Make it a scheduled decision with an owner and
+a date, and keep the old copy — not current, but present — for as long as you
+might want to read it during an incident.
+
+## What this costs, and the cheaper question
+
+For the duration of a rebalance you are carrying double the write load, double
+the storage, a migration-only code path that must later be deleted, and a
+verification apparatus that exists purely to answer one question.
+
+Which makes the cheaper question worth asking first: can this rebalance be
+avoided? Over-provisioning the partition count up front — a thousand
+<Term>logical partition</Term>s mapped onto sixteen physical nodes — turns
+most future rebalances into moving whole partitions between nodes, with no
+re-keying, no backfill seam, and no verification problem. You pay a little
+metadata overhead forever in exchange for never doing the hard version of
+this.
+
+The teams who do the hard version are usually the ones who picked the
+partition count to match the machine count on day one.
+
+## What to ask
+
+At any moment in a migration there is exactly one question that matters:
+**which phase am I in, and what does going back cost from here?** If nobody on
+the call can answer that in one sentence, stop the backfill until someone can.

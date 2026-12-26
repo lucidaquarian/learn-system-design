@@ -10,18 +10,15 @@ import {
   Region,
   Server,
   Stage,
-  fadeIn,
+  easeInOut,
   heldEmphasis,
-  interpolate,
-  pulse,
-  riseIn,
-  stagger,
+  progress,
   usePalette,
   withAlpha,
 } from '@course/diagram-kit';
 import { LessonVideo } from '../../lib/LessonVideo';
 import { Scene } from '../../lib/Scene';
-import { FPS, HEIGHT, WIDTH } from '../../lib/constants';
+import { CONTENT, FPS, HEIGHT, WIDTH, stackTop } from '../../lib/constants';
 import { narrationDuration } from '../../lib/narration';
 import { cues } from './narration';
 
@@ -29,255 +26,613 @@ export const title = 'How Machines Find Each Other';
 export const durationInFrames = narrationDuration(cues);
 export { cues };
 
+/* ------------------------------------------------------------------ layout
+ *
+ * Every scene is laid out against `CONTENT`, never against a hardcoded y.
+ * Two bands do the structural work, and both are deliberate:
+ *
+ *   - the body starts at `BODY_TOP`, which is high enough that its top edge is
+ *     drawn across the full width in the first fifth of the frame;
+ *   - `BAND_TOP` carries a readout strip that spans the content area and holds
+ *     the bottom fifth, which is where this lesson used to go dark.
+ *
+ * Scene three is the exception and uses `stackTop()` instead: four layers
+ * centred on `CONTENT.centreY` fill the frame on their own, and a readout band
+ * under them would only repeat what the rows already say.
+ */
+const BAND_HEIGHT = 88;
+const BAND_TOP = CONTENT.bottom - BAND_HEIGHT - 6;
+const BODY_TOP = CONTENT.top + 48;
+const BODY_BOTTOM = BAND_TOP - 36;
+const BODY_WIDTH = CONTENT.right - CONTENT.left;
+
 const sec = (seconds: number) => Math.round(seconds * FPS);
 
-/** Scene 1 — reachable from inside, refused from outside. */
+/**
+ * Emphasis keyed to a scene-local cue, held from the scene's first frame.
+ * Everything in this lesson is drawn at frame 0; cues move the eye, they do
+ * not assemble the picture. See CLAUDE.md, "Composing a scene".
+ */
+const beat = (frame: number, at: number, rest = 0.45, duration = 16) =>
+  heldEmphasis(frame, sec(at), rest, duration);
+
+/** Index of the latest beat reached, for a readout that changes with the cue. */
+const activeBeat = (seconds: number, beats: readonly number[]): number =>
+  beats.reduce<number>((best, at, i) => (seconds >= at ? i : best), 0);
+
+/** The course's focus ring, drawn over a set that is already complete. */
+const ringAt = (frame: number, at: number) => progress(frame, sec(at), 14, easeInOut);
+
+interface BandProps {
+  readout: string;
+  note: readonly string[];
+  tone: string;
+}
+
+/** The readout strip. Full content width, so the bottom of the frame is never dark. */
+function Band({ readout, note, tone }: BandProps) {
+  const palette = usePalette();
+  return (
+    <g>
+      <rect
+        x={CONTENT.left}
+        y={BAND_TOP}
+        width={BODY_WIDTH}
+        height={BAND_HEIGHT}
+        rx={11}
+        fill={palette.surface}
+        stroke={palette.border}
+        strokeWidth={1.7}
+      />
+      {/* 26 characters at 22px mono is the ceiling before the note's column. */}
+      <text
+        x={CONTENT.left + 22}
+        y={BAND_TOP + BAND_HEIGHT / 2 + 8}
+        fontSize={22}
+        fontWeight={700}
+        fill={tone}
+        style={{ fontFamily: MONO_STACK }}
+      >
+        {readout}
+      </text>
+      <Caption
+        x={CONTENT.right - 22}
+        y={BAND_TOP + 32}
+        lines={[...note]}
+        size={16}
+        anchor="end"
+        color={palette.text}
+        lineHeight={1.5}
+      />
+    </g>
+  );
+}
+
+function Heading({ children }: { children: string }) {
+  const palette = usePalette();
+  return (
+    <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
+      {children}
+    </Label>
+  );
+}
+
+/* ------------------------------------------------------------------ scene 1
+ * The puzzle: the same binary on the same port, answering one caller and
+ * refusing the next. Both panels are drawn at frame 0; the cue only brings the
+ * refusal forward and swaps the readout.
+ */
+const PUZZLE_BEATS = [0, 4.6] as const;
+
+const PUZZLE_BAND = [
+  {
+    readout: 'works here, not there',
+    note: [
+      'One machine gets an answer. Every other machine is',
+      'refused by the same binary, on the same port.',
+    ],
+    tone: 'accent' as const,
+  },
+  {
+    readout: 'three causes',
+    note: [
+      'Every one of them is an address or a port, and each',
+      'one fails in a way you can tell apart.',
+    ],
+    tone: 'warn' as const,
+  },
+] as const;
+
+const PANEL_GAP = 16;
+const PANEL_WIDTH = (BODY_WIDTH - PANEL_GAP) / 2;
+const LEFT_PANEL = CONTENT.left;
+const RIGHT_PANEL = CONTENT.left + PANEL_WIDTH + PANEL_GAP;
+
+function PanelFrame({ x, title: heading, source }: { x: number; title: string; source: string }) {
+  const palette = usePalette();
+  return (
+    <g>
+      <rect
+        x={x}
+        y={BODY_TOP}
+        width={PANEL_WIDTH}
+        height={BODY_BOTTOM - BODY_TOP}
+        rx={13}
+        fill={palette.surface}
+        stroke={palette.border}
+        strokeWidth={1.7}
+      />
+      <Label x={x + 26} y={136} size={19} weight={650} anchor="start" color={palette.text}>
+        {heading}
+      </Label>
+      {/* 19 characters at 15px mono is the ceiling before the panel title. */}
+      <text
+        x={x + PANEL_WIDTH - 26}
+        y={141}
+        textAnchor="end"
+        fontSize={15}
+        fill={palette.textMuted}
+        style={{ fontFamily: MONO_STACK }}
+      >
+        {source}
+      </text>
+      <line
+        x1={x + 26}
+        y1={158}
+        x2={x + PANEL_WIDTH - 26}
+        y2={158}
+        stroke={palette.border}
+        strokeWidth={1.4}
+      />
+    </g>
+  );
+}
+
+function Readout({
+  x,
+  command,
+  result,
+  timing,
+  tone,
+}: {
+  x: number;
+  command: string;
+  result: string;
+  timing: string;
+  tone: string;
+}) {
+  const palette = usePalette();
+  return (
+    <g>
+      <rect
+        x={x + 26}
+        y={352}
+        width={PANEL_WIDTH - 52}
+        height={100}
+        rx={10}
+        fill={palette.surfaceAlt}
+        stroke={palette.border}
+        strokeWidth={1.5}
+      />
+      {/* 35 characters at 16px mono is the ceiling inside this block. */}
+      <text
+        x={x + 48}
+        y={388}
+        fontSize={16}
+        fill={palette.textMuted}
+        style={{ fontFamily: MONO_STACK }}
+      >
+        {command}
+      </text>
+      <text
+        x={x + 48}
+        y={424}
+        fontSize={16}
+        fontWeight={700}
+        fill={tone}
+        style={{ fontFamily: MONO_STACK }}
+      >
+        {result}
+      </text>
+      <Label
+        x={x + PANEL_WIDTH - 48}
+        y={424}
+        size={14}
+        anchor="end"
+        color={palette.textMuted}
+        weight={500}
+      >
+        {timing}
+      </Label>
+    </g>
+  );
+}
+
 function PuzzleScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
-
-  const refused = fadeIn(frame, sec(2.6), 14);
+  const seconds = frame / FPS;
+  const band = PUZZLE_BAND[activeBeat(seconds, PUZZLE_BEATS)] as (typeof PUZZLE_BAND)[number];
+  const refused = beat(frame, 1.6, 0.5, 14);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g>
-        <Label x={WIDTH / 2} y={78} size={FONT.heading} color={palette.textMuted}>
-          {'Works here. Not from there.'}
-        </Label>
-      </g>
+      <Heading>{'The same service, reached from two places'}</Heading>
 
-      <Client
-        x={210}
-        y={340}
-        width={128}
-        height={96}
-        label="your laptop"
-        opacity={fadeIn(frame, 4, 12)}
+      {/* ---- on the machine itself ---- */}
+      <PanelFrame x={LEFT_PANEL} title="On the machine itself" source="source 127.0.0.1" />
+      <Server
+        x={LEFT_PANEL + PANEL_WIDTH / 2}
+        y={250}
+        width={220}
+        height={104}
+        label="your service"
+        sublabel=":8080"
       />
-
-      <Region
-        x={620}
-        y={176}
-        width={470}
-        height={340}
-        label="the server machine"
-        color={palette.border}
-        solid
-        opacity={fadeIn(frame, 8, 14)}
-      />
-      {/* Caption above the node, so the loopback curve below it stays clear. */}
-      <g opacity={fadeIn(frame, 12, 12)}>
-        <Label x={856} y={238} size={FONT.label} weight={600} color={palette.compute}>
-          {'your service'}
-        </Label>
-        <Label x={856} y={262} size={FONT.sublabel} color={palette.textMuted}>
-          {':8080'}
-        </Label>
-        <Server x={856} y={344} width={184} height={108} />
-      </g>
-
-      {/* Talking to itself, successfully. */}
       <Arrow
-        from={{ x: 798, y: 400 }}
-        to={{ x: 914, y: 400 }}
+        from={{ x: 238, y: 216 }}
+        to={{ x: 238, y: 286 }}
         via={[
-          { x: 772, y: 452 },
-          { x: 940, y: 452 },
+          { x: 178, y: 216 },
+          { x: 178, y: 286 },
         ]}
-        progress={interpolate(frame, [sec(0.8), sec(1.8)], [0, 1])}
         color={palette.ok}
         width={2.2}
       />
-      <Label
-        x={856}
-        y={492}
-        size={19}
-        color={palette.ok}
-        weight={700}
-        opacity={fadeIn(frame, sec(1.4), 12)}
-      >
-        {'curl localhost:8080 -> 200 OK'}
+      <Label x={178} y={310} size={14} color={palette.ok} mono>
+        {'127.0.0.1'}
       </Label>
-
-      {/* And refusing everybody else. */}
-      <Arrow
-        from={{ x: 280, y: 340 }}
-        to={{ x: 598, y: 340 }}
-        progress={interpolate(frame, [sec(2.2), sec(3.0)], [0, 0.56])}
-        color={palette.danger}
-        width={2.4}
-        dashed
+      <Readout
+        x={LEFT_PANEL}
+        command="$ curl -s localhost:8080/healthz"
+        result="HTTP/1.1 200 OK"
+        timing="in 0.4 ms"
+        tone={palette.ok}
       />
+
+      {/* ---- from anywhere else ---- */}
+      <PanelFrame x={RIGHT_PANEL} title="From any other machine" source="source 198.51.100.4" />
+      <Client x={760} y={236} width={150} height={100} label="your laptop" />
       <g opacity={refused}>
-        <line
-          x1={444}
-          y1={326}
-          x2={470}
-          y2={354}
-          stroke={palette.danger}
-          strokeWidth={3.4}
-          strokeLinecap="round"
-        />
-        <line
-          x1={470}
-          y1={326}
-          x2={444}
-          y2={354}
-          stroke={palette.danger}
-          strokeWidth={3.4}
-          strokeLinecap="round"
-        />
-        <Label x={457} y={292} size={20} color={palette.danger} weight={700}>
+        <Label x={928} y={198} size={18} weight={700} color={palette.danger}>
           {'connection refused'}
         </Label>
-      </g>
-
-      <g opacity={fadeIn(frame, sec(5.0), 16)}>
-        <Caption
-          x={WIDTH / 2}
-          y={566}
-          lines={['Three causes. Every one of them is an address or a port.']}
-          size={21}
-          color={palette.accent}
+        <Arrow
+          from={{ x: 846, y: 236 }}
+          to={{ x: 1000, y: 236 }}
+          color={palette.danger}
+          width={2.3}
+          dashed
+          head={false}
+        />
+        <line
+          x1={1004}
+          y1={224}
+          x2={1026}
+          y2={248}
+          stroke={palette.danger}
+          strokeWidth={3.4}
+          strokeLinecap="round"
+        />
+        <line
+          x1={1026}
+          y1={224}
+          x2={1004}
+          y2={248}
+          stroke={palette.danger}
+          strokeWidth={3.4}
+          strokeLinecap="round"
         />
       </g>
+      {/* The service you were aiming at, drawn as the outline of a slot you
+       *  cannot reach rather than left out of the frame. */}
+      <g opacity={0.55}>
+        <rect
+          x={1042}
+          y={188}
+          width={148}
+          height={96}
+          rx={10}
+          fill="none"
+          stroke={palette.compute}
+          strokeWidth={1.8}
+          strokeDasharray="7 6"
+        />
+        <Label x={1116} y={222} size={15} weight={600} color={palette.compute}>
+          {'your service'}
+        </Label>
+        <Label x={1116} y={250} size={14} color={palette.textMuted} mono>
+          {':8080'}
+        </Label>
+      </g>
+      <Readout
+        x={RIGHT_PANEL}
+        command="$ curl -s 203.0.113.15:8080/healthz"
+        result="curl: (7) Connection refused"
+        timing="after 0.3 ms"
+        tone={palette.danger}
+      />
+
+      <Band readout={band.readout} note={band.note} tone={palette[band.tone]} />
     </Stage>
   );
 }
 
-/** Scene 2 — two numbers to arrive, and four to name a connection. */
-const CONNECTIONS = [
-  { src: '192.168.1.20:', port: '54122' },
-  { src: '192.168.1.20:', port: '54123' },
-  { src: '192.168.1.20:', port: '54124' },
+/* ------------------------------------------------------------------ scene 2
+ * Two numbers to arrive, four to name a connection. The port list and the
+ * connection table are both complete from the first frame; the cues raise them
+ * and walk a focus ring onto the one port this lesson cares about.
+ */
+const PORTS = [
+  { port: ':22', program: 'sshd', note: 'remote shell', tone: 'route' as const },
+  { port: ':443', program: 'nginx', note: 'HTTP over TLS', tone: 'edge' as const },
+  { port: ':5432', program: 'postgres', note: 'the database', tone: 'data' as const },
+  {
+    port: ':8080',
+    program: 'your service',
+    note: 'the one you are testing',
+    tone: 'compute' as const,
+  },
 ];
+
+const TUPLES = ['54122', '54123', '54124'];
+
+const ADDRESS_BEATS = [0, 5.5, 10.5] as const;
+
+const ADDRESS_BAND = [
+  {
+    readout: 'two numbers',
+    note: [
+      'One names the machine. The other names the program',
+      'on it. Neither one is any use without the other.',
+    ],
+    tone: 'accent' as const,
+  },
+  {
+    readout: 'building, then desk',
+    note: [
+      'The address gets the packet to the building.',
+      'The port gets it to the right desk inside.',
+    ],
+    tone: 'client' as const,
+  },
+  {
+    readout: 'four numbers',
+    note: [
+      'Both addresses and both ports together name one',
+      'connection, and nothing else on either machine.',
+    ],
+    tone: 'compute' as const,
+  },
+] as const;
+
+const PORT_PANEL_WIDTH = 636;
+const TUPLE_PANEL_X = CONTENT.left + PORT_PANEL_WIDTH + 16;
+/* Both list panels share this height. 218 and not 204: the focus ring round
+ * the last port row ends at y=469, and at 204 the panel's own bottom border
+ * landed at y=470 underneath it, so ring and border merged into one thick
+ * line along the bottom of the list. */
+const LIST_PANEL_HEIGHT = 218;
 
 function AddressScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
-
-  /*
-   * The connection table is on screen from the first frame, held back rather
-   * than withheld. Gated on its own cue it arrived nine seconds into a
-   * seventeen-second scene, so for more than half the scene the lower half of
-   * the frame was empty — the longest thin stretch in the course.
-   */
-  const tuple = heldEmphasis(frame, sec(9.0), 0.4, 16);
+  const seconds = frame / FPS;
+  const band = ADDRESS_BAND[activeBeat(seconds, ADDRESS_BEATS)] as (typeof ADDRESS_BAND)[number];
+  const desks = beat(frame, 5.5, 0.45);
+  const table = beat(frame, 10.5, 0.4);
+  const ring = ringAt(frame, 5.5);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g>
-        <Label x={WIDTH / 2} y={74} size={FONT.heading} color={palette.textMuted}>
-          {'Two numbers to arrive'}
-        </Label>
-      </g>
+      <Heading>{'Two numbers to arrive, four to name a connection'}</Heading>
 
-      <g opacity={fadeIn(frame, 8, 14)}>
-        <text
-          x={WIDTH / 2}
-          y={190}
-          textAnchor="middle"
-          fontSize={52}
-          fontWeight={700}
-          style={{ fontFamily: MONO_STACK }}
-        >
-          <tspan fill={palette.client}>{'203.0.113.15'}</tspan>
-          <tspan fill={palette.textMuted}>{' : '}</tspan>
-          <tspan fill={palette.compute}>{'8080'}</tspan>
-        </text>
-      </g>
+      {/* ---- the address itself ---- */}
+      <rect
+        x={CONTENT.left}
+        y={BODY_TOP}
+        width={BODY_WIDTH}
+        height={140}
+        rx={13}
+        fill={palette.surface}
+        stroke={palette.border}
+        strokeWidth={1.7}
+      />
+      <text
+        x={CONTENT.centreX}
+        y={176}
+        textAnchor="middle"
+        fontSize={46}
+        fontWeight={700}
+        style={{ fontFamily: MONO_STACK }}
+      >
+        <tspan fill={palette.client}>{'203.0.113.15'}</tspan>
+        <tspan fill={palette.textMuted}>{' : '}</tspan>
+        <tspan fill={palette.compute}>{'8080'}</tspan>
+      </text>
+      <rect x={378} y={194} width={331} height={3} rx={1.5} fill={palette.client} />
+      <rect x={792} y={194} width={110} height={3} rx={1.5} fill={palette.compute} />
+      <Label x={543} y={220} size={17} weight={600} color={palette.client}>
+        {'which machine'}
+      </Label>
+      <Label x={847} y={220} size={17} weight={600} color={palette.compute}>
+        {'which program'}
+      </Label>
+      <Label x={CONTENT.left + 24} y={220} size={14} anchor="start" color={palette.textMuted}>
+        {'32 bits, four bytes'}
+      </Label>
+      <Label x={CONTENT.right - 24} y={220} size={14} anchor="end" color={palette.textMuted}>
+        {'16 bits, 0 to 65535'}
+      </Label>
 
-      <g opacity={fadeIn(frame, sec(1.2), 14)}>
-        <rect x={344} y={210} width={376} height={3} rx={2} fill={palette.client} />
-        <Label x={532} y={240} size={19} color={palette.client} weight={600}>
-          {'which machine'}
+      {/* ---- one machine, several programs ---- */}
+      <g opacity={desks}>
+        <rect
+          x={CONTENT.left}
+          y={266}
+          width={PORT_PANEL_WIDTH}
+          height={LIST_PANEL_HEIGHT}
+          rx={13}
+          fill={palette.surface}
+          stroke={palette.border}
+          strokeWidth={1.7}
+        />
+        <Label x={CONTENT.left + 24} y={294} size={16} anchor="start" color={palette.textMuted}>
+          {'Many programs, one machine'}
         </Label>
-      </g>
-      <g opacity={fadeIn(frame, sec(3.4), 14)}>
-        <rect x={806} y={210} width={130} height={3} rx={2} fill={palette.compute} />
-        <Label x={871} y={240} size={19} color={palette.compute} weight={600}>
-          {'which program'}
-        </Label>
-      </g>
-
-      <g opacity={tuple}>
-        <Label x={330} y={314} size={FONT.sublabel} anchor="start" color={palette.textMuted}>
-          {'Source'}
-        </Label>
-        <Label x={760} y={314} size={FONT.sublabel} anchor="start" color={palette.textMuted}>
-          {'Destination'}
-        </Label>
-        {CONNECTIONS.map((row, i) => {
-          const y = 368 + i * 52;
+        {PORTS.map((row, i) => {
+          const y = 310 + i * 40;
+          const tone = palette[row.tone];
           return (
-            <g key={row.port} opacity={heldEmphasis(frame, sec(9.6) + stagger(i, 12), 0.55, 12)}>
-              <text x={330} y={y} fontSize={24} style={{ fontFamily: MONO_STACK }}>
-                <tspan fill={palette.textMuted}>{row.src}</tspan>
-                <tspan fill={palette.accent} fontWeight={700}>
-                  {row.port}
-                </tspan>
-              </text>
-              <text
-                x={686}
+            <g key={row.port}>
+              <rect
+                x={CONTENT.left + 20}
                 y={y}
-                fontSize={24}
-                fill={palette.textMuted}
+                width={PORT_PANEL_WIDTH - 40}
+                height={34}
+                rx={8}
+                fill={withAlpha(tone, 0.1)}
+                stroke={withAlpha(tone, 0.55)}
+                strokeWidth={1.4}
+              />
+              <text
+                x={CONTENT.left + 40}
+                y={y + 23}
+                fontSize={17}
+                fontWeight={700}
+                fill={tone}
                 style={{ fontFamily: MONO_STACK }}
               >
-                {'->'}
+                {row.port}
               </text>
-              <text
-                x={760}
-                y={y}
-                fontSize={24}
-                fill={palette.textMuted}
-                style={{ fontFamily: MONO_STACK }}
-              >
-                {'203.0.113.15:443'}
-              </text>
+              {/* 14 characters at 16px is the ceiling before the note's column. */}
+              <Label x={186} y={y + 18} size={16} anchor="start" color={palette.text}>
+                {row.program}
+              </Label>
+              <Label x={664} y={y + 18} size={13.5} anchor="end" color={palette.textMuted}>
+                {row.note}
+              </Label>
             </g>
           );
         })}
-        <Caption
-          x={WIDTH / 2}
-          y={556}
-          lines={['Three connections. One destination. Never confused.']}
-          size={21}
-          color={palette.accent}
-          opacity={fadeIn(frame, sec(11.6), 14)}
+        <rect
+          x={CONTENT.left + 15}
+          y={425}
+          width={PORT_PANEL_WIDTH - 30}
+          height={44}
+          rx={11}
+          fill="none"
+          stroke={palette.accent}
+          strokeWidth={2}
+          opacity={ring * 0.9}
         />
       </g>
+
+      {/* ---- and one connection, four numbers ---- */}
+      <g opacity={table}>
+        <rect
+          x={TUPLE_PANEL_X}
+          y={266}
+          width={CONTENT.right - TUPLE_PANEL_X}
+          height={LIST_PANEL_HEIGHT}
+          rx={13}
+          fill={palette.surface}
+          stroke={palette.border}
+          strokeWidth={1.7}
+        />
+        <Label x={TUPLE_PANEL_X + 24} y={294} size={16} anchor="start" color={palette.textMuted}>
+          {'Four numbers name a connection'}
+        </Label>
+        {TUPLES.map((port, i) => (
+          <text
+            key={port}
+            x={TUPLE_PANEL_X + 24}
+            y={330 + i * 34}
+            fontSize={15.5}
+            style={{ fontFamily: MONO_STACK }}
+          >
+            <tspan fill={palette.textMuted}>{'198.51.100.4:'}</tspan>
+            <tspan fill={palette.accent} fontWeight={700}>
+              {port}
+            </tspan>
+            {/* :443, not :8080 — scene one has just said that 8080 refuses
+             *  this very source, and three established rows to it would
+             *  contradict the frame the viewer saw ten seconds ago. */}
+            <tspan fill={palette.textMuted}>{'  ->  '}</tspan>
+            <tspan fill={palette.text}>{'203.0.113.15:443'}</tspan>
+          </text>
+        ))}
+        <Caption
+          x={TUPLE_PANEL_X + 24}
+          y={434}
+          lines={['Same destination, same program.', 'Only the source port is different.']}
+          size={14}
+          anchor="start"
+          color={palette.textMuted}
+          lineHeight={1.5}
+        />
+      </g>
+
+      <Band readout={band.readout} note={band.note} tone={palette[band.tone]} />
     </Stage>
   );
 }
 
-/** Scene 3 — four layers, and what each one actually promises. */
+/* ------------------------------------------------------------------ scene 3
+ * Four layers, what each one adds, what it refuses to promise, and the error
+ * it hands you when it cannot. The whole stack is drawn at frame 0 — a stack
+ * is the clearest case for a complete set, because the point is that the
+ * layers sit on each other, which you cannot see one at a time.
+ */
+const LAYER_HEIGHT = 100;
+const LAYER_GAP = 14;
+const LAYER_TOP = stackTop(4, LAYER_HEIGHT, LAYER_GAP);
+
+/* The 'you see' column is the error the layer itself produces.
+ * Both of the routing errnos are raised by the IPv4 code, not by the link
+ * layer: a FIB miss becomes ENETUNREACH ("network is unreachable") in
+ * ip_route_output_key_hash_rcu (net/ipv4/route.c), and an unreachable route
+ * becomes EHOSTUNREACH ("no route to host") via fib_props[RTN_UNREACHABLE]
+ * (net/ipv4/fib_semantics.c). Both are confirmed by `ip route get`, which
+ * answers with them before a packet is sent. So both sit on the network row,
+ * and the link row carries a signal that is genuinely link-layer: a carrier
+ * loss, which `ip link` reports as NO-CARRIER / state LOWERLAYERDOWN.
+ * Measured on the render: the longest 'adds' (the link row) ends at x=728 and
+ * this column is anchored at x=1192, so ~48 characters at 17px is the ceiling. */
 const STACK = [
   {
     name: 'application',
-    promise: 'what the bytes mean',
-    proto: 'HTTP',
+    proto: 'HTTP, gRPC, TLS',
+    adds: 'Adds meaning: a request, a reply, a status code.',
+    refuses: 'Promises nothing about how the bytes got here.',
+    seen: '404, 500, bad certificate',
     at: 22.0,
     tone: 'edge' as const,
   },
   {
     name: 'transport',
-    promise: 'numbered, acknowledged, resent - and ports',
-    proto: 'TCP / UDP',
+    proto: 'TCP, UDP',
+    adds: 'Adds ports, numbering, acknowledgement and resend.',
+    refuses: 'Promises nothing about what any of the bytes mean.',
+    seen: 'connection refused',
     at: 15.5,
     tone: 'compute' as const,
   },
   {
     name: 'network',
-    promise: 'best effort: may lose, duplicate, reorder',
     proto: 'IP',
+    adds: 'Adds an address, and one best effort to reach it.',
+    refuses: 'Promises no arrival, no order, and no single copy.',
+    seen: 'no route to host, network unreachable',
     at: 10.0,
     tone: 'route' as const,
   },
   {
     name: 'link',
-    promise: 'next device on this wire',
     proto: 'Ethernet, Wi-Fi',
+    adds: 'Adds a frame, carried to the next device on this wire.',
+    refuses: 'Promises nothing at all beyond this one cable.',
+    seen: 'no carrier, the link is down',
     at: 5.0,
     tone: 'queue' as const,
   },
@@ -289,366 +644,542 @@ function LayersScene() {
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g>
-        <Label x={WIDTH / 2} y={78} size={FONT.heading} color={palette.textMuted}>
-          {'Each layer solves one problem, and trusts nothing beneath it'}
-        </Label>
-      </g>
+      <Heading>{'Each layer solves one problem, and trusts nothing beneath it'}</Heading>
 
       {STACK.map((layer, i) => {
-        const y = 154 + i * 96;
-        /*
-         * The whole stack is on screen from the first frame. Risen in one
-         * layer at a time, this scene opened on a heading over an otherwise
-         * empty frame — the exact defect CLAUDE.md names — and a stack is the
-         * clearest case for drawing the complete set: the point is that the
-         * layers sit on each other, which you cannot see one at a time.
-         */
-        const opacity = heldEmphasis(frame, sec(layer.at), 0.4, 18);
+        const y = LAYER_TOP + i * (LAYER_HEIGHT + LAYER_GAP);
         const tone = palette[layer.tone];
+        const opacity = beat(frame, layer.at, 0.42, 18);
+        const ring = ringAt(frame, layer.at) - ringAt(frame, layer.at + 4.6);
         return (
           <g key={layer.name} opacity={opacity}>
             <rect
-              x={170}
+              x={CONTENT.left}
               y={y}
-              width={940}
-              height={84}
+              width={BODY_WIDTH}
+              height={LAYER_HEIGHT}
               rx={12}
-              fill={withAlpha(tone, 0.12)}
+              fill={withAlpha(tone, 0.1)}
               stroke={tone}
               strokeWidth={1.8}
             />
-            <Label x={202} y={y + 44} size={23} anchor="start" weight={700} color={tone}>
+            <rect x={CONTENT.left} y={y} width={7} height={LAYER_HEIGHT} rx={3.5} fill={tone} />
+            <rect
+              x={CONTENT.left - 5}
+              y={y - 5}
+              width={BODY_WIDTH + 10}
+              height={LAYER_HEIGHT + 10}
+              rx={16}
+              fill="none"
+              stroke={palette.accent}
+              strokeWidth={2}
+              opacity={Math.max(0, ring) * 0.85}
+            />
+            <Label x={104} y={y + 38} size={23} anchor="start" weight={700} color={tone}>
               {layer.name}
             </Label>
-            <Label x={452} y={y + 44} size={19} anchor="start" color={palette.text}>
-              {layer.promise}
-            </Label>
             <text
-              x={1082}
-              y={y + 50}
-              textAnchor="end"
-              fontSize={17}
+              x={104}
+              y={y + 70}
+              fontSize={14}
               fill={palette.textMuted}
               style={{ fontFamily: MONO_STACK }}
             >
               {layer.proto}
             </text>
+            {/* 54 characters at 17px is the ceiling before the error column. */}
+            <Label x={300} y={y + 36} size={17} anchor="start" color={palette.text}>
+              {layer.adds}
+            </Label>
+            <Label x={300} y={y + 68} size={15} anchor="start" color={palette.textMuted}>
+              {layer.refuses}
+            </Label>
+            <Label
+              x={CONTENT.right - 24}
+              y={y + 34}
+              size={13}
+              anchor="end"
+              color={palette.textMuted}
+            >
+              {'you see'}
+            </Label>
+            <Label
+              x={CONTENT.right - 24}
+              y={y + 64}
+              size={17}
+              anchor="end"
+              weight={700}
+              color={tone}
+            >
+              {layer.seen}
+            </Label>
           </g>
         );
       })}
-
-      <g opacity={fadeIn(frame, sec(23.5), 16)}>
-        <Caption
-          x={WIDTH / 2}
-          y={566}
-          lines={['Failures announce themselves at the layer where they happen.']}
-          size={21}
-          color={palette.accent}
-        />
-      </g>
     </Stage>
   );
 }
 
-/** Scene 4 — private ranges, and the table that makes them work. */
-const PRIVATE_RANGES = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
+/* ------------------------------------------------------------------ scene 4
+ * Private ranges, the swap on the way out, and the table that makes the swap
+ * reversible — which is also what makes an unprompted inbound connection
+ * unanswerable. Ranges, diagram and table are all on screen from frame 0.
+ */
+const PRIVATE_RANGES = [
+  { range: '10.0.0.0/8', count: '16.7 million addresses' },
+  { range: '172.16.0.0/12', count: '1.05 million addresses' },
+  { range: '192.168.0.0/16', count: '65,536 addresses' },
+];
+
+const NAT_ROWS = [
+  { inside: '192.168.1.20:54122', outside: '203.0.113.7:41001', remote: '203.0.113.15:443' },
+  { inside: '192.168.1.20:54123', outside: '203.0.113.7:41002', remote: '198.51.100.9:443' },
+  { inside: '192.168.1.20:54124', outside: '203.0.113.7:41003', remote: '203.0.113.15:443' },
+];
+
+const NAT_BEATS = [0, 6, 12, 18.5] as const;
+
+const NAT_NOTES = [
+  'one laptop, three connections',
+  'every network reuses these',
+  'the swap is remembered here',
+  'nothing inbound matches',
+] as const;
+
+const CHIP_WIDTH = (BODY_WIDTH - 32) / 3;
+const TABLE_TOP = 408;
 
 function NatScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
+  const seconds = frame / FPS;
+  const note = NAT_NOTES[activeBeat(seconds, NAT_BEATS)] as string;
 
-  const rewritten = frame >= sec(12.5);
-  const inbound = fadeIn(frame, sec(18.5), 14);
+  const ranges = beat(frame, 6, 0.5);
+  const swap = beat(frame, 12, 0.45);
+  const dropped = beat(frame, 18.5, 0.35);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g>
-        <Label x={WIDTH / 2} y={70} size={FONT.heading} color={palette.textMuted}>
-          {'Most addresses cannot be reached from outside'}
-        </Label>
+      <Heading>{'Most addresses cannot be reached from outside'}</Heading>
+
+      {/* ---- the ranges that never leave a network ---- */}
+      <g opacity={ranges}>
+        {PRIVATE_RANGES.map((row, i) => {
+          const x = CONTENT.left + i * (CHIP_WIDTH + 16);
+          return (
+            <g key={row.range}>
+              <rect
+                x={x}
+                y={BODY_TOP}
+                width={CHIP_WIDTH}
+                height={54}
+                rx={10}
+                fill={palette.surface}
+                stroke={palette.route}
+                strokeWidth={1.7}
+              />
+              <text
+                x={x + 20}
+                y={BODY_TOP + 34}
+                fontSize={20}
+                fontWeight={700}
+                fill={palette.route}
+                style={{ fontFamily: MONO_STACK }}
+              >
+                {row.range}
+              </text>
+              <Label
+                x={x + CHIP_WIDTH - 20}
+                y={BODY_TOP + 28}
+                size={14}
+                anchor="end"
+                color={palette.textMuted}
+              >
+                {row.count}
+              </Label>
+            </g>
+          );
+        })}
       </g>
 
-      {PRIVATE_RANGES.map((range, i) => (
-        <g key={range} opacity={fadeIn(frame, sec(6.0) + stagger(i, 10), 12)}>
-          <rect
-            x={272 + i * 250}
-            y={104}
-            width={230}
-            height={44}
-            rx={9}
-            fill={palette.surface}
-            stroke={palette.route}
-            strokeWidth={1.6}
-          />
-          <text
-            x={387 + i * 250}
-            y={133}
-            textAnchor="middle"
-            fontSize={20}
-            fontWeight={700}
-            fill={palette.route}
-            style={{ fontFamily: MONO_STACK }}
-          >
-            {range}
-          </text>
-        </g>
-      ))}
-
+      {/* ---- the swap on the way out ---- */}
       <Region
-        x={80}
-        y={196}
-        width={306}
-        height={250}
+        x={CONTENT.left}
+        y={178}
+        width={316}
+        height={212}
         label="home network"
         color={palette.route}
         solid
-        opacity={fadeIn(frame, 6, 14)}
       />
-      <Client
-        x={233}
-        y={294}
-        width={120}
-        height={86}
-        label="laptop"
-        sublabel="192.168.1.20"
-        opacity={fadeIn(frame, 10, 12)}
-      />
-      <Label
-        x={233}
-        y={418}
-        size={15}
-        color={palette.textMuted}
-        opacity={fadeIn(frame, sec(7.0), 14)}
-      >
-        {'and so are a few million others'}
-      </Label>
-
+      <Client x={222} y={272} width={140} height={96} label="laptop" sublabel="192.168.1.20" />
       <LoadBalancer
-        x={604}
-        y={294}
-        width={148}
-        height={100}
+        x={600}
+        y={278}
+        width={156}
+        height={104}
         label="router"
         sublabel="203.0.113.7"
-        opacity={fadeIn(frame, 14, 12)}
       />
-
       <Region
-        x={790}
-        y={196}
-        width={410}
-        height={250}
+        x={810}
+        y={178}
+        width={CONTENT.right - 810}
+        height={212}
         label="the public internet"
         color={palette.border}
-        opacity={fadeIn(frame, 18, 14)}
       />
-      <Server
-        x={996}
-        y={294}
-        width={150}
-        height={94}
-        label="some server"
-        opacity={fadeIn(frame, 22, 12)}
-      />
+      <Server x={1032} y={272} width={150} height={94} label="some server" />
 
-      <Arrow
-        from={{ x: 402, y: 258 }}
-        to={{ x: 524, y: 258 }}
-        progress={interpolate(frame, [sec(12.0), sec(12.6)], [0, 1])}
-        color={palette.client}
-        width={2.2}
-        label="from 192.168.1.20"
-      />
-      <Arrow
-        from={{ x: 684, y: 258 }}
-        to={{ x: 912, y: 258 }}
-        progress={interpolate(frame, [sec(12.9), sec(13.6)], [0, 1])}
-        color={rewritten ? palette.ok : palette.client}
-        width={2.2}
-        label="from 203.0.113.7"
-      />
-
-      <g opacity={fadeIn(frame, sec(13.0), 14)}>
-        <rect
-          x={358}
-          y={480}
-          width={564}
-          height={106}
-          rx={12}
-          fill={palette.surface}
-          stroke={palette.ok}
-          strokeWidth={1.8}
-        />
-        <Label x={640} y={508} size={FONT.sublabel} color={palette.ok}>
-          {'Translation table'}
+      <Arrow from={{ x: 386, y: 240 }} to={{ x: 514, y: 240 }} color={palette.client} width={2.2} />
+      <Label x={450} y={216} size={13} color={palette.client} mono>
+        {'from 192.168.1.20'}
+      </Label>
+      <g opacity={swap}>
+        <Arrow from={{ x: 684, y: 240 }} to={{ x: 794, y: 240 }} color={palette.ok} width={2.2} />
+        <Label x={739} y={216} size={13} color={palette.ok} mono>
+          {'from 203.0.113.7'}
         </Label>
-        <text
-          x={640}
-          y={554}
-          textAnchor="middle"
-          fontSize={21}
-          fill={palette.text}
-          style={{ fontFamily: MONO_STACK }}
-        >
-          {'192.168.1.20:54122  <->  203.0.113.7:41001'}
-        </text>
       </g>
 
-      <g opacity={inbound}>
+      {/* ---- and the connection nobody asked for ---- */}
+      <g opacity={dropped}>
         <Arrow
-          from={{ x: 1160, y: 400 }}
-          to={{ x: 700, y: 400 }}
-          progress={interpolate(frame, [sec(18.5), sec(19.6)], [0, 1])}
+          from={{ x: 1196, y: 346 }}
+          to={{ x: 718, y: 346 }}
           color={palette.danger}
-          width={2.4}
+          width={2.3}
           dashed
+          head={false}
         />
+        {/* Under the dashed line, not beside it: at y=318 this label ended
+         *  6px from the compute-green server box and read as its caption. */}
+        <Label x={832} y={372} size={14} anchor="start" color={palette.danger}>
+          {'arrives unprompted'}
+        </Label>
         <line
-          x1={676}
-          y1={386}
-          x2={702}
-          y2={414}
+          x1={692}
+          y1={334}
+          x2={714}
+          y2={358}
           stroke={palette.danger}
           strokeWidth={3.4}
           strokeLinecap="round"
         />
         <line
-          x1={702}
-          y1={386}
-          x2={676}
-          y2={414}
+          x1={714}
+          y1={334}
+          x2={692}
+          y2={358}
           stroke={palette.danger}
           strokeWidth={3.4}
           strokeLinecap="round"
         />
-        <Label
-          x={930}
-          y={468}
-          size={19}
-          color={palette.danger}
-          weight={700}
-          opacity={0.6 + 0.4 * pulse(frame, 40)}
+        <Label x={703} y={382} size={15} weight={700} color={palette.danger}>
+          {'dropped'}
+        </Label>
+      </g>
+
+      {/* ---- the table that makes the swap reversible ---- */}
+      <rect
+        x={CONTENT.left}
+        y={TABLE_TOP}
+        width={BODY_WIDTH}
+        height={CONTENT.bottom - 6 - TABLE_TOP}
+        rx={12}
+        fill={palette.surface}
+        stroke={palette.border}
+        strokeWidth={1.7}
+      />
+      <Label
+        x={CONTENT.left + 24}
+        y={430}
+        size={15}
+        weight={650}
+        anchor="start"
+        color={palette.text}
+      >
+        {'The router rewrites the source, and remembers every swap'}
+      </Label>
+      <Label x={CONTENT.right - 24} y={430} size={13} anchor="end" color={palette.textMuted}>
+        {note}
+      </Label>
+      <g opacity={swap}>
+        {NAT_ROWS.map((row, i) => {
+          const y = 472 + i * 32;
+          return (
+            <g key={row.inside}>
+              <text
+                x={CONTENT.left + 24}
+                y={y}
+                fontSize={17}
+                fill={palette.client}
+                style={{ fontFamily: MONO_STACK }}
+              >
+                {row.inside}
+              </text>
+              <Label x={350} y={y - 5} size={15} color={palette.textMuted} mono>
+                {'->'}
+              </Label>
+              <text
+                x={430}
+                y={y}
+                fontSize={17}
+                fill={palette.ok}
+                style={{ fontFamily: MONO_STACK }}
+              >
+                {row.outside}
+              </text>
+              <Label x={690} y={y - 5} size={15} color={palette.textMuted} mono>
+                {'->'}
+              </Label>
+              <text
+                x={760}
+                y={y}
+                fontSize={17}
+                fill={palette.textMuted}
+                style={{ fontFamily: MONO_STACK }}
+              >
+                {row.remote}
+              </text>
+              <Label
+                x={CONTENT.right - 24}
+                y={y - 5}
+                size={14}
+                anchor="end"
+                color={palette.textMuted}
+              >
+                {'established'}
+              </Label>
+            </g>
+          );
+        })}
+      </g>
+      <g opacity={dropped}>
+        <rect
+          x={CONTENT.left + 20}
+          y={552}
+          width={BODY_WIDTH - 40}
+          height={36}
+          rx={8}
+          fill={withAlpha(palette.danger, 0.14)}
+        />
+        <text
+          x={CONTENT.left + 24}
+          y={576}
+          fontSize={17}
+          fill={palette.danger}
+          style={{ fontFamily: MONO_STACK }}
         >
-          {'unprompted: matches nothing, dropped'}
+          {'inbound to 203.0.113.7:8080'}
+        </text>
+        <Label x={430} y={571} size={15} anchor="start" color={palette.danger}>
+          {'matches no entry'}
+        </Label>
+        <Label x={760} y={571} size={15} anchor="start" color={palette.danger}>
+          {'no inside address to send it to'}
+        </Label>
+        <Label
+          x={CONTENT.right - 24}
+          y={571}
+          size={16}
+          anchor="end"
+          weight={700}
+          color={palette.danger}
+        >
+          {'dropped'}
         </Label>
       </g>
     </Stage>
   );
 }
 
-/** Scene 5 — the three signatures, side by side. */
+/* ------------------------------------------------------------------ scene 5
+ * The three signatures side by side. All three rows are drawn at frame 0 and
+ * the cue walks the emphasis down them.
+ */
+/* 'seen' is the error the operating system handed curl, not a line curl
+ * prints. Since curl 7.86.0 the failure line ends in curl_easy_strerror's
+ * "Couldn't connect to server" for every one of these (lib/connect.c swapped
+ * Curl_strerror for curl_easy_strerror there); the errno only shows up under
+ * `curl -v`, as "Immediate connect fail for <ip>: Network is unreachable".
+ * Verified on curl 8.5.0: all three cases were reproduced in a network
+ * namespace, and the exit codes below are the ones curl actually returned.
+ * Measured on the render: 'who answered' starts at x=1077 and this column at
+ * x=520, so ~45 characters at 18px mono is the ceiling; 'speed' at 15px has
+ * more room and tolerates ~70. */
 const CAUSES = [
   {
     cause: 'bound to 127.0.0.1',
-    layer: 'transport',
-    seen: 'refused, immediately',
+    fix: 'fix: listen on 0.0.0.0, not loopback',
+    seen: 'connection refused',
+    speed: 'curl exits 7, instantly - a packet came back',
+    answer: ["the server's", 'TCP stack'],
     tone: 'danger' as const,
-    at: 0.6,
+    at: 0.4,
   },
   {
     cause: 'a firewall drops the packets',
-    layer: 'network',
-    seen: 'silence, then a timeout',
+    fix: 'fix: open the port, inbound',
+    seen: 'connection timed out',
+    speed: 'curl exits 28, after the wait - nothing came back',
+    answer: ['nobody at all,', 'so curl gave up'],
     tone: 'warn' as const,
     at: 5.0,
   },
   {
-    cause: 'a private address from outside',
-    layer: 'network',
-    seen: 'no route to host',
-    tone: 'danger' as const,
+    cause: 'a private address, from outside',
+    fix: 'fix: a public address, or a tunnel',
+    seen: 'network is unreachable',
+    speed: 'curl exits 7, instantly - nothing was sent',
+    answer: ['your own', 'routing table'],
+    tone: 'route' as const,
     at: 10.0,
   },
 ];
 
+const CAUSE_BEATS = [0, 5, 10] as const;
+
+const CAUSE_BAND = [
+  {
+    readout: 'refused, immediately',
+    note: [
+      'A packet came back. Something is listening on that',
+      'machine - just not on the address you dialled.',
+    ],
+    tone: 'danger' as const,
+  },
+  {
+    readout: 'silence, then a timeout',
+    note: [
+      'Nothing came back at all. The packets were dropped',
+      'without a reply, so you wait for the clock instead.',
+    ],
+    tone: 'warn' as const,
+  },
+  {
+    readout: 'no route at all',
+    note: [
+      'Your routing table had no entry for it, so nothing',
+      'was sent. With a default route you get a timeout.',
+    ],
+    tone: 'route' as const,
+  },
+] as const;
+
+const CAUSE_HEIGHT = 110;
+const CAUSE_GAP = 15;
+
 function CausesScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
+  const seconds = frame / FPS;
+  const band = CAUSE_BAND[activeBeat(seconds, CAUSE_BEATS)] as (typeof CAUSE_BAND)[number];
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g>
-        <Label x={WIDTH / 2} y={110} size={32} weight={700} color={palette.text}>
-          {'Same symptom. Three causes.'}
-        </Label>
-      </g>
+      <Heading>{'Same symptom. Three causes, and three different answers'}</Heading>
+
+      <Label x={104} y={104} size={13} anchor="start" color={palette.textMuted}>
+        {'the cause, and the fix'}
+      </Label>
+      <Label x={520} y={104} size={13} anchor="start" color={palette.textMuted}>
+        {'the error underneath, and how fast'}
+      </Label>
+      <Label x={CONTENT.right - 24} y={104} size={13} anchor="end" color={palette.textMuted}>
+        {'who answered'}
+      </Label>
 
       {CAUSES.map((row, i) => {
-        const y = 196 + i * 118;
-        // The set is on screen from the first frame; the cue moves the
-        // emphasis along it. See CLAUDE.md, "Composing a scene".
-        const opacity = heldEmphasis(frame, sec(row.at), 0.4, 18);
+        const y = 120 + i * (CAUSE_HEIGHT + CAUSE_GAP);
         const tone = palette[row.tone];
+        const opacity = beat(frame, row.at, 0.42, 18);
         return (
           <g key={row.cause} opacity={opacity}>
             <rect
-              x={120}
+              x={CONTENT.left}
               y={y}
-              width={1040}
-              height={92}
+              width={BODY_WIDTH}
+              height={CAUSE_HEIGHT}
               rx={13}
               fill={palette.surface}
               stroke={tone}
               strokeWidth={1.8}
             />
-            <rect x={120} y={y} width={7} height={92} rx={3.5} fill={tone} />
-            <Label x={158} y={y + 48} size={23} anchor="start" weight={700} color={palette.text}>
+            <rect x={CONTENT.left} y={y} width={7} height={CAUSE_HEIGHT} rx={3.5} fill={tone} />
+            {/* 31 characters at 22px is the ceiling before the readout column. */}
+            <Label x={104} y={y + 40} size={22} anchor="start" weight={700} color={palette.text}>
               {row.cause}
             </Label>
-            <rect
-              x={614}
-              y={y + 24}
-              width={162}
-              height={44}
-              rx={9}
-              fill={palette.surfaceAlt}
-              stroke={palette.border}
-              strokeWidth={1.4}
-            />
-            <Label x={695} y={y + 47} size={17} color={palette.textMuted}>
-              {row.layer}
+            <Label x={104} y={y + 74} size={15} anchor="start" color={palette.textMuted}>
+              {row.fix}
             </Label>
-            <Label x={1124} y={y + 48} size={20} anchor="end" weight={700} color={tone}>
+            <text
+              x={520}
+              y={y + 46}
+              fontSize={18}
+              fontWeight={700}
+              fill={tone}
+              style={{ fontFamily: MONO_STACK }}
+            >
               {row.seen}
+            </text>
+            <Label x={520} y={y + 74} size={15} anchor="start" color={palette.textMuted}>
+              {row.speed}
             </Label>
+            <Caption
+              x={CONTENT.right - 24}
+              y={y + 42}
+              lines={[...row.answer]}
+              size={16}
+              anchor="end"
+              color={tone}
+              lineHeight={1.5}
+            />
           </g>
         );
       })}
+
+      <Band readout={band.readout} note={band.note} tone={palette[band.tone]} />
     </Stage>
   );
 }
 
-/** Scene 6 — the habit that does the diagnosing. */
+/* ------------------------------------------------------------------ scene 6
+ * The closing card: one question, held. Sparse by design.
+ */
 function ClosingScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
-  const { opacity, dy } = riseIn(frame, 2, 20, 18);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g opacity={opacity} transform={`translate(0 ${dy})`}>
-        <Label x={WIDTH / 2} y={236} size={FONT.heading} color={palette.accent}>
-          {'What splits all three apart'}
-        </Label>
-        <Caption
-          x={WIDTH / 2}
-          y={304}
-          lines={['How fast it failed,', 'and which layer said so.']}
-          size={40}
-          color={palette.text}
-          lineHeight={1.4}
-        />
-        <rect
-          x={WIDTH / 2 - 38}
-          y={408}
-          width={76}
-          height={3}
-          rx={2}
-          fill={palette.accent}
-          opacity={fadeIn(frame, 16, 14)}
-        />
-      </g>
+      <Label
+        x={CONTENT.centreX}
+        y={CONTENT.centreY - 92}
+        size={FONT.heading}
+        color={palette.accent}
+      >
+        {'What splits all three apart'}
+      </Label>
+      <Caption
+        x={CONTENT.centreX}
+        y={CONTENT.centreY - 24}
+        lines={['How fast it failed,', 'and which layer answered.']}
+        size={40}
+        color={palette.text}
+        lineHeight={1.4}
+      />
+      <rect
+        x={CONTENT.centreX - 38}
+        y={CONTENT.centreY + 80}
+        width={76}
+        height={3}
+        rx={2}
+        fill={palette.accent}
+        opacity={progress(frame, 14, 16, easeInOut)}
+      />
     </Stage>
   );
 }

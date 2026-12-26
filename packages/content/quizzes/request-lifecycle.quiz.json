@@ -1,0 +1,146 @@
+[
+  {
+    "id": "request-lifecycle-q1",
+    "prompt": "A user 20 ms away loads a page over a brand new connection. Roughly how much time is spent before your application code sees a single byte?",
+    "options": [
+      {
+        "id": "a",
+        "text": "About 20 ms - one round trip for the request"
+      },
+      {
+        "id": "b",
+        "text": "About 40 ms or more - a round trip to open the connection and another to negotiate TLS"
+      },
+      {
+        "id": "c",
+        "text": "Essentially nothing; connection setup is measured in microseconds"
+      },
+      {
+        "id": "d",
+        "text": "About 20 ms, plus however long the load balancer takes to choose an instance"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "TCP costs a round trip and TLS costs at least one more, so 20 ms each way is already 40 ms of setup before the request itself is sent, plus DNS if it is not cached. Option (a) is the near miss: it counts the request's own round trip and forgets that the connection it travels on had to be built first. The load balancer in (d) is real but sub-millisecond, which is the wrong order of magnitude to be the answer."
+  },
+  {
+    "id": "request-lifecycle-q2",
+    "prompt": "Your benchmark opens a fresh connection for every request and reports a median of 95 ms. Production reports 40 ms. Which explanation fits best?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The benchmark client is slower than real browsers"
+      },
+      {
+        "id": "b",
+        "text": "Production is measuring a different endpoint"
+      },
+      {
+        "id": "c",
+        "text": "Real clients reuse connections, so they pay DNS, TCP and TLS once rather than on every request"
+      },
+      {
+        "id": "d",
+        "text": "Production has more cache hits because it serves more traffic"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A new connection pays setup every time; a warm one has already paid it, which is exactly the gap between the two figures. Option (d) is the near miss and is often also true, but a cache hit saves the database hop - tens of milliseconds - whereas the connection setup the benchmark repeats is the larger and more certain difference. The lesson's point stands either way: the first request and the ten-thousandth are different shapes, so measure them separately."
+  },
+  {
+    "id": "request-lifecycle-q3",
+    "prompt": "You change a DNS record to point at a new load balancer and some users keep reaching the old one for hours. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Resolvers and clients cache the old mapping until its time-to-live expires"
+      },
+      {
+        "id": "b",
+        "text": "The old load balancer is refusing to release the connection"
+      },
+      {
+        "id": "c",
+        "text": "DNS changes propagate through a central registry on a fixed schedule"
+      },
+      {
+        "id": "d",
+        "text": "The browser cached the page, so it never looks up the name again"
+      }
+    ],
+    "correct_option_id": "a",
+    "explanation": "The resolver layer on the request path is a cache like any other, and it holds the answer for the record's TTL, which is why lowering the TTL before a planned change is standard practice. Option (d) is the near miss - a browser cache does prevent a request, but it would prevent the request entirely rather than send it to the old address, and it would expire with the response rather than with the record."
+  },
+  {
+    "id": "request-lifecycle-q4",
+    "prompt": "An order request takes 600 ms: writing the order (40 ms), sending a confirmation email, updating a search index, writing an analytics event, recalculating recommendations and notifying a warehouse. Which change gives the largest latency win for the least design risk?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Add an index to the orders table so the write is faster"
+      },
+      {
+        "id": "b",
+        "text": "Move the five follow-up steps onto a queue so the response returns after the write"
+      },
+      {
+        "id": "c",
+        "text": "Cache the order response so repeat submissions are faster"
+      },
+      {
+        "id": "d",
+        "text": "Run the five follow-up steps in parallel threads inside the request"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Only the write and the identifier are on the critical path; the other five are work the caller never sees, and queueing them takes the response from 600 ms to about 40. Option (d) is the near miss and does help - the slowest of the five rather than their sum - but it still makes the user wait for work they do not care about, and it keeps every one of those failures inside the request. Option (a) optimises the one step that was already fast."
+  },
+  {
+    "id": "request-lifecycle-q5",
+    "prompt": "Which of these steps genuinely cannot be moved off the critical path of a request?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Writing an audit log entry about the request"
+      },
+      {
+        "id": "b",
+        "text": "Returning the identifier of the record that was just created"
+      },
+      {
+        "id": "c",
+        "text": "Warming a cache with data the next request will probably want"
+      },
+      {
+        "id": "d",
+        "text": "Sending a push notification to the user's other devices"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "If the caller needs the result, the work that produces it is on the critical path by definition - you cannot return an identifier before the record exists. Option (a) is the near miss, because an audit entry feels mandatory and sometimes is contractually required; but required is not the same as synchronous, and a durable queue satisfies the requirement without the caller waiting. The test is whether the user would notice this step finishing one second later."
+  },
+  {
+    "id": "request-lifecycle-q6",
+    "prompt": "What does this lesson mean by caching as close to the user as correctness allows?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Always cache in the browser, because it is the fastest layer"
+      },
+      {
+        "id": "b",
+        "text": "Cache at every layer simultaneously so a miss at one is caught by the next"
+      },
+      {
+        "id": "c",
+        "text": "Each step toward the user removes more hops but makes the cached copy harder to invalidate, so you pick the nearest layer whose staleness you can tolerate"
+      },
+      {
+        "id": "d",
+        "text": "Cache in the database buffer pool, since it is the only layer that sees all the data"
+      }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A browser cache costs zero hops and cannot be recalled; a database page cache has already paid for every hop but is always consistent with the data. The decision is a trade along that line. Option (a) is the near miss - it correctly identifies the cheapest layer and ignores the constraint that gives the rule its second half, which is how teams end up unable to withdraw a response they sent with a long expiry."
+  }
+]

@@ -1,0 +1,77 @@
+[
+  {
+    "id": "consistency-models-q1",
+    "prompt": "What distinguishes linearizability from sequential consistency?",
+    "options": [
+      { "id": "a", "text": "Linearizability allows concurrent writes; sequential consistency does not" },
+      {
+        "id": "b",
+        "text": "Linearizability adds a real-time constraint — once a write returns, every later read must see it — while sequential consistency only requires one agreed order that need not match the clock"
+      },
+      { "id": "c", "text": "Sequential consistency is per-client; linearizability is global" },
+      { "id": "d", "text": "They are the same model under different names" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The difference is recency, not agreement: both give one order everyone accepts, and only linearizability ties that order to wall-clock time. Option (c) is the near miss and inverts the shape — both models are global, and the per-client models are the session guarantees, which are a different axis entirely."
+  },
+  {
+    "id": "consistency-models-q2",
+    "prompt": "A user edits their display name and the page reloads showing the old name. What is the cheapest correct fix?",
+    "options": [
+      { "id": "a", "text": "Make the profile store linearizable" },
+      {
+        "id": "b",
+        "text": "Give that client read-your-writes — route its reads to the replica that took the write, or have it carry the version it wrote and wait for a replica that has it"
+      },
+      { "id": "c", "text": "Add a client-side cache of the submitted value" },
+      { "id": "d", "text": "Increase the replication factor" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The anomaly is about one user observing their own action, which is exactly what a session guarantee covers, at a fraction of the cost of strengthening the global model. Option (c) is the near miss and is what many teams ship: it hides the symptom on the one page that submitted the edit, and the name is still stale everywhere else the user looks."
+  },
+  {
+    "id": "consistency-models-q3",
+    "prompt": "Why is causal consistency significant among the models?",
+    "options": [
+      { "id": "a", "text": "It is the cheapest model to implement" },
+      {
+        "id": "b",
+        "text": "It is the strongest model that remains available on both sides of a network partition"
+      },
+      { "id": "c", "text": "It is the only model that prevents lost updates" },
+      { "id": "d", "text": "It guarantees all replicas converge within a bounded time" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "That boundary is why it keeps appearing in systems that cannot afford to stop: it preserves everything a user could have caused while never needing to consult a quorum. Option (a) is the near miss — causal consistency is cheaper than linearizability but more expensive than eventual, since it requires tracking and shipping causal metadata with every write."
+  },
+  {
+    "id": "consistency-models-q4",
+    "prompt": "A team must guarantee that two users never book the same seat. Which approach addresses it?",
+    "options": [
+      { "id": "a", "text": "Monotonic reads on both sessions" },
+      { "id": "b", "text": "Read-your-writes on both sessions" },
+      {
+        "id": "c",
+        "text": "A single point of decision for each seat — a linearizable compare-and-set or a consensus store — because no session guarantee constrains what two different clients see"
+      },
+      { "id": "d", "text": "Causal consistency, since the two bookings are causally related" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Session guarantees are promises to one client about its own operations and say nothing about agreement between two clients, which is exactly what seat allocation needs. Option (d) is the near miss and fails on the definition: two users booking simultaneously are concurrent, not causally related, so causal consistency explicitly permits the replicas to disagree about them."
+  },
+  {
+    "id": "consistency-models-q5",
+    "prompt": "A platform makes every store linearizable 'to be safe'. What is the strongest argument against this as a default?",
+    "options": [
+      { "id": "a", "text": "It is more expensive to license" },
+      {
+        "id": "b",
+        "text": "The cost falls on availability — during a partition the minority side returns errors for every feature, including the many that could safely have kept serving"
+      },
+      { "id": "c", "text": "Linearizability does not compose across objects" },
+      { "id": "d", "text": "Developers find the semantics confusing" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Strength is not safety: it converts a tolerable staleness into an outage for features that never needed the guarantee, and users notice an unavailable feature immediately. Option (c) is the near miss and is a true statement reversed — linearizability is the model that *does* compose, which is one of the genuine arguments in its favour."
+  }
+]

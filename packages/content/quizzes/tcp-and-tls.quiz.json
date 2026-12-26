@@ -1,0 +1,74 @@
+[
+  {
+    "id": "tcp-and-tls-q1",
+    "prompt": "A client opens a fresh HTTPS connection using TLS 1.3 to a server 90 ms away. Roughly how long after the client decides to send does the server see the request?",
+    "options": [
+      { "id": "a", "text": "About 90 ms — one round trip for the TCP handshake" },
+      { "id": "b", "text": "About 180 ms — one round trip for TCP and one for TLS" },
+      { "id": "c", "text": "About 270 ms — one for TCP and two for TLS" },
+      { "id": "d", "text": "About 45 ms — the request travels one way only" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "TCP's three-way handshake costs one round trip, and TLS 1.3 adds a second before application data can be sent. Option (c) is the near miss and is the right answer for TLS 1.2, which needed two round trips of its own — which is exactly why an old stack is measurably slower on an identical network. Option (a) forgets TLS entirely; option (d) confuses one-way travel with a round trip, and the handshake inherently requires replies."
+  },
+  {
+    "id": "tcp-and-tls-q2",
+    "prompt": "What does the TCP handshake actually accomplish, beyond adding latency?",
+    "options": [
+      { "id": "a", "text": "It encrypts the connection so later data cannot be read in transit" },
+      { "id": "b", "text": "It gets both ends to agree on sequence numbers, which is what makes retransmission, ordering and congestion control possible" },
+      { "id": "c", "text": "It reserves bandwidth along the path between the two machines" },
+      { "id": "d", "text": "It authenticates the client to the server" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Sequence numbers are the whole point: once both ends agree where the byte stream starts, a missing byte can be detected and resent, out-of-order arrivals can be reassembled, and the sender can infer congestion from losses. Option (a) is the near miss — the connection does end up encrypted, but that is TLS's separate exchange on top, not TCP's. Nothing about TCP reserves capacity in the network, and TCP authenticates neither side."
+  },
+  {
+    "id": "tcp-and-tls-q3",
+    "prompt": "TLS 1.3 early data (0-RTT), which a resumed session enables, lets a client send application data in its first flight. Why should that data be limited to requests that are safe to repeat?",
+    "options": [
+      { "id": "a", "text": "Because early data is sent unencrypted until the handshake completes" },
+      { "id": "b", "text": "Because early data is not replay-protected the way the rest of the session is, so a captured copy can be sent again" },
+      { "id": "c", "text": "Because the server may not have the session ticket and will reject it" },
+      { "id": "d", "text": "Because early data is limited to a few hundred bytes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Early data is encrypted, but it is sent before the full handshake establishes freshness, so an attacker who captures it can replay it and the server cannot tell the copy from the original. A repeated GET is harmless; a repeated payment is not. Option (a) is the tempting answer and is wrong on the detail that matters: the problem is replay, not confidentiality. A server that has lost the ticket simply falls back to a full handshake, which costs a round trip but is not a correctness problem."
+  },
+  {
+    "id": "tcp-and-tls-q4",
+    "prompt": "A video conferencing feature sends audio over UDP rather than TCP. What is the strongest reason?",
+    "options": [
+      { "id": "a", "text": "UDP is faster per packet because it has a smaller header" },
+      { "id": "b", "text": "A late audio packet is worthless, so retransmitting it costs latency for no benefit — and under TCP it would also stall everything behind it" },
+      { "id": "c", "text": "UDP guarantees lower jitter than TCP" },
+      { "id": "d", "text": "TCP cannot carry audio data" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Real-time audio is the case where the application's loss policy differs from TCP's: a packet that arrives after its moment has passed should be discarded, not re-sent. Worse, TCP must deliver bytes in order, so waiting for the retransmission holds up every packet behind it — head-of-line blocking. Option (a) is the near miss: the header really is smaller, but a few bytes per packet is nothing next to the stall. UDP makes no timing guarantee at all; it simply declines to add delay of its own."
+  },
+  {
+    "id": "tcp-and-tls-q5",
+    "prompt": "Which transport does each HTTP version use, and what follows from it?",
+    "options": [
+      { "id": "a", "text": "HTTP/1.1 on TCP, HTTP/2 and HTTP/3 on QUIC over UDP" },
+      { "id": "b", "text": "HTTP/1.1 and HTTP/2 on TCP; HTTP/3 on QUIC over UDP, so one lost packet stalls only its own stream" },
+      { "id": "c", "text": "All three on TCP; HTTP/3 only changes how headers are compressed" },
+      { "id": "d", "text": "HTTP/1.1 on TCP, HTTP/2 on UDP, HTTP/3 on QUIC" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "HTTP/2 multiplexes several streams over a single TCP connection, so a lost packet still stalls every stream sharing it. HTTP/3 moves to QUIC over UDP, which tracks ordering per stream, so loss affects only the stream that lost a packet. Option (a) is the near miss and is the single most common mix-up: HTTP/2's multiplexing feels like it should have solved this, and it did solve it above the transport while leaving it intact below. Because some networks block the UDP port QUIC uses, a client must still be able to fall back to HTTP/2."
+  },
+  {
+    "id": "tcp-and-tls-q6",
+    "prompt": "A service makes six sequential HTTPS calls to an internal API 20 ms away, opening a new connection each time. What is the single largest improvement available?",
+    "options": [
+      { "id": "a", "text": "Switch the API to HTTP/3 to remove head-of-line blocking" },
+      { "id": "b", "text": "Enable TLS early data (0-RTT) on resumed sessions, saving one round trip per call" },
+      { "id": "c", "text": "Reuse one connection for all six calls, so the handshakes are paid once rather than six times" },
+      { "id": "d", "text": "Move the API closer so each round trip is shorter" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Six new connections cost twelve round trips of handshake; one kept-open connection costs two, saving ten. Option (b) is the near miss and is a genuine improvement — it would take twelve round trips down to six — but it saves six where reuse saves ten, and reuse also removes the resumption handshake itself. Head-of-line blocking is not the problem for six sequential calls, and the calls are already close by, so shortening the trip saves the least."
+  }
+]

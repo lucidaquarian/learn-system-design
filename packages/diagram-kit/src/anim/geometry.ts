@@ -37,6 +37,54 @@ export function pointOnPolyline(points: readonly Point[], t: number): Point {
 }
 
 /** Cubic Bézier evaluation, used for curved request paths. */
+/**
+ * The polyline truncated at `t` (0..1 of its length).
+ *
+ * A solid line is drawn on with `strokeDashoffset`, but that trick does not
+ * work once the line carries a dash pattern of its own: the offset shifts the
+ * pattern along the line instead of hiding its tail. A partial dashed line has
+ * to come from a shorter path.
+ */
+export function polylineUpTo(points: readonly Point[], t: number): Point[] {
+  if (points.length === 0) return [];
+  const first = points[0] as Point;
+  if (points.length === 1) return [first];
+
+  const clamped = Math.min(1, Math.max(0, t));
+  if (clamped >= 1) return [...points];
+  if (clamped <= 0) return [first];
+
+  const lengths: number[] = [];
+  let total = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1] as Point;
+    const b = points[i] as Point;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    lengths.push(len);
+    total += len;
+  }
+  if (total === 0) return [first];
+
+  let remaining = clamped * total;
+  const out: Point[] = [first];
+  for (let i = 0; i < lengths.length; i += 1) {
+    const len = lengths[i] as number;
+    const b = points[i + 1] as Point;
+    if (remaining >= len) {
+      out.push(b);
+      remaining -= len;
+      // Landing exactly on a vertex ends the path there, rather than appending
+      // a zero-length segment back to the same point.
+      if (remaining <= 0) break;
+      continue;
+    }
+    const a = points[i] as Point;
+    out.push(lerpPoint(a, b, len === 0 ? 0 : remaining / len));
+    break;
+  }
+  return out;
+}
+
 export function pointOnCubic(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
   const u = 1 - t;
   const a = u * u * u;

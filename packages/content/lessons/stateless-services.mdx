@@ -1,0 +1,147 @@
+---
+slug: stateless-services
+title: Stateless Services and Session Stores
+module: m7-scaling-compute
+order: 1
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [vertical-vs-horizontal, load-balancers]
+go_deeper: [autoscaling, serverless]
+video: stateless-services
+widgets: []
+quiz: stateless-services.quiz.json
+exercise: stateless-services.exercise.md
+glossary_terms: [stateless, sticky session, session store, rolling deploy, connection pool, connection draining]
+summary: A second instance behind the load balancer signs your users out, because the session lived in the first one's memory. Statelessness is the rule that a response must not depend on which instance produced it - and the two ways to keep a session under that rule, a shared store or a signed token, trade revocation against a round trip. This lesson prices both, names what stays stateful even after the sessions move, and explains why nothing else in this module works until this does.
+---
+
+You did what the load balancer lesson said and ran a second instance. A user
+signs in; the request lands on instance A, which creates a session in memory and
+returns a cookie. Their next click lands on instance B, which has never heard of
+that cookie, and they are looking at the sign-in page again.
+
+Nothing is broken. Both instances are healthy, the cookie is valid, the balancer
+did exactly what it was asked to do. The application assumed there was one of
+it.
+
+## What statelessness actually means
+
+A <Term>stateless</Term> service is not a service that holds no state. It holds
+plenty: open sockets, a connection pool, a hot cache, the request it is working
+on right now. What it does not hold is anything a **later** request depends on.
+
+The test is one question. *Does the response depend on which instance handled
+the request?* If yes, the service is stateful, and every mechanism that moves
+requests between instances — a balancer, a deploy, an autoscaler, a failover —
+is now a bug.
+
+That framing matters because "move the sessions to Redis" is a task, and
+statelessness is a property. A service can keep its sessions in Redis and still
+fail the test, because it wrote an upload to local disk, or because one instance
+runs a nightly job the others do not.
+
+## The escape hatch, and what it costs
+
+The balancer can be told to send a user back to the same instance every time,
+usually with a cookie it sets itself. That is a <Term>sticky session</Term>, and
+it does make the bug go away.
+
+It also pins the problem rather than solving it. The instance holding the
+session is now a single point of failure for that user: when it restarts they
+are signed out anyway, which means the failure still happens, just rarely enough
+that nobody tests it. Load is pinned too, so adding instances does not relieve
+the busy ones — new capacity only receives new users. And a
+<Term>rolling deploy</Term>, which replaces instances one at a time, signs out
+everyone pinned to each instance as it goes.
+
+Stickiness is a reasonable short-term patch and a bad foundation. Everything
+below assumes you want the foundation.
+
+## Two places a session can live
+
+**A shared session store.** The instance keeps a session id in a cookie and the
+session body in something all instances can reach — usually Redis, keyed by the
+id, with a time-to-live. Any instance can serve any request, because any instance
+can look the session up.
+
+**A signed token.** The claims the service needs — user id, roles, expiry — are
+written into a token, signed, and handed to the client, which presents it on
+every request. The service verifies the signature and reads the claims. Nothing
+is stored server-side at all.
+
+Both pass the test. They fail differently, and that is the decision.
+
+## Revocation against a round trip
+
+A <Term>session store</Term> puts a lookup on the critical path of every
+authenticated request. In the same zone that is well under a millisecond; across
+a zone boundary it is a millisecond or two. More importantly it adds a
+dependency: if the store is unreachable, every signed-in user is signed out at
+once, so it needs the replication and failover treatment of any other primary
+datastore.
+
+What you buy is control. Revoking a session is deleting a key, and it takes
+effect on the next request. Changing a user's permissions takes effect on the
+next request. The server holds the truth.
+
+A signed token removes the lookup and gives up exactly that. A token is a
+statement you already signed, and you cannot take it back — the holder can keep
+using it until it expires, whatever your database now says. There are two
+mitigations and both claw back part of what the token bought: short lifetimes
+with a refresh step, which narrows the window to the token's lifetime rather
+than closing it; or a deny-list of revoked ids, which is a lookup again, though
+a much smaller and more cacheable one than the session body.
+
+<Callout kind="tradeoff" title="How to choose">
+Ask how fast a revocation has to take effect. If the answer is "immediately" —
+because sessions carry permissions, or because a compromised account must be
+cut off now — take the round trip. If the answer is "within a few minutes" and
+the request rate makes a per-request lookup expensive, take the token with a
+short expiry. Services that need both usually keep tokens short and accept the
+window, rather than keeping tokens long and building a deny-list that is a
+session store wearing a hat.
+</Callout>
+
+## What is still stateful
+
+Moving the sessions does not finish the job. Four things usually remain.
+
+**Connection pools.** Each instance opens its own <Term>connection pool</Term>.
+Twenty connections per instance is fine; twenty by forty instances is eight
+hundred, and the database has a limit well below that. Scaling the stateless
+tier puts pressure on the one tier that cannot scale the same way.
+
+**In-process caches.** Each instance warms its own, so ten instances see a tenth
+of the traffic each and the hit rate falls accordingly. The cache is not wrong,
+it is just smaller than it looks.
+
+**In-flight work.** A request being handled when the instance goes away is lost
+unless something waits for it. That is what <Term>connection draining</Term> is
+for: stop sending new requests, let the current ones finish, then stop the
+process.
+
+**Work that assumed it was alone.** A nightly job in the service runs once per
+instance once there is more than one of them. It belongs behind a lock, or in a
+scheduler, or in a queue consumer — anywhere that one of it is an explicit
+decision rather than an accident of there having been one process.
+
+Long-lived connections are the honest exception. A WebSocket is pinned to the
+instance holding it by definition; what statelessness buys there is that losing
+the instance costs a reconnect rather than a session.
+
+## Why this is the precondition
+
+A rolling deploy removes an instance. An autoscaler removes an instance. A
+failed health check removes an instance. A zone failure removes several. These
+are the same event, and a stateless service treats all of them as a non-event:
+requests in flight drain, the next requests go elsewhere, and nobody signs in
+again.
+
+That is why this lesson comes before autoscaling rather than after it.
+Autoscaling a stateful service does not give you elasticity; it gives you an
+automated way to sign users out.
+
+Before you scale anything, ask of each process:
+
+**what would be lost if this instance disappeared between two requests?**

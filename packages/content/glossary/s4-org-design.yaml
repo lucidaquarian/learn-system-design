@@ -1,0 +1,41 @@
+# Owned by the s4-org-design module worker. Terms shared with other modules
+# belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# Deliberately not claimed here, because an earlier module already defines them
+# and these lessons reference rather than redefine: `service boundary`,
+# `microservice`, `distributed monolith` and `cross-cutting concern`
+# (m7, monolith-vs-microservices), `error budget`, `burn rate` and `toil`
+# (m6, slos-and-error-budgets), `blast radius` (m8), `cell` (m6),
+# `runbook`-adjacent operational terms (m6), `deprecation` and `sunset date`
+# (s1).
+
+# --- conways-law ------------------------------------------------------------
+Conway's law: The observation that an organisation designing a system produces a design whose structure copies the organisation's communication structure - a prediction about what will happen rather than advice about what should, which is why a boundary nobody maintains reappears in the code.
+communication structure: Who actually talks to whom, at what frequency, with what shared context - as distinct from the org chart, which is a cheap and often wrong proxy for it. Two teams in one division who have never spoken share no communication path; two teams in different divisions with a weekly review do.
+inverse Conway manoeuvre: Choosing the architecture first and then arranging teams so that the communication structure already matches it, so the design arrives as a consequence. Requires that ownership moves with the people - repository, pipeline, dashboards and pager - or only the chart changes.
+anti-corruption layer: One owned, tested and documented mapping between two models that are not going to converge, kept as a deliberate component rather than as an unowned translation function that accretes patches inside somebody else's service.
+
+# --- service-and-team-boundaries --------------------------------------------
+cognitive load: How much a team can hold in its head well enough to change something safely - the real constraint on what one team can own, made of the domain's intrinsic demands, the accidental overhead a platform should absorb, and the effort of learning. Counting services tracks it better than counting lines, because the pager, the upgrades and the on-call knowledge are nearly fixed per service.
+team interface: What a team publishes about itself - the services it owns, how to ask it for something, what it has committed to, and when it is on call - so that a request does not begin by finding the right person.
+orphan service: A running service no team owns, usually left behind by a dissolved team or an individual project, whose alerts reach a rotation that did not write it and are acknowledged without investigation.
+collective ownership: An arrangement in which several teams may change a service and none is accountable for it. Workable for code and unworkable for a production service, because it leaves no one with the authority to decide and no one obliged to answer the page.
+
+# --- platform-teams ---------------------------------------------------------
+paved road: The supported set of defaults a platform offers - deploy pipeline, service template, observability wiring, secret handling, standard runtime - whose defining property is that taking it is genuinely easier on the day than not taking it. That is also how the obligations nobody adopts for their own sake, such as TLS, audit logging and a wired alert, get carried.
+golden path: The one documented and tested route from nothing to a service running in production on the paved road. The road is the set of defaults; the path is the specific sequence guaranteed to work end to end, and a path nobody has walked from scratch this quarter is a document rather than a path.
+escape hatch: A supported way to step off part of the paved road without leaving the platform - replacing only the piece that must change while keeping the pipeline, identity, observability and alerting. Without one, the first team with a real exception rebuilds the whole stack and the organisation acquires a second, unowned platform.
+time to first success: How long it takes an engineer starting with nothing to get a service of their own serving a real request in production, measured by watching someone do it rather than by adding up the documented steps. The single number most predictive of whether a paved road is taken.
+
+# --- ownership-models -------------------------------------------------------
+you build it you run it: An arrangement in which the team that writes a service is paged for it, so the engineer who chose the retry policy is the one woken when it amplifies an outage. Closes the feedback loop between design decisions and their operational cost, and charges every team a round-the-clock rotation, which puts a floor under team size.
+ownership record: A machine-readable mapping from each service to exactly one owning team and that team's rotation, kept in version control beside the code and read by the alerting pipeline at deploy time, so an alert whose owner does not resolve to a real rotation cannot ship.
+escalation policy: 'The statement, per alert, of who is paged first, how long an unacknowledged page waits before it escalates, and which team receives it next. The timeout is part of the design: a page that escalates after five minutes is a different system from one that waits thirty.'
+follow the sun: Holding the pager in whichever region is in its working day, so that no one is woken. The strongest arrangement available and the most expensive, because each region needs a team with real ownership rather than one that can only triage and hand back.
+
+# --- scaling-the-org --------------------------------------------------------
+coordination cost: The overhead of keeping people aligned, which grows roughly with the number of pairs rather than with headcount - forty engineers have 780 possible pairs where ten have 45. It is the scarce resource an organisation is really managing, which is why the next hire can make delivery slower.
+stream-aligned team: A team that owns one slice of the business end to end, from change to production to the pager. The default kind of team; every other kind exists to make these ones faster.
+enabling team: A team that attaches to a stream-aligned team for a short, stated period to transfer a capability and then detaches. The detaching is the definition - one that never leaves has become a permanent dependency, and a platform team with no product and no customers who could decline.
+complicated-subsystem team: A team owning a part that genuinely needs specialist knowledge, such as a codec, a pricing engine or a risk model. The test is whether a capable stream-aligned team would need months rather than weeks to become competent in it, which is why the label is so often over-claimed.

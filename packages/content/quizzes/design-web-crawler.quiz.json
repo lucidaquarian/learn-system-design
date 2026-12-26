@@ -1,0 +1,92 @@
+[
+  {
+    "id": "design-web-crawler-q1",
+    "prompt": "A crawler is sustaining 200 fetches a second against a target of 830. The fetcher machines are at 15% CPU and the network is far from saturated. What should you look at first?",
+    "options": [
+      { "id": "a", "text": "Add more fetcher machines; 15% CPU means there is headroom" },
+      {
+        "id": "b",
+        "text": "The number of distinct hosts in flight, because a two-second politeness delay caps throughput at one fetch per host per two seconds"
+      },
+      { "id": "c", "text": "The parser, which is probably the bottleneck" },
+      { "id": "d", "text": "The DNS cache hit rate, which cannot affect throughput" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Politeness is per host, so 830 fetches a second at a two-second delay needs at least 1,660 hosts being worked concurrently; with 400 hosts in the frontier the crawler cannot exceed 200 a second no matter what hardware it runs on. Option (a) is the near miss and is the instinct almost everyone has — idle CPU looks like spare capacity, but the constraint is a rate limit the crawler imposes on itself, and adding machines leaves it exactly where it was. DNS can throttle a crawl, so (d) is simply wrong."
+  },
+  {
+    "id": "design-web-crawler-q2",
+    "prompt": "A team puts a bloom filter in front of the URL-seen set, sized for a 1% false positive rate. What does that 1% actually cost?",
+    "options": [
+      { "id": "a", "text": "1% of pages are fetched twice" },
+      {
+        "id": "b",
+        "text": "1% of genuinely new URLs are reported as already seen and are never fetched at all"
+      },
+      { "id": "c", "text": "1% of lookups take a disk read instead of a memory probe" },
+      { "id": "d", "text": "The filter needs rebuilding after 1% of the corpus changes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A bloom filter never produces a false negative, so \"not seen\" is certain and \"seen\" is probabilistic — which means the error always falls on the side of skipping a page, not of fetching it twice. One per cent of the web silently missing from the index is a product decision and should be made deliberately, usually by backing the filter with an on-disk set. Option (c) describes what happens if you *do* add that disk check, which is the fix rather than the cost; without it the page is never fetched and nothing reads a disk at all."
+  },
+  {
+    "id": "design-web-crawler-q3",
+    "prompt": "A shop's faceted navigation produces millions of filter-combination URLs. Content hashing does not dedupe them. Why, and what bounds the damage?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Each combination genuinely renders a different page, so no hash collapses them; a per-host daily budget caps what the trap can cost"
+      },
+      { "id": "b", "text": "Content hashing only works on text, and shop pages are mostly images" },
+      { "id": "c", "text": "The hashes collide, so the pages are discarded as duplicates" },
+      { "id": "d", "text": "Simhash would collapse them if the threshold were tuned correctly" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Faceted pages differ in their actual content — different products, different order — so there is nothing for an exact or near-duplicate hash to collapse, and the crawler can keep finding new, valid, worthless pages indefinitely. Since you cannot enumerate every trap, the defence is a fixed budget per host per day, which turns an unbounded loss into a bounded one. Option (d) is the near miss and is worth ruling out explicitly: tuning simhash loose enough to merge genuinely different product listings would also start merging genuinely different articles elsewhere on the web."
+  },
+  {
+    "id": "design-web-crawler-q4",
+    "prompt": "The team applies the average 14-day refresh interval uniformly to every page. What is the strongest argument against it?",
+    "options": [
+      { "id": "a", "text": "It is unfair to small sites, which are crawled as often as large ones" },
+      {
+        "id": "b",
+        "text": "It spends most of the fetch budget confirming that unchanged pages are unchanged, while fast-moving pages stay stale for days"
+      },
+      { "id": "c", "text": "Fourteen days exceeds the politeness delay for most hosts" },
+      { "id": "d", "text": "It makes the frontier grow faster than it drains" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The average is the average of a wildly skewed distribution: a news homepage changes many times a day and an archived conference page has not changed in years, so a uniform schedule gets both wrong at once — it wastes fetches on the second and misses changes on the first. Driving the interval from the observed change rate, within a floor and a ceiling, spends the same budget where it moves something. Option (a) is the near miss: uniformity does feel equitable, but the crawler's job is a fresh index, not an evenly distributed one."
+  },
+  {
+    "id": "design-web-crawler-q5",
+    "prompt": "Why does canonicalisation come before the seen-set check rather than after it?",
+    "options": [
+      { "id": "a", "text": "Because canonicalisation is cheaper than a bloom filter probe" },
+      {
+        "id": "b",
+        "text": "Because otherwise the same page stored under many cosmetic variants enters the set as many distinct entries, inflating it and causing repeated fetches"
+      },
+      { "id": "c", "text": "Because the bloom filter cannot hash strings containing query parameters" },
+      { "id": "d", "text": "Because robots.txt is evaluated against the canonical form only" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The seen-set answers a question about identity, so it has to be asked about the page's identity rather than about one of its many spellings; checking first would record `example.com/a`, `example.com/a?utm_source=x` and `EXAMPLE.com/a/` as three separate pages and fetch all three. Option (a) is the near miss and is true as far as it goes — canonicalisation is cheap — but ordering by cost would be an optimisation, whereas ordering by identity is a correctness requirement."
+  },
+  {
+    "id": "design-web-crawler-q6",
+    "prompt": "The frontier is on disk and has grown to 400 GB over three months, and the volume is nearly full. What does this tell you about the design?",
+    "options": [
+      { "id": "a", "text": "The disk is undersized; provision a larger volume" },
+      {
+        "id": "b",
+        "text": "The frontier is effectively unbounded, so the system has chosen 'buffer' as its backpressure policy and merely deferred the failure"
+      },
+      { "id": "c", "text": "The parsers are too slow relative to the fetchers" },
+      { "id": "d", "text": "URL canonicalisation has been disabled" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Every page yields roughly ten links, so the frontier grows under any policy; an unbounded one simply hides that fact until the volume fills, weeks later and usually at an inconvenient hour. A crawler has to drop, and drop by judgement — per-host caps and a global admission limit, so what is discarded is the low-priority tail of over-represented hosts. Option (a) is the near miss and buys real time, but a larger disk moves the same failure further out rather than removing it, because the growth has no natural end."
+  }
+]

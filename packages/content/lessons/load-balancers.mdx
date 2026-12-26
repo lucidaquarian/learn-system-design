@@ -1,0 +1,138 @@
+---
+slug: load-balancers
+title: "Load Balancers: L4 vs L7"
+module: m1-networking-and-delivery
+order: 4
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [tcp-and-tls, http-versions]
+go_deeper: [api-gateways]
+video: load-balancers
+widgets: [LoadBalancerRouter]
+quiz: load-balancers.quiz.json
+exercise: load-balancers.exercise.md
+glossary_terms: [layer 4 load balancing, layer 7 load balancing, round robin, least connections, connection draining, sticky session, tls termination]
+summary: A load balancer can only decide using what it can see, and what it can see is set by which layer it works at. That one fact explains the L4/L7 split, why sticky sessions are a liability, and why the balancer itself needs an answer for its own failure.
+---
+
+import { LoadBalancerRouter } from '@course/diagram-kit';
+
+Three instances behind one balancer. Processor use reads 20%, 22% and 81%. The
+instances are identical, the deploy is identical, and the balancer is
+distributing requests evenly — you can see the counts, and they match to within
+a percent.
+
+Even counts are not even load. Which algorithm you chose, and what the balancer
+was able to see when it chose, decide whether that is a problem you can fix.
+
+## What it can see is what it can decide
+
+A balancer sits in the request path and picks a backend. The interesting
+question is what information it has at the moment it picks.
+
+<Term>Layer 4 load balancing</Term> works at the transport level. It sees source
+and destination addresses and ports, and that is all; the payload is opaque,
+and under HTTPS it is encrypted anyway. So it forwards packets, or splices a
+connection to a backend, and it is extremely fast — often handled in hardware or
+in the kernel, with little per-request cost.
+
+What it cannot do follows directly: it cannot route `/api` to one pool and
+`/images` to another, because it does not know there is a path. It cannot retry
+a failed request, because it does not know where one request ends and the next
+begins. And a backend that accepts the connection but returns errors looks
+healthy to it.
+
+<Term>Layer 7 load balancing</Term> works at the application level. It performs
+<Term>tls termination</Term> — decrypting the connection itself — and then reads
+the request: method, path, headers, cookies. Now it can route by path, send 5%
+of traffic to a canary, add a request id header, retry an idempotent request on
+another instance when the first returns a 503, and treat a 500 as unhealthy.
+
+The cost is real: decryption and parsing per request rather than per packet, so
+more processor time and more latency, and a new place where certificates live
+and expire. Many systems use both — L4 at the edge for raw throughput and
+failover, L7 behind it for the decisions that need to read the request.
+
+## Choosing an instance
+
+<Term>Round robin</Term> sends each request to the next instance in turn. It
+ignores what each instance is currently doing, which is fine when requests cost
+roughly the same and wrong when they do not. One client sending expensive
+queries will concentrate load on whichever instances its requests happen to land
+on, and the counts will still look even. That is the 81% above.
+
+<Term>Least connections</Term> sends each request to the instance currently
+handling the fewest. It follows actual load rather than assuming uniformity, and
+it has a useful self-correcting property: an instance that has become slow
+accumulates in-flight requests, so it stops being sent new ones. This is the
+better default for anything with variable request cost.
+
+Hashing — of the client address, or of a header — sends the same client to the
+same instance as long as the pool does not change. Its honest use is cache
+locality: the instance that served this user before may still have their data in
+memory. Its other use is sticky sessions, which is the next section and is a
+warning.
+
+<LoadBalancerRouter />
+
+## Health checks and draining
+
+A balancer needs a view of which instances are in the pool at all. It gets that
+from a health check: a request it makes on a schedule, usually to a dedicated
+endpoint, with a threshold such as "unhealthy after three consecutive failures".
+
+Two details matter. First, the check should exercise something real. An endpoint
+that returns `200 OK` from a static handler proves the process is running and
+nothing else; one that checks the database connection catches a class of failure
+that otherwise shows up as user-visible errors. The counter-argument is that a
+check too deep makes a database blip remove the whole fleet at once, so the
+usual answer is a shallow check for traffic decisions and a separate deeper one
+for alerting.
+
+Second, removal should not be abrupt. <Term>Connection draining</Term> is the
+balancer's instruction to stop sending an instance new requests while letting
+the ones it already has finish, up to a timeout. Without it, a deploy severs
+in-flight requests and users see errors from a perfectly intentional operation.
+The same mechanism carries a graceful deploy: drain, wait, replace, re-add.
+
+## Sticky sessions, and the state underneath
+
+A <Term>sticky session</Term> pins a user to one instance, usually with a cookie
+the balancer sets. It is the fastest way to make a stateful application work
+behind a balancer, and it quietly converts every instance into a single point of
+failure for the users pinned to it.
+
+When that instance is drained, restarted, or lost, those users lose whatever it
+was holding — a login, a shopping basket, a half-finished form. Autoscaling
+becomes awkward because new instances start empty and old ones cannot be
+removed cleanly. Load becomes uneven because sessions are not uniform in weight,
+and the balancer cannot rebalance them without breaking them.
+
+The fix is to move the state rather than to pin the user: a session store the
+instances share, or a signed token the client carries. Then any instance can
+serve any request, which is what makes the pool elastic in the first place.
+
+<Callout kind="insight" title="The number to hold onto">
+Sticky sessions turn one instance failure into a user-visible failure for one
+instance's worth of users. Shared session state turns it into nothing at all.
+</Callout>
+
+## When the balancer itself fails
+
+A balancer removes single points of failure from the pool behind it and is one
+itself. Any serious deployment runs at least two, and something above them moves
+traffic when one dies.
+
+That something is usually DNS or anycast, and the difference is the reaction
+time. With DNS, failover is bounded below by the record's TTL, because resolvers
+keep handing out the old address until it expires. With anycast, the address
+does not change: the same address is announced from both locations and the
+network reroutes, typically in seconds, with no client-side cache involved.
+
+Managed balancers hide this, which is convenient and worth looking through once:
+knowing whether your provider fails over by DNS or by anycast tells you what
+your worst-case recovery time actually is.
+
+When you draw a balancer, the question to ask is not only how it spreads load.
+It is: **what can it see when it decides, and who takes over when it stops?**

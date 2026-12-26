@@ -1,0 +1,175 @@
+---
+slug: websockets-and-streaming
+title: "WebSockets, SSE, and Long Polling"
+module: m1-networking-and-delivery
+order: 7
+layer: depth
+tracks: [core, staff]
+duration_minutes: 12
+prerequisites: [tcp-and-tls, http-versions, load-balancers]
+go_deeper: []
+video: websockets-and-streaming
+widgets: [TcpHandshake]
+quiz: websockets-and-streaming.quiz.json
+exercise: websockets-and-streaming.exercise.md
+glossary_terms: [long polling, server-sent events, websocket, connection upgrade, last event id]
+summary: Pushing to a client means holding something open, and the three ways to do it trade connection cost against direction and proxy friendliness. The deeper trade is that held connections turn capacity from requests per second into connections held, and make every deploy a reconnection storm.
+---
+
+import { TcpHandshake } from '@course/diagram-kit';
+
+The web was built around the client asking. The server answers, the connection
+is reused or closed, and nobody is holding anything between requests. That model
+is why it scales: a server with ten thousand users a minute is not maintaining
+ten thousand of anything.
+
+Pushing inverts it. The server now needs a path to the client that exists before
+there is anything to send, which means something is held open while nothing
+happens. The trade-off this lesson examines is that one: a held connection is
+how you get a message to a client in milliseconds, and it is also a resource
+your server is paying for during every second it sits idle.
+
+There are three ways to hold it, and they differ in what the holding costs and
+what it permits.
+
+## Long polling: hold the request
+
+<Term>Long polling</Term> uses nothing new. The client makes an ordinary
+request; the server, having nothing to say, simply does not answer. It holds the
+request — for thirty seconds, or until a message arrives. Then it responds, and
+the client immediately asks again.
+
+Its great virtue is that there is nothing to be compatible with. Every proxy,
+load balancer, corporate middlebox and ancient client library already handles a
+slow HTTP request, because that is all this is. When something has to work
+through infrastructure you do not control, long polling is often the only option
+that works on the first try.
+
+The costs are two. Each message costs a full request cycle — headers up,
+headers down, a new request opened — which at any volume is substantial overhead
+for a payload that might be forty bytes. And between the response arriving and
+the next request being established there is a window, small but real, in which
+the client is not listening. The server must buffer anything produced in that
+window or the client will never see it. This is the detail that makes naive
+long polling lose messages under load, and it is invisible in testing.
+
+## Server-sent events: hold the response
+
+<Term>Server-sent events</Term> inverts the hold. The client makes one request
+and the server starts a response it never finishes, writing messages into the
+open body for as long as it wants. It is still HTTP, still a single request, and
+still entirely one-directional: the server can write, the client cannot.
+
+That constraint is also the feature. Because it is an ordinary response,
+everything downstream understands it, and because it is a browser standard the
+client side is a handful of lines with reconnection already implemented. The
+protocol includes an event id per message, and on reconnect the browser sends
+the <Term>last event id</Term> it saw, so the server knows precisely where to
+resume. Resumption is the hardest part of streaming, and SSE is the only one of
+the three where it is specified rather than invented per application.
+
+The limitation is real: anything the client needs to send goes over a separate
+ordinary request. For a feed, a dashboard, a progress indicator or a
+notification stream — where traffic is almost entirely one way — this is not a
+compromise at all. It is also the one most people should reach for and the one
+most often skipped over.
+
+## WebSockets: hold a channel
+
+A <Term>websocket</Term> starts as an HTTP/1.1 request carrying an
+`Upgrade: websocket` header. If the server agrees, it responds `101`, and the
+<Term>connection upgrade</Term> converts that connection into a two-way message
+channel. After that it is not HTTP: both sides send frames whenever they like,
+with no request-response structure at all. Over HTTP/2 and HTTP/3 the same
+bootstrap is done with an extended `CONNECT` instead, so there is no `101` to
+look for.
+
+<TcpHandshake />
+
+This is what you want when both directions are genuinely busy — a collaborative
+editor, a game, a terminal — and it is the most expensive of the three in ways
+that are not obvious at the start. You are now outside HTTP, so everything HTTP
+gave you is yours to rebuild: framing conventions, heartbeats to detect a
+connection that has silently died, reconnection, and resumption. Some
+intermediaries will not forward an upgrade, and some will close a connection
+they consider idle, which is why heartbeats exist. Your observability tools
+understand requests, and now you have one request that lasts an hour, so the
+metrics you had stop describing anything.
+
+## What a held connection costs
+
+This is where capacity planning changes shape, and it is the part teams
+under-plan.
+
+Each connection costs a file descriptor, kernel send and receive buffers,
+whatever your runtime allocates per connection, and an entry in whatever tracks
+sessions. The per-connection numbers are small — tens of kilobytes — and ten
+thousand idle connections are still hundreds of megabytes of memory doing
+nothing. More importantly, every box in the path holds one too: the load
+balancer has ten thousand on the front and ten thousand on the back.
+
+So the limit stops being requests per second and becomes connections held, and
+those two numbers are not related. A service handling a trivial message rate can
+be at its ceiling because of how many clients are attached.
+
+Held connections are also sticky, which undoes much of what the load-balancer
+lesson relied on. A connection established an hour ago is pinned to the instance
+that accepted it, so a deploy does not drain in a few seconds — it severs every
+connection on that instance, and all of them reconnect at once. The balancer's
+view of load goes stale too: a round-robin distribution of connections says
+nothing about which instances ended up with the busy ones, and rebalancing means
+disconnecting somebody.
+
+<Callout kind="insight" title="The number to hold onto">
+Plan for connections held, not requests per second, and measure them separately.
+Then plan for all of them reconnecting simultaneously, because a deploy
+guarantees it.
+</Callout>
+
+## Reconnection and the gap
+
+Every held connection will break: deploys, network changes, a phone moving
+between cell and wifi, a middlebox deciding an idle connection is dead. Treating
+disconnection as exceptional is the most common design error here.
+
+Two things must be designed rather than discovered.
+
+**The reconnect itself.** If every client retries immediately, the reconnection
+is a synchronised wave that arrives faster than a cold start can absorb, and the
+recovery becomes a second outage. Exponential backoff with randomness added —
+so that clients spread out rather than retrying in lockstep — is the fix, and
+the randomness matters more than the backoff.
+
+**What they missed.** While disconnected, the world moved. Whether that matters
+is a property of the data, not of the transport. A live cursor position can be
+skipped entirely, because the next update supersedes it. A chat message cannot.
+A balance update must not be applied twice.
+
+The mechanism is the same in all three transports: give every message a
+position, have the client report the last position it processed, and replay from
+there. SSE specifies this; with WebSockets and long polling you build it. And
+you need a bound — replaying three days of backlog to a client that has been
+away is its own outage, so past some horizon the honest answer is to tell the
+client to re-fetch the current state and start again from there.
+
+## Choosing by requirement
+
+The three are not ranked. They answer different questions.
+
+An unread badge changes rarely and does not need to be instant. A poll every
+thirty seconds is correct, costs nothing to operate, and cannot fail in an
+interesting way. Holding a connection open for it is a cost with no benefit.
+
+A chat message, a notification feed, or a dashboard is one-directional and needs
+to arrive promptly. That is server-sent events, including the resumption you
+would otherwise write yourself.
+
+A live cursor, a collaborative document, a multiplayer game or an interactive
+terminal has both sides sending continuously. That is a WebSocket, and it is
+worth its operational weight because nothing else does the job.
+
+The failure is picking the transport before the requirement. WebSockets look
+like the general answer — they do everything the others do — and most features
+that are built on them would have been simpler, cheaper and more reliable on a
+poll or a stream. The question is not what can push. It is: **how often does
+this change, who sends, and what happens if a client misses some of it?**

@@ -87,7 +87,12 @@ export const exerciseSubmissions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     slug: text('slug').notNull(),
     body: text('body').notNull(),
-    /** criterionName -> 0..3, written by the grader. Null until graded. */
+    /**
+     * criterionName -> 0..3. Today the learner's own scoring of their answer
+     * against the lesson's rubric, written by `saveSelfAssessmentAction` once
+     * they have submitted; null until then. A model grader would write the same
+     * shape — see the TODO in `lib/actions.ts`.
+     */
     rubricScores: jsonb('rubric_scores'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

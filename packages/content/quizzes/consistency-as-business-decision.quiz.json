@@ -1,0 +1,146 @@
+[
+  {
+    "id": "consistency-as-business-decision-q1",
+    "prompt": "You want a product manager to agree a consistency choice for the activity feed. Which framing gives them something they can actually decide?",
+    "options": [
+      {
+        "id": "a",
+        "text": "\"The feed is eventually consistent across replicas.\""
+      },
+      {
+        "id": "b",
+        "text": "\"Two people looking at the same like count may see different numbers for up to ten seconds, after which they agree.\""
+      },
+      {
+        "id": "c",
+        "text": "\"We can offer strong consistency on the feed if the roadmap allows it.\""
+      },
+      {
+        "id": "d",
+        "text": "\"The feed uses asynchronous replication with a lag we monitor.\""
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A model becomes a decision only when it is restated as something a person could observe, with the window named. Option (d) is the near miss and is the one engineers reach for next: it mentions lag and monitoring, which sounds concrete, but a product manager cannot tell from it what a user would see or how far behind is acceptable. Naming the ten seconds is what turns it into a staleness budget somebody can agree, measure and alert on."
+  },
+  {
+    "id": "consistency-as-business-decision-q2",
+    "prompt": "Which of these is most likely to need the strongest guarantee?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A dashboard showing yesterday's revenue, read by 40 analysts a day"
+      },
+      {
+        "id": "b",
+        "text": "The remaining-seat count at the moment a booking is confirmed"
+      },
+      {
+        "id": "c",
+        "text": "A search index over product descriptions, read on every page view"
+      },
+      {
+        "id": "d",
+        "text": "A user's profile photo, read on every request in the application"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Read volume is not what makes staleness expensive; irreversibility is. Confirming the last seat twice produces a refund, an apology and a customer who tells people, and none of that can be taken back. Option (d) is the near miss and is read far more often, which is exactly the trap: a stale profile photo for four seconds costs nothing at any read rate. The search index and the dashboard are read-only views where being slightly behind changes no decision that cannot be redone."
+  },
+  {
+    "id": "consistency-as-business-decision-q3",
+    "prompt": "An engineer is asked to choose between a weak guarantee and a strong one and says \"let's be safe and use the strongest\". What is wrong with that?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing; the strongest model is always the safe default"
+      },
+      {
+        "id": "b",
+        "text": "It is not a decision: it pays latency on every request and availability during every partition, for a guarantee whose value nobody has priced"
+      },
+      {
+        "id": "c",
+        "text": "Strong consistency is usually unavailable in modern databases"
+      },
+      {
+        "id": "d",
+        "text": "It will not scale past a few thousand requests a second"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "\"Strongest available\" and \"whatever the database does\" are the same failure: a default nobody chose, paid for on every request. Option (d) is the near miss and names a real cost, but it is a consequence rather than the objection — plenty of systems run linearizable operations at high rates, and the problem would remain even if throughput were free, because the price is being paid for a guarantee whose value was never established."
+  },
+  {
+    "id": "consistency-as-business-decision-q4",
+    "prompt": "A team computes that stale reads on a counter cost about $350 a day. Strictness would add 90 ms to every read in that path. Who decides?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Engineering, since only engineers understand the trade"
+      },
+      {
+        "id": "b",
+        "text": "The business, because the question is what $350 a day and 90 ms of latency are each worth to the product, and both quantities are theirs"
+      },
+      {
+        "id": "c",
+        "text": "Nobody: a documented cost that low is automatically acceptable"
+      },
+      {
+        "id": "d",
+        "text": "Whoever is on call, since they absorb the consequences"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Engineering's job is to produce both numbers and the third option — a weaker guarantee plus a detect-and-correct path — not to decide which the product would rather have. Option (a) is the near miss and is how this usually goes wrong in practice: the engineer has the better grasp of the mechanism and therefore assumes the decision too, and reliably guesses wrong in one direction or the other. A useful check is to ask what already happens when it goes wrong, since an existing reconciliation job or refund macro is evidence about the real cost."
+  },
+  {
+    "id": "consistency-as-business-decision-q5",
+    "prompt": "A product assigns four different consistency tiers to four classes of data. What most often goes wrong afterwards?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The database cannot support more than one guarantee at a time"
+      },
+      {
+        "id": "b",
+        "text": "The tiers exist only in a document, so the next engineer writes the query the fast way and the guarantee silently becomes the default"
+      },
+      {
+        "id": "c",
+        "text": "Four tiers is too many for any team to operate"
+      },
+      {
+        "id": "d",
+        "text": "Users notice the inconsistency between tiers and complain"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A guarantee that is not expressed in the code is not enforced by anything, and nothing fails when it is lost — which is why the tier belongs in the repository method or the client the caller has to pick. Option (d) is the near miss and points at a real hazard: joining a strong read against an eventually consistent one produces a page whose halves disagree, which is why the tier is decided at the level of the thing a user sees. But that is a design error you can reason about, whereas the silent drift in (b) is invisible until an incident."
+  },
+  {
+    "id": "consistency-as-business-decision-q6",
+    "prompt": "What makes an entry in a consistency register worth writing, as opposed to a note saying which model was chosen?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It names the database feature that provides the guarantee"
+      },
+      {
+        "id": "b",
+        "text": "It records what being wrong costs and who accepted that cost, which is what closes the argument when it is reopened next quarter"
+      },
+      {
+        "id": "c",
+        "text": "It is stored next to the code rather than in a wiki"
+      },
+      {
+        "id": "d",
+        "text": "It lists every alternative that was considered"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "\"A wrong decision here costs about thirty dollars and happens about a dozen times a day, which Product accepted in February\" settles a re-litigation in a way that \"we chose eventual consistency\" never does, because it records the judgement rather than the mechanism. Option (c) is the near miss and is good practice — proximity helps it stay true — but a note stored beside the code that still only names the model has the same problem in a better location. The entry should also carry what would reopen it, attached to something already watched."
+  }
+]

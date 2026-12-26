@@ -1,0 +1,132 @@
+---
+slug: back-of-envelope
+title: Back-of-Envelope Estimation
+module: m0-foundations-of-scale
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [thinking-in-scale]
+go_deeper: [cost-modelling, answering-a-design-question]
+video: back-of-envelope
+widgets: [EstimationCalculator]
+quiz: back-of-envelope.quiz.json
+exercise: back-of-envelope.exercise.md
+glossary_terms: [peak-to-average ratio, queries per second, order of magnitude, throughput]
+summary: Four steps turn "how big does this need to be" into a number in about four minutes - state the assumptions, round hard, compute, then check the magnitude against something you already know. This lesson works one example end to end, shows why the peak rate and not the average is what you size for, sizes the storage including the parts people forget, and finishes on the question that decides whether an estimate is worth refining at all.
+---
+
+import { EstimationCalculator } from '@course/diagram-kit';
+
+Halfway through a design review someone asks how big this has to be, and the
+room goes quiet. It should not. The answer takes about four minutes, and the
+four minutes are the same every time.
+
+State your assumptions. Round hard. Compute. Check the magnitude against
+something you already know.
+
+## State the assumptions
+
+Write down the inputs before any arithmetic, because an estimate is only ever as
+good as its assumptions and the only way to argue about them is to see them.
+
+For a photo-sharing product: ten million daily active users, two uploads per
+user per day, twenty views per user per day, one kilobyte of metadata per
+upload, three copies of everything.
+
+Every one of those is a guess, and that is fine. What is not fine is a guess
+that stays in someone's head, because then the disagreement surfaces three weeks
+later as an argument about architecture.
+
+## Round hard
+
+A day is 86,400 seconds. Treat it as 100,000. The error is 14 per cent, which is
+smaller than the error in "ten million daily active users", and the arithmetic
+becomes something you can do out loud.
+
+Ten million users at two uploads each is twenty million writes a day, which is
+200 writes a second. Twenty views each is two hundred million reads a day, which
+is 2,000 reads a second. Two numbers, no calculator, and the read-to-write ratio
+of ten to one has already told you something about the design.
+
+## Average is not the number you size for
+
+Traffic is not flat. People use a consumer product at particular hours, so the
+busiest minute of the day is some multiple of the average, and that multiple is
+the <Term>peak-to-average ratio</Term>.
+
+For a product with one strong daily peak, treating the peak as around three
+times the average is a reasonable starting point; take a larger multiple if your
+traffic is event-driven — a sports app, a ticket release, a scheduled batch job
+in someone else's system — because those arrive in minutes rather than hours. If
+you have real traffic, do not guess: take the busiest hour's share of the day's
+total and divide by one twenty-fourth.
+
+At three times, the example sizes to 600 writes and 6,000 reads a second. Those
+are the figures capacity is bought against; the average is the figure the bill
+is paid against, and they are not the same number.
+
+<EstimationCalculator />
+
+## Sizing the storage
+
+Storage is bytes per record times records, and then the parts people forget.
+
+Twenty million uploads a day at one kilobyte of metadata is 20 GB a day, or
+about 7 TB a year. Multiply by the replication factor — three copies is 21 TB a
+year — and then account for indexes, which are a second copy of part of the
+data: plan on tens of per cent of the table per secondary index rather than
+treating them as free. Add backups if they are retained separately.
+
+And ask the question people skip: does any of this ever get deleted? A system
+with no retention policy is a system whose storage estimate is a straight line
+through the origin forever, and that is rarely what anyone intends.
+
+Notice what the metadata estimate does *not* include. The photographs
+themselves, at a megabyte each, are twenty terabytes a day — a thousand times
+the metadata, and a completely different storage problem. Keeping the two
+estimates separate is the point; averaging them hides both.
+
+## Which assumption actually matters
+
+Not every input deserves the same scrutiny. Some move the answer and some do
+not, and knowing which is which tells you where to spend your remaining
+uncertainty.
+
+Being wrong about bytes per record changes storage and leaves
+<Term>queries per second</Term> untouched. Being wrong about the peak multiple
+changes the servers you need and leaves storage untouched. Being wrong about
+daily active users changes both. So if you are going to go and ask the business
+one question, ask about users.
+
+The multipliers nobody writes down are the ones that produce hundredfold errors:
+a client that retries three times, a page that calls the same service once per
+row, a replication fan-out that turns one write into five. Those do not make an
+estimate 30 per cent wrong. They make it wrong by a factor, which is the only
+kind of wrong that matters.
+
+<Callout kind="insight" title="The number to hold onto">
+An estimate exists to choose between shapes. Refining it past the point where
+the shape would change is work that cannot pay for itself.
+</Callout>
+
+## Check the magnitude
+
+Last step, and the one most often skipped: compare the answer to something you
+already know.
+
+Six hundred writes a second is comfortably one machine's work. Twenty-one
+terabytes a year is a few disks, growing. If the answer had come out at two
+million writes a second you would stop, because that is larger than many
+well-known systems and almost certainly means a misplaced factor of a thousand
+somewhere in the chain.
+
+This is also why an estimate that is wrong by ten times is still useful. Six
+hundred writes a second and six thousand writes a second are the same answer:
+one machine, or a small handful. The estimate was never trying to tell you how
+many servers to order. It was telling you which design you are in, and it did
+that correctly despite being an order of magnitude out.
+
+Which leaves the only question worth asking of your own estimate:
+
+**what would have to be true for this to be wrong by a factor of a hundred?**

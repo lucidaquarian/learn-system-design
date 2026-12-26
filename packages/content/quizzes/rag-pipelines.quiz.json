@@ -1,0 +1,92 @@
+[
+  {
+    "id": "rag-pipelines-q1",
+    "prompt": "A document Q&A service gives a confidently wrong answer with a citation to a page that does not support it. What is the first diagnostic to run?",
+    "options": [
+      { "id": "a", "text": "Swap in a stronger generating model and see whether the answer improves" },
+      {
+        "id": "b",
+        "text": "Find the passage that answers the question by hand, paste it into the prompt, and ask again"
+      },
+      { "id": "c", "text": "Raise the temperature so the model explores other phrasings" },
+      { "id": "d", "text": "Add an instruction to the system prompt telling the model not to invent facts" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "That one test splits the three possible loss sites: if the answer is now right, the passage never reached the prompt and the fault is in retrieval or the context budget, which no change to the model will fix. Option (d) is the near miss and is worth doing eventually, but running it first means you will not know whether it helped — a prompt instruction cannot make the model use a passage it was never given."
+  },
+  {
+    "id": "rag-pipelines-q2",
+    "prompt": "Why is it a mistake to draw ingestion and serving as a single pipeline?",
+    "options": [
+      { "id": "a", "text": "Because ingestion must run on different hardware" },
+      {
+        "id": "b",
+        "text": "Because they scale and fail differently, and a single diagram hides which half is broken"
+      },
+      { "id": "c", "text": "Because the serving path cannot read an index that is being written" },
+      { "id": "d", "text": "Because ingestion is usually a managed service" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Ingestion is throughput-bound and bursty with nobody waiting; serving is latency-bound and steady with a user waiting. They share exactly one thing, the index, and that is also the only place a fault in one can reach the other. Option (c) is the near miss and describes a real concern that is usually solved inside the index rather than by separating the paths — the reason to separate them is diagnostic and operational."
+  },
+  {
+    "id": "rag-pipelines-q3",
+    "prompt": "An internal search returns general pages about errors when a user searches for the exact code `ERR_4417`. Why, and what fixes it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Vector search has no nearby vector for a rare identifier; adding keyword search alongside it and fusing the lists fixes it"
+      },
+      { "id": "b", "text": "The chunk containing the code was too long; smaller chunks fix it" },
+      { "id": "c", "text": "The embedding model is out of date; a newer model fixes it" },
+      { "id": "d", "text": "Recall is too low; raising the search beam fixes it" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "Rare identifiers, part numbers and version strings have no useful position in embedding space, so a vector index returns topical neighbours instead. Keyword search finds them in one hop, which is why hybrid retrieval exists. Option (d) is the near miss: raising the beam makes the vector index search harder for a neighbour that was never near, so it costs latency and returns the same unhelpful pages."
+  },
+  {
+    "id": "rag-pipelines-q4",
+    "prompt": "Why is reciprocal rank fusion the usual way to merge a keyword result list with a vector result list?",
+    "options": [
+      { "id": "a", "text": "It is faster than comparing scores" },
+      {
+        "id": "b",
+        "text": "The two scoring scales are not comparable, and fusing on rank alone needs no calibration between them"
+      },
+      { "id": "c", "text": "It guarantees that the top result comes from whichever engine is more confident" },
+      { "id": "d", "text": "It removes duplicate documents that appear in both lists" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A BM25 score of 14.2 and a cosine similarity of 0.83 are numbers from different systems; adding or weighting them requires a calibration that drifts with the corpus. Rank fusion throws the magnitudes away and keeps only the ordering. Option (c) inverts the point — rank fusion deliberately refuses to decide which engine is more confident, because that is the judgement it cannot make reliably."
+  },
+  {
+    "id": "rag-pipelines-q5",
+    "prompt": "A team doubles the number of retrieved passages placed in the prompt, from 5 to 20. Answer quality falls. What is the most likely explanation?",
+    "options": [
+      { "id": "a", "text": "The prompt now exceeds the context window and is being silently truncated" },
+      {
+        "id": "b",
+        "text": "The relevant passage is diluted among fifteen irrelevant ones, and long-context attention is weakest in the middle where it now sits"
+      },
+      { "id": "c", "text": "The model charges more per token and therefore spends less effort per passage" },
+      { "id": "d", "text": "Re-ranking is now wasted because the budget admits everything" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "More retrieved text is more material to be confidently wrong from, and position inside a long prompt matters, so the same passage can land where the model reads it least well. Option (a) is the near miss and is a real failure worth checking for — but it would usually show as a hard error or an obviously cut-off prompt, and it is a separate defect from the gradual quality loss described here."
+  },
+  {
+    "id": "rag-pipelines-q6",
+    "prompt": "A policy page is updated and the assistant keeps quoting the old version for two days. What is the number the team should have been publishing?",
+    "options": [
+      { "id": "a", "text": "Cache hit rate on the retrieval layer" },
+      {
+        "id": "b",
+        "text": "Indexing lag — the interval from a document changing to it being answerable from"
+      },
+      { "id": "c", "text": "The p99 retrieval latency" },
+      { "id": "d", "text": "The age of the oldest document in the corpus" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Extract, chunk, embed and commit take real time, and that interval stretches when the pipeline batches or a re-index is running — yet users and support teams both assume it is zero. Option (a) is the near miss and would be the right answer if a cache were serving stale answers; here the staleness is in the index itself, and a cache metric would look perfectly healthy throughout."
+  }
+]

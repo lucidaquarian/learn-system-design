@@ -1,0 +1,75 @@
+[
+  {
+    "id": "observability-q1",
+    "prompt": "An alert fires: checkout p99 is 4 seconds, up from 400 ms. Which signal is the right next step, and why?",
+    "options": [
+      { "id": "a", "text": "Logs, because they have the most detail" },
+      { "id": "b", "text": "A trace of a slow request, because the question is now which service the time went to" },
+      { "id": "c", "text": "More metrics, broken down by more dimensions" },
+      { "id": "d", "text": "A profiler on the checkout service" },
+      { "id": "e", "text": "Compare dashboards across every service until one looks different" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The metric has already answered its question — it is broken, and since when — and the next question spans service boundaries, which is the only question a trace is for. Option (e) is the near miss and is what teams actually do: it works eventually, which is why it survives, but it is a linear scan performed by humans over as many dashboards as you have services, and the trace answers the same question in one query."
+  },
+  {
+    "id": "observability-q2",
+    "prompt": "A team adds a user_id label to their request-count metric so they can see per-user traffic. They have 4 million users, 40 endpoints, 6 statuses and 3 regions. What happens?",
+    "options": [
+      { "id": "a", "text": "Query latency rises for that metric and nothing else is affected" },
+      { "id": "b", "text": "Roughly 2.9 billion series are created, and ingestion, indexing and queries degrade until the metrics system is the outage" },
+      { "id": "c", "text": "The metrics backend samples the labels automatically to stay within limits" },
+      { "id": "d", "text": "Nothing, because most users are inactive and inactive users create no series" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Series count is the product of every label's cardinality, so an unbounded label multiplies every bounded one you already had, and each series carries its own index entry and retention. Option (d) is the near miss and contains a real grain of truth — only active users create series in most systems — but \"only\" the daily actives of a 4-million-user product is still millions of series, and the metric usually outlives the day, so the damage accumulates rather than resets."
+  },
+  {
+    "id": "observability-q3",
+    "prompt": "What does a correlation id give you that structured logging alone does not?",
+    "options": [
+      { "id": "a", "text": "Lower log volume, because duplicate lines can be collapsed" },
+      { "id": "b", "text": "The ability to query logs by field instead of by regular expression" },
+      { "id": "c", "text": "The ability to assemble one request's story across the log streams of several services" },
+      { "id": "d", "text": "Guaranteed ordering of log lines across services" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Structured logging makes each service's logs queryable; a shared identifier threaded through every call is what makes nine services' logs joinable into one narrative. Option (b) is the near miss and is exactly what structured logging buys — it is just a within-service benefit, and the painful part of a distributed incident is almost always between services. Note that the id must be generated once at the edge and propagated; one generated per service is nine ids and no join."
+  },
+  {
+    "id": "observability-q4",
+    "prompt": "You sample 1% of traces at the edge, before the request runs. A rare 4-second request happens a few times an hour. What is the problem?",
+    "options": [
+      { "id": "a", "text": "Head-based sampling decides before it knows anything, so the rare slow request is almost never among the 1% you kept" },
+      { "id": "b", "text": "1% is too small a sample to compute percentiles from" },
+      { "id": "c", "text": "Sampling at the edge breaks context propagation to downstream services" },
+      { "id": "d", "text": "The sampled traces will be biased toward fast requests because fast requests finish first" }
+    ],
+    "correct_option_id": "a",
+    "explanation": "A head-based decision is uniform by construction, so it keeps 1% of the interesting requests too — and 1% of a few an hour is nothing. Tail-based sampling buffers the spans and decides after the request finishes, which lets you keep every error and everything over a threshold at the cost of memory in the collector. Option (b) is the near miss: percentiles are what metrics are for, and they are computed from all requests, not from the sampled traces, so the sample size is not the issue."
+  },
+  {
+    "id": "observability-q5",
+    "prompt": "One service in a six-hop chain does not forward the traceparent header. What do the traces look like?",
+    "options": [
+      { "id": "a", "text": "Nothing changes; the collector reassembles the tree by timestamp" },
+      { "id": "b", "text": "The trace ends at that service, and everything below it appears as separate traces with no parent" },
+      { "id": "c", "text": "That service's spans are missing but the rest of the tree is intact" },
+      { "id": "d", "text": "The whole trace is dropped, including the hops above the break" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A span attaches to its parent by the id it was handed, so a service that does not pass the header downstream makes every service below it start a fresh trace — the spans still exist, they are just orphaned, which is why a trace that mysteriously stops at a boundary is nearly always a propagation bug rather than a missing instrumentation one. Option (c) is the near miss and describes the different failure of a service that is simply not instrumented, where the tree reconnects below it."
+  },
+  {
+    "id": "observability-q6",
+    "prompt": "What does adopting OpenTelemetry buy a team that an equally complete vendor SDK does not?",
+    "options": [
+      { "id": "a", "text": "Lower cost, since OpenTelemetry is free" },
+      { "id": "b", "text": "Better trace quality, since the standard defines more span attributes" },
+      { "id": "c", "text": "Instrumentation that outlives the backend choice: swapping vendors becomes a collector configuration change rather than re-instrumenting every service" },
+      { "id": "d", "text": "Automatic instrumentation of every library without code changes" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The instrumentation is the expensive, long-lived artefact — it is spread across every service and touched by every team — while the backend is chosen by whoever last negotiated a contract, so decoupling the two is the whole point. Option (a) is the near miss: the specification and collector are free, but you still pay a vendor or run your own storage, and the storage is where the money goes. Observability costs are dominated by ingest and retention, not by the client library."
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "inference-latency-and-cost-q1",
+    "prompt": "Reply A starts appearing after 300 ms and finishes streaming at 4.3 s. Reply B appears all at once at 2.2 s. Which is likely to be experienced as faster, and why?",
+    "options": [
+      { "id": "a", "text": "B, because its total completion time is half of A's" },
+      {
+        "id": "b",
+        "text": "A, because people respond to when something starts, and the rest arrives while they are reading"
+      },
+      { "id": "c", "text": "They feel the same, since both are under five seconds" },
+      { "id": "d", "text": "B, because partial output is harder to read than complete output" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Perceived responsiveness is governed by time to first token; after that the reply arrives roughly as fast as it is read. Option (a) is the near miss because the arithmetic is right and the conclusion is wrong — total completion time is the number to optimise for a batch job, not for a person watching a screen."
+  },
+  {
+    "id": "inference-latency-and-cost-q2",
+    "prompt": "A streaming endpoint shows excellent time-to-first-token in server metrics, but users report that replies appear all at once after several seconds. What should you suspect first?",
+    "options": [
+      { "id": "a", "text": "The model is slower than the metric suggests" },
+      {
+        "id": "b",
+        "text": "Something on the path — a reverse proxy, a compression layer, a CDN — is buffering the response and releasing it at the end"
+      },
+      { "id": "c", "text": "The client is rendering the whole response at once" },
+      { "id": "d", "text": "Time to first token is being measured after prefill rather than before" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The server metric and the user experience disagree, so the fault is between them, and intermediaries buffer streamed responses by default far more often than teams expect. Option (c) is the near miss and is worth checking second — it produces the identical symptom, which is exactly why you need a client-side first-token measurement to tell the two apart."
+  },
+  {
+    "id": "inference-latency-and-cost-q3",
+    "prompt": "Why does a standard retry-on-timeout policy become dangerous in front of a model call?",
+    "options": [
+      { "id": "a", "text": "Because model calls are not idempotent" },
+      {
+        "id": "b",
+        "text": "Because the retry re-sends the whole prompt, so it doubles both the cost and the load at the moment the service is least able to absorb it"
+      },
+      { "id": "c", "text": "Because the second call will return a different answer" },
+      { "id": "d", "text": "Because streaming responses cannot be retried at all" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Retry policies were designed when a repeat request was cheap; here each attempt pays for the full prompt again, and timeouts correlate with overload, so retries arrive exactly when capacity is scarce. Option (a) is the near miss: non-determinism is real but is usually a product concern rather than the reason the policy is unsafe, and a deterministic model would not make the doubled cost go away."
+  },
+  {
+    "id": "inference-latency-and-cost-q4",
+    "prompt": "A feature's request volume has been flat for two quarters, but its model bill has doubled. What is the most likely explanation?",
+    "options": [
+      { "id": "a", "text": "Provider prices rose" },
+      {
+        "id": "b",
+        "text": "The tokens per request grew — longer retrieved context, longer histories, a longer system prompt"
+      },
+      { "id": "c", "text": "More users are hitting error paths and retrying" },
+      { "id": "d", "text": "The model was changed to a larger one" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Cost is proportional to tokens, and token counts drift upward on their own as context grows, without any change that looks like a cost change in review. Options (a) and (d) are worth ruling out but are visible, deliberate events; (c) is the near miss and would normally show in request volume too, which the question says is flat."
+  },
+  {
+    "id": "inference-latency-and-cost-q5",
+    "prompt": "You are sizing a self-hosted deployment for 50 requests a second, averaging 900 input and 250 output tokens. Which figure should drive the plan?",
+    "options": [
+      { "id": "a", "text": "50 requests a second" },
+      {
+        "id": "b",
+        "text": "Roughly 45,000 input and 12,500 output tokens a second, treated separately, with the distribution rather than the mean"
+      },
+      { "id": "c", "text": "1,150 tokens, the average request size" },
+      { "id": "d", "text": "The p99 request latency" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Input tokens are prefill work and output tokens are decode work, so they size different parts of the machine and must be counted separately, and length varies enough that the mean describes almost no real request. Option (c) is the near miss: the average is the right unit but the wrong statistic, and collapsing input and output into one number hides which bottleneck you are buying against."
+  },
+  {
+    "id": "inference-latency-and-cost-q6",
+    "prompt": "What is the strongest reason for every generating endpoint to carry an explicit maximum output length?",
+    "options": [
+      { "id": "a", "text": "Long replies are usually lower quality" },
+      {
+        "id": "b",
+        "text": "Without one, the cost and latency of a single request are unbounded and set by the caller rather than by you"
+      },
+      { "id": "c", "text": "The model will otherwise run until it exhausts its context window" },
+      { "id": "d", "text": "Clients cannot render replies longer than a few thousand tokens" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The limit is a control over your own spend and tail latency, which is why it belongs on the endpoint rather than in the prompt. Option (c) is the near miss and describes the worst case correctly, but the context window is a ceiling set by the model, not a budget set by you — relying on it means accepting the most expensive request the model can produce as your limit."
+  }
+]

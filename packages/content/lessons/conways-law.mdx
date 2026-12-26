@@ -1,0 +1,192 @@
+---
+slug: conways-law
+title: Conway's Law in Practice
+module: s4-org-design
+order: 1
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [monolith-vs-microservices, retries-and-timeouts]
+go_deeper: [service-and-team-boundaries, scaling-the-org]
+video: conways-law
+widgets: [TeamTopology]
+quiz: conways-law.quiz.json
+exercise: conways-law.exercise.md
+glossary_terms: [Conway's law, communication structure, inverse Conway manoeuvre, anti-corruption layer]
+summary: "Conway's observation is about communication structure, not the org chart, and it is a prediction rather than advice: a boundary between two teams who rarely speak will acquire a translation layer, an uncoordinated timeout and no shared target, whatever the design document says. This lesson reads an architecture backwards to the org that produced it, prices the reorg that is sometimes the real fix, and gives the five moves available when you can change the system but not the organisation."
+---
+
+import { TeamTopology } from '@course/diagram-kit';
+
+An interface between two teams has been wrong for eighteen months. Orders sends
+a `customer` object to Billing with a nested address; Billing wants a flat
+address and a separate tax jurisdiction, so there is a translation function in
+Billing that has been patched nine times. Everybody agrees it is wrong. Nobody
+has fixed it.
+
+You have two ways to act on that. You can change the system: redesign the
+interface, agree one representation, delete the translation. Or you can change
+who talks to whom: put the two capabilities under one manager, or give one team
+both sides of the call. The first is a week of work and tends to come back. The
+second works and costs a quarter of everyone's attention, cannot be done twice a
+year, and changes other things you did not choose.
+
+Which to reach for is the question in this lesson, and it starts with being
+precise about the claim — because the version everyone quotes is not quite the
+claim, and the difference is where the practical advice lives.
+
+## What Conway actually said
+
+The 1968 statement is that any organisation designing a system will produce a
+design whose structure copies the organisation's <Term>communication
+structure</Term>. Three words in that are doing work.
+
+**Communication structure**, not the org chart. The org chart is a cheap proxy
+for it and frequently a bad one. Two teams in different divisions who share a
+weekly meeting and a group chat have a communication path; two teams under the
+same director in different time zones who have never spoken do not. The
+architecture copies the second structure, not the first.
+
+**Copy**, not influence. The claim is structural correspondence: wherever the
+design has a boundary, you will find one in the organisation, and wherever
+communication is thin, the design will grow a boundary even if nobody drew one.
+
+**Will produce**, not should produce. <Term>Conway's law</Term> is a prediction,
+not advice. It does not say align your teams with your architecture. It says
+that if you do not, the architecture you get will be the one your communication
+structure implies, and the one in the design document will quietly stop
+describing the system.
+
+The evidence is suggestive rather than conclusive, which is what you would
+expect for a claim nobody can randomise. The comparison most often cited looked
+at pairs of products doing the same job, one built by a co-located commercial
+team and one by a distributed open-source community, and found the distributed
+ones measurably more modular — loosely coupled design from loosely coupled
+people. A separate study of a large Windows release found that organisational
+measures, such as how many teams touched a component and how far apart they sat
+in the hierarchy, predicted which components would have defects better than the
+code measures did. Both are observational. Treat them as support for the
+direction of the effect, not as a measurement of its size.
+
+## Reading the architecture backwards
+
+Because the correspondence runs both ways, a system is readable as evidence
+about the organisation that built it. This is a genuinely useful skill in a
+design review and in the first week of a new job, and the tells are specific.
+
+A **translation layer between two components that model the same noun** means
+two teams that could not converge on one representation. Nobody builds a
+mapper for fun; it is the cheapest thing to build when the alternative is a
+negotiation.
+
+**Two API styles in one product** — one resource-shaped and paginated by
+cursor, one action-shaped and paginated by page number — means two teams and no
+forum where interface decisions are made.
+
+**A service named after a team** means the boundary was drawn around the people
+rather than around the data, and it will need redrawing when the team changes
+shape.
+
+**The same logic implemented twice** — two tax calculators, two retry helpers,
+two notions of an active user — means two teams who did not know the other
+existed, or knew and could not depend on each other's timeline.
+
+**A component everybody touches and nobody owns** is the one to look at first,
+because it is where the organisation has no answer at all.
+
+<TeamTopology />
+
+## Where the law bites hardest
+
+The costly case is not a team boundary. It is a boundary between two teams who
+have no working relationship, carrying a call on a request path. Three things
+follow from it, and all three are system behaviour rather than atmosphere.
+
+**The error contract is unwritten.** The caller does not know which failures are
+retryable, because asking would mean an introduction. So it retries everything,
+or nothing. Everything means it amplifies a partial outage into a full one;
+nothing means it fails requests that would have succeeded. The lesson on
+`retries-and-timeouts` is about the mechanism; this is why the mechanism is so
+often set wrongly.
+
+**The timeout is a guess.** A timeout should come from the callee's latency
+distribution. Without a relationship you do not have that distribution, so you
+pick a round number, and it is either shorter than the p99 — turning a slow
+afternoon into an outage — or long enough that your own threads are held
+waiting.
+
+**There is no shared target.** Each side has an availability objective for its
+own service and nobody owns the number for the path. Both teams can be inside
+their own error budget while the path through both of them is outside anything
+a user would accept.
+
+<Callout kind="warning" title="A cross-team call with no relationship is an unowned interface">
+The code may be fine. What is missing is a named error contract, a timeout
+derived from real latency, and one objective that spans both sides. None of
+those can be written by one team, which is exactly why the interface has gone
+eighteen months without one.
+</Callout>
+
+## The inverse manoeuvre, and what it costs
+
+The <Term>inverse Conway manoeuvre</Term> is deliberate: decide the
+architecture you want, then arrange the teams so that the communication
+structure already matches it, and let the design arrive as a consequence. It is
+the strongest tool here and the one most often used badly.
+
+It works when two conditions hold. You must already know the target
+architecture — a reorg without one produces a different accidental architecture,
+not a better one. And ownership has to move with the people: the repository, the
+deploy pipeline, the dashboards and the pager. A reorg that moves reporting
+lines but leaves the old rotation in place changes the chart and nothing else.
+
+The price is real and should be stated to whoever is approving it. Teams are
+slower for roughly a quarter while they learn systems they did not write.
+Institutional knowledge drops on the floor. Every in-flight project crosses a
+new boundary mid-build. You can do this perhaps once a year before the
+organisation spends all its time reorganising, which means the architecture you
+pick had better be one you are willing to live in for several years.
+
+## When you can change the system but not the org
+
+Usually you cannot reorganise. Five moves remain, in rough order of cost.
+
+**Give the unowned thing an owner, even an imperfect one.** An arbitrary owner
+beats no owner by a wide margin, because the alert now pages someone who can
+act. Review the choice in two quarters.
+
+**Make the implicit interface explicit.** If two teams must share a boundary and
+rarely speak, replace the conversation with an artefact: a versioned schema, a
+written error contract, and contract tests that run in both pipelines so a
+breaking change fails in the pipeline of whoever made it.
+
+**Promote the translation layer to a designed component.** An
+<Term>anti-corruption layer</Term> — one owned, tested, documented mapping
+between two models that are not going to converge — is a legitimate piece of
+architecture. The defect in the opening example is not that a translation exists;
+it is that it is nine patches deep in someone's service with no owner and no
+tests.
+
+**Build the communication path you need instead of the whole structure.** One
+shared rotation across two teams for one quarter, or a standing review where
+interface changes are decided, is a fraction of the cost of a reorg and
+addresses the specific gap.
+
+**Price the gap, in the organisation's own units.** "This interface is ugly"
+moves nobody. "Four of our last six incidents crossed this interface, it has
+consumed sixty per cent of the quarter's error budget, and the fix needs one
+owner for two sprints" is a case. Leaders who will not discuss architecture will
+discuss incident counts and committed dates.
+
+<Callout kind="insight" title="The law is a design input, not a complaint">
+Conway's law is most useful read forwards, during design: given the teams that
+exist and the ones that will exist in a year, which boundaries are cheap and
+which will need a relationship nobody has. A boundary two teams both want is
+nearly free to maintain. A boundary through the middle of one team's daily work
+will be ignored, and the code will reflect that within two releases.
+</Callout>
+
+The question to carry into a design review, then, is not whether the diagram is
+good. It is: **which boundary on this diagram needs two teams to talk weekly,
+and do those two teams talk weekly?** If the answer is no, you have found the
+part of the design that will not survive contact with the organisation.

@@ -1,0 +1,205 @@
+---
+slug: dual-writes-and-backfills
+title: Dual Writes and Backfills
+module: s1-designing-for-change
+order: 2
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [change-data-capture, strangler-fig]
+go_deeper: [zero-downtime-migrations, rebalancing-at-scale]
+video: dual-writes-and-backfills
+widgets: []
+quiz: dual-writes-and-backfills.quiz.json
+exercise: dual-writes-and-backfills.exercise.md
+glossary_terms: [dual write, backfill, divergence, mismatch budget, reconciliation, shadow read, idempotency]
+summary: Writing the same fact to two stores is two writes with no transaction around them, so the copies disagree sooner or later and nothing in the write path notices. The sequencing, the throttle, and the comparison you keep running are what turn that into a migration you can finish.
+---
+
+Half a migration is moving the code. The other half is that for weeks or months
+two stores have to hold the same facts, and you are the only thing keeping them
+in agreement.
+
+There are two honest ways to do it. Derive the second store from the first, by
+reading the database's own replication log — that is change data capture, it
+gives you one write and one order of events, and it couples the consumer to a
+schema the source thinks is private. Or write to both from the application: a
+<Term>dual write</Term>, which needs no new infrastructure, is obvious in the
+code, and is not atomic.
+
+This lesson is about operating the second one honestly, because most teams pick
+it and then discover what they bought.
+
+## Two writes, no transaction
+
+The code looks innocent.
+
+```
+db.save(order)          // the old store
+newStore.save(order)    // the new one
+```
+
+There is no transaction around those two lines, and the two-phase commit that
+would give you one is a price almost nobody pays. So the pair has outcomes the
+single write never had.
+
+**The second write fails.** The first is committed, the caller got a success,
+and the new store is now behind by one change — permanently, because nothing in
+this code path will ever revisit that row.
+
+**The process dies between them.** Same end state, no error anywhere, no log
+line. The only evidence is the difference itself.
+
+**The second write times out.** This is the one people reason about badly: a
+timeout is not a failure, it is an unknown outcome. The write may have landed.
+Retrying is only safe if the write is idempotent, and if it is not, the retry is
+a second, different kind of divergence.
+
+**Two writers interleave.** Request A and request B both update the same order.
+They reach the old store in the order A then B, and the new store in the order B
+then A, because they are separate calls on separate connections. Both writes
+succeeded on both sides. The two stores now hold different values and every log
+says everything worked.
+
+What these produce is <Term>divergence</Term>: two copies of one fact that
+disagree, with nothing on the write path able to tell. That last word is the
+whole problem. A dropped write announces itself; a divergent copy sits there
+being plausible.
+
+<Callout kind="insight" title="The question is not whether it diverges">
+At any real write rate, a dual write diverges. Assume a small, continuous
+divergence rate and build the machinery that finds it, rather than treating each
+discovery as an incident.
+</Callout>
+
+So the write path needs three properties, and they are not negotiable.
+
+**The second write must never fail the user's request.** If it does, you have
+made an unfinished migration a hard dependency of a working system, and the new
+store's availability now multiplies into the old one's. Write to the new store
+outside the user's critical path — after the commit, or from a queue — and let
+it fail.
+
+**It must be idempotent.** <Term>Idempotency</Term> is not a nicety here:
+replays are the normal case, not the exception. The retry after a timeout, the
+<Term>backfill</Term> passing over a row that was updated a moment ago, the
+operator re-running yesterday's repair. Make the write
+conditional on a version or an updated-at, so applying the same change twice
+changes nothing and applying an older change changes nothing.
+
+**It must leave a trace.** A failed second write that is logged and counted is a
+repair you can queue. One that is swallowed is a number you will meet months
+later in a comparison job.
+
+## The order that loses writes
+
+The plan has four phases — backfill the history, dual write the new changes,
+verify, cut over — and written in that order it is wrong.
+
+Run the backfill first and it scans the table from one end to the other, taking
+however long a billion rows take. Writes do not stop while it runs. A row the
+scanner passed at 09:00 and that changed at 09:05 is now stale in the new store,
+and the dual write that would have carried that change is not switched on yet.
+When it is switched on, nothing goes back for the gap. **The gap is as long as
+the backfill**, and it contains every change made behind the scanner.
+
+Reverse the two.
+
+1. **Turn the dual write on** at a moment, T. From T onward, every change lands
+   on both sides.
+2. **Backfill** everything that existed before T, in batches, at a rate the live
+   system can absorb.
+3. **Verify** continuously while both run.
+4. **Cut over** reads, a slice at a time.
+
+Now the seam between the two mechanisms is one instant rather than a window. The
+new copy holds everything after T from the dual write and everything before T
+from the backfill, and both of those are statements you can check.
+
+This ordering is also what forces the idempotency requirement to be real. The
+backfill will copy a row that the dual write has already updated with a newer
+value, and if the copy wins, the migration has corrupted a row that was correct.
+A conditional write — write only if the version is older than mine — makes the
+collision a no-op instead of a defect.
+
+## Throttling the backfill
+
+A backfill is a read of everything you have and a write of everything you have,
+aimed at the same disks, the same CPU, and the same replication stream that are
+serving customers. At full speed it is the largest load the system has ever seen,
+and it is self-inflicted.
+
+The controls are ordinary. Walk the table in primary-key ranges rather than with
+one unbounded query, so each batch is a bounded amount of work and the cursor is
+resumable after a restart. Bound the number of copier workers. Put a token
+bucket on rows or bytes per second. Then pick the rate from a signal rather than
+from a number somebody liked: live read p99, or replica lag, with the copier
+backing off when either crosses a threshold.
+
+Then do the arithmetic in public, because it is usually the surprise. 1.2
+billion rows at a sustainable 4,000 rows per second is 83 hours — three and a
+half days of continuous copying, during which the dual write is on, the
+verification is running, and a deploy must not reset the cursor.
+
+<Callout kind="warning" title="A backfill that finishes fast is a decision somebody made">
+Running flat out and finishing in six hours while the serving p99 doubles is not
+efficiency. It is an outage you scheduled, took, and then described as a
+migration step. The copy rate is a product decision, and days is a normal answer.
+</Callout>
+
+## Verification you keep running
+
+A one-off comparison answers a question nobody asked: whether the two stores
+agreed at one instant that has now passed. Divergence is produced continuously
+by the live write path, so the comparison has to run continuously too, and its
+output is a rate rather than a verdict.
+
+Three checks, each catching what the others cannot.
+
+**Counts per range.** Cheap, and finds whole ranges that are missing — a
+backfill batch that failed quietly, a shard nobody pointed at the copier.
+
+**Checksums per range.** A hash of the rows in a key range on both sides. Finds
+content differences that counts cannot see, which is most of them.
+
+**<Term>Shadow read</Term>s.** Serve the read from the old store, ask the new
+one the same question, compare the answers, discard the new one. This is the
+only check that tests the *read path* — the new query, the new index, the new
+serialisation — rather than the stored bytes.
+
+Set a <Term>mismatch budget</Term> rather than expecting zero. Rows change between the two
+reads of a comparison, so a live system always shows a small, steady rate of
+mismatches that are races and not defects. You are looking for the rate rising,
+or for mismatches clustering in one key range or one code path.
+
+## Reconciling what you find
+
+A mismatch is not a thing to fix. It is a thing to classify, and there are three
+classes with three different fixes.
+
+**A write-path defect.** The dual write drops a field, mishandles a null,
+or misses one code path — the admin tool that updates orders directly, the
+batch job that nobody remembered. Copying the row across fixes one row; the next
+one diverges the same way an hour later. Fix the write path first.
+
+**A copy defect.** A backfill batch that failed, a type conversion that rounds, a
+range that was skipped. Re-run that range.
+
+**A race.** The row changed between the two reads. Nothing to fix, and if your
+budget is set correctly it was not reported.
+
+Running one repair script over everything found is the mistake that makes this
+subject hard, because it makes all three classes disappear at the same rate and
+removes the evidence that would have told you which you had.
+
+Two more things about the period after <Term>reconciliation</Term> starts
+mattering. Which side is authoritative changes at cutover: before it the old
+store is right by definition, after it the new one is, and a repair script that
+still copies old over new will quietly resurrect stale data. And keep the dual
+write running after cutover, because for as long as both copies are current, the
+rollback is a configuration change — which is the whole reason the migration was
+affordable.
+
+The dual write ends when the old store is deleted, not when the reads move. The
+question to leave with is: **who is comparing the two stores today, what rate are
+they seeing, and what would make them stop the cutover?**

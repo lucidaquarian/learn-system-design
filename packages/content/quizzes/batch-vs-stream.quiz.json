@@ -1,0 +1,126 @@
+[
+  {
+    "id": "batch-vs-stream-q1",
+    "prompt": "What is the fundamental difference between a batch job and a streaming job computing the same aggregate?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Batch jobs process data at rest while streaming jobs process data in motion"
+      },
+      {
+        "id": "b",
+        "text": "The batch job knows when its input is complete and the streaming job never does, which is what forces windows, event time and watermarks"
+      },
+      {
+        "id": "c",
+        "text": "Streaming jobs are more accurate because they see every individual record"
+      },
+      {
+        "id": "d",
+        "text": "Batch jobs are cheaper because they can use spot capacity"
+      },
+      {
+        "id": "e",
+        "text": "Streaming jobs cannot compute aggregates that require sorting"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Boundedness is the property everything else follows from: completeness gives the batch job a single correct answer, a cheap rerun on failure, and a bug fix that repairs the past. The streaming job must redefine the question as \"as far as I can tell so far\". Option (a) is the near miss and is how the distinction is usually taught; it describes where the data sits rather than what the job can know, and it fails to explain why streaming needs machinery batch does not."
+  },
+  {
+    "id": "batch-vs-stream-q2",
+    "prompt": "A streaming job groups orders into hourly buckets by the time the consumer received them. The team replays a day of events through a rebuilt consumer. What happens to the result?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is identical, because the events and the code are the same"
+      },
+      {
+        "id": "b",
+        "text": "Nearly all records collapse into the buckets covering the replay, because processing time is a property of the run rather than of the data"
+      },
+      {
+        "id": "c",
+        "text": "The result shifts by exactly the replay's delay"
+      },
+      {
+        "id": "d",
+        "text": "The buckets are correct but arrive out of order"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Processing time is assigned when the consumer sees a record, so a replay that reads a day of events in twenty minutes stamps all of them with those twenty minutes, destroying the shape of the day. This is the practical reason event time is not optional: any figure that must survive a replay, match a batch recomputation, or reconcile with a customer's own records has to come from a timestamp on the record. Option (c) is the near miss and assumes the distortion is a uniform shift, which would be recoverable; the real distortion is a collapse, which is not."
+  },
+  {
+    "id": "batch-vs-stream-q3",
+    "prompt": "A team sets its watermark tolerance to one minute on hourly windows and sees 1.8% of records dropped as late. They raise it to one hour and the drops fall to 0.03%. What have they traded?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing meaningful: the second setting is simply better"
+      },
+      {
+        "id": "b",
+        "text": "Freshness: the 13:00 figure now appears at 15:00 rather than at 14:01, because completeness can only be bought with waiting"
+      },
+      {
+        "id": "c",
+        "text": "Memory only: the windows are held open longer but results are emitted at the same time"
+      },
+      {
+        "id": "d",
+        "text": "Accuracy: longer tolerances admit duplicate records into the window"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The information needed to be complete has not arrived yet, so there is no setting that is both fast and complete — the tolerance simply chooses where on that line to sit. Option (c) is the near miss and captures a real cost (state grows with the tolerance) while missing the one that matters to users: the window cannot be emitted until the watermark passes its end plus the tolerance, so the result itself is delayed by the full hour."
+  },
+  {
+    "id": "batch-vs-stream-q4",
+    "prompt": "Which requirement most clearly argues for a nightly batch job rather than a streaming job?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The dashboard should update within a few minutes of an order being placed"
+      },
+      {
+        "id": "b",
+        "text": "The report must compute the median order value across the full day and be exactly reproducible for audit"
+      },
+      {
+        "id": "c",
+        "text": "The volume is high, around 50,000 records a second"
+      },
+      {
+        "id": "d",
+        "text": "The data arrives continuously from thousands of clients"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A median is not incrementally computable without approximation, and \"exactly reproducible\" means a rerun must give the identical answer — which a bounded, immutable input provides and a watermark-based stream does not. Option (c) is the near miss: high volume feels like a streaming requirement, but throughput is orthogonal to boundedness, and batch frameworks handle far larger volumes than this comfortably. Continuous arrival, option (d), says how data gets to storage rather than how it must be processed."
+  },
+  {
+    "id": "batch-vs-stream-q5",
+    "prompt": "A team runs a streaming job for live dashboards and a nightly batch job that recomputes the same hourly figures and overwrites them. What makes this work rather than produce two conflicting numbers?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The batch job runs later, so its numbers are naturally more trustworthy"
+      },
+      {
+        "id": "b",
+        "text": "Both read the same event-time-stamped records, so the batch result is a correction of the same computation rather than a differently-wrong second answer"
+      },
+      {
+        "id": "c",
+        "text": "The streaming job is configured with a zero watermark tolerance so the two agree by construction"
+      },
+      {
+        "id": "d",
+        "text": "The dashboards display only the batch figures once they are available"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The arrangement depends on a shared, durable record of raw events carrying event time: the streaming job approximates the window with incomplete data, the batch job computes the same window once the data is complete, and the second is a refinement of the first. Option (a) is the near miss — the batch figure is indeed more trustworthy, but only because of the shared input; two pipelines reading different sources or stamping different clocks produce two numbers that cannot be reconciled, and lateness alone does not confer authority."
+  }
+]

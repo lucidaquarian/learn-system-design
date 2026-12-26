@@ -1,0 +1,92 @@
+[
+  {
+    "id": "design-proximity-service-q1",
+    "prompt": "A table has a composite index on (lat, lon). Why does it not answer \"drivers within 2 km of this point\" efficiently?",
+    "options": [
+      { "id": "a", "text": "The index is too large to fit in memory" },
+      {
+        "id": "b",
+        "text": "A B-tree orders rows along one line, so longitude only breaks ties between identical latitudes - the scan is every row in a narrow band that wraps the planet"
+      },
+      { "id": "c", "text": "Floating-point columns cannot be indexed accurately" },
+      { "id": "d", "text": "The query needs an exact distance, which an index cannot compute" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Proximity is a question in two dimensions and a sorted structure has one, so the leading column narrows and the second one does nothing for a continuous value. Option (d) is the near miss and is half right in a way worth separating: the index genuinely cannot compute haversine distance, but that is true of every scheme here, including the ones that work - the index's job is only to narrow the candidate set so the exact arithmetic runs on a few hundred rows instead of three million."
+  },
+  {
+    "id": "design-proximity-service-q2",
+    "prompt": "What makes a geohash prefix useful as an index key?",
+    "options": [
+      { "id": "a", "text": "It compresses the coordinates into fewer bytes" },
+      {
+        "id": "b",
+        "text": "A prefix names a rectangular cell, so a square region on the map becomes one contiguous range on a sorted index"
+      },
+      { "id": "c", "text": "It guarantees that two points in the same cell are within a fixed distance of each other" },
+      { "id": "d", "text": "It makes distance comparisons possible without trigonometry" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Interleaving the bits means the string sorts along a space-filling curve, so a map square collapses to one run of rows an ordinary B-tree can scan - that is the whole trick, and it needs no new index type. Option (c) is the near miss and is the belief that causes boundary bugs: a shared prefix does bound the distance, but the converse is what queries need and is false - two points a metre apart can share no prefix at all if a cell edge runs between them."
+  },
+  {
+    "id": "design-proximity-service-q3",
+    "prompt": "Why does a correct proximity query scan nine cells rather than one?",
+    "options": [
+      { "id": "a", "text": "To improve recall when the index is stale" },
+      { "id": "b", "text": "To parallelise the scan across nine shards" },
+      {
+        "id": "c",
+        "text": "Because the query point can sit anywhere in its cell, including against an edge, so points within the radius can fall in any of the eight surrounding cells"
+      },
+      { "id": "d", "text": "Because geohash cells are not square, so three rows of three are needed to approximate one" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A cell's perimeter is where a large share of a uniform population sits, so the neighbour that falls just over an edge is the normal case rather than an exotic one; with cells wider than the radius, nine of them are guaranteed to contain every point in range. Option (d) is the near miss and mixes in a true fact - geohash cells really are non-square rectangles, and worse near the poles - but that affects what cell size to choose, not how many cells the query must touch."
+  },
+  {
+    "id": "design-proximity-service-q4",
+    "prompt": "A quadtree and a fixed-precision geohash grid differ most in which respect?",
+    "options": [
+      { "id": "a", "text": "Only the quadtree supports range queries" },
+      {
+        "id": "b",
+        "text": "The quadtree subdivides only where points are dense, so leaves hold roughly equal counts rather than covering roughly equal areas"
+      },
+      { "id": "c", "text": "The geohash is exact and the quadtree is approximate" },
+      { "id": "d", "text": "The quadtree can be stored in a relational table and the geohash cannot" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Adaptive depth is the quadtree's reason to exist: a city gets deep subdivision and an ocean stays one node, so the cost of a query stops depending on where it is asked. Option (d) is the near miss with the truth reversed - the geohash is the one that drops into an existing table as a string column, while the quadtree is a mutable structure that usually lives in memory, which is exactly the price you pay for that adaptivity once there is more than one process."
+  },
+  {
+    "id": "design-proximity-service-q5",
+    "prompt": "Three million drivers report position every four seconds. What does that imply for the design?",
+    "options": [
+      { "id": "a", "text": "Nothing much; the query rate is what sizes the system" },
+      {
+        "id": "b",
+        "text": "750,000 writes a second, far above the query rate - so the serving structure is an in-memory grid, with durable storage written asynchronously"
+      },
+      { "id": "c", "text": "Position updates should be batched into one write per driver per minute" },
+      { "id": "d", "text": "The index must be rebuilt from scratch on each tick" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The write rate is nearly four times the read rate, and the saving grace is that a position is superseded in four seconds, so it barely needs durability - which is what makes an in-memory grid with slow write-through acceptable rather than reckless. Option (c) is the near miss and is a real technique that is wrong here: batching to once a minute trades away exactly the freshness the product sells, and a proximity service that answers from minute-old positions sends riders to drivers who have left."
+  },
+  {
+    "id": "design-proximity-service-q6",
+    "prompt": "Partitioning the index by cell id gives single-shard neighbourhood queries. What does it cost?",
+    "options": [
+      { "id": "a", "text": "Nothing - it is strictly better than hashing the driver id" },
+      {
+        "id": "b",
+        "text": "Load follows population, so the shard holding a dense city takes a disproportionate share of reads and writes - a hotspot that rebalancing alone does not fix"
+      },
+      { "id": "c", "text": "Queries can no longer be answered without a secondary index" },
+      { "id": "d", "text": "Cell ids change as drivers move, so rows must be rehashed continuously" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Range partitioning on the cell id keeps adjacent cells together, which is the property the query needs and also the property that concentrates load on whichever machine holds midtown; the fix is to split the hot ranges and accept a small fan-out there. Option (d) is the near miss and describes something real but different - a driver crossing a cell boundary does need a remove and an add, possibly on two shards, which is a write-path cost rather than the distribution problem the question is about."
+  }
+]

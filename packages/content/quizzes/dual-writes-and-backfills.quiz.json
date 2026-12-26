@@ -1,0 +1,95 @@
+[
+  {
+    "id": "dualwrite-q1",
+    "prompt": "A service writes an order to the old store and then to the new one. Both calls return success every time, and the application has no bugs. Can the two stores still disagree?",
+    "options": [
+      { "id": "a", "text": "No — if both writes succeed, both stores hold the same value" },
+      {
+        "id": "b",
+        "text": "Yes — two concurrent writers can reach the two stores in opposite orders, so each store ends on a different last write"
+      },
+      { "id": "c", "text": "Only if the stores use different consistency models" },
+      { "id": "d", "text": "Only if one store is eventually consistent" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The two writes are separate calls on separate connections, so nothing orders them consistently across the pair: requests A and B can land as A-then-B on one side and B-then-A on the other, with all four writes succeeding and no error logged anywhere. Option (d) is the near miss and is worth separating out: eventual consistency inside one store is a delay that resolves, whereas this is two stores settling on different values and staying there."
+  },
+  {
+    "id": "dualwrite-q2",
+    "prompt": "During a migration the write to the new store starts failing. What should the request path do?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Return an error to the caller, so no write is accepted that cannot reach both stores"
+      },
+      { "id": "b", "text": "Roll back the write to the old store to keep the two in step" },
+      {
+        "id": "c",
+        "text": "Succeed, record the failure, and queue a repair — the unfinished migration must not become a dependency of the working system"
+      },
+      { "id": "d", "text": "Retry the second write until it succeeds, holding the request open" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The new store is not serving anyone yet; letting it fail customer requests imports its availability into a system that worked before the migration started. Option (a) is the near miss and has a real argument behind it — it keeps the copies in agreement — but it trades a correctness problem you can detect and repair for an availability problem your customers feel immediately, and it is the migration, not the product, that should carry the risk."
+  },
+  {
+    "id": "dualwrite-q3",
+    "prompt": "Why must the dual write be switched on before the backfill starts rather than after it finishes?",
+    "options": [
+      { "id": "a", "text": "The backfill runs faster when the new store already has recent rows" },
+      {
+        "id": "b",
+        "text": "Otherwise every row changed behind the scanner during the backfill is stale in the new store and nothing will revisit it"
+      },
+      { "id": "c", "text": "The new store cannot accept writes until it holds some data" },
+      { "id": "d", "text": "It allows the backfill to skip rows that have already been written" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Writes do not stop for the scan, so backfill-then-dual-write leaves a gap as long as the backfill — hours or days of changes that neither mechanism carries. With the dual write on first, the seam is a single instant T: everything after T comes from the dual write and everything before it from the copy. Option (d) is the near miss and inverts the real relationship: the backfill does not get to skip rows, it has to tolerate colliding with them, which is why the write must be conditional on a version."
+  },
+  {
+    "id": "dualwrite-q4",
+    "prompt": "A backfill of 1.2 billion rows is configured to run as fast as the storage allows. It completes in six hours; during those hours the serving p99 doubles but no errors are returned. How should this be judged?",
+    "options": [
+      { "id": "a", "text": "A success — the copy finished quickly and nothing broke" },
+      {
+        "id": "b",
+        "text": "A failure of planning — the copy rate should have been derived from the latency objective and its headroom, even if that made the copy take days"
+      },
+      { "id": "c", "text": "A failure — backfills should always run during a maintenance window" },
+      { "id": "d", "text": "Acceptable, because latency is not an availability measure" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A backfill is the largest self-inflicted load the system will see, and the rate is a choice: bound the copier's concurrency, put a token bucket on rows or bytes, and back off on live p99 or replica lag. Three and a half days of copying inside the objective is a normal answer. Option (c) is the near miss and would be reasonable for a system that has quiet hours, but a migration of this size spans many days, so there is no window large enough and the throttle has to work while customers are present."
+  },
+  {
+    "id": "dualwrite-q5",
+    "prompt": "A verification job compares the two stores once at the end of the backfill, finds no mismatches, and the team declares the copy correct. What is wrong with that conclusion?",
+    "options": [
+      { "id": "a", "text": "Row counts are not a strong enough check on their own" },
+      {
+        "id": "b",
+        "text": "Divergence is produced continuously by the live write path, so a clean comparison only describes an instant that has already passed"
+      },
+      { "id": "c", "text": "The comparison should have been run against a backup instead" },
+      { "id": "d", "text": "Verification cannot be trusted until reads have been cut over" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The copies drift because of what the running system does, not because of what the backfill did, so verification is a rate you keep measuring rather than a gate you pass once. Option (a) is the near miss and is true as far as it goes — counts miss content differences, which is why checksums per range and shadow reads exist — but a complete set of checks run once still tells you nothing about tomorrow."
+  },
+  {
+    "id": "dualwrite-q6",
+    "prompt": "Verification reports 400 mismatched rows. An engineer writes a script that copies the old store's version over the new one for all 400. Why is this a problem?",
+    "options": [
+      { "id": "a", "text": "Copying rows is too slow at this volume" },
+      { "id": "b", "text": "The script might overwrite rows that are being written concurrently" },
+      {
+        "id": "c",
+        "text": "It erases the distinction between a write-path defect, a copy defect and a race, so the defect that is still producing mismatches is hidden"
+      },
+      { "id": "d", "text": "The new store should be authoritative by this point in the migration" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "A mismatch is evidence, and the three classes have three different fixes: a write-path defect needs the path fixed or it diverges again within the hour, a copy defect needs that key range re-run, and a race needs nothing at all. A single repair makes all three vanish at the same rate and leaves the first one running. Option (b) is the near miss and is a genuine hazard of such a script, but it is a hazard of how the repair is written; the deeper problem is that the repair was run before anyone asked what they were looking at."
+  }
+]

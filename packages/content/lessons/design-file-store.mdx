@@ -1,0 +1,209 @@
+---
+slug: design-file-store
+title: Design a Distributed File Store
+module: m9-capstones
+order: 11
+layer: core
+tracks: [core, staff]
+duration_minutes: 15
+prerequisites: [replication, answering-a-design-question]
+go_deeper: [consistent-hashing]
+video: design-file-store
+widgets: []
+quiz: design-file-store.quiz.json
+exercise: design-file-store.exercise.md
+glossary_terms: [content-addressed storage, erasure coding, resumable upload, data plane, chunk]
+summary: A file store is two systems with one name - a metadata service of billions of tiny records with a demanding query pattern, and a data plane of enormous immutable blobs. This lesson separates them, chunks and content-addresses the data so deduplication and resumption fall out for free, compares replication with erasure coding on cost, and takes sync clients seriously, because that is where the design is actually hard.
+---
+
+Ask what a file storage service stores and the answer sounds like one thing:
+files. Size it and it splits in two.
+
+There is a **metadata service** — names, paths, permissions, versions, sync
+state — which is billions of small records with a demanding query pattern. And
+there is a <Term>data plane</Term> of large immutable blobs where the query
+pattern is trivial and the costs are in bytes and durability. They have almost
+nothing in common and they should not share a database.
+
+## Requirements
+
+Upload, download, delete and list files. Organise them in folders, share them
+with other people, and sync them across devices. Keep previous versions for some
+period.
+
+Non-functionally:
+
+- **Durability is the headline**, and the only number anyone quotes. Losing a
+  file is unrecoverable in a way that an outage is not: an unavailable file
+  comes back, a lost file does not.
+- Availability can be slightly lower than durability. Say so — it is the first
+  sign you understand the difference.
+- Upload and download should saturate the client's connection rather than be
+  limited by the service.
+- Listing a folder is interactive and must be fast; a folder may have tens of
+  thousands of entries.
+- Cost per terabyte stored matters enormously, because the product's unit
+  economics are storage.
+
+Scope cuts: collaborative editing of file contents (a different system
+entirely), search inside documents, and the permission model beyond simple
+sharing.
+
+## Estimation
+
+Assume 500 million users, 200 million uploads a day, a median file of about
+200 KB and a mean of about 2 MB — a distribution skewed by video, which is the
+first thing to notice because it means **most objects are small and most bytes
+are in a few large ones**. Illustrative.
+
+**Data volume.** 200 million × 2 MB ≈ **400 TB a day** ingested, which
+accumulates into about 150 petabytes a year before replication.
+
+**Metadata volume.** Say 50 billion objects at about 1 KB of metadata each —
+**50 TB** of metadata. That is small as bytes and enormous as rows, and it is
+the number that tells you the metadata service is a sharded database problem,
+not a table.
+
+**Query shapes.** Downloads are a few hundred thousand a second against the data
+plane. Metadata gets far more: every sync client polls or subscribes, every
+folder listing is a range query, and every upload is several metadata writes.
+
+<Callout kind="insight" title="Two systems, two scaling stories">
+The data plane scales with bytes and is embarrassingly parallel: objects are
+immutable, independent and addressed by key. The metadata service scales with
+operations and has relationships, ordering and transactions. Putting them in one
+store means the hard constraints of the small system apply to the large one, and
+the cost structure of the large one applies to the small one. Separate them at
+the start.
+</Callout>
+
+## Chunking and content addressing
+
+Split every file into <Term>chunk</Term>s of a few megabytes, store each chunk
+separately, and have the file's metadata list its chunks in order.
+
+Four things fall out of that one decision, which is why it is the design's
+foundation.
+
+**<Term>Resumable upload</Term>s.** A failed transfer resumes at the chunk
+boundary rather than the beginning, which is what makes a 4 GB upload over a
+flaky connection possible at all.
+
+**Parallel transfer.** Chunks move concurrently, so throughput is limited by
+the client's connection rather than by one stream.
+
+**Cheap edits.** Changing part of a large file rewrites only the affected
+chunks, so an edit does not re-upload the file.
+
+**Deduplication.** Name each chunk by the hash of its contents — that is
+<Term>content-addressed storage</Term> — and identical chunks are automatically
+the same object. Upload becomes: hash the chunk, ask whether it already exists,
+and send the bytes only if it does not.
+
+Deduplication pays twice: in storage, and in the bandwidth never spent. On a
+corpus with much shared content — the same attachment in a thousand mailboxes,
+the same installer, the same document shared across a team — it is a large win.
+On a corpus of genuinely unique photos it is nearly nothing, so the honest
+version of this claim is that **the saving depends entirely on the corpus**, and
+an interviewer asking "how much?" is asking whether you know that.
+
+Two consequences worth naming. Content addressing makes deletion a reference
+count rather than a delete, since a chunk may belong to many files. And a chunk
+shared between users is a privacy surface: the right answer for a
+consumer product is usually to deduplicate within a user or a team rather than
+globally, because a global "do you already have this chunk?" is an oracle that
+leaks whether somebody else has a file.
+
+## Keeping the bytes: replication or erasure coding
+
+Two mechanisms, and the comparison is one of the clearest cost arguments in
+systems design.
+
+**Replication** stores N complete copies. Three copies on independent failure
+domains is the usual starting point: simple, fast to read from any copy, fast to
+repair — and it costs **3× the raw bytes**.
+
+**<Term>Erasure coding</Term>** splits an object into k data fragments and
+computes m parity fragments, such that any k of the k+m fragments reconstruct
+it. A common shape is 10 data plus 4 parity, which tolerates any four losses at
+a cost of **1.4× the raw bytes** — and for large objects it delivers durability
+comparable to or better than three-way replication at less than half the
+storage.
+
+What erasure coding costs you is not storage but everything else: encoding and
+decoding CPU, a read that must contact many nodes instead of one, and much more
+expensive repair, since rebuilding a lost fragment reads k fragments rather than
+copying one. It is also poor for small objects, where fragment overhead and
+fixed per-fragment costs dominate.
+
+Which gives the rule most large stores actually follow: **replicate small and
+hot objects, erasure-code large and cold ones**, and migrate between them with
+age. At 400 TB a day ingested, the difference between 3× and 1.4× is the
+difference between two storage bills, and the honest version of the answer also
+says what it costs: a slower, more complex read path for the colder data.
+
+Alongside either mechanism, durability needs two more things that are easy to
+forget. Spread fragments or copies across independent failure domains, so that
+one rack or one zone cannot take enough of them to matter. And verify
+continuously — scrub stored data in the background and repair quietly — because
+undetected corruption is how a system with a very high claimed durability loses
+a file anyway.
+
+## Sync clients, which is where it is actually hard
+
+The server side above is mostly mechanism. The difficulty is on the client.
+
+**Change detection.** A client must learn what changed without listing
+everything. Give each user a monotonically increasing cursor over their change
+log; the client sends its cursor and receives the changes since. This makes
+sync incremental, makes a cold start a full walk and nothing else a full walk,
+and gives you a natural resume point after any failure.
+
+**Conflicts.** Two devices edit the same file while one is offline. There is no
+correct automatic merge for arbitrary binary content, so the rule is: **never
+silently discard a version**. Keep both — the familiar "conflicted copy" — and
+let the user decide. Last-write-wins is the wrong answer here and it is worth
+saying why: the losing write is somebody's work, and the system has no way to
+know it was not the important one.
+
+**Partial state.** A client that crashes mid-upload has some chunks stored and
+no file. A client that crashes mid-download has a partial file that must not
+replace the good one. Both are handled by the same discipline: upload all
+chunks, then commit the metadata that references them, and download to a
+temporary location, then move it into place. The commit is the only visible
+transition — which is the index-swap idea from
+[autocomplete](/learn/design-autocomplete) applied to one file.
+
+**Garbage.** Chunks uploaded for a commit that never happened are orphans. They
+need a sweeper, which must be careful: a chunk with no referrer may be a leak,
+or it may be an upload that is still in progress. Give orphans a grace period
+measured in days rather than minutes.
+
+## Where it breaks first
+
+**The metadata service**, almost always. It takes far more operations than the
+data plane, it is the one with relationships and transactions, and folder
+listing is a range query that resists caching because it changes. Shard by user
+or account so that one user's files and their change log sit together, which
+makes the common queries single-shard and sharing the only cross-shard case.
+
+**The change log**, for a user with a very large account. A client that falls
+far behind asks for a very long tail of changes. Compact the log, and give the
+client an explicit "you are too far behind, resynchronise" answer rather than
+serving a million-row response.
+
+**The small-object path.** A median of 200 KB against a mean of 2 MB means most
+operations are small and most bytes are not. A design tuned only for large
+objects will have a per-object overhead that dominates for most of the corpus —
+which is also why the smallest objects may be worth storing inline in metadata
+rather than in the data plane at all.
+
+## The question to carry
+
+This design's lesson is the split. One name, two systems, different scaling
+stories, different costs, different failure modes — and most of the mistakes
+come from treating them as one.
+
+So the question to carry into any storage design is: **which part of this scales
+with bytes and which part scales with operations — and what happens if I make
+them share?**

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "kafka-internals-q1",
+    "prompt": "A topic has 4 partitions. A consumer group currently has 4 members and the group's lag is growing. The team doubles the group to 8 members. What happens to lag?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It roughly halves, because eight consumers now share the work"
+      },
+      {
+        "id": "b",
+        "text": "It is unchanged: four members get one partition each and the other four are idle"
+      },
+      {
+        "id": "c",
+        "text": "It improves somewhat, because partitions are shared between pairs of consumers"
+      },
+      {
+        "id": "d",
+        "text": "It gets worse, because eight members double the rebalance frequency"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A partition is assigned to exactly one member of a group, so the group's parallelism is capped at the partition count. Four of the eight have no partition and consume nothing. Option (c) is the near miss and is the intuition people bring from a queue, where consumers compete for the same messages; a partition is an ordered log and sharing it between two readers would destroy the ordering it exists to provide. The fix is more partitions, which is a change to the topic and not to the group — or a faster consumer, if the bottleneck is inside one."
+  },
+  {
+    "id": "kafka-internals-q2",
+    "prompt": "A service publishes balance changes to a topic with no key set, and the consumer applies each change to the account it names. Two changes to account 55 are published a millisecond apart. What can go wrong?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing: Kafka preserves publish order within a topic"
+      },
+      {
+        "id": "b",
+        "text": "The two records may land in different partitions, be read by two consumers concurrently, and be applied in either order"
+      },
+      {
+        "id": "c",
+        "text": "The second record overwrites the first in the log, because they share an account id"
+      },
+      {
+        "id": "d",
+        "text": "Both land in the same partition because they were published by the same producer in the same millisecond"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Without a key the producer spreads records across partitions, and ordering holds only inside a partition. Two records for one account in two partitions are two independent logs read by two consumers, with no ordering between them. Option (a) states the rule one partition wide as though it were topic-wide, which is the single most common misreading of Kafka's ordering guarantee. Setting the key to the account id puts every change for that account in one partition, in order — at the cost of making that partition as hot as the account is busy."
+  },
+  {
+    "id": "kafka-internals-q3",
+    "prompt": "A consumer reads a batch, commits the offset immediately so the broker does not think it is stuck, and then does the work. The process is killed mid-batch. What is the result?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The batch is reprocessed when a new owner picks up the partition"
+      },
+      {
+        "id": "b",
+        "text": "The batch is lost: the committed offset is past it, so nothing will read it again"
+      },
+      {
+        "id": "c",
+        "text": "The broker detects the uncommitted work and re-delivers it after the session timeout"
+      },
+      {
+        "id": "d",
+        "text": "Nothing is lost, because the offset commit is rolled back when the session ends"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The committed offset is the only record of where to resume, and it already says the batch is done. Committing early converts the failure mode from duplicates to loss, silently. Option (a) is what happens when you commit *after* the work, which is the choice most systems make deliberately — it accepts reprocessing and pushes the problem onto the consumer being safe to repeat. The broker holds no notion of 'work in progress' to roll back; a commit is just a number being written down."
+  },
+  {
+    "id": "kafka-internals-q4",
+    "prompt": "A consumer group rebalances every few minutes. Logs show members being removed and re-added without anyone deploying. What is the most likely cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The broker is rotating partition leaders, which forces the group to re-register"
+      },
+      {
+        "id": "b",
+        "text": "Consumers are taking longer than the configured poll interval to process a batch, so the group coordinator declares them dead"
+      },
+      {
+        "id": "c",
+        "text": "The topic's retention has expired and the consumers are resetting their offsets"
+      },
+      {
+        "id": "d",
+        "text": "The partition count exceeds the number of consumers, so the group re-divides the surplus periodically"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A consumer proves it is alive by calling poll within its configured interval. Slow processing of a large batch misses that deadline, the coordinator evicts the member, everyone stops to rebalance, the evicted member rejoins, and it happens again — a loop that costs most of the group's throughput. Option (a) is the near miss: leader elections do occur and do disturb consumers, but they do not remove and re-add group members, and they are not periodic. The usual remedies are a smaller batch, a longer interval, or moving the slow work off the poll thread."
+  },
+  {
+    "id": "kafka-internals-q5",
+    "prompt": "A topic is configured with replication factor 3, `acks=all`, and `min.insync.replicas=1`. Two of the three replicas are offline. A producer writes and is acknowledged. The surviving broker then loses its disk. What was promised, and what happened?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing was lost: `acks=all` waits for all three replicas regardless of the minimum"
+      },
+      {
+        "id": "b",
+        "text": "The write was acknowledged by an in-sync set of one, so it existed on a single machine and is now gone"
+      },
+      {
+        "id": "c",
+        "text": "The write was rejected, because `acks=all` requires a majority of replicas"
+      },
+      {
+        "id": "d",
+        "text": "The write survives, because the two offline replicas will catch up from the log when they return"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "`acks=all` means 'all replicas currently in sync', not 'all replicas configured'. With the in-sync set down to one, the acknowledgement is one machine's word, and `min.insync.replicas=1` is what permitted that. Option (a) is the near miss and the reason this configuration is a common production surprise: the setting reads like a promise about the replication factor and is actually a promise about the in-sync set. Setting the minimum to 2 makes the producer fail rather than be told a lie, which is usually what you want."
+  }
+]

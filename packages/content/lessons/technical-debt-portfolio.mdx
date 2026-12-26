@@ -1,0 +1,183 @@
+---
+slug: technical-debt-portfolio
+title: Managing Technical Debt as a Portfolio
+module: s2-tradeoff-reasoning
+order: 5
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [cost-modelling]
+go_deeper: [strangler-fig]
+video: technical-debt-portfolio
+widgets: []
+quiz: technical-debt-portfolio.quiz.json
+exercise: technical-debt-portfolio.exercise.md
+glossary_terms: [technical debt, debt quadrant, carrying cost, change failure rate]
+summary: Technical debt arguments fail because they are moral rather than financial. Treated as a portfolio of positions - each with a principal, an interest rate you can actually measure, and an origin that tells you what to do about it - the conversation changes from whether the code is bad to which positions are expensive, and funding stops depending on whether a refactoring project survives planning.
+---
+
+Most technical debt arguments fail in the same way. An engineer says the code
+is bad; a manager hears a complaint about craftsmanship; the work is agreed in
+principle and funded never. Both sides leave believing the other does not
+understand the business.
+
+The framing is the problem. <Term>Technical debt</Term> is not a moral
+category. It is a set of financial positions the company holds, each with a
+principal and an interest rate. Some of them are good positions. The trade-off
+this lesson examines is which ones to keep carrying and which to pay off — and
+that is a question with an arithmetic answer rather than an aesthetic one.
+
+## Principal, interest, and why only one of them matters
+
+Every piece of debt has two numbers.
+
+The **principal** is what it would cost to fix: the engineer-weeks to
+restructure the module, write the tests, migrate the callers.
+
+The **interest**, or <Term>carrying cost</Term>, is what you pay for leaving it
+there: the extra time every change in that area takes, the incidents it causes,
+the reviews that are slower because nobody is confident.
+
+The crucial difference from money is that the interest rate varies by orders of
+magnitude, and it is set by how often you go near the debt rather than by how
+bad the code is. A genuinely awful module that nobody has opened in two years
+is costing you almost nothing. A mildly awkward one that every feature routes
+through is costing you a week a month, forever.
+
+So the first move is to stop ranking debt by how bad it is and start ranking it
+by what it charges. Three positions, honestly measured, usually look something
+like this:
+
+| Area                        | Principal | Interest per quarter          |
+| --------------------------- | --------- | ----------------------------- |
+| The legacy billing adapter  | 12 weeks  | Half a day. Nobody touches it |
+| The payments module         | 5 weeks   | 9 days. Every feature crosses |
+| The deploy pipeline         | 3 weeks   | 14 days. Everyone, every day  |
+
+The largest principal is the one not to pay. Written down this way, nobody
+needs convincing of the ordering, which is the point: the argument stops being
+about taste.
+
+<Callout kind="insight" title="The position you keep">
+  Some debt is correct to carry forever. A component already scheduled for
+  deletion, a market you are exiting, an integration with a customer who is not
+  renewing — the right entry is "accepted, not repaying", with the reason. That
+  is a decision rather than an omission, and writing it down stops the same
+  argument recurring every quarter.
+</Callout>
+
+## Where it came from tells you what to do
+
+Not all debt responds to the same treatment, and the useful way to sort it is
+along two axes: whether it was taken on deliberately, and whether it was taken
+on prudently. That gives four cells — the <Term>debt quadrant</Term> — and each
+one implies a different response.
+
+**Deliberate and prudent.** "We ship now and deal with the consequences." A
+real trade, usually a correct one. This is the debt that gets a repayment plan
+attached at the moment it is taken, because that is the only time anybody
+remembers the reasoning.
+
+**Accidental and prudent.** "Now we know how we should have done it." This is
+what learning looks like, and it is not a failure of anything. It becomes a
+problem only when the knowledge never makes it back into the code.
+
+**Deliberate and reckless.** "We don't have time for design." A process
+problem wearing a backlog item's clothes. Paying off the principal changes
+nothing, because the same decision will be made again next quarter under the
+same pressure.
+
+**Accidental and reckless.** Debt taken on by a team that did not know the
+alternatives existed. The repayment is partly education; shipping a fix without
+it reproduces the pattern elsewhere.
+
+The practical value of the sort is that it tells you whether you are looking at
+a backlog item or at something no backlog can fix. Two of the four cells are
+about the code. The other two are about how decisions get made, and funding
+cleanup work for those is paying interest on a loan that is still being drawn.
+
+## Measure the interest, or lose to whatever has a number
+
+An unmeasured cost always loses to a measured one. "The payments module is
+poorly factored" cannot compete with "this feature is worth $400,000 a year",
+and it should not.
+
+Four proxies are usually available without new tooling.
+
+**Incident share.** What fraction of incidents in the last six months
+originated in this area? Four of the last nine is a sentence that travels.
+
+**<Term>Change failure rate</Term>.** What share of changes to this area
+required a fix, a revert or a hotfix? Compare it to the rest of the system; the
+ratio is the interest rate.
+
+**Time to ship a comparable change.** The same shape of feature, in this area
+versus elsewhere. If it is three times longer, that multiple is the carrying
+cost and it compounds with every roadmap item that crosses the area.
+
+**Where people pad.** Ask what the team adds a buffer for. Estimation padding
+is a measurement of fear and it is remarkably well calibrated.
+
+None of these is precise, and precision is not required. The job is to turn an
+adjective into a quantity: "changes to payments take about three times as long
+and caused four of our last nine incidents" is an argument, and "the payments
+module is messy" is a complaint.
+
+<Callout kind="warning" title="Measure areas, not people">
+  Change failure rate and incident share describe parts of a system. Attached to
+  individuals or teams they become a performance metric, at which point the
+  numbers get managed and stop telling you anything. Keep them to areas of the
+  codebase.
+</Callout>
+
+## Fund it where it will survive
+
+The standard plan is a dedicated project: a refactoring quarter, a platform
+initiative, a cleanup epic. It is proposed, agreed, scheduled — and cut the
+first time the roadmap comes under pressure, which is always. Debt work has no
+customer in the room, so in any direct competition for a quarter it loses.
+
+The repair is to stop competing. Two patterns do that.
+
+**Fund a standing share.** Some fixed fraction of every cycle — commonly
+fifteen to twenty percent — goes to the highest-interest position in the
+register. Because it is never a separate decision, there is nothing to cut, and
+over a year it is considerably more than the quarter that kept being deferred.
+
+**Route the feature through the debt.** When a roadmap item touches a bad area,
+do the restructuring as the first part of that item rather than stepping around
+it. This is the highest-leverage version, because the area a feature touches is
+by definition an area with traffic, which is where interest accrues. It also
+means the cleanup is justified by work somebody already wanted.
+
+There is one honest exception. Some positions are too large to retire
+incrementally — a datastore migration, a framework version that has reached end
+of life — and pretending otherwise produces two years of half-finished
+migration, which carries the interest of both designs at once. The test is
+whether an incremental path leaves the system coherent at every step. If it
+does not, ask for a funded project with a date and a named owner, and ask for
+it rarely, so that the request means something when you make it.
+
+## Make the portfolio visible
+
+The register is a short table, maintained like any other: the area, what the
+debt is in one sentence, its measured interest, its estimated principal, the
+quadrant it came from, and the decision — repaying, accepted, or needs a funded
+project.
+
+Write the entries in the language of whoever decides funding. Not "the payments
+module has poor separation of concerns" but "changes to payments take three
+times as long as elsewhere and caused four of our last nine incidents; about
+five weeks to fix; we are taking it in twenty percent slices and expect it done
+by Q3."
+
+Review it on a schedule, because interest rates move. A module nobody touched
+last year becomes the centre of the roadmap this year, and its rate goes from
+nothing to the highest in the register without a line of its code changing.
+That is the portfolio's real behaviour, and it is the reason this is a standing
+practice rather than a one-off audit.
+
+Done this way, the conversation stops being about whether the code is good
+enough. It becomes a question about which positions are expensive, what they
+cost, and what the company would rather spend the money on — which is a
+question the business is equipped to answer, and has every right to.

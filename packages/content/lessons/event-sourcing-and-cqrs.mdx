@@ -1,0 +1,163 @@
+---
+slug: event-sourcing-and-cqrs
+title: Event Sourcing and CQRS
+module: m4-async-systems
+order: 7
+layer: depth
+tracks: [core, staff]
+duration_minutes: 12
+prerequisites: [delivery-guarantees, idempotency]
+go_deeper: [change-data-capture, analytical-storage]
+video: event-sourcing-and-cqrs
+widgets: []
+quiz: event-sourcing-and-cqrs.quiz.json
+exercise: event-sourcing-and-cqrs.exercise.md
+glossary_terms:
+  [
+    event sourcing,
+    event store,
+    snapshot,
+    projection,
+    read model,
+    command query responsibility segregation,
+  ]
+summary: Storing the events instead of the state buys a complete history, the ability to answer questions you had not thought of yet, and read models you can throw away and rebuild. It costs you schema evolution on data you can never migrate, snapshots, and a team that has to hold two models in its head. The trade is real in both directions, and most of the regret comes from taking it for the wrong system.
+---
+
+Here is the trade, stated plainly before any of the machinery.
+
+A conventional system stores the current state and overwrites it. An order row
+says `status = shipped`, and the fact that it was `paid` twenty minutes ago is
+gone — unless somebody thought to log it. That is cheap, obvious, and
+answers one question extremely well: what is true now.
+
+Event sourcing stores the decisions instead. `OrderPlaced`, `PaymentCaptured`,
+`AddressCorrected`, `OrderShipped` — appended, never updated — and the current
+state is *derived* by replaying them. You gain every question about the past
+for free, including ones you have not thought of yet. You pay for it in
+permanent schema obligations, in the replay machinery, and in a team that now
+has to reason about two representations of the same thing.
+
+Both of those are real. The regret, when teams regret this, is almost never
+about the mechanism being hard. It is about having applied it to a domain where
+nobody ever asks a question about the past.
+
+## Storing the decisions
+
+An <Term>event store</Term> is an append-only log, partitioned by entity: all
+events for order 4417 in order, all events for order 4418 in order. Writing is
+an append with an expected-version check — "append this, if the stream is still
+at version 7" — which gives you optimistic concurrency without a lock. Reading
+an entity means loading its events and folding them into a state object.
+
+The discipline is that events are facts in the past tense, not commands.
+`AddressCorrected`, not `CorrectAddress`. An event has already happened, cannot
+be rejected, and cannot be deleted, so the validation happens *before* the
+append and never after it.
+
+This is also where the cost begins. A row you can migrate; a ten-year-old event
+you cannot. Version 1 of `OrderPlaced` had no `currency` field because the
+company sold only in pounds, and every replay since has had to cope. The
+standard answers are upcasters — small functions that read an old shape and
+return the current one — and additive-only changes, where a field may be added
+but never removed or repurposed. Neither is hard. Both are forever.
+
+<Callout kind="warning" title="Two things that are not events">
+Events are not an audit log bolted onto a normal system, and they are not a
+message bus. An audit log is a side effect you could lose without losing state;
+an event store *is* the state. Confusing the two produces a system with the
+costs of both and the benefits of neither.
+</Callout>
+
+## Replay, and why snapshots exist
+
+Replaying twelve events to answer a question is nothing. Replaying four hundred
+thousand, for an account that has been active for six years, is a problem — and
+it is the problem people hit second, right after they have fallen in love with
+the idea.
+
+A <Term>snapshot</Term> is the fix: a saved materialisation of the state at a
+known version, so a load reads the snapshot at version 390,000 and replays only
+the events after it. Snapshots are a cache, with a cache's rules — they can
+always be deleted and recomputed, and nothing may be true in a snapshot that is
+not derivable from the events.
+
+The thing replay genuinely buys, and the reason the cost can be worth paying,
+is this: **a new question can be asked of old data.** A product manager asks in
+March how many orders were edited after payment and before shipping. In a
+state-storing system that is unanswerable, because nobody recorded it. In an
+event-sourced one it is a new fold over existing events, computed in an
+afternoon, with an answer that reaches back to the beginning.
+
+## Projections and read models
+
+Folding events on every read works for one entity. It does not work for "show
+me all orders in Scotland awaiting dispatch, sorted by promise date".
+
+So the read side gets its own storage: a <Term>projection</Term> consumes the
+event stream and writes a shape convenient for one query — a Postgres table, an
+Elasticsearch index, a cache. A <Term>read model</Term> is the result. The
+defining property is that it is *derived*: it holds nothing that is not in the
+events, so it can be deleted and rebuilt, which turns a class of data-fix
+incidents into a redeploy.
+
+This is where the idempotency lesson comes back. A projection consumer will see
+a redelivery eventually, so applying an event twice must leave the same view —
+which usually means tracking the last applied position per projection, or
+writing assignments rather than increments.
+
+## CQRS is a different idea
+
+<Term>Command query responsibility segregation</Term> says the model you write
+through and the model you read through are separate models. That is all it says.
+It does not require events, a log, a bus, or eventual consistency. A single
+Postgres database with normalised tables for writes and a denormalised,
+indexed view for reads is CQRS.
+
+The two get conflated because event sourcing nearly forces CQRS — once state is
+a fold over a log, reads cannot be served from the log, so a read model appears
+whether you planned one or not. The implication runs one way only, and treating
+it as a package is how a team that needed two SQL views ends up with a log, a
+projection framework and a replay runbook.
+
+## What the user sees
+
+Separating the models usually separates them in time, too: the command returns,
+the projection has not caught up, and the user reloads the page and sees the old
+value. "Eventually consistent" is a correct description and a useless thing to
+tell a customer.
+
+Three honest responses, in order of preference:
+
+- **Read your own writes.** After a command, serve that user from a source that
+  already reflects it — the write side, the command's return value, or a
+  projection you waited for. Other users see the lag; the person who just acted
+  does not, and they are the one who notices.
+- **Return the outcome.** Have the command return the resulting state, and
+  render from it rather than refetching.
+- **Say so.** Where the lag is genuinely visible, show it — "processing", a
+  spinner with a real meaning, a timestamp on the view. An interface that
+  silently shows stale data trains people not to trust it.
+
+And measure projection lag per projection, in seconds and in events, with an
+alarm. A stalled projection in a CQRS system is a read model quietly drifting
+from reality while every write succeeds.
+
+## When to take the trade
+
+The honest shape of the decision:
+
+**Worth it** where history *is* the product — ledgers, trading, insurance
+claims, anything regulated, anything where "how did it get this way" is asked
+weekly and the answer must be defensible. Also where the same facts must feed
+several very different views.
+
+**Not worth it** for CRUD with an audit requirement. A changelog table and a
+`history` endpoint cost a week. Event sourcing costs a year and changes how
+every engineer you hire has to think.
+
+**The middle**, which is where most systems should land: event sourcing for the
+one or two aggregates whose history matters — the ledger, the policy — and
+ordinary rows for everything else. Nothing requires the whole system to agree.
+The common failure is adopting it everywhere on the strength of the one place it
+fitted.

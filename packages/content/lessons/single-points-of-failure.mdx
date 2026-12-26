@@ -1,0 +1,119 @@
+---
+slug: single-points-of-failure
+title: Finding the Single Point of Failure
+module: m0-foundations-of-scale
+order: 6
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [availability-and-nines, boxes-and-arrows]
+go_deeper: [cell-based-architecture, multi-region, failure-detection]
+video: single-points-of-failure
+widgets: [RequestLifecycle]
+quiz: single-points-of-failure.quiz.json
+exercise: single-points-of-failure.exercise.md
+glossary_terms: [single point of failure, failure domain, redundancy, availability]
+summary: Every architecture diagram has at least one box drawn once, and finding it is a skill you can practise. This lesson gives the reading technique, then goes after the harder cases - the points of failure that are not boxes at all, the pairs of things that only look redundant, and the ones worth leaving exactly where they are because removing them costs more than the outage would.
+---
+
+import { RequestLifecycle } from '@course/diagram-kit';
+
+Put any architecture diagram on a screen and ask one question of every box: if
+this disappeared right now, what would still work?
+
+Most boxes have an answer. One or two do not, and those are the
+<Term>single points of failure</Term> — components whose loss stops the system
+because nothing else can do their job while they are gone.
+
+## The reading technique
+
+Go along the request path, box by box, and cover each one with your thumb.
+
+<RequestLifecycle />
+
+A load balancer with one instance: covered, nothing arrives. Three application
+servers: covered one, the other two carry it — not a single point of failure.
+A cache: covered, the system is slower and still correct, so it is a performance
+dependency rather than a <Term>single point of failure</Term>, provided the
+database can actually take the full load. One primary database handling all
+writes: covered, every write fails.
+
+Two refinements make this reading sharper.
+
+First, ask what happens at *full load*, not at idle. Two instances where either
+can serve the request are redundant at 40 per cent utilisation, and are a pair
+of single points of failure at 80 per cent, because losing one leaves the other
+with 160 per cent of what it can serve. Redundancy you cannot afford to use is
+not redundancy.
+
+Second, ask whether the system *notices*. A standby that nothing promotes is
+not redundancy, it is a second copy of the data and a manual runbook. The
+question is not "is there another one" but "what takes over, how, and who has to
+be awake".
+
+## The ones that are not boxes
+
+The dangerous points of failure are the ones nobody drew, because they are not
+components. They are things that every component shares.
+
+A configuration store that every service reads at startup is on the critical
+path of every service, whether or not anyone drew a line to it. A DNS record is
+the entry point to the whole system and it is one record. A certificate expires
+on a date, everywhere at once. A deploy pipeline that pushes the same bad build
+to all three instances has made your redundancy irrelevant in about ninety
+seconds. A feature flag service that fails closed takes down every feature. And
+the one nobody lists: a single engineer who understands the payments service,
+who is on holiday.
+
+<Callout kind="insight" title="The number to hold onto">
+Redundancy protects against the failure of a component. It does nothing about
+the failure of a thing that all the components share.
+</Callout>
+
+That is what a <Term>failure domain</Term> names: the set of things that fail
+together because they share something. Looking for them means asking what every
+copy has in common rather than counting the copies.
+
+## Redundancy that is not redundancy
+
+Three replicas in one rack share a power feed and a top-of-rack switch. Two
+availability zones in one region share a region. Two instances running the same
+build share every bug in it, including the one that crashes on a particular
+input — which means both of them will crash on the same request, milliseconds
+apart, and look exactly like a correlated hardware failure to whoever gets
+paged.
+
+Two cloud providers sound like true independence, and they share the public
+internet, your DNS provider, your TLS certificate authority, and your team's
+attention.
+
+The useful habit is to stop counting replicas and start listing what they share:
+power, network, build, configuration, schema, clock, operator. Each shared thing
+is a failure domain, and the real redundancy of the system is whatever survives
+the largest one of them failing.
+
+## When to leave it alone
+
+Not every single point of failure should be removed, and a design review that
+insists otherwise is not doing engineering.
+
+Removing one usually means adding a mechanism: a failover, a consensus protocol,
+a second region, a reconciliation path for the state that diverged while the
+system was split. Each of those is a new thing that can fail, often in a way
+that is harder to diagnose than the failure it prevents. A botched automatic
+failover that flaps between two primaries will cost you a longer outage than the
+manual failover it replaced.
+
+So price it. What does an hour of this component being down actually cost, how
+often would you expect that, and what does the removal cost to build and to
+operate for the next three years? Sometimes the honest answer is a documented
+runbook, a tested restore, and a conscious decision to accept twenty minutes of
+downtime — written down, so the next person knows it was a choice.
+
+What is never acceptable is not knowing. An accepted single point of failure is
+a position; an undiscovered one is a surprise, and surprises are what turn a
+twenty-minute incident into a four-hour one.
+
+So take your own diagram, and go through it box by box:
+
+**what does every copy of this share, and who promotes the survivor?**

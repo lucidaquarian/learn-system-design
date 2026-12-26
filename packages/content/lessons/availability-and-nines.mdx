@@ -1,0 +1,119 @@
+---
+slug: availability-and-nines
+title: Availability, Nines, and What They Cost
+module: m0-foundations-of-scale
+order: 5
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [thinking-in-scale]
+go_deeper: [slos-and-error-budgets, multi-region, disaster-recovery]
+video: availability-and-nines
+widgets: [SloBudget]
+quiz: availability-and-nines.quiz.json
+exercise: availability-and-nines.exercise.md
+glossary_terms: [nines, availability, reliability, durability, redundancy]
+summary: Someone says the system needs four nines and the room nods, because nines sound like a specification. They are a budget. This lesson converts each target into the minutes of downtime it actually permits, shows what happens to that budget when components are chained in series and what redundancy gives back, explains why each additional nine costs more than the one before it, and separates availability from the two things it is constantly confused with.
+---
+
+import { SloBudget } from '@course/diagram-kit';
+
+"It needs four nines." Everybody nods. Nobody converts it.
+
+Four nines is 99.99 per cent, and a year has 525,600 minutes, so four nines
+permits 52 minutes of downtime a year. Fifty-two minutes covers one bad deploy.
+It does not cover one bad deploy and one database failover, and it certainly
+does not cover a quarterly maintenance window.
+
+Say the number out loud and the conversation changes, because now people are
+arguing about a budget rather than agreeing about an adjective.
+
+## The arithmetic
+
+<Term>Availability</Term> is the share of time a system can serve requests
+successfully. Subtract it from one and multiply by the period, and you have the
+time you are allowed to be down.
+
+Two nines is 5,256 minutes a year, which is about three and a half days. Three
+nines is 526 minutes, or about nine hours. Four nines is 52 minutes. Five nines is
+five minutes — not five minutes per incident, five minutes for the whole year,
+which is less time than most teams take to notice something is wrong.
+
+<SloBudget />
+
+Per year is the headline, but per month is the number teams live by, because
+that is the window most agreements and most on-call rotations use. Three nines
+is 43 minutes a month: a single incident that takes 20 minutes to resolve has
+spent nearly half of it.
+
+## Components in series
+
+A request that passes through five components needs all five to be working. If
+each one is independently available 99.9 per cent of the time, the path is
+available 0.999 to the fifth power, which is 99.5 per cent — about 44 hours a
+year.
+
+Five components that each sound excellent compose into something that is not.
+This is the arithmetic behind every story about a system that was "designed for
+three nines" and delivered two, and it is why adding a service to a request path
+is never free: you have just multiplied another number less than one into the
+product.
+
+<Callout kind="insight" title="The number to hold onto">
+Availability multiplies along a path and compounds against you. Every
+component you add to the critical path lowers the ceiling of the whole system.
+</Callout>
+
+## Redundancy, and what it assumes
+
+Put two of something side by side, either of which can serve the request, and
+the arithmetic inverts: the pair is unavailable only when both are, so two
+components at 99.9 per cent give 99.9999 per cent.
+
+That is a spectacular number and it is almost always wrong, because it assumes
+the two failures are independent. Two instances in the same rack share a power
+feed. Two replicas in the same availability zone share a network. Two processes
+running the same code share the bug that will crash them both on the same input,
+and two servers behind one load balancer share the load balancer.
+
+<Term>Redundancy</Term> only buys what the shared failure modes leave behind, so
+the useful question is never "how many copies" but "what do these copies share".
+That question is the whole of the next lesson.
+
+## Why each nine costs more
+
+Going from 99 to 99.9 per cent means removing about three days of downtime a
+year, which usually means fixing the obvious: a single database, a deploy that
+takes the service down, no health checks.
+
+Going from 99.99 to 99.999 means removing 47 minutes a year. There is no
+obvious thing left. You are now buying automated failover that works unattended,
+because 5 minutes is less than human response time; deploys that cannot cause an
+outage; and multi-region capacity, which means your data layer has to answer the
+hardest question in the field. Each nine removes ninety per cent of the
+remaining downtime, and the remaining downtime is always the part that was hard
+to remove.
+
+Which is why the right target is rarely the highest one. Ask what an hour of
+downtime actually costs, compare it to the engineering it would take to prevent,
+and set a target you can defend with a number.
+
+## Three different things
+
+<Term>Availability</Term> is whether the system answers. <Term>Reliability</Term>
+is whether the answer is right. <Term>Durability</Term> is whether data that was
+accepted is still there later. They are not the same property and they do not
+trade off the same way.
+
+A service returning confidently wrong prices is perfectly available and
+completely unreliable, and your uptime dashboard will be green throughout.
+A system that accepts writes while its storage is corrupting them is available,
+and has a durability problem that no amount of redundancy at the request layer
+will touch. A system that refuses writes it cannot safely accept has chosen
+availability loss over durability loss, deliberately, and that is often the
+correct choice.
+
+So when someone says the system needs to be highly available, the useful reply
+is not a number. It is a question:
+
+**how many minutes a month, and what happens in the minute after that?**

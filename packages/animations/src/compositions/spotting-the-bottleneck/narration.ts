@@ -50,7 +50,7 @@ export const cues: Cue[] = [
   {
     from: 73.5,
     to: 79.0,
-    text: 'Cover each box. If a request cannot be served without it, it is a candidate.',
+    text: 'Cover each box. If a request cannot be served, or not fast enough, it is a candidate.',
   },
   { from: 79.0, to: 85.0, text: 'Then ask: which resource runs out first, and at what number?' },
 ];

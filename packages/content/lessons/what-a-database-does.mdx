@@ -124,8 +124,12 @@ start, make your changes, and commit; if anything goes wrong before the commit,
 you roll back and it is as though nothing happened.
 
 <Callout kind="note" title="Where this goes next">
-These guarantees travel together under the name ACID, and the interesting part
-is what concurrent transactions are allowed to see of each other while they are
+Three of those four guarantees — writes that survive a crash, changes that land
+together, and concurrent access that does not corrupt anything — are three of
+the four letters in ACID: durability, atomicity and isolation. An index is not
+one of them; it buys speed, not correctness. The fourth letter is consistency.
+The interesting one is isolation — not whether concurrent transactions are kept
+apart, but how much of each other they are allowed to see while they are
 running. That question has several defensible answers with real performance
 differences, and it gets its own lesson later in the course.
 </Callout>

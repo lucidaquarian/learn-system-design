@@ -1,0 +1,98 @@
+[
+  {
+    "id": "design-key-value-store-q1",
+    "prompt": "A store has N 5 replicas per key. A team sets W 2 and R 2 because \"two is a majority of the ones we usually hear from\". What have they actually built?",
+    "options": [
+      { "id": "a", "text": "A quorum that tolerates three replica failures" },
+      {
+        "id": "b",
+        "text": "A configuration with no overlap guarantee: 2 + 2 is 4, which is not more than 5, so a read set can miss the write set entirely"
+      },
+      { "id": "c", "text": "A configuration that is strictly stronger than W 3 R 3, since both numbers are lower" },
+      { "id": "d", "text": "A configuration that cannot accept writes while any replica is down" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The overlap guarantee is R + W > N, and 2 + 2 = 4 is not greater than 5, so the two replicas a read asks can both be replicas the write never reached. Option (a) is the near miss and is the reason this setting is tempting: it does survive three failures on each side considered separately, and it will look fine in testing, because the read usually happens to touch a replica that got the write. Nothing in the client library fails, which is exactly what makes it dangerous — the configuration is wrong in a way that only shows up as occasional stale reads."
+  },
+  {
+    "id": "design-key-value-store-q2",
+    "prompt": "Why does the replica walk take the next N *distinct physical* nodes clockwise rather than simply the next N ring positions?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because ring positions are not sorted, so consecutive positions are not adjacent"
+      },
+      {
+        "id": "b",
+        "text": "Because with virtual nodes several consecutive positions often belong to the same machine, and three copies on one machine is one copy"
+      },
+      { "id": "c", "text": "Because the hash function cannot guarantee distinct positions" },
+      { "id": "d", "text": "Because distinct positions make rebalancing cheaper" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Each machine takes many ring positions precisely so its share of the key space is evenly scattered, and a side effect is that two neighbouring positions frequently belong to one machine. Walking positions rather than machines would put several replicas on one box, so one machine failing would lose the key. Option (d) is the near miss: distinctness does interact with rebalancing, but the reason it is enforced is durability, not transfer cost — and a ring that ignored it would lose data on a single failure no matter how cheaply it rebalanced."
+  },
+  {
+    "id": "design-key-value-store-q3",
+    "prompt": "A team picks last-write-wins for conflict resolution and runs NTP on every node so clocks stay within 50 ms. What problem remains?",
+    "options": [
+      { "id": "a", "text": "None; 50 ms is tight enough for a store at this scale" },
+      {
+        "id": "b",
+        "text": "Two writes less than 50 ms apart can still be ordered by whichever machine's clock was fast, and the loser is discarded with no record that it existed"
+      },
+      { "id": "c", "text": "NTP cannot keep clocks within 50 ms on commodity hardware" },
+      { "id": "d", "text": "Last-write-wins requires vector clocks to detect which write is last" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Tightening clock sync narrows the window in which the ordering is arbitrary; it does not remove it, and the writes that matter — two clients editing the same cart in the same instant — are exactly the ones inside the window. The discarded write leaves no trace, so the data loss is silent. Option (a) is the near miss and is a reasonable engineering instinct: 50 ms is good sync, and for keys that are rarely written concurrently last-write-wins is genuinely fine. The question is not how tight the clocks are but whether a lost concurrent write is acceptable for this value."
+  },
+  {
+    "id": "design-key-value-store-q4",
+    "prompt": "A delete removes the row from every replica it can reach. One replica is down and misses it. When that replica returns, the key reappears. Why, and what is the fix?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Read repair is broken; it should prefer the absence of a value over its presence"
+      },
+      {
+        "id": "b",
+        "text": "An absent key is indistinguishable from a key never written, so repair resurrects it; a delete must write a tombstone that replicates like any other version"
+      },
+      { "id": "c", "text": "The delete must be retried until every replica acknowledges it" },
+      { "id": "d", "text": "Deletes must be routed through a leader so they are totally ordered" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Repair compares what replicas hold, and a replica that holds nothing for a key is making no claim at all — so the replicas that still hold the value win, and the delete is undone. A tombstone turns the delete into a version that can win a comparison, and is only reclaimed after every replica has certainly seen it. Option (c) is the near miss: retrying until all N acknowledge does work while every replica is reachable, but it gives up the availability the store exists to provide, and it still fails for a replica that is down longer than the retry budget."
+  },
+  {
+    "id": "design-key-value-store-q5",
+    "prompt": "Why does anti-entropy use merkle trees rather than comparing keys directly?",
+    "options": [
+      { "id": "a", "text": "Because hashing keys is faster than comparing their values" },
+      {
+        "id": "b",
+        "text": "Because the comparison cost should scale with the number of differences rather than the size of the dataset: equal subtree hashes end the comparison without exchanging the keys underneath"
+      },
+      { "id": "c", "text": "Because merkle trees detect which replica is newer" },
+      { "id": "d", "text": "Because they let a replica reconstruct missing values from the hashes" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Two replicas are usually almost identical, so a comparison that costs one message per key spends nearly all of it confirming agreement. Matching hashes at a high level let both sides skip everything beneath, so finding a handful of differing keys in a million costs a few dozen hash comparisons. Option (c) is the near miss and is a common misreading: the tree says *which ranges differ*, not which side is right — resolving that still needs the versions themselves, and a hash cannot be turned back into a value, which also rules out (d)."
+  },
+  {
+    "id": "design-key-value-store-q6",
+    "prompt": "One product key is read 90,000 times a second. Rows per node are perfectly even. What is the right response?",
+    "options": [
+      { "id": "a", "text": "Increase the virtual node count so the key space spreads more evenly" },
+      { "id": "b", "text": "Add physical nodes, so the hot key's share of the ring shrinks" },
+      {
+        "id": "c",
+        "text": "Treat it as a hot key rather than an imbalance: replicate that key wider, or cache it in front of the store"
+      },
+      { "id": "d", "text": "Raise R so more replicas share the read load" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "The ring balances keys, not requests, and a single key is a single point on the circle however finely the circle is divided — so neither more virtual nodes nor more machines moves it. The fixes all stop one key being served by one small set: raise the replication factor for that key, split it behind a bucketed name, or put a cache in front. Option (d) is the near miss and makes things worse: raising R asks *more* replicas per read, which increases the load on the same preference list rather than spreading it."
+  }
+]

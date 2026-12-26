@@ -1,0 +1,64 @@
+# Owned by the m10-more-capstone-designs module worker. Terms shared with other
+# modules belong in _core.yaml instead; validate-content fails on two fragments
+# defining the same term differently.
+#
+# A definition containing a colon has to be quoted, or the YAML parser reads it
+# as a nested mapping.
+#
+# Deliberately not claimed here, because an earlier module already defines them
+# and these lessons reference rather than re-teach: hash ring, virtual node,
+# replication factor, quorum, sloppy quorum, hinted handoff, read repair,
+# anti-entropy, last-write-wins, vector clock, bloom filter, lease, fencing
+# token, optimistic concurrency control, pessimistic concurrency control, lost
+# update, write skew, isolation level, cardinality, backpressure, consumer lag,
+# compaction, columnar storage, watermark, trace, span.
+
+# ---- design-key-value-store ------------------------------------------------
+preference list: The ordered set of nodes a key's replicas live on, read off the hash ring as the next N distinct physical nodes clockwise from the key's position.
+coordinator node: The node handling one request on a client's behalf - it hashes the key, reads the preference list, and collects the R or W responses, whether or not it holds a replica itself.
+sibling versions: Two or more concurrent versions of the same key that no causal order relates, kept side by side by the store and returned together so the application can merge them.
+tombstone: A marker written in place of a deleted value so that the deletion replicates like any other write, kept until every replica has certainly seen it and only then reclaimed.
+merkle tree: A tree of hashes whose leaves cover small key ranges and whose parents hash their children, so two replicas can find the ranges they disagree about by descending only the branches whose hashes differ.
+
+# ---- design-web-crawler ----------------------------------------------------
+URL frontier: The crawler's store of URLs waiting to be fetched, ordered by priority but released per host on a politeness timer, so that what to fetch next and when to fetch it are decided separately.
+politeness delay: The minimum gap a crawler leaves between two requests to the same host, taken from robots.txt where it is given and from a conservative default where it is not.
+canonical URL: The single normalised form of a page's address - lowercased host, default port dropped, tracking parameters removed, relative segments resolved - so that addresses which differ only cosmetically collapse to one entry.
+crawl trap: A site that can generate an unbounded number of distinct valid URLs, such as a calendar with a next-month link or a shop whose every filter combination is its own address, usually by accident rather than by malice.
+simhash: A similarity-preserving hash that maps near-identical documents to values a small Hamming distance apart, so near-duplicates can be found by looking up neighbours instead of comparing every pair.
+recrawl interval: The time a crawler waits before fetching a page again, shortened when a fetch finds the content changed and lengthened when it does not, between a floor and a ceiling.
+
+# ---- design-job-scheduler --------------------------------------------------
+cron expression: A five-field pattern of minute, hour, day of month, month and day of week that names a recurring schedule, expanding to an unbounded series of occurrences rather than to a single time.
+timer wheel: A ring of buckets, one per time unit, each holding the jobs due in that unit, with a pointer that advances one bucket per tick - so "what is due now" is an array lookup rather than a query.
+visibility timeout: The period during which a claimed piece of work is hidden from other consumers; if the claimer has not finished or extended it by the time it expires, the work becomes visible again and may run twice.
+starvation: The state in which work that is ready to run never gets a turn, because a shared pool is taken by work that keeps arriving ahead of it.
+
+# ---- design-proximity-service ----------------------------------------------
+space-filling curve: A path that visits every point in a region in an order that keeps points near each other on the path usually near each other in space, so two dimensions collapse into one sortable value.
+geohash: An encoding that interleaves the bits of latitude and longitude into a base-32 string, where every prefix names a rectangular cell and each extra character divides that cell again.
+quadtree: A tree in which a square region splits into four children only when it holds more than a chosen number of points, so the structure is deep where the data is dense and shallow where it is not.
+S2 cell: A cell in a scheme that projects the sphere onto the faces of a cube and numbers cells along a Hilbert curve, giving far more uniform areas than a latitude-longitude grid and letting a region be covered by a mix of levels.
+haversine distance: Great-circle distance between two points on a sphere, used as the exact filter after a cell lookup has narrowed the candidates.
+
+# ---- design-collaborative-editor -------------------------------------------
+operational transformation: A technique that keeps an edit small and rewrites its coordinates on arrival, so that an operation expressed against an older document version still has the intended effect against the current one.
+conflict-free replicated data type: A data structure whose operations commute, so replicas that have applied the same set of operations in any order converge without a coordinator or a conflict resolution step.
+intention preservation: The requirement, stronger than convergence, that the merged result is one in which every participant's edit survives in a form they would recognise as what they meant.
+interleaving anomaly: A merge in which two people typing at the same point produce a result with their characters shuffled together - convergent by the algorithm's definition and wrong by any human one.
+ephemeral state: State that is valid for seconds and never stored, such as a cursor position or a typing indicator, whose delivery and durability requirements are the opposite of the document's.
+
+# ---- design-ticket-booking --------------------------------------------------
+seat hold: A state on an inventory row naming the user who claimed it and the moment the claim lapses, used so that a multi-minute purchase flow needs no database lock held across it.
+hold expiry: The moment a seat hold stops counting. Treated as a predicate evaluated on every read rather than as a scheduled job, so correctness does not depend on a sweeper running on time.
+virtual waiting room: An admission gate that lets a bounded number of buyers into the purchase flow and holds the rest outside with an ordered position, sized by the inventory on sale rather than by server capacity.
+oversell: Selling more of something than exists. Tolerable where an apology and a refund restore the customer, and unacceptable for a seat, which is a physical place no refund can duplicate.
+conditional update: A single statement that folds the read into the write - updating only where the row still has the state it was expected to have - so that no gap exists between checking and acting.
+
+# ---- design-metrics-platform ------------------------------------------------
+time series: A named stream of timestamped numbers, identified by a metric name together with its label values, whose writes arrive in time order and whose reads fetch long contiguous runs.
+rollup: A coarser-resolution summary of a series, written by a background job so the raw points behind it can be dropped. It stores several aggregates per bucket, because an average alone discards the spike anyone would look for.
+downsampling: Reducing the resolution of stored data as it ages, so thirteen months of history costs about as much as twenty-five days of raw samples.
+retention tier: One rung of the resolution ladder - raw for days, minute buckets for weeks, coarser buckets for a year - each with its own resolution and lifetime.
+exemplar: A trace id attached to a metric sample, so a point on a latency chart leads to one of the individual requests that produced it.
+sketch: A small mergeable structure, such as a histogram or a HyperLogLog, stored in place of a computed number because percentiles and distinct counts cannot be averaged or summed after the fact.

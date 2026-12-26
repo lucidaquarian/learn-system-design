@@ -1,0 +1,140 @@
+---
+slug: eviction-policies
+title: LRU, LFU, and Friends
+module: m3-caching
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [why-cache]
+go_deeper: [cache-tiers, bloom-filters]
+video: eviction-policies
+widgets: [EvictionSimulator]
+quiz: eviction-policies.quiz.json
+exercise: eviction-policies.exercise.md
+glossary_terms: [eviction, time to live, admission control, scan resistance, working set]
+summary: "A full cache has to throw something away, and the policy that decides what is a guess about which keys will be wanted again. This lesson compares LRU, LFU, FIFO, random and expiry, shows the workload that destroys LRU in particular, explains why production caches approximate rather than implement these policies exactly, and ends on the half of the decision most people never make: whether a newly fetched value deserves to be admitted at all."
+---
+
+import { EvictionSimulator } from '@course/diagram-kit';
+
+Every cache is smaller than the data behind it. That is the whole point — it
+holds the hot end. So the interesting moment in a cache's life is when it is
+full and a new value arrives: something has to go, and whatever leaves is the
+one the cache has bet will not be wanted again soon.
+
+That framing is worth keeping, because it tells you what a good policy is. The
+best possible policy evicts the entry whose next request is furthest in the
+future. It is called Bélády's optimal algorithm, it is provably unbeatable, and
+it is unimplementable, because it requires knowing the future. Every real
+<Term>eviction</Term> policy is an approximation of it from the past.
+
+## The four guesses
+
+**LRU — least recently used.** Evict whatever has gone longest without being
+asked for. The bet is that recency predicts reuse, which for most workloads is a
+very good bet: the thing nobody has wanted in ten minutes is probably not about
+to be wanted.
+
+**LFU — least frequently used.** Evict whatever has been asked for fewest times.
+The bet is that popularity is stable. It holds onto a genuinely hot key that
+happens to have been quiet for a minute, which LRU would drop.
+
+**FIFO — first in, first out.** Evict whatever has been in the cache longest,
+regardless of use. The bet is that nothing predicts anything, and the appeal is
+that a hit costs nothing at all: there is no metadata to update.
+
+**Random.** Evict any entry. It sounds like a joke and it is not — it has no
+metadata, no lock contention, and no pattern an adversarial workload can
+exploit. It is usually worse than LRU and not by as much as you would guess.
+
+Watch the four of them on the same stream of requests:
+
+<EvictionSimulator />
+
+On an ordinary hot-set workload LRU and LFU land close together, with FIFO and
+random trailing. That similarity is the normal case, and it is why eviction
+policy is rarely the first thing to tune.
+
+## Where LRU falls over
+
+Switch the simulator to the scan workload and the picture changes.
+
+A scan is any pass over a large body of data, each item wanted exactly once: a
+nightly report, a backfill job, a crawler, an analyst running `SELECT *` against
+a table the cache sits in front of. Every one of those requests is a miss —
+that part is unavoidable, nobody can cache a key that has never been asked for
+before.
+
+What is avoidable is what the scan does on its way through. LRU evicts by
+recency, and every scan key is maximally recent, so the scan walks the entire
+hot set out of the cache. When the real traffic comes back, every one of its
+keys misses, and the cache has to be rebuilt from scratch. FIFO does the same
+thing for the same reason. LFU does not: the scan keys have been seen once each,
+the hot keys have been seen dozens of times, so the scan churns through a single
+slot and leaves everything else alone.
+
+<Callout kind="insight" title="This is a real outage shape">
+A reporting job starts at 2am, the cache hit rate drops to near zero, and the
+database takes the full read load of the morning traffic on a cold cache. The
+cache was not misconfigured and nothing failed. It did exactly what LRU says.
+</Callout>
+
+The property LRU lacks here has a name: <Term>scan resistance</Term>. Policies
+that have it keep a notion of "has this been useful more than once", which is
+what the scan cannot fake. Segmented LRU is the common construction — a small
+probationary segment that new entries land in, and a protected segment they are
+promoted to only on a second hit, so a scan can churn the probationary area
+without touching anything proven. ARC, the adaptive replacement cache, keeps
+recency and frequency lists and shifts the boundary between them according to
+which one is currently producing hits.
+
+## Expiry is a different question
+
+A <Term>time to live</Term> is not an eviction policy, even though both remove
+entries. Eviction answers "the cache is full, what goes?" and is about capacity.
+Expiry answers "this entry is too old to trust" and is about correctness. A
+cache under no memory pressure at all still expires entries, and a cache with a
+hit rate problem is often fixed by changing the expiry rather than the policy.
+
+They do interact. Short expiries lower the hit rate and also lower memory
+pressure, so they reduce how often eviction happens at all. Some caches will
+also prefer to evict entries that were going to expire soon anyway, which is a
+sensible tiebreak and not a policy in its own right.
+
+## Why nothing implements these exactly
+
+Exact LRU means every cache *hit* mutates a shared ordering: find the entry,
+unlink it, move it to the head. Under concurrency that ordering is a contended
+structure on the hottest path in the system, and the bookkeeping can cost more
+than the lookup it is attached to.
+
+So production caches approximate. Redis samples a handful of keys — five by
+default, tunable — and evicts the oldest of that sample, which gets most of
+LRU's benefit for a fraction of the cost and none of the contention. Operating
+system page caches and database buffer pools have used CLOCK, or second-chance,
+for decades: a reference bit per entry and a hand sweeping round, clearing bits
+and evicting the first entry whose bit is already clear. Real LFU implementations
+decay their counters, because otherwise a key that was hot last week outranks
+one that is hot now, and the cache fills with history.
+
+The general lesson is worth more than the specific algorithms: a policy that is
+slightly worse at choosing but much cheaper to maintain usually wins, because
+the saved time goes back into serving requests.
+
+## The other half of the decision
+
+Everything above asks which entry to remove. The question most caches never ask
+is whether the arriving value deserves to be stored at all.
+
+That is <Term>admission control</Term>, and it inverts the problem: on a miss,
+compare the new key against the victim it would displace, and if the new key
+looks less valuable, do not cache it. A single pass of scan keys then evicts
+nothing, because nothing in the scan ever gets admitted. W-TinyLFU, the policy
+behind Caffeine, does this with a compact frequency sketch — a counting
+structure close kin to a Bloom filter — so the admission decision costs a few
+bytes per key rather than a full record.
+
+Which brings the lesson back to where it started. A cache is a guess about the
+future, and you get to make that guess twice: once when something arrives, and
+once when something has to go.

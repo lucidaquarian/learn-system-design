@@ -1,0 +1,131 @@
+---
+slug: design-rag-service
+title: Design a Document Q&A Service
+module: m11-ai-infrastructure
+order: 9
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [rag-pipelines, evals-and-guardrails]
+go_deeper: [design-llm-gateway]
+video: design-rag-service
+widgets: []
+quiz: design-rag-service.quiz.json
+exercise: design-rag-service.exercise.md
+glossary_terms: [retrieval-augmented generation, recall, re-ranker, indexing lag, eval set]
+summary: A worked design for question answering over a company's own documents, from the four requirements that decide everything through the arithmetic, the two pipelines, the single number worth measuring, and the behaviour when retrieval finds nothing.
+---
+
+Three thousand engineers, four hundred thousand internal documents, and a
+question box. This is the most commonly requested system in this module, and
+the one most often built in the wrong order — model first, requirements last.
+
+## Four requirements decide the design
+
+**Corpus size** sets the index, and the index is the expensive part. Four
+hundred thousand documents averaging three thousand words is about 1.6 billion
+tokens.
+
+**Update rate** sets the ingestion pipeline. Two per cent of documents change
+daily is eight thousand documents a day — bursty, not smooth, because people
+edit during working hours.
+
+**Latency budget** sets the serving path. "A first token within two seconds"
+leaves room for retrieval; "within 300 ms" does not, and would change the whole
+design.
+
+**Tolerance for being wrong** sets everything else. An internal engineering
+assistant can be wrong occasionally if it is visibly wrong — a cited paragraph
+the reader can check. The same system answering customer questions about refund
+eligibility cannot, and would need a human in the path. Ask this question
+first, because the answer determines whether the project is three months or
+twelve.
+
+## The arithmetic
+
+Chunking at 400 tokens with 15% overlap gives an effective stride of about 340,
+so 1.6 billion tokens becomes roughly **4.7 million chunks**.
+
+At 1,024 dimensions and four bytes a dimension, that is about **19 GB of raw
+vectors**. A graph index adds roughly half as much again, so plan on **30 GB
+resident**. That fits on one large machine, which is worth knowing before
+anyone designs a distributed index.
+
+The initial embedding pass is 4.7 million calls — between about an hour and
+most of a day, depending entirely on the embedding throughput you can obtain.
+It is a one-off, but it is also what every re-index will cost, so measure it
+honestly the first time.
+
+Query load is the surprise. Three thousand engineers asking twenty questions a
+day is sixty thousand queries a day: **under one per second on average, perhaps
+five at peak**. A single index replica serves that without effort. You will run
+several replicas for availability, not for throughput — the system is
+memory-bound, not query-bound, and that inverts most of the scaling instincts
+from earlier modules.
+
+## Two pipelines, not one
+
+**Ingestion** watches the document source, chunks what changed, embeds the
+chunks and upserts them. It is throughput-bound, bursty, and entirely
+tolerant of delay: nobody notices a document that becomes searchable twenty
+minutes late. Run it behind a queue, size it for the daily peak rather than the
+instantaneous one, and let it fall behind.
+
+**Serving** embeds the question, searches, re-ranks, assembles the prompt,
+generates and returns citations. It is latency-bound and must be available
+whenever anyone is working.
+
+They share exactly one thing: the index. Keeping them separate is what lets you
+re-run ingestion over the whole corpus — which you will, every time the
+embedding model or the chunking changes — without touching the thing serving
+users.
+
+Publish the <Term>indexing lag</Term> as a number. "Changes are searchable
+within about twenty minutes" is a contract people can plan around. Silence
+means every stale answer looks like a bug.
+
+## Measure retrieval, not answers
+
+The instinct is to evaluate answer quality. Do that second. The first number is
+<Term>recall</Term> at the retrieval stage, measured against a labelled answer
+rather than the brute-force neighbours of `vector-search`: for a question whose
+answer is known to be in chunk X, does chunk X appear in the candidates handed
+to the model?
+
+Build an <Term>eval set</Term> of 300 real questions with the correct chunk
+labelled by a person, and track recall at 20 — the candidate set a
+<Term>re-ranker</Term> narrows down. It matters more than answer quality
+because it is the upstream bound: if the right chunk is not in the candidates,
+no model, prompt or temperature setting can recover it. A retrieval bug and a
+generation bug produce the same symptom and have completely different fixes,
+and this is the measurement that tells them apart.
+
+Then measure the answers, on the same questions, with the graders from
+`evals-and-guardrails`.
+
+## When nothing relevant comes back
+
+It will happen constantly: questions about documents that do not exist,
+questions phrased in vocabulary the corpus never uses, questions about last
+week's decision that nobody wrote down.
+
+The system must say so. A <Term>retrieval-augmented generation</Term> service
+that always produces an answer is producing them from somewhere, and that
+somewhere is not your corpus.
+
+Three mechanisms, together. Threshold on the retrieval score and treat "nothing
+above the bar" as a first-class outcome rather than an empty list to be ignored.
+Require a citation for every claim, so an answer with no sources cannot be
+rendered. And track the abstention rate as a metric you watch — if it is zero,
+the threshold is wrong; if it climbs, either the corpus has a gap or retrieval
+has regressed, and both are worth knowing.
+
+The useful refusal is not a shrug. It says what it searched, that it found
+nothing close enough, and offers the next step — the raw search results, or the
+team who would know.
+
+## The order to build in
+
+Corpus and chunking. Index and retrieval, with recall measured on real
+questions. Then generation. Then citations and the abstention path. Then,
+only once all of that holds, the interface everyone wanted to start with.

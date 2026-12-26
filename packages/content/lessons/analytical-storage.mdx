@@ -1,0 +1,146 @@
+---
+slug: analytical-storage
+title: Lakehouses and Open Table Formats
+module: m4-async-systems
+order: 11
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [change-data-capture, batch-vs-stream]
+go_deeper: [indexes, sharding]
+video: analytical-storage
+widgets: []
+quiz: analytical-storage.quiz.json
+exercise: analytical-storage.exercise.md
+glossary_terms:
+  [
+    online transaction processing,
+    online analytical processing,
+    columnar storage,
+    open table format,
+    lakehouse,
+    metastore,
+  ]
+summary: An operational database is built to find one row quickly; an analytical query reads two columns of a billion rows. Running the second on the first is slow because of how the bytes are laid out, not because the server is too small - and the fix is a different storage layout, a table format that makes a bucket of files behave like a table, and a catalog that lets more than one engine read it.
+---
+
+Someone in finance runs this against the production database on the last day of
+the quarter:
+
+```
+SELECT region, SUM(total_cents) FROM orders
+WHERE placed_at >= '2026-01-01' GROUP BY region;
+```
+
+It takes nine minutes, saturates the disks, and the checkout API's p99 goes from
+40 milliseconds to four seconds. The usual response is a read replica, and the
+usual result is that the query takes nine minutes on the replica instead. The
+problem is not where the query ran. It is the layout.
+
+## Two shapes of question
+
+<Term>Online transaction processing</Term> is the operational workload: find
+order 4417, insert a row, update a status. Thousands of small queries a second,
+each touching a handful of rows, and almost always every column of them.
+
+<Term>Online analytical processing</Term> is the other shape: aggregate two
+columns across 900 million rows, group, sort, and return 12 numbers. A few
+queries an hour, each touching almost the whole table — but only a small slice
+of it sideways.
+
+A row-oriented database stores a row's bytes together, which is exactly right
+for the first shape: one seek gets the whole record. For the second shape it is
+a disaster. `orders` has 60 columns; the query names two. Reading them means
+reading every page of the table and discarding 97% of each one, because the two
+columns you want are interleaved with the 58 you do not.
+
+## Columnar storage
+
+<Term>Columnar storage</Term> stores each column's values together instead. Now
+the same query reads two columns and touches none of the others — a 30-fold
+reduction in bytes read before anything clever happens.
+
+Then the clever things happen, and they only work because like sits beside like:
+
+- **Compression.** A column of region codes is a few hundred distinct values
+  repeated millions of times, and dictionary or run-length encoding makes it
+  tiny. Compression ratios of 5-20x are routine, against perhaps 2-3x on rows.
+- **Vectorised execution.** A run of identical types in contiguous memory can be
+  summed with SIMD instructions, sixteen values at a time.
+- **Statistics and skipping.** Each chunk records the minimum and maximum of each
+  column, so a query filtering on `placed_at` can discard whole files without
+  reading them.
+
+The trade is the mirror image. Fetching one complete row now means a read in
+each of 60 places, and updating one value means rewriting a compressed block. So
+columnar formats are wrong for the operational workload for exactly the reasons
+they are right for the analytical one. Parquet and ORC are the formats; both
+store column chunks with statistics in a footer.
+
+## What a table format adds
+
+Writing Parquet files into object storage gives you a *directory*, not a table,
+and the gap is wider than it looks. A reader must list the prefix to know what
+exists, which is slow and, on some stores, not immediately consistent. Two
+writers appending at once produce a set of files that neither intended. A reader
+that lists the prefix mid-write sees half a commit. Changing a column means
+rewriting everything and hoping nobody read it meanwhile.
+
+An <Term>open table format</Term> — Iceberg, Delta Lake, Hudi — keeps a metadata
+layer beside the data files that says which files make up the table *right now*.
+A write produces new data files and then atomically swaps a pointer to a new
+metadata version. That one mechanism delivers:
+
+- **Atomic commits**, so readers see all of a write or none of it.
+- **Snapshot isolation and time travel.** Every version is a snapshot; a reader
+  pins one for the duration of its query, and you can query the table as of
+  last Tuesday.
+- **Schema evolution** by column id rather than position, so renaming a column
+  is a metadata change and adding one does not rewrite a byte.
+- **Row-level deletes and updates** without rewriting the table, which is how
+  "delete this customer's data" stops being a multi-day job.
+- **Hidden partitioning** (Iceberg): the table records that it is partitioned by
+  day, so a query filtering on a timestamp gets the pruning without the analyst
+  knowing the layout.
+
+<Callout kind="insight" title="The distinction worth keeping">
+Parquet is how one file stores columns. A table format is how a set of files
+behaves like a table. People say "we use Parquet" and mean they have files in a
+bucket — which is the state the table format exists to improve on.
+</Callout>
+
+## The catalog
+
+A table format needs something to say *where the current metadata pointer is*
+for a named table, and to make that swap atomically. That is the catalog — the
+<Term>metastore</Term> in its older form, the Iceberg REST catalog, Glue, Unity,
+Polaris in newer ones.
+
+This is the piece that makes a <Term>lakehouse</Term> a lakehouse rather than a
+pile of files: because the catalog is shared, Spark can write a table that Trino
+queries, DuckDB reads locally and the warehouse engine joins against — one copy
+of the data, several engines, no export step. It is also where table-level access
+control lives, which is the practical reason it cannot be an afterthought.
+
+The catalog is consequently a single point of failure and the thing to be most
+careful about locking yourself into. The data files are portable; a proprietary
+catalog is not.
+
+## Keeping the boundary honest
+
+The failure mode is not choosing wrongly, it is letting the boundary blur. Two
+rules worth holding.
+
+**Analytical questions do not get answered from the operational store.** Not on
+the primary, and not on a replica — the replica fixes the blast radius, not the
+nine minutes.
+
+**Operational features do not get served from the lakehouse.** A query that
+takes 800 milliseconds and scans a day of files is fine for a report and not
+fine behind a page load. When a product feature genuinely needs an aggregate, the
+answer is to precompute it into the operational store, not to put a lakehouse
+query on the request path.
+
+The honest shape is a one-way flow: change data capture from the operational
+store into the lakehouse, aggregates computed there, and anything the product
+needs written back as rows. Each store does what its layout makes cheap.

@@ -1,0 +1,104 @@
+[
+  {
+    "id": "webhooks-and-callbacks-q1",
+    "prompt": "A checkout endpoint sends its `order.paid` webhook inline, inside the request that created the order. What is the first thing that goes wrong?",
+    "options": [
+      { "id": "a", "text": "The webhook payload is signed with a stale secret" },
+      {
+        "id": "b",
+        "text": "A slow or unreachable receiver makes checkout slow or fail, so a customer's endpoint becomes your availability"
+      },
+      { "id": "c", "text": "Events arrive out of order more often" },
+      {
+        "id": "d",
+        "text": "The receiver cannot verify the signature because the order is not yet committed"
+      }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Delivery must be a background job reading from durable storage, because a receiver you do not control is now in the critical path of a transaction you do. Option (d) points at something real and adjacent — the event must be written in the same transaction as the thing it describes, or you can send a webhook for an order that rolled back — but that is an argument about where the event is recorded, not about when it is delivered."
+  },
+  {
+    "id": "webhooks-and-callbacks-q2",
+    "prompt": "Why is at-least-once the only delivery guarantee a webhook sender can realistically offer?",
+    "options": [
+      { "id": "a", "text": "Because HTTP has no acknowledgement mechanism" },
+      {
+        "id": "b",
+        "text": "Because a lost acknowledgement is indistinguishable from a lost delivery, so the sender must either retry and risk a duplicate or not retry and risk a loss"
+      },
+      { "id": "c", "text": "Because TCP can reorder packets" },
+      { "id": "d", "text": "Because receivers are not required to return 200" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The receiver can apply the event and then fail to say so; from the sender's side that looks exactly like the event never arriving, and the two cases need opposite responses. Option (a) is the near miss: HTTP does have an acknowledgement — the response — and the problem is precisely that the acknowledgement itself can be lost, which no protocol feature removes."
+  },
+  {
+    "id": "webhooks-and-callbacks-q3",
+    "prompt": "A receiver verifies signatures by parsing the JSON body, re-serialising it, and computing the HMAC over the result. Verification fails intermittently. Why?",
+    "options": [
+      { "id": "a", "text": "The shared secret is being rotated" },
+      {
+        "id": "b",
+        "text": "Re-serialising can change key order, spacing or number formatting, so the bytes signed are not the bytes sent"
+      },
+      { "id": "c", "text": "HMAC is not deterministic" },
+      { "id": "d", "text": "The timestamp in the header changes between parse and verify" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "A signature covers bytes, and any round trip through an object loses the exact bytes — which is why the documentation has to say \"the raw body\" and the receiver has to capture it before any middleware parses it. Option (a) is the tempting answer because rotation genuinely does cause intermittent failures, which is why senders accept two secrets at once; but here the failures would track the shape of the payload rather than the rotation window."
+  },
+  {
+    "id": "webhooks-and-callbacks-q4",
+    "prompt": "A receiver gets `subscription.updated` before `subscription.created`. Whose problem is this and what is the fix?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The sender's: deliveries should be serialised per customer so order is preserved"
+      },
+      {
+        "id": "b",
+        "text": "Nobody's fault; the sender should publish a version per subject and the receiver should ignore anything not newer than what it holds"
+      },
+      {
+        "id": "c",
+        "text": "The receiver's: it should queue events and sort them by timestamp before applying"
+      },
+      { "id": "d", "text": "The network's: enabling HTTP/2 preserves ordering across requests" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Concurrency and retries reorder deliveries, so order is not something a sender can promise without giving up throughput; a version per subject lets the receiver be correct without it. Option (c) is the near miss, and it is what receivers reach for: sorting a buffer by timestamp only works if you know you have the whole window, and an event retried an hour later arrives long after the buffer has been drained."
+  },
+  {
+    "id": "webhooks-and-callbacks-q5",
+    "prompt": "One customer's endpoint starts taking 40 seconds to respond and your delivery latency rises for everyone. What is the structural fix?",
+    "options": [
+      { "id": "a", "text": "Increase the number of delivery workers" },
+      {
+        "id": "b",
+        "text": "Bound in-flight deliveries per endpoint and apply a short timeout, so one receiver's backlog cannot consume shared capacity"
+      },
+      { "id": "c", "text": "Remove retries, so each event is attempted only once" },
+      { "id": "d", "text": "Deliver events in larger batches to reduce the number of requests" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Without isolation, every slow receiver is a shared outage, and the fix is to make one customer's backlog one customer's problem. Option (a) is the instinctive response and buys time at best — more workers are simply more capacity for the slow endpoint to occupy, and the next slow receiver consumes those too."
+  },
+  {
+    "id": "webhooks-and-callbacks-q6",
+    "prompt": "A customer asks \"how do I know I haven't missed an event?\" Which answer is strongest?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Our delivery success rate is 99.99%, so you almost certainly have not"
+      },
+      {
+        "id": "b",
+        "text": "Treat the webhook as a hint and reconcile against the cursor-based change feed, which is the authoritative record"
+      },
+      { "id": "c", "text": "Re-register your endpoint and we will resend the last 24 hours" },
+      { "id": "d", "text": "Check your server logs for 5xx responses to our deliveries" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Push alone can never answer this, because the question is about events the receiver has no record of; a pullable feed with a cursor lets them walk forward from a known position and find out for themselves. Option (c) is a useful operational tool and many APIs offer it, but a manual resend is something they must ask you for and cannot verify, where a feed is a check they can run on a schedule."
+  }
+]

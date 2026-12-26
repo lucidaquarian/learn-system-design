@@ -1,0 +1,157 @@
+---
+slug: api-design-principles
+title: Designing an API That Survives Its Callers
+module: m1a-api-design
+order: 2
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [api-styles]
+go_deeper: [idempotency]
+video: api-design-principles
+widgets: []
+quiz: api-design-principles.quiz.json
+exercise: api-design-principles.exercise.md
+glossary_terms: [error envelope]
+summary: An API is a promise to people who cannot redeploy when you change your mind. Consistent names, an error shape that never moves, writes that are safe to retry, and additive-only change are the four habits that make that promise keepable.
+---
+
+A payment request times out. The client library retries, as it was configured
+to. The customer is charged twice.
+
+Nothing failed at the moment of the incident. Three decisions made months
+earlier did: the write was not safe to retry, the error carried nothing the
+client could act on, and the client's author could not have known either, because
+the API never said. An API is a promise to people who cannot redeploy when you
+change your mind, and almost everything in this lesson follows from that one
+asymmetry.
+
+## Name things once, and the same way everywhere
+
+Pick a shape and repeat it. Collections are plural nouns, a member is that
+collection plus an id, nesting stops when the child is addressable on its own.
+
+```
+GET    /shipments
+POST   /shipments
+GET    /shipments/{id}
+GET    /shipments/{id}/stops
+PATCH  /shipments/{id}
+```
+
+The win is not elegance, it is that a caller who has used one endpoint can guess
+the next. Inconsistency is the tax: `userId` here and `user_id` there,
+`createdAt` on one resource and `created` on another, an id that is a number in
+one response and a string in the next. Each is trivial and none can be fixed
+later without breaking someone. Decide the casing, the id type, the timestamp
+format — one format, with a time zone — and the pagination shape once, write it
+down, and never make an exception for one endpoint.
+
+## Status codes that mean something
+
+The status code is for the machine; the body is for the human and for the
+branch the machine takes next. Codes earn their keep when they divide
+responsibility:
+
+- **400** the request is malformed — the client cannot fix it by retrying.
+- **401 / 403** not authenticated, versus authenticated and not allowed. These
+  are different problems with different fixes and should never be merged.
+- **404** no such resource. Also the right answer for a resource the caller may
+  not see, when confirming its existence would leak something.
+- **409** the request is well-formed but conflicts with the current state — a
+  version mismatch, a duplicate, an order already shipped.
+- **422** well-formed and syntactically valid, but semantically rejected.
+- **429** slow down; pair it with `Retry-After` so the client knows how much.
+- **5xx** it is mine, not yours, and a retry is reasonable.
+
+That last line is the real contract. A 4xx says *do not retry, change
+something*; a 5xx says *this may work later*. An API that returns 500 for a bad
+field teaches every client to retry a request that will never succeed, which is
+how one bad deploy becomes a retry storm.
+
+## One error shape, forever
+
+Every failure returns the same <Term>error envelope</Term>:
+
+```json
+{
+  "error": {
+    "code": "shipment_already_delivered",
+    "message": "Shipment ship_8831 was delivered on 2025-03-02 and cannot be cancelled.",
+    "request_id": "req_01HQ...",
+    "details": { "shipment_id": "ship_8831", "delivered_at": "2025-03-02T11:04:12Z" }
+  }
+}
+```
+
+Four properties matter. The `code` is stable and machine-readable, so client
+code branches on it — never on the message, which you will want to reword. The
+`message` is for a human reading a log, and it says what to do, not merely what
+went wrong. The `request_id` is the single most useful field in the whole
+response, because it turns "it failed sometimes last Tuesday" into a line in
+your logs. And `details` is structured, so a form can highlight the field that
+was rejected without parsing prose.
+
+Returning validation failures one at a time, so a caller fixes a field, resubmits
+and learns about the next one, is a small cruelty that is easy to avoid: return
+them all.
+
+## Make writes safe to retry
+
+A timeout tells the caller nothing. The request may never have arrived, may have
+been applied and the response lost, or may still be running. The client has two
+options — retry and risk a duplicate, or give up and risk a lost write — and
+neither is correct. The only way out is for the server to make the retry safe.
+
+The mechanism is a key the *client* generates, one per intent, and sends with
+the write:
+
+```
+POST /payments
+Idempotency-Key: 8f2c9d1a-5b6e-4f03-9a77-1c0b3f2e4d55
+```
+
+The server stores the key with the response it produced. A second request with
+the same key does not execute; it returns the stored response. Three details
+decide whether this actually works:
+
+**The key names the intent, not the attempt.** Every retry of one charge carries
+the same key. A new charge gets a new key. A client that generates a fresh key
+per attempt has built an elaborate way of doing nothing.
+
+**The record is written in the same transaction as the effect.** If the charge
+commits and the key does not, the retry charges again, which is the bug the
+whole mechanism exists to prevent.
+
+**The same key with a different body is an error, not a replay.** Return 409 or
+422 rather than quietly serving the old response for a request that asked for
+something else.
+
+Keys are scoped per caller and expire — 24 hours is a common window — and the
+API documents both. `GET`, `PUT` and `DELETE` are naturally idempotent and need
+none of this; it is `POST` that needs the help.
+
+## Designing for the caller you cannot deploy alongside
+
+The rule is short: **you can add, you cannot remove or re-mean.**
+
+Safe: a new optional field in a request, a new field in a response, a new
+endpoint, a new value in an enum you documented as open. Breaking, even when it
+feels like a fix: removing a field, renaming one, tightening validation that
+used to pass, changing a default, narrowing what a value means, making an
+optional parameter required, or returning a new enum value that callers were
+told was closed.
+
+Note that tightening validation is on the breaking list. Rejecting input you
+used to accept is a behaviour change, and somebody is sending it.
+
+For the change that cannot be additive, the sequence is the same every time:
+ship the new field beside the old one, measure who still uses the old one — by
+caller, from your own logs, which means you need per-caller usage data before
+you need it — announce a date, and only then remove. A version in the path buys
+you the ability to run two shapes at once; it does not buy you the ability to
+skip the measuring.
+
+Three questions to ask of any endpoint before it ships: what does a caller do
+when this returns an error, what happens if they send it twice, and what can I
+change about it next year?

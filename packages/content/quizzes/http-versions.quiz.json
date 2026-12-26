@@ -1,0 +1,74 @@
+[
+  {
+    "id": "http-versions-q1",
+    "prompt": "Why did browsers open about six connections per host under HTTP/1.1?",
+    "options": [
+      { "id": "a", "text": "To spread load across several servers behind the hostname" },
+      { "id": "b", "text": "Because a connection carries one response at a time, so parallelism had to come from more connections" },
+      { "id": "c", "text": "Because TCP limits a connection to one request" },
+      { "id": "d", "text": "To reduce the cost of the TLS handshake" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "HTTP/1.1 has no way to interleave two responses on one connection, so the only route to parallelism is more connections, and six was the compromise between parallelism and setup cost. Option (c) is the near miss: TCP is perfectly happy to carry many requests on one connection — keep-alive does exactly that — it is HTTP/1.1's framing that cannot interleave the responses. More connections make the handshake cost higher, not lower."
+  },
+  {
+    "id": "http-versions-q2",
+    "prompt": "A site still shards its assets across `static1`, `static2` and `static3`. It is now served over HTTP/2. What is the effect?",
+    "options": [
+      { "id": "a", "text": "No effect either way; the sharding is simply redundant" },
+      { "id": "b", "text": "It is now harmful: each extra host costs another connection and handshake, and splits the header compression table" },
+      { "id": "c", "text": "It still helps, because HTTP/2 also limits concurrent streams per host" },
+      { "id": "d", "text": "It is harmful only on HTTP/3" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "HTTP/2 multiplexes everything over one connection, so extra hosts buy nothing and cost a handshake each, plus a smaller shared header table per connection. Option (a) is the tempting answer — \"harmless legacy\" — and it is wrong by exactly the cost of those connections. HTTP/2 does negotiate a maximum concurrent stream count, but it is typically around a hundred, far above what a page needs. Browsers may partly rescue you through connection coalescing when the hosts share an address and certificate."
+  },
+  {
+    "id": "http-versions-q3",
+    "prompt": "HTTP/2 multiplexes many streams over one connection. Where does head-of-line blocking still occur?",
+    "options": [
+      { "id": "a", "text": "Nowhere; multiplexing eliminates it" },
+      { "id": "b", "text": "At the transport: TCP delivers bytes in order, so one lost packet holds up every stream on the connection" },
+      { "id": "c", "text": "At the server, which must still process requests one at a time" },
+      { "id": "d", "text": "In the header compression table, which is processed sequentially" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "Multiplexing removes blocking at the request level, which is what HTTP controls. It cannot remove it at the transport level, because TCP's contract is an ordered byte stream: a gap stops delivery of everything after it until the gap is filled. Option (a) is the near miss and the most common misreading of HTTP/2's benefits — on a clean network it looks true, and on a lossy one it is exactly wrong, which is why six HTTP/1.1 connections can occasionally beat one multiplexed one."
+  },
+  {
+    "id": "http-versions-q4",
+    "prompt": "What is the primary thing HTTP/3 changes, compared with HTTP/2?",
+    "options": [
+      { "id": "a", "text": "A new request framing with better header compression" },
+      { "id": "b", "text": "It runs over QUIC, which recovers from loss per stream, so one missing packet delays only its own stream" },
+      { "id": "c", "text": "It removes the need for TLS" },
+      { "id": "d", "text": "It allows more concurrent streams per connection" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "HTTP/3 keeps HTTP/2's model of streams and frames and changes what sits underneath: QUIC over UDP, which tracks loss per stream. That is the reason it exists. Option (a) is the near miss — the header compression scheme did change, to work with out-of-order delivery — but that is a consequence of the transport change, not the point of it. HTTP/3 does not remove encryption; QUIC has TLS built into it rather than layered above."
+  },
+  {
+    "id": "http-versions-q5",
+    "prompt": "A page fetches an HTML document, then a script named in it, then an API response the script requests, then an image named in that response. Which HTTP version makes this fastest?",
+    "options": [
+      { "id": "a", "text": "HTTP/3, because QUIC parallelises the four fetches" },
+      { "id": "b", "text": "HTTP/2, because multiplexing lets all four go out at once" },
+      { "id": "c", "text": "None of them meaningfully: the four fetches are sequential by construction, so all three versions pay four round trips" },
+      { "id": "d", "text": "HTTP/1.1, because six connections are available for four requests" }
+    ],
+    "correct_option_id": "c",
+    "explanation": "Each fetch depends on the result of the previous one, so no amount of multiplexing helps — you cannot request something whose URL you do not yet know. Newer versions make parallel requests cheaper and do nothing for sequential ones. Option (b) is the near miss and is the reasoning that keeps teams optimising transport when the dependency chain is the problem: the fix is to remove a step, for example by having the document carry what the script would have fetched."
+  },
+  {
+    "id": "http-versions-q6",
+    "prompt": "Your CDN serves HTTP/3 to browsers but speaks HTTP/1.1 to your origin. What follows?",
+    "options": [
+      { "id": "a", "text": "Nothing; the version on each leg is independent and both are optimal" },
+      { "id": "b", "text": "The two legs want opposite things, so asset decisions tuned for one hurt the other — and the origin leg is the one still limited by per-connection responses" },
+      { "id": "c", "text": "Browsers will fall back to HTTP/1.1 to match the origin" },
+      { "id": "d", "text": "The CDN cannot cache responses when the versions differ" }
+    ],
+    "correct_option_id": "b",
+    "explanation": "The legs really are independent, which is the half-truth in option (a), but the consequence is that advice contradicts itself across them: unbundling many small assets is cheap on the browser leg and expensive on the origin leg, where responses still queue per connection. The practical move is to find out which version each leg speaks before changing an asset strategy. The browser's version is negotiated with the CDN and is unaffected by what the CDN does upstream."
+  }
+]

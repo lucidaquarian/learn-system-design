@@ -1,0 +1,184 @@
+---
+slug: api-versioning
+title: API and Schema Versioning
+module: s1-designing-for-change
+order: 3
+layer: depth
+tracks: [staff]
+duration_minutes: 12
+prerequisites: [api-design-principles, strangler-fig]
+go_deeper: [deprecation, zero-downtime-migrations]
+video: api-versioning
+widgets: []
+quiz: api-versioning.quiz.json
+exercise: api-versioning.exercise.md
+glossary_terms: [breaking change, additive change, expand and contract, tolerant reader]
+summary: A version number is a way of deciding who pays for a change - you, by running two implementations, or every caller at once. Most of the work is in knowing precisely which changes break, keeping both shapes valid at the same time, and being able to name who is still on the old one.
+---
+
+Every change to a published interface is a question about who pays. You can
+absorb the cost — keep the old shape working alongside the new one, run both,
+test both — or you can push it onto everyone who calls you, all at once, on a
+date you chose.
+
+A version number is not a solution to that question. It is a way of writing the
+answer down. The interesting work is on either side of it: knowing exactly which
+changes break a caller, and being able to say who is still on the old shape.
+
+## Breaking, precisely
+
+A change is a <Term>breaking change</Term> if a caller written against the old
+contract, and not modified, stops working. That is a statement about callers,
+not about your schema — which is why a schema linter cannot answer it for you.
+
+These are <Term>additive change</Term>s, and they are safe:
+
+- a new endpoint;
+- a new optional request field with a defined default;
+- a new field in a response;
+- relaxing a validation rule, so inputs that were rejected are now accepted.
+
+These break callers:
+
+- removing or renaming anything;
+- making an optional request field required;
+- narrowing a type — a free string that becomes an enum, a 64-bit integer that
+  becomes 32-bit;
+- changing a default, including a page size;
+- returning a different status code for a condition that already existed;
+- tightening validation, so inputs that were accepted are now rejected.
+
+The pattern underneath: **loosening what you accept is safe, tightening it is
+not; adding to what you return is safe, removing from it is not.** The two
+edges of an interface have opposite rules, and mixing them up is where most
+accidental breakage comes from.
+
+Two cases sit between the lists and account for most of the arguments.
+
+**A new enum value.** Additive on paper. It breaks every caller that wrote a
+`switch` with no default branch, or that validates the response against a
+strict schema. Whether it breaks depends entirely on a property of callers you
+do not control — which is why the compatibility rules have to be published as
+part of the contract: callers must ignore unknown fields and tolerate unknown
+enum values. A caller built that way is a <Term>tolerant reader</Term>, and
+your freedom to make additive changes is exactly as real as their tolerance.
+
+**The same field, a different meaning.** `status: "complete"` used to mean the
+payment was captured; now it means it was authorised. No schema diff shows it,
+every test passes, and every caller is now wrong in a way that will surface as a
+support ticket about money. This is the most expensive change in the lesson and
+it has no technical signal at all.
+
+<Callout kind="insight" title="The test is behavioural, not structural">
+"Would a caller written last year, and not touched since, still behave
+correctly?" If you cannot answer that without knowing what the caller does with
+the field, the change is breaking until proven otherwise.
+</Callout>
+
+## Three strategies, and where the cost lands
+
+**In the URL** — `/v2/orders`. Visible in logs, caches and browsers, trivial to
+route, and easy to explain. Its cost is granularity: a URL version tends to be a
+version of *everything*, so a caller who wants one fixed field has to migrate
+their entire integration, and you run two complete stacks until the last one
+leaves.
+
+**In a header** — `Accept: application/vnd.acme.v2+json`, or a dated
+`Api-Version: 2026-04-01`. One URL per resource, and versions can be per
+endpoint rather than per API. The cost is invisibility: it is harder to see in
+a log, easy to get wrong in a cache key, and impossible to type into a browser.
+The dated variant usually comes with a compatibility layer that translates an
+old date's request and response to and from the current internal shape, which
+concentrates the cost in one tested place instead of spreading it through the
+code. Stripe is the worked example: it builds each response at the current
+version and then walks it back through one module per version change until it
+reaches the date the caller asked for, which is how it has kept every version
+since 2011 answering.
+
+**Not at all** — one live version, and only compatible changes to it. No
+migration is ever required of a caller, which is the strongest thing you can
+offer a public API. The cost moves to your design: you can never take anything
+back without a deprecation, so fields accumulate, and the rare genuinely
+breaking change needs a process rather than a release.
+
+The choice that matters is not the syntax. It is **granularity** — whether a
+version covers the whole API, one endpoint, or one field. Per-field evolution,
+where new fields arrive and old ones are retired individually, is the cheapest
+for callers and asks the most discipline of you. Whole-API versions are the
+reverse, and they are why so many `/v2` migrations stall: the caller has no
+reason to move and every reason to wait.
+
+## Expand and contract
+
+Most of the changes you want do not need a version at all, if you are willing to
+let both shapes exist for a while. <Term>Expand and contract</Term> is three
+phases, and it applies identically to an API field and a database column.
+
+**Expand.** Add the new thing beside the old. Both are populated on write; the
+old one is still what everybody reads. Nothing has moved yet and nothing can
+break, because any caller and any deploy order sees a valid world.
+
+**Migrate.** Move readers to the new thing, one at a time, at their own pace.
+Backfill the historical data so the new field is correct for old records too.
+
+**Contract.** Remove the old thing once nothing reads it.
+
+The property that makes it safe is that the two shapes are simultaneously valid,
+so the order of deploys stops mattering — which is the same property that lets a
+database schema change and the application that uses it ship independently.
+That ordering is the subject of its own lesson.
+
+Phase three is where it stops being symmetric, and the asymmetry is worth
+knowing before you promise a date.
+
+For a **request** field you can measure the migration: count the requests still
+sending the old field, by caller, and the number goes to zero or it does not.
+
+For a **response** field you cannot. Nothing in an HTTP response tells you which
+parts of it the caller read. A field nobody has used for two years and a field
+your largest customer's billing reconciliation depends on look exactly the same
+from your side. Removing a response field is therefore never a measurement, it
+is an announcement — unless the caller tells you what they want, which is what
+sparse field sets and field masks are for: when the request says which fields it
+needs, deleting an unrequested one becomes a measurable change again.
+
+## Two versions at once, in the code
+
+Supporting two versions costs something every time you change anything, not once
+at the moment you branch. Where you put the branch decides how much.
+
+The expensive arrangement is `if (version >= 2)` scattered through the business
+logic. Every subsequent change now has two code paths; the tests either double
+or, more often, cover one path and not the other, and the version that is not
+exercised by your own staging traffic is the one that rots.
+
+The arrangement that holds up keeps versions at the edge. One internal model —
+the newest one — and a pair of translations per supported version: upconvert the
+request on the way in, downconvert the response on the way out. The core has no
+idea versions exist. Each old version is then a small, independently testable
+pair of functions, and dropping that version is deleting them.
+
+That shape also tells you what an extra version actually costs: one more pair of
+translations, one more set of contract tests, and one more row in every matrix
+you reason about. Two live versions is routine. Five is a product with its own
+roadmap, and nobody decided to build it.
+
+## You cannot deprecate what you cannot see
+
+All of this assumes you can answer one question: who is calling this, and with
+what?
+
+That means an authenticated identity on every request, usage counted per route
+and per version, and a window long enough to catch the long tail. A week of data
+makes the quarterly reconciliation job invisible, and the quarterly job is
+exactly the caller that will break loudly, during quarter-end, three days after
+you removed the field.
+
+The callers that make this hard are predictable: the mobile release from 2019
+that cannot be forced to upgrade, the partner integration whose author has left,
+the internal script with no owner and a hardcoded token. None of them appear in
+a design review. All of them appear in the usage data, if you are keeping any.
+
+Which is the real prerequisite for the next lesson, and the question to sit with
+here: **if you removed a response field tomorrow, could you name who would
+notice — or would you find out from them?**

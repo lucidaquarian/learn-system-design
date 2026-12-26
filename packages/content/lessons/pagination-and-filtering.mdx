@@ -1,0 +1,144 @@
+---
+slug: pagination-and-filtering
+title: Pagination, Filtering, and Large Result Sets
+module: m1a-api-design
+order: 3
+layer: core
+tracks: [core, staff]
+duration_minutes: 9
+prerequisites: [api-design-principles]
+go_deeper: [indexes]
+video: pagination-and-filtering
+widgets: []
+quiz: pagination-and-filtering.quiz.json
+exercise: pagination-and-filtering.exercise.md
+glossary_terms: [offset pagination, keyset pagination, page token, unbounded query]
+summary: Offset pagination makes the database count rows it will throw away, so the last page of a long list costs the most. Keyset pagination replaces counting with a seek, and the rest of the problem is deciding what the cursor encodes and what a caller is allowed to ask for.
+---
+
+A customer runs a nightly export against your API. Four hundred thousand
+orders, twenty at a time. Page 1 returns in 4 ms. Page 500 takes 90 ms. Page
+15,000 times out, and the export has been failing silently for a week.
+
+Nothing changed. The query is the same query. The only thing that grew was the
+number the customer asked the database to skip.
+
+## The work you cannot see
+
+<Term>Offset pagination</Term> is the obvious design and the one every ORM makes
+easy:
+
+```sql
+SELECT * FROM orders ORDER BY created_at DESC LIMIT 20 OFFSET 299980;
+```
+
+The database cannot jump to row 299,981. It has no way to know which row that
+is without producing the 299,980 rows before it, in order, and discarding every
+one. An index on `created_at` helps it produce them in order; it does not
+excuse it from walking them.
+
+So the cost of a page is linear in its offset, and the cost of walking the
+whole list is quadratic in its length. The last page of a 400,000-row export
+does roughly 20,000 times the work of the first. Worse, the pages that are slow
+are the ones at the end, which is where an export is when it has already been
+running for an hour — so the failure arrives late, under load, far from the
+change that caused it.
+
+`COUNT(*)` for a total page count has the same shape of problem and is worth
+questioning separately: almost no interface needs an exact total, and "more
+results" is cheap where "page 14 of 2,117" is not.
+
+## Seek, do not count
+
+<Term>Keyset pagination</Term> asks a different question. Instead of *skip
+299,980 rows*, it asks *give me the rows that come after this one*:
+
+```sql
+SELECT * FROM orders
+WHERE (created_at, id) < ('2025-03-02T11:04:12Z', 'ord_8831')
+ORDER BY created_at DESC, id DESC
+LIMIT 20;
+```
+
+That is an index seek followed by a scan of twenty rows. Every page costs the
+same as the first, whether it is page 2 or page 15,000.
+
+Two conditions make it work. The sort key must be unique, which usually means
+appending the primary key as a tiebreaker — without it, two orders created in
+the same millisecond will either be skipped or repeated at a page boundary. And
+the index must cover the sort columns in the sort order, or you are back to
+producing and discarding.
+
+What you give up is random access. There is no way to ask for "page 500"
+without walking to it, so keyset suits infinite scroll, exports and sync
+cursors, and does not suit a numbered pager. That is usually a fair trade,
+because a numbered pager over 20,000 pages was never a usable interface.
+
+## What the cursor must encode
+
+Hand the caller a <Term>page token</Term>, not a row id:
+
+```
+"next": "eyJrIjpbIjIwMjUtMDMtMDJUMTE6MDQ6MTJaIiwib3JkXzg4MzEiXSwiZiI6ImE5YyIsInYiOjF9"
+```
+
+Opaque, because every property of it that a caller can see is a property you
+can no longer change. Inside, four things:
+
+- **The sort key values of the last row returned** — the cursor's actual job.
+- **The sort order**, so reversing direction is a different cursor rather than
+  a silent reinterpretation of this one.
+- **A fingerprint of the filters and the sort**. A cursor from
+  `status=shipped` used against `status=pending` is meaningless; detect it and
+  return 400 rather than returning something arbitrary.
+- **A version**, so you can change the encoding later and recognise old tokens
+  instead of misreading them.
+
+Sign the token if its contents would leak anything — a customer id, a row
+count, the shape of your schema. Signing also stops a caller crafting a cursor
+by hand and then depending on the format, which is the opaque promise being
+enforced rather than merely stated.
+
+## The set moves while it is being read
+
+Over a changing table, offset pagination is not merely slow but wrong. If a row
+is inserted at the top between page 3 and page 4, every row shifts down one: the
+last row of page 3 reappears as the first row of page 4. If a row is deleted,
+one row is skipped entirely and never seen. An export of 400,000 rows against a
+busy table will quietly contain duplicates and omissions, and nothing in the
+response says so.
+
+Keyset pagination is stable against inserts and deletes *elsewhere* in the set,
+because the cursor names a position in the data rather than a count of rows.
+It is not magic: if a row's sort key is updated, it moves, and a reader may
+see it twice or not at all.
+
+Three honest answers, in increasing cost. Sort by something immutable —
+`created_at` with an id tiebreaker rarely changes, where `updated_at` changes
+constantly and is the worst key for a stable walk. Offer an `as_of` parameter
+and read at a snapshot, which some databases give you cheaply and others do
+not. Or document that the list is eventually consistent under concurrent
+writes, and give consumers an idempotent way to apply what they read — which
+is what most sync APIs do, and why they return an `updated_at` watermark
+instead of pretending the set stood still.
+
+## Bounding what a caller can ask for
+
+An <Term>unbounded query</Term> is one whose cost is set by your data rather
+than by the caller's parameters, and the caller who finds one is almost never
+malicious. It is a backfill script with no limit, written by someone who
+assumed the API would stop them.
+
+So stop them. A default page size and a maximum page size, with the maximum
+enforced by clamping rather than by an error. Filters only on indexed columns —
+publishing a filter you cannot serve efficiently is a promise to do arbitrary
+work. A bounded time window on anything list-shaped, so "all orders" means "all
+orders in a period". A total cost budget per caller rather than a request count,
+because one expensive request and a thousand cheap ones are not the same load.
+And a 429 with `Retry-After` when the budget is spent.
+
+Each of these is a line in your documentation that converts an outage into a
+rejected request, which is the whole job.
+
+The question to ask of any list endpoint: **what does this cost on the largest
+account you have, and what stops it being asked for twice a second?**

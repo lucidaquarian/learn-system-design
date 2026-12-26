@@ -96,8 +96,19 @@ export const SCRIPT_WORD_BOUNDS: Record<Layer, { min: number; max: number }> = {
 
 export const CAPSTONE_WORD_BOUNDS = { min: 1000, max: 3200 };
 
-export const isCapstoneModule = (moduleId: string): boolean =>
-  moduleId === 'm9-capstones' || moduleId === 's7-senior-capstones';
+const CAPSTONE_MODULES = new Set([
+  'm9-capstones',
+  // Added by the curriculum audit (D-016) after the capstone budget was set
+  // in D-012, and omitted from this list at the time. Its seven lessons are
+  // the same kind of artefact as m9's — requirements, estimation, high-level
+  // design, deep dives, bottlenecks, evolution — and the module is titled
+  // "More Capstone Designs" in modules.yaml, so the core bound of 700-1,200
+  // words was holding them to a third of their peers' length.
+  'm10-more-capstone-designs',
+  's7-senior-capstones',
+]);
+
+export const isCapstoneModule = (moduleId: string): boolean => CAPSTONE_MODULES.has(moduleId);
 
 export const wordBoundsFor = (lesson: Pick<LessonFrontmatter, 'layer' | 'module'>) =>
   isCapstoneModule(lesson.module) ? CAPSTONE_WORD_BOUNDS : SCRIPT_WORD_BOUNDS[lesson.layer];
