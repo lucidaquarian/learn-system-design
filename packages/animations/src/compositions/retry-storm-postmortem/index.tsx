@@ -562,7 +562,7 @@ const FIX_COPY: readonly StormBandCopy[] = [
     ],
   },
   {
-    readout: '900 became 4,350',
+    readout: '900 became 2,700',
     note: [
       'The trigger was a deploy. The cause was a policy that could',
       'triple offered load in front of 33% of headroom.',

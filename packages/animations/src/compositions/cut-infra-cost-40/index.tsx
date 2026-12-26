@@ -280,7 +280,7 @@ const SAVINGS_BEATS = [0, 5.6, 11.6, 17.6] as const;
 
 const SAVINGS_BAND = [
   {
-    readout: '41 points, five places',
+    readout: '41 points, six places',
     note: ['No single change gets there, and the early', 'ones buy the patience for the later ones.'],
     tone: 'accent' as const,
   },

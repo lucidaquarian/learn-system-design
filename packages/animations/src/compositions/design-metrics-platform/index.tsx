@@ -315,7 +315,7 @@ function TierScene() {
       })}
 
       <Label x={CONTENT.centreX} y={388} size={21} weight={650} color={palette.accent} opacity={price}>
-        {'Thirteen months of history for about the price of nine days of raw data'}
+        {'Thirteen months of history for about the price of twenty-five raw days'}
       </Label>
 
       {[

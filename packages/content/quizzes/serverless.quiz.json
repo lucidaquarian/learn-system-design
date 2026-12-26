@@ -73,11 +73,11 @@
     "prompt": "A nightly job takes about 40 minutes on an instance. The team wants to move it to functions. What is the first problem to solve?",
     "options": [
       { "id": "a", "text": "The cost, since 40 minutes of execution is expensive" },
-      { "id": "b", "text": "The execution time limit, which caps a single invocation well below 40 minutes" },
+      { "id": "b", "text": "The execution time limit, which on most platforms caps an invocation well below 40 minutes" },
       { "id": "c", "text": "Cold starts, which will add to the runtime" },
       { "id": "d", "text": "Statelessness, since the job holds data in memory" }
     ],
     "correct_option_id": "b",
-    "explanation": "The job simply cannot run as one invocation, so everything else is downstream of splitting it into resumable chunks with their state somewhere durable — which is real engineering, not a setting. Option (d) is the near miss and is the second problem, and the two are connected: the chunking is what forces the state out of memory. A single cold start (c) is negligible against 40 minutes, and the cost (a) is a question you can only ask once the job fits."
+    "explanation": "On most platforms the job cannot run as one invocation, so everything else is downstream of splitting it into resumable chunks with their state somewhere durable — which is real engineering, not a setting. Option (d) is the near miss and is the second problem, and the two are connected: the chunking is what forces the state out of memory. A single cold start (c) is negligible against 40 minutes, and the cost (a) is a question you can only ask once the job fits."
   }
 ]

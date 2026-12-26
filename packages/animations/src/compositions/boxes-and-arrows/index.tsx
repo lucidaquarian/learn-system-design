@@ -352,8 +352,8 @@ const VOCAB_OPENING: Beat = {
   at: 0,
   readout: '7 roles, 7 colours',
   note: [
-    'Shape and colour say the same thing twice, so the',
-    'picture still reads printed in black and white.',
+    'Shape and colour say the same thing twice, so',
+    'most of the picture reads in black and white.',
   ],
 };
 

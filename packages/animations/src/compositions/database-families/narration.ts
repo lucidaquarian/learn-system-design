@@ -55,7 +55,7 @@ export const cues: Cue[] = [
   {
     from: 61.0,
     to: 66.5,
-    text: 'No constraints, so uniqueness becomes a race inside your application.',
+    text: 'Enforce uniqueness yourself and it becomes a race inside your application.',
   },
   { from: 66.5, to: 72.0, text: 'No ad-hoc queries: a new question means a new write path.' },
   {

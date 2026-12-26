@@ -56,7 +56,7 @@ opentelemetry: A vendor-neutral standard and set of libraries for emitting metri
 # --- SLOs and error budgets -----------------------------------------------
 service level indicator: A measurement of one aspect of service quality, expressed as the share of events that were good - for example the share of requests served under 300 ms.
 service level objective: A target for an indicator over a stated window, chosen as the level below which users start to be unhappy rather than as the level the system currently reaches.
-service level agreement: A contract with a customer promising a level of service and specifying what is owed when it is missed, which is why it is always looser than the objective behind it.
+service level agreement: A contract with a customer promising a level of service and specifying what is owed when it is missed, which is why it should be looser than the objective behind it.
 error budget: The failure an objective permits - one minus the target, over the window - treated as a quantity that can be spent, and whose exhaustion is a signal to stop shipping and start fixing.
 burn rate: How fast the error budget is being consumed, as a multiple of the rate that would exactly exhaust it over the window, which is what makes one alert work for both a sudden outage and a slow bleed.
 

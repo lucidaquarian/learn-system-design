@@ -58,7 +58,7 @@ conditional update: A single statement that folds the read into the write - upda
 # ---- design-metrics-platform ------------------------------------------------
 time series: A named stream of timestamped numbers, identified by a metric name together with its label values, whose writes arrive in time order and whose reads fetch long contiguous runs.
 rollup: A coarser-resolution summary of a series, written by a background job so the raw points behind it can be dropped. It stores several aggregates per bucket, because an average alone discards the spike anyone would look for.
-downsampling: Reducing the resolution of stored data as it ages, so thirteen months of history costs about as much as nine days of raw samples.
+downsampling: Reducing the resolution of stored data as it ages, so thirteen months of history costs about as much as twenty-five days of raw samples.
 retention tier: One rung of the resolution ladder - raw for days, minute buckets for weeks, coarser buckets for a year - each with its own resolution and lifetime.
 exemplar: A trace id attached to a metric sample, so a point on a latency chart leads to one of the individual requests that produced it.
 sketch: A small mergeable structure, such as a histogram or a HyperLogLog, stored in place of a computed number because percentiles and distinct counts cannot be averaged or summed after the fact.

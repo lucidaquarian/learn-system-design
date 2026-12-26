@@ -39,8 +39,9 @@ db.save(order)          // the old store
 newStore.save(order)    // the new one
 ```
 
-There is no transaction around those two lines, and there cannot be one across
-two systems. So the pair has outcomes the single write never had.
+There is no transaction around those two lines, and the two-phase commit that
+would give you one is a price almost nobody pays. So the pair has outcomes the
+single write never had.
 
 **The second write fails.** The first is committed, the caller got a success,
 and the new store is now behind by one change — permanently, because nothing in

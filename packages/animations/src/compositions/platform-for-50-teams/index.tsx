@@ -117,7 +117,7 @@ const ESTATE_BEATS = [0, 5.6, 11.6, 17.6] as const;
 const ESTATE_BAND = [
   {
     readout: '11 ways to deploy',
-    note: ['Four of them are one team\u2019s shell scripts.', 'Secrets are handled six ways, two of them badly.'],
+    note: ['Two of them are shell scripts, each a team\u2019s own.', 'Secrets are handled six ways, two of them badly.'],
     tone: 'warn' as const,
   },
   {

@@ -203,7 +203,7 @@ const KEY_SCHEMES: readonly KeyScheme[] = [
   {
     at: 12.5,
     name: 'Hash',
-    how: 'Hash the long URL and keep the first forty-three bits',
+    how: 'Hash the long URL and fold it into the seven-character space',
     good: ['Stateless', 'Same URL, same key'],
     bad: ['Collisions are certain at scale', 'A consistent read before every write'],
   },

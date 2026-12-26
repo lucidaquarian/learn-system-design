@@ -8,7 +8,7 @@ export const cues: Cue[] = [
   {
     from: 13.5,
     to: 20.0,
-    text: 'Each applies the other change as it was sent, and the two documents need not agree.',
+    text: 'Each applies the other change as it was sent, and the two documents do not agree.',
   },
   {
     from: 20.0,

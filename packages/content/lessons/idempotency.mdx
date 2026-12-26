@@ -94,9 +94,9 @@ if the side effect is external, the record must be written *before* the call,
 marked in-flight, so a retry can tell "already done" from "possibly done".
 
 **A conflicting reuse is an error, not a cache hit.** If a key arrives with a
-different request body, that is a client bug, and the honest response is a 409
-rather than quietly returning someone else's result. Stripe's API behaves this
-way, and it is worth copying.
+different request body, that is a client bug, and the honest response is an
+error rather than quietly returning someone else's result. Stripe rejects the
+mismatch, and it is worth copying.
 
 <Callout kind="warning" title="The in-flight case">
 A retry that arrives while the first attempt is still running is the case most
@@ -127,13 +127,12 @@ Put it together for `POST /charges`:
 
 1. The app generates a key when the user taps Pay, and stores it with the
    pending payment locally, so every retry of that tap reuses it.
-2. The server opens a transaction, inserts the key with status `in_flight`, and
-   relies on the primary key constraint: if the insert conflicts, this is a
-   retry.
+2. The server inserts the key with status `in_flight` and commits, relying on
+   the primary key constraint: if the insert conflicts, this is a retry.
 3. On conflict, read the row. `in_flight` returns 409. `done` returns the
    stored response, unchanged, including the original charge id.
-4. On success, perform the charge, then within the same transaction store the
-   response and set the status to `done`.
+4. On a clean insert, perform the charge, then in a second transaction store
+   the response and set the status to `done`.
 5. The key is kept for 24 hours — longer than any retry the app will make.
 
 The customer taps Pay twice, the network drops a response, the app retries

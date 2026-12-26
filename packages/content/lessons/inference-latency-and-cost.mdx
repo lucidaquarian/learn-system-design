@@ -14,7 +14,7 @@ quiz: inference-latency-and-cost.quiz.json
 exercise: inference-latency-and-cost.exercise.md
 glossary_terms:
   [time to first token, inter-token latency, output token, per-token pricing, token budget]
-summary: A model call sits two orders of magnitude below the slowest rung of the latency ladder, and it is priced by length rather than by request. That changes what you measure, why streaming becomes mandatory, and why a retry is no longer close to free.
+summary: A model call sits two rungs below the bottom of the latency ladder, and it is priced by length rather than by request. That changes what you measure, why streaming becomes mandatory, and why a retry is no longer close to free.
 ---
 
 import { LatencyLadder } from '@course/diagram-kit';
@@ -28,8 +28,8 @@ A model call takes seconds.
 <LatencyLadder />
 
 Put a generation call on that ladder and it lands two rungs below the bottom:
-roughly a hundred times a cross-continent round trip for a short reply, and a
-thousand times for a long one. Every rule of thumb that assumed the network was
+roughly three times a cross-continent round trip to the first token, and fifty
+times for a complete reply. Every rule of thumb that assumed the network was
 your slowest dependency now points at the wrong thing.
 
 ## Two latencies, and users feel the first

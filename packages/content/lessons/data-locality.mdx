@@ -74,7 +74,7 @@ A request that serves entirely from local data takes, say, 40 ms. Add one
 synchronous call to the home region of something it needs — a permission check,
 a feature flag, a tenant lookup, a sequence number — and it takes 40 ms plus a
 round trip, which between Sydney and Frankfurt is around 250 ms. The page did
-not get 6× slower because of a bad algorithm; it got slower because somebody
+not get 7× slower because of a bad algorithm; it got slower because somebody
 added a lookup.
 
 These accumulate silently because each one is individually defensible. Four of

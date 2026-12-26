@@ -52,7 +52,7 @@
       { "id": "b", "text": "About 300 ms, since 30 shards each take 10 ms" },
       {
         "id": "c",
-        "text": "Much worse than 10 ms, because the query waits for the slowest of 30 responses and with 30 draws a p99 outlier is likely on most queries"
+        "text": "Much worse than 10 ms, because the query waits for the slowest of 30 responses and with 30 draws a p99 outlier turns up on about a quarter of queries"
       },
       { "id": "d", "text": "Exactly 200 ms, the p99 of a single shard" }
     ],

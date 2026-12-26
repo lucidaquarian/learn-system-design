@@ -8,7 +8,7 @@ What you find on arrival:
 
 - No dead-letter queue anywhere. Every worker retries forever.
 - The extract worker has an open incident: a 90 MB PDF uploaded at 23:40 has
-  been retried for eleven hours and 140,000 documents are behind it.
+  been retried for eleven hours and 55,000 documents are behind it.
 - The classify worker calls a model-serving endpoint that returns 503 for about
   0.3% of requests, and times out entirely for roughly two minutes during each
   of its deploys, which happen four times a day.
@@ -59,4 +59,4 @@ not give you, derive it and show the derivation.
 - **0** — No alerting, or one alert for the whole chain.
 - **1** — Alerts on depth only.
 - **2** — Alerts on depth and on arrival rate separately, per queue, with an owner named for each dead-letter queue, and justifies the different urgencies.
-- **3** — Also picks a defensible first change with a reason an on-call engineer would accept — a dead-letter queue and a limit on extract, because that is the live incident and 140,000 documents are stranded behind one file — and says what measurement would confirm the pipeline recovered.
+- **3** — Also picks a defensible first change with a reason an on-call engineer would accept — a dead-letter queue and a limit on extract, because that is the live incident and 55,000 documents are stranded behind one file — and says what measurement would confirm the pipeline recovered.

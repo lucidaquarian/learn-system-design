@@ -15,7 +15,7 @@ zone apex: The bare domain itself, such as example.com, as against any name unde
 anycast: Announcing the same address from several locations at once, so the network delivers each packet to whichever instance is nearest the sender.
 three-way handshake: The SYN, SYN-ACK and ACK exchange that opens a TCP connection, during which both ends agree on the sequence numbers everything else depends on.
 tls: The protocol that encrypts a connection and proves the server owns the name you asked for, negotiated in its own exchange on top of the transport.
-session resumption: Reusing keys agreed in an earlier TLS session, by way of a ticket, so that a new connection skips the key exchange round trip.
+session resumption: Reusing keys agreed in an earlier TLS session, by way of a ticket, so that a new connection skips sending the certificate - and, if it sends early data, skips the handshake round trip too.
 head-of-line blocking: One delayed or lost item stalling everything queued behind it, because what is behind cannot be delivered out of order.
 quic: A transport that runs over UDP and rebuilds ordering, retransmission and congestion control per stream, with the cryptographic handshake folded into the transport one.
 keep-alive: Holding a connection open after a response so that the next request can reuse it rather than pay for a new handshake.
@@ -45,5 +45,5 @@ backend for frontend: A gateway built for one kind of client, shaping responses 
 long polling: Pushing by having the client make an ordinary request that the server does not answer until it has something to say, after which the client immediately asks again.
 server-sent events: Pushing by having the server start a response it never finishes, writing messages into the open body - one request, one direction, ordinary HTTP.
 websocket: A connection that begins as an HTTP request, is upgraded, and then carries messages in both directions with no request-response structure.
-connection upgrade: The exchange that turns an HTTP connection into something else, such as a WebSocket, after the server answers the upgrade request with 101.
+connection upgrade: The exchange that turns an HTTP connection into something else, such as a WebSocket - answered with 101 over HTTP/1.1, and done with an extended CONNECT on HTTP/2 and HTTP/3.
 last event id: The position a client reports on reconnecting, so the server can resume from the message after it rather than from the beginning or from now.

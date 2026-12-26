@@ -79,7 +79,7 @@ store, and gives you revocation for free: delete the row and the next request is
 anonymous. Password changed, account suspended, laptop stolen — all of these are
 a `DELETE`, and they take effect immediately.
 
-A <Term>bearer token</Term> carries the facts with it, signed. A service
+A signed <Term>bearer token</Term> carries the facts with it. A service
 verifies the signature with a public key and needs no lookup at all, which is
 why tokens dominate in systems where the thing validating is not the thing that
 issued. The cost is the mirror image: a signed token is valid until it expires,

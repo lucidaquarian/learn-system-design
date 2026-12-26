@@ -27,7 +27,7 @@ Write those three numbers next to each other, because they are the whole brief.
 The cache is not an optimisation in front of the origin; it is the only reason
 the origin survives. A cold cache would present 180,000 requests a second to
 something sized for 9,000 — twenty times its capacity. Even a drop to a 90% hit
-rate doubles the origin's load and is an incident.
+rate puts 18,000 a second on it, twice its ceiling, and is an incident.
 
 So this is a migration whose payload is not data. It is a *hit rate*, and a hit
 rate cannot be copied. It has to be rebuilt by serving real traffic, which means
@@ -42,12 +42,14 @@ operational decisions: changing the node count remaps nearly every key.
 
 <ConsistentHashRing />
 
-Set the ring to one position per node and add a node; the remap figure jumps to
-most of the key space. Raise the replicas to a hundred or more
-<Term>virtual node</Term>s per physical node and the same change moves roughly
-one node's share. That difference is the reason the cluster has not been resized
-since it was built, why a failed node is an incident rather than a shrug, and
-why nobody has upgraded the server version.
+Set the positions per node to sixty-four and add a node: `hash(key) % n` moves
+four fifths of the key space, where the ring moves about one node's share. Those
+extra positions — <Term>virtual node</Term>s — are what shrink the busiest
+node's lead over its fair share, from 2.42 times at one position each to 1.35 at
+sixty-four. They are not what shrink the remap figure. The difference between
+the two bars is the reason the cluster has not been resized since it was built,
+why a failed node is an incident rather than a shrug, and why nobody has
+upgraded the server version.
 
 The replacement is a managed cluster with a proper <Term>hash ring</Term>. The
 case for it is not latency — the old cluster is fast. It is that the new one can

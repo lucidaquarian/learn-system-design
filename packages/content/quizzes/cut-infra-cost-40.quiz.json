@@ -13,7 +13,7 @@
   },
   {
     "id": "cut-cost-q2",
-    "prompt": "A finance partner proposes opening the project by committing to three years of reserved capacity for the current fleet, which would take 30% off those instances immediately. What is the objection?",
+    "prompt": "A finance partner proposes opening the project by committing to three years of reserved capacity for the current fleet, which would take 60% off those instances immediately. What is the objection?",
     "options": [
       { "id": "a", "text": "Committed pricing is always worse value than on-demand over three years" },
       { "id": "b", "text": "Commitments require a credit check that would delay the project" },
@@ -25,7 +25,7 @@
   },
   {
     "id": "cut-cost-q3",
-    "prompt": "Running in three availability zones costs cross-zone traffic and a third more fleet than the load requires. Moving to two zones would save about 5% of the total bill. The availability objective is fixed at 99.95%. How should this be treated?",
+    "prompt": "Running in three availability zones costs cross-zone traffic and a third of the fleet. Moving to two zones would save about 15% of the total bill. The availability objective is fixed at 99.95%. How should this be treated?",
     "options": [
       { "id": "a", "text": "Accept it: two zones still provide redundancy, and the saving is large" },
       { "id": "b", "text": "Refuse it as a cost item — it changes how much capacity a zone loss removes and what the survivors must carry, which is a change to the availability target rather than a saving" },

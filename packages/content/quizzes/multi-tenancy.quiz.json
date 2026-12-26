@@ -27,7 +27,7 @@
       { "id": "d", "text": "It encrypts each tenant's rows with a different key" }
     ],
     "correct_option_id": "b",
-    "explanation": "The point of moving the boundary into the database is that it applies on every path, including the ones nobody reviewed. Option (c) is the near miss and would in some ways be better — a loud failure beats a quiet one — but that is not what the feature does: the query succeeds and simply cannot see rows outside the connection's tenant. Per-tenant encryption is a different control with a different cost."
+    "explanation": "The point of moving the boundary into the database is that it applies on every path, including the ones nobody reviewed. Option (c) is the near miss and would in some ways be better — a loud failure beats a quiet one — but that is not what the feature does: the query succeeds and simply cannot see rows outside the connection's tenant. Per-tenant encryption is a different control with a different cost. One caveat the feature does not advertise: in PostgreSQL the role that owns the table bypasses the policy by default, so the application has to connect as a role the policy applies to."
   },
   {
     "id": "multi-tenancy-q3",

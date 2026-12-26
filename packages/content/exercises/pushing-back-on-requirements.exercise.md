@@ -37,7 +37,7 @@ disagreeing, and write the record you would leave behind.
 
 - **0** — Treats the ordering requirement as merely hard, or says only "that is not possible".
 - **1** — Says the two halves conflict, without the arithmetic that shows why.
-- **2** — Shows that a globally ordered write needs agreement among replicas, that a quorum spanning offices pays at least one cross-site round trip, and that this consumes the confirmation budget before any work is done.
+- **2** — Shows that a globally ordered write needs agreement among replicas, that a quorum spanning offices pays at least one cross-site round trip, that this round trip takes most of the confirmation budget before any work is done, and that its length is set by the distance between the offices rather than by the budget.
 - **3** — Also offers the two coherent systems available instead — order per case or per account and keep the latency target, or keep global ordering and give up the latency or the multi-site write — and asks which half is the real requirement rather than choosing for the director.
 
 ### 4. Finding the need under the third

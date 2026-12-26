@@ -35,8 +35,8 @@ packaging — is a separate choice that each family has several versions of.
 relationships as foreign keys, and resolves them with joins at query time. The
 query language is declarative, so a question nobody anticipated is still
 answerable without touching the schema. It is the only family that will enforce
-invariants for you — uniqueness, referential integrity, a check constraint.
-Postgres and MySQL.
+referential integrity for you, and it enforces uniqueness and check constraints
+too. Postgres and MySQL.
 
 **Document** stores self-describing records, usually JSON-shaped, with nesting
 instead of joins. Two documents in a collection need not have the same fields,
@@ -52,9 +52,10 @@ either slow or not allowed. Cassandra.
 
 **Key-value** stores an opaque value under a key and offers get, put, delete.
 The store knows nothing about what is inside the value, which is exactly what
-makes it fast: there is nothing to parse, index, or validate. Redis. DynamoDB
-sits between this family and document, since it also indexes attributes inside
-the item.
+makes it fast: there is nothing to parse, index, or validate. Memcached. Redis
+belongs here when you use it for get and put, but it also offers sorted sets and
+hashes that the server does read into. DynamoDB sits between this family and
+document, since it also indexes attributes inside the item.
 
 ## The access pattern decides, not the other way round
 
@@ -83,10 +84,11 @@ copying it — <Term>denormalisation</Term>. The copy is now a second place the
 truth lives, and keeping the two in step is your code's problem, on every write,
 forever.
 
-**Constraints.** Uniqueness, foreign keys, and check constraints move into the
-application, where they become read-then-write races rather than guarantees. A
-uniqueness check in application code is a correctness bug waiting for two
-concurrent requests.
+**Constraints.** Foreign keys have no equivalent, and any invariant the store
+will not enforce — uniqueness, a check constraint — moves into the application,
+where it becomes a read-then-write race rather than a guarantee. A uniqueness
+check in application code is a correctness bug waiting for two concurrent
+requests.
 
 **Ad-hoc queries.** Your query shapes are now fixed at schema-design time. A new
 question means a new table populated by a new write path, or a full scan of the

@@ -12,7 +12,7 @@
 unit economics: What one unit of the work a system does costs to serve - one request, one stored gigabyte, one gigabyte moved - so that a total is a rate multiplied by a price rather than a number from an invoice.
 cost per request: A system's total monthly cost divided by the requests it served, which converts a product question about pricing or free tiers into an engineering one.
 committed use discount: A lower unit price bought by promising to pay for a quantity of capacity for one or three years whether it is used or not; the same bargain a reserved instance makes, differently packaged.
-spot capacity: Deeply discounted compute that the provider may reclaim at a few minutes' notice, which suits work that can be interrupted and restarted and nothing holding state that cannot be rebuilt.
+spot capacity: Deeply discounted compute that the provider may reclaim at thirty seconds' to two minutes' notice, which suits work that can be interrupted and restarted and nothing holding state that cannot be rebuilt.
 utilisation: The share of provisioned capacity that was actually doing work, averaged over the billing period - the figure that decides how much of a compute bill bought nothing.
 showback: Reporting each team's share of the infrastructure bill back to that team, without moving any money, so that the people who can change a cost can see it.
 cost allocation tag: A label attached to every resource naming the team, service or environment that owns it, so a bill can be split by the boundaries the organisation actually has.

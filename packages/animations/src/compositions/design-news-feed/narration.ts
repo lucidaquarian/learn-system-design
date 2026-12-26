@@ -16,7 +16,7 @@ export const cues: Cue[] = [
   {
     from: 14,
     to: 20,
-    text: 'Posts are three orders of magnitude rarer: about twelve hundred a second.',
+    text: 'Posts are thirty times rarer: about twelve hundred a second.',
   },
   {
     from: 20,
@@ -51,7 +51,7 @@ export const cues: Cue[] = [
   {
     from: 61,
     to: 68,
-    text: 'That is several times the whole system\u2019s steady write rate, caused by one person.',
+    text: 'That is forty times the whole system\u2019s steady write rate, caused by one person.',
   },
   {
     from: 68,

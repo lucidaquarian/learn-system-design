@@ -12,7 +12,7 @@ export const cues: Cue[] = [
   {
     from: 12.5,
     to: 18.0,
-    text: 'Delay is the hard one. Thirty days is longer than any queue or process will hold it.',
+    text: 'Delay is the hard one. No process lives thirty days, and a queue hands work straight out.',
   },
   {
     from: 18.0,

@@ -44,14 +44,14 @@
         "id": "b",
         "text": "About 99.4%, because the request needs all six to work and the probabilities multiply"
       },
-      { "id": "c", "text": "About 83%, because six hops means six times the failure rate" },
+      { "id": "c", "text": "About 83%, because with six hops you lose about one request in six" },
       {
         "id": "d",
         "text": "Better than 99.9%, because having six components gives the path redundancy"
       }
     ],
     "correct_option_id": "b",
-    "explanation": "0.999 to the sixth power is about 0.994: roughly four hours and twenty minutes of failure a month where one hop alone would give you forty-three. Option (d) is the misconception worth killing — redundancy is copies of the same thing side by side, and these are different things in series, so each one you add makes the path strictly worse. Option (c) overcorrects by multiplying the failure rate by six instead of compounding it, which is the right instinct with the wrong arithmetic."
+    "explanation": "0.999 to the sixth power is about 0.994: roughly four hours and twenty minutes of failure a month where one hop alone would give you forty-three. Option (d) is the misconception worth killing — redundancy is copies of the same thing side by side, and these are different things in series, so each one you add makes the path strictly worse. Option (c) has the right instinct — availability falls as hops are added — applied to the wrong number: it treats the hop count as the failure rate. Six times a 0.1% failure rate is 0.6%, which is answer (b), so even crude addition lands within a rounding error of compounding while the per-hop failure rate is this small."
   },
   {
     "id": "reading-a-request-path-q4",

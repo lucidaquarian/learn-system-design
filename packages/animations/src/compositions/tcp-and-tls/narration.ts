@@ -31,7 +31,7 @@ export const cues: Cue[] = [
   {
     from: 33.5,
     to: 40.0,
-    text: 'Resumption removes one of them. A ticket from last time lets the data go in the first flight.',
+    text: 'Resumption plus early data removes one of them. A ticket from last time lets the data go in the first flight.',
   },
   {
     from: 40.0,

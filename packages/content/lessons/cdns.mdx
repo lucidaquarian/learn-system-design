@@ -38,10 +38,10 @@ would each have cost 230 ms now cost 8. For a user far from your origin this is
 not a small improvement; it is most of their page load.
 
 When it does not hold the object, it fetches from your origin and then answers —
-so a miss costs the short hop *plus* the long one, which is slightly worse than
-having no CDN at all. That is the whole economics of the thing: a CDN is
-worthwhile in proportion to its hit rate, and a badly configured one can be
-slower than none.
+so a miss costs the short hop *plus* the long one, which, once the connection is
+open, is slightly worse than having no CDN at all. That is the whole economics
+of the thing: a CDN is worthwhile in proportion to its hit rate, and a badly
+configured one can be slower than none.
 
 <CdnMap />
 

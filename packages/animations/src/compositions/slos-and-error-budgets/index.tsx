@@ -231,7 +231,7 @@ function ThreeLayersScene() {
 const CANDIDATES = [
   { metric: 'CPU under 80%', verdict: 'No user has ever noticed a CPU.', good: false },
   { metric: 'instances healthy', verdict: 'Every instance was healthy, serving nothing.', good: false },
-  { metric: 'mean latency', verdict: 'A 100 ms mean hides 2% of users at 8 s.', good: false },
+  { metric: 'mean latency', verdict: 'A 100 ms mean hides 2% of users at 4 s.', good: false },
   { metric: 'HTTP 200 rate', verdict: 'A 200 with an empty body is still a failure.', good: false },
   {
     metric: 'complete checkouts under 2 s',
@@ -643,7 +643,7 @@ function BurnRateScene() {
       cost: 'burn rate 14.4',
       note: [
         'The whole thirty-day budget in about two days.',
-        'Over one hour that is a 2% error rate, and it should page.',
+        'Over one hour that is 2% of the budget, and it should page.',
       ],
       tone: palette.danger,
     },
@@ -784,7 +784,7 @@ function BurnRateScene() {
         color={palette.textMuted}
         opacity={active >= 3 ? 1 : 0.5}
       >
-        {'each also requires a shorter window to agree, so a one-minute blip pages nobody'}
+        {'each also requires a shorter window to agree, so the alert clears with the blip'}
       </Label>
 
       <ReadoutBand {...READOUT[active]!} />

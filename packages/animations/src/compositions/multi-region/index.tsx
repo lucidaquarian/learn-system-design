@@ -102,7 +102,7 @@ function ThreeReasonsScene() {
     {
       cost: 'mostly a reads problem',
       note: [
-        'Singapore waits 160 ms for every round trip to Virginia.',
+        'Singapore waits 220 ms for every round trip to Virginia.',
         'Compute nearby fixes reads; a write still crosses the ocean.',
       ],
       tone: palette.client,
@@ -161,7 +161,7 @@ function ThreeReasonsScene() {
                   bidirectional
                 />
                 <Label x={cardX(i) + CARD_W / 2} y={300} size={19} weight={650} color={palette.warn}>
-                  {'160 ms, each way'}
+                  {'220 ms, round trip'}
                 </Label>
                 <Label x={cardX(i) + CARD_W / 2} y={332} size={16} color={palette.text}>
                   {'four sequential calls is most'}

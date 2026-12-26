@@ -62,7 +62,7 @@ at the load balancer or in the client, not inside the service that might be the
 thing that is broken.
 
 The percentile matters too. Averages hide everything: a service with a 100 ms
-mean can have 2% of its users waiting 8 seconds. State the objective as a
+mean can have 2% of its users waiting 4 seconds. State the objective as a
 proportion over a threshold — "99% of requests under 300 ms" — not as "mean
 latency under 300 ms".
 
@@ -107,13 +107,14 @@ The useful signal is <Term>burn rate</Term>: how fast you are spending relative
 to the rate that would exactly exhaust the budget over the window. A burn rate
 of 1 means you will land exactly on target. A burn rate of 14.4 means you will
 spend the entire 30-day budget in about 2 days — and over a one-hour window
-that is a 2% error rate, which deserves a page.
+that is 2% of the budget, which deserves a page.
 
 The standard arrangement uses two windows. A fast one — a high burn rate over
 an hour — catches the sharp outage and pages someone. A slow one — a lower rate
 over six hours or a day — catches the gradual leak that would never trip the
 fast alert but will still cost you the month. Requiring a shorter window to
-agree as well stops a one-minute blip paging anyone.
+agree as well is what makes the alert clear minutes after a blip ends, rather
+than staying lit for the rest of the hour.
 
 Burn-rate alerting has a property that threshold alerting does not: the alert
 is proportional to the consequence. A 0.5% error rate on a service with a tight

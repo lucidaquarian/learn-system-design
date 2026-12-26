@@ -76,11 +76,13 @@ most often skipped over.
 
 ## WebSockets: hold a channel
 
-A <Term>websocket</Term> starts as an HTTP request carrying an
+A <Term>websocket</Term> starts as an HTTP/1.1 request carrying an
 `Upgrade: websocket` header. If the server agrees, it responds `101`, and the
 <Term>connection upgrade</Term> converts that connection into a two-way message
 channel. After that it is not HTTP: both sides send frames whenever they like,
-with no request-response structure at all.
+with no request-response structure at all. Over HTTP/2 and HTTP/3 the same
+bootstrap is done with an extended `CONNECT` instead, so there is no `101` to
+look for.
 
 <TcpHandshake />
 

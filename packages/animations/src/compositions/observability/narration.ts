@@ -11,7 +11,7 @@ export const cues: Cue[] = [
   { from: 32.0, to: 38.0, text: 'Traces follow one request across every service. They answer: where did the time go?' },
   { from: 38.0, to: 44.4, text: 'Forty minutes went on asking a trace question of a wall of dashboards.' },
   { from: 44.4, to: 50.0, text: 'A metric is stored once per combination of its labels.' },
-  { from: 50.0, to: 56.0, text: 'Endpoint and status is a couple of hundred series. Add a user id and it is four million.' },
+  { from: 50.0, to: 56.0, text: 'Endpoint, status and region is seven hundred series. Add a user id and it is nearly three billion.' },
   { from: 56.0, to: 62.4, text: 'And it fails by taking down the monitoring you were about to debug with.' },
   { from: 62.4, to: 68.0, text: 'A span is one unit of work, with a start, a duration and a parent.' },
   { from: 68.0, to: 74.0, text: 'The slow request is not uniformly slow. Almost every span is as fast as it was.' },

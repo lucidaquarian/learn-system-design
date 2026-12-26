@@ -37,7 +37,7 @@ share is anything on the request path, because anything on the request path is
 a way for one cell's failure to become everyone's.
 
 What you buy is a bound on damage. With nine cells, a bad migration that gets
-into one of them affects an eleventh of your customers rather than all of them,
+into one of them affects a ninth of your customers rather than all of them,
 and — because the other eight are still working — you have somewhere to compare
 against while you debug.
 
@@ -129,7 +129,7 @@ nothing to assign.
 in one cell of nine, give each customer a random *combination* of, say, 2
 workers out of 9. There are 36 such pairs. A customer whose traffic poisons
 both of its workers takes down only the customers who share that exact pair —
-roughly one in 36 — rather than an eighth of everyone.
+roughly one in 36 — rather than a ninth of everyone.
 
 The combinatorics improve quickly: 3 workers out of 20 is 1,140 combinations,
 so an arbitrary pair of customers almost never overlaps completely. And

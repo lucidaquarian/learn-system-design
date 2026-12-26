@@ -69,7 +69,7 @@ outside that arc still walks clockwise to the same server it did yesterday.
 The arc it takes is, on average, one fifth of the circle. So about a fifth of
 the keys move, and every one of them moves *onto the new server*. No key ever
 migrates between two servers that both stayed. The same 200,000-key measurement
-gives 19.4%, against modulo's 80.1%.
+gives 28.4% — one arc of five, unevenly cut — against modulo's 80.1%.
 
 The general shape: adding the Nth server moves roughly 1/N of the keyspace, and
 removing one moves the share that server held. With ten servers, losing one
@@ -89,10 +89,9 @@ points and you routinely get one arc twice the size of another — and arc size 
 load.
 
 Four servers at one position each leave the busiest owning 1.94 times its fair
-share of the ring. It is holding double what its
-neighbour holds, on identical hardware. Worse, when a server leaves, its *whole*
-arc lands on a single successor, so the node that inherits it is the one most
-likely to fall over next.
+share of the ring. It is holding nearly half the circle, on identical hardware.
+Worse, when a server leaves, its *whole* arc lands on a single successor, so the
+node that inherits it is the one most likely to fall over next.
 
 The fix is to stop giving each server one position. Give it many.
 

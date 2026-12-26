@@ -12,7 +12,7 @@ video: design-url-shortener
 widgets: []
 quiz: design-url-shortener.quiz.json
 exercise: design-url-shortener.exercise.md
-glossary_terms: [base62, custom alias, read amplification, link rot, negative caching]
+glossary_terms: [base62, custom alias, read-write ratio, link rot, negative caching]
 summary: A URL shortener is one table and one redirect, and almost every decision in it follows from a single fact - reads outnumber writes by two or three orders of magnitude. This lesson works the estimate, compares counter, hash and pre-generated key schemes, shows why the choice between a 301 and a 302 is really a choice about analytics, and ends on expiry and the abuse surface that the happy path hides.
 ---
 
@@ -56,8 +56,8 @@ map — one ordinary database, with room to spare.
 
 Reads: 120 × 100 = **12,000 per second**, say 36,000 at peak. That is the
 number the design has to serve, and it is a hundred times the write rate. This
-ratio is the <Term>read amplification</Term>, and it is the reason the rest of
-this lesson is mostly about the read path.
+is the <Term>read-write ratio</Term>, and it is the reason the rest of this
+lesson is mostly about the read path.
 
 Storage: each row is the short key, the long URL, an owner, a created timestamp
 and an expiry — call it 500 bytes with indexes. 10 M × 500 B = **5 GB a day**,
@@ -96,15 +96,15 @@ counter's bits with a fixed reversible permutation before encoding, which
 preserves uniqueness while destroying the ordering. And gaps appear whenever a
 server dies holding a part-used range, which is harmless but surprises people.
 
-**A hash.** Take the long URL, hash it, keep the first 43 bits, base62-encode
-to seven characters. Stateless, and identical URLs naturally collapse to the
-same key. The cost is collisions: two different URLs whose truncated hashes
-agree. At 18 billion keys in a 3.5-trillion space, the birthday arithmetic
-makes near-certain that some pair collides, so you need a read-before-write —
-look up the key, and if it is taken by a different URL, perturb the input and
-retry. That turns a stateless scheme into one that does a read on the write
-path, and the read must be consistent, which rules out serving it from a lagging
-replica.
+**A hash.** Take the long URL, hash it, fold the result into the
+seven-character space — the hash modulo 62<sup>7</sup> — and base62-encode it.
+Stateless, and identical URLs naturally collapse to the same key. The cost is
+collisions: two different URLs whose folded hashes agree. At 18 billion keys in
+a 3.5-trillion space, the birthday arithmetic makes near-certain that some pair
+collides, so you need a read-before-write — look up the key, and if it is taken
+by a different URL, perturb the input and retry. That turns a stateless scheme
+into one that does a read on the write path, and the read must be consistent,
+which rules out serving it from a lagging replica.
 
 **Pre-generated keys.** A background job generates random unused keys and puts
 them in a table; creating a link takes one. This is the counter without the
@@ -147,9 +147,11 @@ link points — including to stop pointing it at something that has since become
 malicious.
 
 A **302** is a temporary redirect. Every follow comes to you, so every follow is
-counted and the target can change at any time. You pay for it in traffic: at a
-hundred follows per link, the 302 design serves a hundred times the requests the
-301 design serves.
+counted and the target can change at any time. You pay for it in traffic: every
+repeat follow now reaches you instead of stopping at a browser's cache. The
+multiplier is not the hundred follows per link, though — most of those follows
+come from different browsers, each of which reached you once anyway — so expect
+a factor closer to two.
 
 Analytics is usually a headline feature, and the ability to disable a link is a
 safety requirement rather than a nicety, so most shorteners choose 302. Say that

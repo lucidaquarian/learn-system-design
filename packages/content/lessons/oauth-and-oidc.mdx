@@ -55,8 +55,9 @@ OpenID Connect (OIDC) is the layer that adds the missing half. It is a small
 specification built on top of OAuth 2 that defines one extra scope (`openid`),
 one extra token (the <Term>ID token</Term>), and a standard place to look up
 the keys needed to verify it. If a product offers "sign in with" something,
-that is OIDC. If it offers "connect your account so we can read X", that is
-OAuth.
+that is the question OIDC answers — though some providers, GitHub among them,
+still answer it with plain OAuth. If it offers "connect your account so we can
+read X", that is OAuth.
 
 They are usually spoken of as one thing because one server implements both.
 They remain two questions, and `authn-vs-authz` is the lesson about why that
@@ -143,11 +144,12 @@ page, so one compromised dependency is one stolen token. Tokens held by a back
 end, with a cookie that is `HttpOnly`, `Secure` and `SameSite`, move the problem
 to a place that has defences.
 
-**Revocation.** Access tokens are not revoked; they expire. That is the trade
-the design makes, and it means the question to ask a provider is not "can I
-revoke?" but "how long is the window between my revoking a grant and its access
-actually stopping?" The answer is the access token's lifetime, and it is why
-that lifetime is short.
+**Revocation.** Self-contained access tokens, validated by signature rather
+than by lookup, are not revoked; they expire. That is the trade the design
+makes, and it means the question to ask a provider is not "can I revoke?" but
+"how long is the window between my revoking a grant and its access actually
+stopping?" The answer is the access token's lifetime, and it is why that
+lifetime is short.
 
 **Consent that means nothing.** A scope list nobody reads is a user interface
 problem with security consequences. Ask for the narrowest scopes that make the

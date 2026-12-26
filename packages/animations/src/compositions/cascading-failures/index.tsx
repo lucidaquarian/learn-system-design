@@ -542,8 +542,8 @@ const DEFENCE_COPY: readonly CascadeBandCopy[] = [
   {
     readout: 'stop calling',
     note: [
-      'The only one of the three that helps the dependency as well',
-      'as the caller: it gives it room to catch up.',
+      'The one that most directly gives the dependency room as',
+      'well as the caller: the calls stop entirely.',
     ],
   },
   {

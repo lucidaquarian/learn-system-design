@@ -16,7 +16,7 @@ glossary_terms: [mutual exclusion, lock service, Redlock, compare-and-set, singl
 summary: Most designs that reach for a distributed lock either do not need one or will not be saved by one. This lesson is about what a lock can actually promise, how to make it safe, and the three designs that avoid needing it at all.
 ---
 
-`SETNX lock:job:42 1 EX 30`. One line, and the job will not run twice.
+`SET lock:job:42 1 NX EX 30`. One line, and the job will not run twice.
 
 Except that it can, and the previous lesson showed why: the holder may pause
 past its expiry and carry on working, having been told nothing. A lock with a

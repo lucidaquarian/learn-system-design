@@ -81,11 +81,14 @@ receiving forty pages a month, half of which resolve themselves, is not — and
 adding people to it spreads the damage rather than reducing it, while training
 everybody to acknowledge without looking.
 
-The instrument for deciding whether a page is justified already exists. An alert
-should correspond to <Term>error budget</Term> being spent fast enough to
-matter, which is what the burn-rate alerting in `slos-and-error-budgets`
+The instrument for deciding whether a page is justified already exists. An
+alert should correspond to <Term>error budget</Term> being spent fast enough
+to matter, which is what the burn-rate alerting in `slos-and-error-budgets`
 computes. An alert that fires without the budget moving is measuring something
-the user did not experience.
+the user did not experience. The deliberate exceptions are the cliffs — a
+certificate expiring, a disk filling, a backup that failed — where there is no
+symptom of *almost* running out, and by the time the budget moves the outage
+has happened.
 
 Three concrete commitments worth making, because each is checkable: every page
 has a runbook entry, every page that resolved itself is a defect to be fixed or
@@ -114,13 +117,13 @@ invisible until the night they matter.
 
 The harder case is an alert on a *path* rather than a service — checkout is
 failing, and checkout is four services owned by three teams. Nominating all
-three is the shared-ownership failure from the previous lesson, where everybody
-assumes somebody else has it. The workable answer is that the path has an owner
-too, normally the team that owns its entry point, whose job on that page is to
-determine which service is at fault and escalate. That is only fair if the
-entry-point team can see the whole path, which is what distributed tracing is
-for, and it is a reason to give the path its own objective rather than leaving
-each service to meet its own.
+three is the shared-ownership failure from `service-and-team-boundaries`,
+where everybody assumes somebody else has it. The workable answer is that the
+path has an owner too, normally the team that owns its entry point, whose job
+on that page is to determine which service is at fault and escalate. That is
+only fair if the entry-point team can see the whole path, which is what
+distributed tracing is for, and it is a reason to give the path its own
+objective rather than leaving each service to meet its own.
 
 An <Term>escalation policy</Term> states, per alert, who is paged first, how
 long before it escalates, and to which team next. Write the timeout down: an

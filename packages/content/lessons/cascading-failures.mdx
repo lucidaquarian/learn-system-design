@@ -58,8 +58,8 @@ percent of the page that never touched the slow dependency at all.
 
 That is the whole mechanism. Nothing was overloaded, nothing crashed, no error
 rate rose on the dependency's own dashboard. A resource with a fixed size was
-held for longer, and the number of things that could be in flight at once fell
-by a factor of ninety.
+held for longer, and the number of renders it could finish each second fell by
+a factor of ninety.
 
 A <Term>connection pool</Term> behaves identically and is often the tighter
 constraint: a service with two hundred threads and a pool of fifty database
@@ -108,12 +108,11 @@ Each defence answers a different question, which is why a system usually needs
 all three and why having one is not evidence of being protected.
 
 **A circuit breaker answers: should I call this at all?** After a run of
-failures it stops calling for a cooldown, which returns the threads to the pool
-and gives the dependency room to recover. It is the only one of the three that
-helps the dependency as well as the caller. It also needs the timeout to be
-short enough that a failure is declared before the pool is gone — a breaker set
-to trip after five failures, in front of a thirty-second timeout, trips after
-the outage.
+failures it stops calling for a cooldown, which returns the threads to the
+pool. It is the one of the three that most directly gives the dependency room
+to recover. It also needs the timeout to be short enough that a failure is
+declared before the pool is gone — a breaker set to trip after five failures,
+in front of a thirty-second timeout, trips after the outage.
 
 **A <Term>bulkhead</Term> answers: how much of my capacity may this dependency
 take?** Give the slow call its own allowance of thirty threads out of two
@@ -148,8 +147,8 @@ database, queued work that is already past its deadline and will be computed
 anyway, health checks failing on hosts that are merely busy, and the
 <Term>work amplification</Term> of all of it arriving at once.
 
-There are only two exits, and both are subtractive. Take load away — shed at the
-edge, turn client retries off, disable the expensive feature — or throw away the
+The two reliable exits are both subtractive. Take load away — shed at the edge,
+turn client retries off, disable the expensive feature — or throw away the
 accumulated work, by draining the queue or restarting the fleet so the pools and
 the backlogs start empty.
 

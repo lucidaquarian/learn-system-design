@@ -20,7 +20,7 @@ export const cues: Cue[] = [
     to: 28.0,
     text: 'The gateway and the content delivery network take a purge request. The browser takes nothing.',
   },
-  { from: 28.0, to: 34.5, text: 'Four tiers, four expiries, chosen by four people who never met.' },
+  { from: 28.0, to: 34.5, text: 'Five tiers, four expiries, chosen by four people who never met.' },
   {
     from: 34.5,
     to: 41.0,

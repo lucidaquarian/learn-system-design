@@ -238,8 +238,8 @@ const LOG_SLOTS = 8;
 /** Entries each node holds at each beat, leader first. */
 const LOG_BEATS: readonly { at: number; held: readonly number[]; commit: number }[] = [
   { at: 0, held: [6, 5, 5, 5, 5], commit: 5 },
-  { at: 6, held: [6, 6, 5, 6, 5], commit: 5 },
-  { at: 12, held: [6, 6, 6, 6, 5], commit: 6 },
+  { at: 6, held: [6, 6, 5, 5, 5], commit: 5 },
+  { at: 12, held: [6, 6, 5, 6, 5], commit: 6 },
   { at: 17, held: [6, 6, 6, 6, 6], commit: 6 },
 ];
 

@@ -534,7 +534,7 @@ const PATH_COPY: readonly ConfigBandCopy[] = [
     ],
   },
   {
-    readout: 'thirty seconds',
+    readout: 'serve it elsewhere',
     note: [
       'Moving configuration serving off the fleet it serves is the',
       'single change that shortens a fifteen-minute recovery.',

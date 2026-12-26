@@ -41,7 +41,7 @@ const TIERS: readonly Tier[] = [
     name: 'Buffer pool',
     holds: ['Disk pages, inside', 'the database'],
     ttl: 'never stale',
-    reach: 'the engine does it',
+    reach: 'nothing to do',
     reachable: 'auto',
     colour: 'data',
   },
@@ -97,7 +97,7 @@ function StackScene() {
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label x={CONTENT.centreX} y={62} size={FONT.heading} color={palette.textMuted}>
-        {'One object, five copies, five clocks'}
+        {'One object, five copies, four clocks'}
       </Label>
 
       {/* The axis the whole lesson turns on, held from frame 0. */}
@@ -240,7 +240,7 @@ function AgesAddScene() {
       <Caption
         x={CONTENT.centreX}
         y={112}
-        lines={['A 600-second edge in front of a 300-second gateway, both fresh at t = 0']}
+        lines={['A 600-second edge refilling from a 300-second gateway at t = 290']}
         size={FONT.caption}
       />
 
@@ -265,19 +265,23 @@ function AgesAddScene() {
         {'Gateway, 300s'}
       </Label>
 
-      {/* First generation: both tiers holding the value computed at t = 0. */}
+      {/* The edge node this lane follows holds nothing until t = 290, so its
+       * first stretch is an outline: the slot the refill fills is on screen
+       * from frame 0 rather than arriving with the refill. The gateway below
+       * is holding the value computed at t = 0 throughout. */}
       <rect
         x={tAt(0)}
         y={CDN_Y}
         width={tAt(290) - tAt(0)}
         height={LANE_H}
         rx={6}
-        fill={withAlpha(palette.ok, 0.22)}
-        stroke={palette.ok}
+        fill="none"
+        stroke={palette.border}
         strokeWidth={1.5}
+        strokeDasharray="7 7"
       />
-      <Label x={(tAt(0) + tAt(290)) / 2} y={CDN_Y + 30} size={15} color={palette.text}>
-        {'the value from t = 0'}
+      <Label x={(tAt(0) + tAt(290)) / 2} y={CDN_Y + 30} size={15} color={palette.textMuted}>
+        {'a node with no copy of its own'}
       </Label>
       <rect
         x={tAt(0)}
@@ -621,7 +625,7 @@ const PROBES = [
   },
   {
     cmd: 'the first hop that answers correctly',
-    headers: 'sits in front of the stale copy',
+    headers: 'sits just behind the stale copy',
     verdict: 'Found it',
     note: 'Purge that tier, then ask why the purge did not arrive',
     tone: 'accent' as const,

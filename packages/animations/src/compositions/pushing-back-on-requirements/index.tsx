@@ -269,7 +269,7 @@ const NINES = [
     downtime: '52 minutes a year',
     minutes: 52,
     buys: [
-      'Two regions active, both taking writes.',
+      'Two zones active, both taking writes.',
       'Every stateful component duplicated.',
       'A failover tested monthly, not written up.',
       'About double the bill, and a second rota.',
@@ -479,7 +479,7 @@ const CONTRA_BEATS = [0, 6.0, 12.0] as const;
 const CONTRA_BAND = [
   {
     readout: 'nothing to price',
-    note: ['Whatever the budget, both halves of this', 'cannot hold at the same time.'],
+    note: ['The round trip is set by the distance,', 'so no budget buys both halves of this.'],
   },
   {
     readout: '110 ms of 100',

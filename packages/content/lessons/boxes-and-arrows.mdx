@@ -12,7 +12,7 @@ video: boxes-and-arrows
 widgets: []
 quiz: boxes-and-arrows.quiz.json
 glossary_terms: [trust boundary, synchronous call]
-summary: Every lesson after this one is mostly pictures, and so is most real design work. This lesson fixes the vocabulary those pictures use — seven shapes and seven colours, what an arrow's direction actually claims, what a dashed boundary means — and then names the four things a diagram always leaves out, so you know which questions the picture cannot answer for you.
+summary: Every lesson after this one is mostly pictures, and so is most real design work. This lesson fixes the vocabulary those pictures use — six shapes and seven colours, what an arrow's direction actually claims, what a dashed boundary means — and then names the four things a diagram always leaves out, so you know which questions the picture cannot answer for you.
 ---
 
 The rest of this course is mostly pictures. So is most of the design work you
@@ -27,7 +27,7 @@ deliberately, once. This lesson is that vocabulary: what each shape means, what
 each colour means, what an arrow claims, and — the part almost everyone skips —
 what the picture is deliberately not telling you.
 
-## Seven colours, seven shapes
+## Seven colours, six shapes
 
 Every diagram, video and widget in this course takes its colours from a single
 file, so a purple cylinder means durable storage in lesson three and still means
@@ -47,9 +47,10 @@ Two things are worth noticing about that table. First, the colour is about the
 *role*, not the product. A load balancer, a reverse proxy, an API gateway and a
 service mesh sidecar are all indigo hexagons, because reading a diagram is about
 seeing that all four are the same move: something in the path choosing where the
-request goes next. Second, shape and colour say the same thing twice, on
-purpose. Redundancy means the diagram still works printed in black and white, or
-read by someone who does not see red and green as different.
+request goes next. Second, for every role but the edge, shape and colour say the
+same thing twice, on purpose. That redundancy is what keeps most of the diagram
+readable printed in black and white, or by someone who does not see red and
+green as different.
 
 Three more marks turn up everywhere. A **ring** drawn around a box is emphasis —
 this is the thing the sentence is about. A **dimmed** box is context you are
@@ -70,10 +71,10 @@ answers. Same picture for a cache read, a call to a payment provider, a
 <Term>synchronous call</Term> to another team's service.
 
 That convention is useful because direction tells you dependency, and dependency
-tells you what breaks when. If A points at B, then B failing takes A down with
-it, while A failing leaves B undisturbed. Read the arrow backwards and you get
-the blast radius exactly inverted — which is how a design review ends with
-everyone agreeing that the wrong component is the risky one.
+tells you what breaks when. If A points at B, then B's failure is A's problem,
+while A failing leaves B undisturbed. Read the arrow backwards and you get the
+blast radius exactly inverted — which is how a design review ends with everyone
+agreeing that the wrong component is the risky one.
 
 An arrow with a head at both ends means both sides initiate. Notice those: a
 mutual dependency is a cycle, and cycles are how a small failure becomes a large
@@ -89,7 +90,7 @@ A bare arrow, by default, means somebody is waiting.
 ## Boundaries, and the one that matters most
 
 A rounded rectangle drawn around a group of boxes is a boundary, labelled in
-small capitals along its top edge. A dashed outline is the ordinary case: a
+small text along its top edge. A dashed outline is the ordinary case: a
 grouping that exists because you decided it does — an availability zone, a
 team's area of ownership. A solid outline marks a harder edge, one you cannot
 redraw by changing your mind: a single datacentre, a network you do not control,

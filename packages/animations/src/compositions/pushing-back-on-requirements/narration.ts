@@ -36,7 +36,7 @@ export const cues: Cue[] = [
   {
     from: 36.4,
     to: 44.4,
-    text: 'Two regions, everything duplicated, a tested failover — and a tax on every future change.',
+    text: 'Two zones, everything duplicated, a tested failover — and a tax on every future change.',
   },
   {
     from: 44.4,
@@ -46,7 +46,7 @@ export const cues: Cue[] = [
   {
     from: 50.4,
     to: 56.4,
-    text: 'Tens of milliseconds, before the client has said anything. The budget is already gone.',
+    text: 'Tens of milliseconds, before the client has said anything. Most of the budget is gone.',
   },
   {
     from: 56.4,

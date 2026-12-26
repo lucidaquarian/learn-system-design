@@ -46,7 +46,7 @@ export const cues: Cue[] = [
   {
     from: 50.4,
     to: 56.4,
-    text: 'An alert should mean the error budget is being spent fast enough to matter. Delete the rest.',
+    text: 'An alert should mean the error budget is burning, or a cliff is coming. Delete the rest.',
   },
   {
     from: 56.4,

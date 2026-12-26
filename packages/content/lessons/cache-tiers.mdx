@@ -20,10 +20,10 @@ Every cache you add moves a copy of some data closer to whoever asked for it.
 That is the whole trade, and it runs in one direction: **the closer a copy sits
 to the user, the faster it is served and the less control you have over it.**
 
-A row in the database's buffer pool is microseconds from the query planner and
-is discarded the moment the row changes. The same value in the user's browser is
-zero milliseconds away and will be there until it expires, whatever you do. In
-between sit three or four more copies, each one a point on that line.
+A page in the database's buffer pool is microseconds from the query planner and
+is updated in place the moment the row changes. The same value in the user's
+browser is zero milliseconds away and will be there until it expires, whatever
+you do. In between sit three or four more copies, each one a point on that line.
 
 Most systems do not choose a point on the line. They accumulate several, over
 years, added by different teams for different reasons, and then nobody can say
@@ -35,8 +35,8 @@ Reading outward from the data:
 
 **The database buffer cache.** Pages the storage engine keeps in memory rather
 than reading from disk. You do not manage it, you cannot serve from it directly,
-and it is never stale — the engine invalidates a page as part of the write that
-changed it. Its only knob is memory, and giving the database more memory is
+and it is never stale — the write goes into the pool itself, so its page is the
+newest copy. Its only knob is memory, and giving the database more memory is
 often the cheapest cache you will ever add.
 
 **The application cache.** Redis or Memcached, holding whatever you decided to
@@ -63,7 +63,7 @@ in a hurry.
 **The browser.** `Cache-Control` on a response, honoured by a program on a
 machine you do not administer.
 
-<Callout kind="insight" title="Four copies, four clocks">
+<Callout kind="insight" title="Five copies, four clocks">
 A product page can live in the buffer pool, Redis, Varnish, a CDN and a browser
 at the same time, with a 60-second expiry in Redis, 300 at the gateway, 600 at
 the CDN and 86,400 in the browser. Those numbers were chosen by four people who
@@ -77,8 +77,8 @@ tier behind it.
 This is the part that surprises people, so it is worth being precise.
 
 Suppose the CDN has a 600-second expiry and the gateway behind it has 300. At
-t=0 everything is fresh. At t=290 the CDN's copy expires and it revalidates
-against the gateway — whose copy is 290 seconds old and still fresh, so the
+t=0 everything is fresh. At t=290 a CDN node with no copy of its own fetches
+from the gateway — whose copy is 290 seconds old and still fresh, so the
 gateway serves it. The CDN now holds a value that was already 290 seconds old
 and marks it fresh for another 600. A user can be served that value at t=880,
 and it was computed at t=0.
@@ -139,9 +139,9 @@ Start at the outside and work in. CDNs and most gateways return a hit-or-miss
 header, an age, and often a node identifier — `Age: 412` says the response has
 been sitting somewhere for seven minutes, which rules out everything behind it.
 Request the same URL bypassing the CDN, then bypassing the gateway, and watch
-where the answer changes: the first hop that returns correct data is the hop in
-front of the stale copy. If every hop is stale right down to a direct database
-query, the data really is wrong and this was never a cache problem.
+where the answer changes: the first hop that returns correct data is the hop
+just behind the stale copy. If every hop is stale right down to a direct
+database query, the data really is wrong and this was never a cache problem.
 
 Two habits make that investigation minutes rather than hours. **Propagate an age
 or a version**: include the source record's updated timestamp in the body, so a

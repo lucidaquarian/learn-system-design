@@ -53,7 +53,7 @@ The forty minutes above was a trace question being asked of dashboards.
 
 A metric is stored per unique combination of its labels. Add `endpoint` with 40
 values and `status` with 6 and you have 240 series — fine. Add `user_id` with
-four million values and you have created four million series, each with its own
+four million values and those 240 become 960 million series, each with its own
 retention and index entry.
 
 <Term>Cardinality</Term> is that multiplication, and it is the single most

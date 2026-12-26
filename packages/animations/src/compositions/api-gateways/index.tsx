@@ -228,7 +228,7 @@ const DUTIES = [
   {
     id: 'rate',
     name: 'Rate limit per client',
-    detail: 'the only place a client total is visible at all',
+    detail: 'the simplest place a client total is visible',
     beat: 1,
   },
   {

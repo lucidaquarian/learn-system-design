@@ -115,7 +115,7 @@ see it twice or not at all.
 
 Three honest answers, in increasing cost. Sort by something immutable —
 `created_at` with an id tiebreaker rarely changes, where `updated_at` changes
-constantly and is the worst possible pagination key. Offer an `as_of` parameter
+constantly and is the worst key for a stable walk. Offer an `as_of` parameter
 and read at a snapshot, which some databases give you cheaply and others do
 not. Or document that the list is eventually consistent under concurrent
 writes, and give consumers an idempotent way to apply what they read — which

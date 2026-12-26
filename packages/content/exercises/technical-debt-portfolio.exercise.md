@@ -42,7 +42,7 @@ Produce the proposal. Assume the director will forward it to the board.
 
 - **0** — Orders the work by how bad each area is.
 - **1** — Orders by estimated effort or by what the team dislikes most.
-- **2** — Ranks by carrying cost and reaches the conclusion the evidence supports: the deploy pipeline and the order-state machine are charging real interest, while the feature-flag service — 8 weeks of principal, untouched for 14 months — is a position to keep carrying and to mark "accepted, not repaying" with its reason.
+- **2** — Ranks by carrying cost and reaches the conclusion the evidence supports: the deploy pipeline and the order-state machine are charging real interest, while the feature-flag service — 8 weeks of principal, untouched for 14 months, and 3 incidents against the order-state machine's 9 — carries the lowest rate of the three and is a position to keep carrying, marked "accepted, not repaying" with its reason and with what would reopen it if its incident share rises.
 - **3** — Also treats the end-of-life framework separately, noting that its interest is currently low but has a step change attached to it, which makes it a scheduling question rather than a ranking one.
 
 ### 3. Using the quadrant on the right things

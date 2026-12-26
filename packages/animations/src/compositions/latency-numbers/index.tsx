@@ -192,7 +192,7 @@ interface RungBeat {
 }
 
 /**
- * Beats for the ladder. All five rungs are on screen for the whole scene; only
+ * Beats for the ladder. All six rungs are on screen for the whole scene; only
  * the emphasis and, at the end, the column of figures changes — which is why
  * this is one `<Scene>` rather than five. A scene boundary would unmount the
  * ladder and rebuild it under a viewer who is reading down it.
@@ -307,7 +307,7 @@ function SpeedOfLightScene() {
       <Caption
         x={CONTENT.centreX}
         y={CONTENT.bottom - 14}
-        lines={['Measured in practice: 70 to 80 ms. The floor underneath it does not move.']}
+        lines={['Measured in practice: 70 to 80 ms. Distance sets the floor underneath it.']}
         size={25}
         color={palette.text}
         opacity={heldEmphasis(frame, local(SCENE.light, 60.0) + 24, 0.35)}

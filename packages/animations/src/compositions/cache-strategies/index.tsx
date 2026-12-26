@@ -223,7 +223,7 @@ const VERDICTS: readonly Verdict[] = [
   {
     name: 'Write-around',
     loses: false,
-    risk: 'The next read always misses',
+    risk: 'The next read misses, or is stale',
     fits: 'Writes rarely read back',
   },
 ];

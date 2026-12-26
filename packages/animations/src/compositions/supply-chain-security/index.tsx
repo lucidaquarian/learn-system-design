@@ -56,9 +56,9 @@ function ReadoutBand({ y, text, tone }: { y: number; text: string; tone?: string
 /* ------------------------------------------------------------------ scene 1 */
 
 const ARRIVAL_NOTE = [
-  'One line in a manifest, and 396 packages land in the build.',
+  'One line in a manifest, and 396 more packages land in the build.',
   'Same privileges, same process, same hosts as the code your team wrote.',
-  'Reviewed by your team: one of them. The other 395 arrived on trust.',
+  'Reviewed by your team: one of them. The other 396 arrived on trust.',
 ] as const;
 
 function ArrivalScene() {
@@ -266,7 +266,7 @@ function DepthScene() {
         {'The lockfile'}
       </Label>
       <Label x={706} y={180} size={15} anchor="start" color={palette.textMuted} opacity={lock}>
-        {'resolved version and content hash, for all 396'}
+        {'resolved version and content hash, for all 397'}
       </Label>
       {LOCK_ENTRIES.map((entry, i) => (
         <Label
@@ -283,7 +283,7 @@ function DepthScene() {
         </Label>
       ))}
       <Label x={706} y={364} size={15} anchor="start" color={palette.textMuted} mono opacity={lock}>
-        {'... 392 more'}
+        {'... 393 more'}
       </Label>
       <Label x={706} y={400} size={15} anchor="start" color={palette.ok} opacity={lock}>
         {'Same bytes on every machine, in every build.'}
@@ -389,7 +389,7 @@ function SbomScene() {
       <Caption
         x={500}
         y={152}
-        lines={['bill of materials', '396 components']}
+        lines={['bill of materials', '397 components']}
         size={16}
         color={palette.text}
         lineHeight={1.5}

@@ -13,15 +13,15 @@
   },
   {
     "id": "api-gateways-q2",
-    "prompt": "Why can a per-client rate limit only be enforced honestly at the gateway?",
+    "prompt": "Why is a per-client rate limit hard to enforce honestly inside each service?",
     "options": [
       { "id": "a", "text": "Because services are too slow to count requests" },
-      { "id": "b", "text": "Because the gateway is the only component that sees all of a client's traffic across every service, so it is the only place a total exists" },
+      { "id": "b", "text": "Because a limit inside one service sees only that service's share, so a client can spread requests across services and pass every local check" },
       { "id": "c", "text": "Because rate limiting requires TLS termination" },
       { "id": "d", "text": "Because only the gateway knows the client's identity" }
     ],
     "correct_option_id": "b",
-    "explanation": "A limit enforced inside one service sees only that service's share, so a client can exceed any system-wide quota by spreading requests across services and still pass every local check. Option (d) is the near miss and is nearly right in a system where the gateway validates tokens — but services can know the identity too, once it is passed inward; what they cannot know is the total."
+    "explanation": "A service counting its own traffic sees its own share and nothing else, so a client can exceed any system-wide quota by spreading requests across services and still pass every local check. What a quota needs is one shared counter that every enforcement point consults; the gateway is the simplest place to consult it from, not the only one. Option (d) is the near miss and is nearly right in a system where the gateway validates tokens — but services can know the identity too, once it is passed inward; what a service counting alone cannot know is the total."
   },
   {
     "id": "api-gateways-q3",

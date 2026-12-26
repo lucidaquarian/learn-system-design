@@ -141,6 +141,6 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "\"A wrong decision here costs about thirty dollars and happens roughly twice a day, which Finance accepted in March\" settles a re-litigation in a way that \"we chose eventual consistency\" never does, because it records the judgement rather than the mechanism. Option (c) is the near miss and is good practice — proximity helps it stay true — but a note stored beside the code that still only names the model has the same problem in a better location. The entry should also carry what would reopen it, attached to something already watched."
+    "explanation": "\"A wrong decision here costs about thirty dollars and happens about a dozen times a day, which Product accepted in February\" settles a re-litigation in a way that \"we chose eventual consistency\" never does, because it records the judgement rather than the mechanism. Option (c) is the near miss and is good practice — proximity helps it stay true — but a note stored beside the code that still only names the model has the same problem in a better location. The entry should also carry what would reopen it, attached to something already watched."
   }
 ]

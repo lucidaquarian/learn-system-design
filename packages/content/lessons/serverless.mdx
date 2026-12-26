@@ -79,8 +79,8 @@ discipline.
 
 **An <Term>execution time limit</Term>.** Platforms cap a single invocation,
 commonly in the range of a few minutes to about fifteen. A job that takes
-twenty minutes does not fit, and splitting it into resumable chunks is real
-work, not a configuration change.
+twenty minutes usually does not fit, and splitting it into resumable chunks is
+real work, not a configuration change.
 
 **Connections are per concurrent execution.** This is the one that surprises
 people. A thousand concurrent invocations means a thousand function copies,
@@ -119,10 +119,10 @@ You stop operating instances, which is a real reduction in work: no patching,
 no capacity planning, no autoscaling policy, no rolling deploy.
 
 You also stop controlling them. You cannot attach a profiler to a running copy,
-keep a warm in-process cache, hold a long-lived connection, or choose the
-kernel. Debugging moves entirely to logs, traces and metrics, because there is
-no host to log into — which is why a service with weak observability gets worse
-to operate on functions, not better.
+rely on a warm in-process cache or a held connection, or choose the kernel.
+Debugging moves entirely to logs, traces and metrics, because there is no host
+to log into — which is why a service with weak observability gets worse to
+operate on functions, not better.
 
 And the coupling is real. The handler signature, the event formats, the
 identity model, the deployment tooling and the local testing story are all

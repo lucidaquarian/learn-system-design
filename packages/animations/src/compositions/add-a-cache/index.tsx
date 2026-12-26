@@ -779,10 +779,10 @@ function ResultScene() {
         {'A twenty-fifth of the reads it carried before.'}
       </Label>
 
-      {/* ---- why the tail barely moved ---- */}
+      {/* ---- why the tail did not halve ---- */}
       <Panel x={rightX} y={96} width={CONTENT.right - rightX} height={500} />
       <Label x={rightX + 24} y={126} size={17} weight={650} color={palette.text} anchor="start">
-        {'Why the tail barely moved'}
+        {'Why the tail did not halve'}
       </Label>
       <g opacity={why}>
         <Caption

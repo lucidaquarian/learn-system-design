@@ -76,7 +76,7 @@ export const cues: Cue[] = [
   {
     from: 83.4,
     to: 88.4,
-    text: 'It is left by taking load away or throwing the backlog out. Never by adding capacity.',
+    text: 'It is left by taking load away or throwing the backlog out. Rarely by adding capacity.',
   },
   {
     from: 88.4,

@@ -62,20 +62,21 @@ Four nines is 52 minutes of unavailability a year. Three nines is 8.8 hours. The
 difference is not a rounding adjustment; it is a different system. The
 52-minute budget has to absorb deploys, a dependency's bad afternoon, a
 certificate nobody renewed and the cloud provider's own incidents, so it buys:
-every stateful component duplicated across failure domains, a failover that is
-tested rather than documented, [multi-region](/learn/multi-region) read and
-write paths, and the on-call depth to run all of it. In rough terms that is
-double the infrastructure and a standing operational cost that does not go away.
+every stateful component duplicated across availability zones, a failover that
+is tested rather than documented, and the on-call depth to run all of it. In
+rough terms that is double the infrastructure and a standing operational cost
+that does not go away. [Multi-region](/learn/multi-region) is usually the nine
+after this one.
 
 The second price tag is the one people forget, and
 [when not to scale](/learn/when-not-to-scale) is the whole lesson on it:
 distribution is paid in velocity, by everyone, every day, whether or not the
-headroom was ever needed. A requirement that adds a region adds a tax on every
-future change.
+headroom was ever needed. A requirement that adds a failure domain adds a tax
+on every future change.
 
 So the sentence is not "four nines is overkill". It is:
 
-> "Four nines is 52 minutes a year including deploys, which means two regions
+> "Four nines is 52 minutes a year including deploys, which means two zones
 > active, every stateful component duplicated, and a failover we test monthly —
 > roughly double the infrastructure and a permanent operational cost. Three
 > nines is 8.8 hours and a single region with a restore we have actually
@@ -109,10 +110,11 @@ the point here is that this is arithmetic, not taste.
 Say it as arithmetic:
 
 > "These two are not both available. Global ordering needs cross-region
-> agreement on every write, and that is more than the hundred-millisecond
-> budget on its own. If ordering only has to hold per account, both work — and
-> per account is what almost every system that says 'ordered' actually means.
-> Which half do we keep?"
+> agreement on every write, and across regions this far apart that round trip
+> is most of the hundred-millisecond budget before anything else happens — and
+> its length is set by the distance, not by the spend. If ordering only has to
+> hold per account, both work — and per account is what almost every system
+> that says 'ordered' actually means. Which half do we keep?"
 
 The weak version is "that is not possible." It is correct and it is useless,
 because the other person hears a refusal rather than a choice. Giving them the

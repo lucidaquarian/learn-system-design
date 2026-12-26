@@ -93,7 +93,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "SSD latency has improved by about an order of magnitude in a decade; memory latency has barely moved. A memorised exact figure goes stale, but \"leaving the machine costs about a thousand memory accesses\" has survived every generation, because it comes from distance and interface boundaries. Option (a) is the near miss and it gets the convenience right and the reason wrong — rounding is not a concession to memory, it is the correct precision for the decision being made."
+    "explanation": "SSD latency has improved by about an order of magnitude in a decade; memory latency has barely moved. A memorised exact figure goes stale, but \"leaving the machine costs thousands of memory accesses\" has survived every generation, because it comes from distance and interface boundaries. Option (a) is the near miss and it gets the convenience right and the reason wrong — rounding is not a concession to memory, it is the correct precision for the decision being made."
   },
   {
     "id": "latency-numbers-q5",

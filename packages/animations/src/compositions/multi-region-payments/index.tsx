@@ -315,7 +315,7 @@ const SPLIT_BEATS = [0, 5.6, 11.6, 17.6] as const;
 const SPLIT_BAND = [
   {
     readout: 'balance 100',
-    note: ['Two withdrawals of eighty, one second apart,', 'arriving on two different continents.'],
+    note: ['Two withdrawals of eighty, in the same second,', 'arriving on two different continents.'],
     tone: 'accent' as const,
   },
   {

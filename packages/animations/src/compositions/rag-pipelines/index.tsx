@@ -476,7 +476,7 @@ function HybridScene() {
         ))}
         <StageBox x={534} y={450} width={176} height={64} label="fuse by rank" tone={palette.accent} />
         <Label x={534} y={498} size={15} color={palette.textMuted} mono>
-          {'1 / rank, summed'}
+          {'1/(60+rank), sum'}
         </Label>
       </g>
 

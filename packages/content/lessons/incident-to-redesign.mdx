@@ -35,7 +35,7 @@ Step through the window. A product page with two hundred request threads calls
 recommendations on every render. Recommendations slows from 40 ms to eight
 seconds. Threads that were returning in a tenth of a second now hold for eight,
 the pool empties, and the product page stops serving anything at all — including
-the ninety per cent of renders that never needed recommendations.
+the seventy per cent of renders that never needed recommendations.
 
 Notice what the mitigation did. The served line does not rise because anyone
 made the system faster. It rises when the edge sheds eighty per cent of
@@ -94,8 +94,8 @@ are on three different clocks.
 
 **A per-dependency <Term>bulkhead</Term> and a timeout shorter than the pool's
 patience.** Two days. Recommendations can still break, and when it does it
-exhausts its own two hundred-thread allowance of twenty and nothing else. This
-removes the class of failure, not just the instance.
+exhausts its own allowance of thirty threads out of the two hundred and nothing
+else. This removes the class of failure, not just the instance.
 
 **Make recommendations asynchronous — render the page, fill the panel after.**
 Six weeks, touching a front end owned by another team. Better design, because

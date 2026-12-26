@@ -73,9 +73,9 @@ replica can block the cluster.
 <Term>Replication lag</Term> is how far behind a follower is. Healthy clusters
 sit in the low milliseconds. Lag grows when the leader's write rate exceeds
 what a follower can apply, when a long transaction blocks replay, or when the
-network between regions is having a bad afternoon — and because the follower
-applies changes serially, lag does not recover until the write rate drops
-below the apply rate.
+network between regions is having a bad afternoon — and because a follower's
+apply rate is bounded, lag does not recover until the write rate drops below
+it.
 
 That gap produces the bug at the top of this lesson. A user writes to the
 leader and immediately reads from a follower that is 200 milliseconds behind.

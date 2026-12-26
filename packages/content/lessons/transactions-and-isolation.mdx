@@ -104,7 +104,7 @@ defaults to repeatable read. That difference matters more than it sounds: the
 same application code can be correct on one and subtly wrong on the other.
 
 The consequence is worth stating plainly, because it is usually implicit.
-**Your default prevents one of the five anomalies.** Lost updates and write
+**Read committed prevents one of the five anomalies.** Lost updates and write
 skew are available in almost every production database on earth, and they are
 being handled — or not — by application code, whether or not anyone decided
 that.

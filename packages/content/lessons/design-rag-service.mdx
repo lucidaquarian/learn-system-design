@@ -87,8 +87,10 @@ means every stale answer looks like a bug.
 ## Measure retrieval, not answers
 
 The instinct is to evaluate answer quality. Do that second. The first number is
-<Term>recall</Term> at the retrieval stage: for a question whose answer is known
-to be in chunk X, does chunk X appear in the candidates handed to the model?
+<Term>recall</Term> at the retrieval stage, measured against a labelled answer
+rather than the brute-force neighbours of `vector-search`: for a question whose
+answer is known to be in chunk X, does chunk X appear in the candidates handed
+to the model?
 
 Build an <Term>eval set</Term> of 300 real questions with the correct chunk
 labelled by a person, and track recall at 20 — the candidate set a
@@ -98,8 +100,8 @@ no model, prompt or temperature setting can recover it. A retrieval bug and a
 generation bug produce the same symptom and have completely different fixes,
 and this is the measurement that tells them apart.
 
-Then measure the answers, on the same questions, with the graders from the
-previous lesson.
+Then measure the answers, on the same questions, with the graders from
+`evals-and-guardrails`.
 
 ## When nothing relevant comes back
 

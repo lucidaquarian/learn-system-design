@@ -87,8 +87,9 @@ recipient is notified out of band — which is the
 Two details that decide whether this works in practice. The registry is read on
 every delivery, so it is read-heavy and small — keep it in memory, replicated,
 and treat a stale entry as a miss rather than an error. And connection servers
-must shed load gracefully: when one restarts, ten thousand clients reconnect at
-once, so reconnection needs jittered backoff or the restart becomes an outage.
+must shed load gracefully: when one restarts, a hundred thousand clients
+reconnect at once, so reconnection needs jittered backoff or the restart becomes
+an outage.
 
 ## Storing messages, and reading history
 

@@ -45,7 +45,7 @@
       }
     ],
     "correct_option_id": "c",
-    "explanation": "Hit rate falls out of the workload: how lopsided the popularity curve is, how the working set compares to the cache, and how long entries live. When the working set sits just above capacity, entries are evicted and then immediately wanted again, so a little more memory moves the hit rate a long way. When requests do not repeat, no amount of memory helps, because there is nothing to reuse. Option (a) is the tempting answer \u2014 eviction policy does matter, and the next lesson is about it \u2014 but a better policy cannot manufacture repeats that the traffic does not contain. A *longer* time to live as in (d) would raise the hit rate, not hold it down."
+    "explanation": "Hit rate falls out of the workload: how lopsided the popularity curve is, how the working set compares to the cache, and how long entries live. When the working set sits just above capacity, entries are evicted and then immediately wanted again, so a little more memory moves the hit rate a long way. When requests do not repeat, no amount of memory helps, because there is nothing to reuse. Option (a) is the tempting answer \u2014 eviction policy does matter, and a later lesson is about it \u2014 but a better policy cannot manufacture repeats that the traffic does not contain. A *longer* time to live as in (d) would raise the hit rate, not hold it down."
   },
   {
     "id": "why-cache-q3",

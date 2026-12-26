@@ -28,7 +28,7 @@ export const cues: Cue[] = [
   {
     from: 32.0,
     to: 38.5,
-    text: 'On an ordinary hot set the four land close together, with FIFO trailing.',
+    text: 'On an ordinary hot set LRU and LFU land close together, with FIFO and random behind.',
   },
   { from: 38.5, to: 45.0, text: 'Now a scan: ten keys, each of them wanted exactly once.' },
   {

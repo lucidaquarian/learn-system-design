@@ -55,8 +55,8 @@ identity inward as a header. Eight services stop implementing token validation
 and start trusting a field.
 
 **Rate limiting.** <Term>Rate limiting</Term> at the gateway can see all of a
-client's traffic across all services, which is the only place a per-client quota
-can be enforced honestly. A limit inside one service only ever sees its own
+client's traffic across all services, which is the simplest place to enforce a
+per-client quota honestly. A limit inside one service only ever sees its own
 share.
 
 **Routing and versioning.** `/v1/orders` to the old service and `/v2/orders` to

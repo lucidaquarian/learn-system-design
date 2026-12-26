@@ -80,11 +80,11 @@ reaching the one component that was actually saturated.
 At T+15 somebody turned on <Term>request coalescing</Term>: one read per key
 per instance, with the rest of the callers waiting on its result. Database load
 fell by two orders of magnitude within a minute, the cache refilled, and the
-remaining herd — still arriving, still large — was served from cache without
-difficulty.
+page served from cache at its ceiling of 2,600 a second until the herd decayed
+back below it.
 
-That last sentence is the lesson's hinge. The traffic was never the problem.
-8,400 requests a second against a cache is an ordinary afternoon. 8,400
+That last sentence is the lesson's hinge. The traffic was not what broke it.
+8,400 requests a second against a warm cache is a question of fleet size. 8,400
 requests a second against a database that normally sees 66 is an outage, and
 the only thing standing between those two sentences is whether a cache miss
 multiplies.

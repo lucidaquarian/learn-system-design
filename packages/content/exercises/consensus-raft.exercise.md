@@ -41,7 +41,7 @@ before designing, and derive any number your argument depends on.
 
 - **0** — Does not discuss node placement or failure tolerance.
 - **1** — Notes that five nodes tolerate two failures.
-- **2** — Identifies the problem with two nodes in one zone: losing that zone takes two of five, leaving three, which still forms a majority — but shows the arithmetic rather than asserting it, and says what a 2-2-1 or 1-1-1 layout would give instead.
+- **2** — Identifies the problem with three nodes in one zone: losing that zone takes three of five, leaving two, which is not a majority, so the control plane stops — but shows the arithmetic rather than asserting it, and says what a 2-2-1 layout would give instead.
 - **3** — Also reasons about the write latency consequence of spanning zones at all, and states the condition under which a single-zone cluster with a slower cross-zone recovery would be the better trade.
 
 ### 4. The lock, done safely

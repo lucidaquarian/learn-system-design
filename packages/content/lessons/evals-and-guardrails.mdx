@@ -92,11 +92,12 @@ needs.
 
 The output guardrail collides with streaming, and the collision is unavoidable.
 A check that needs the complete response cannot run while the response is being
-displayed. You either buffer and give up the first-token latency the previous
-lesson spent so much effort on, or you check incrementally and accept that you
-may have to retract something already on screen. Which one you choose is a
-product decision about the cost of a wrong sentence, and it should be made
-deliberately rather than by whoever wires up the endpoint.
+displayed. You either buffer and give up the first-token latency the
+`inference-latency-and-cost` lesson spent so much effort on, or you check
+incrementally and accept that you may have to retract something already on
+screen. Which one you choose is a product decision about the cost of a wrong
+sentence, and it should be made deliberately rather than by whoever wires up
+the endpoint.
 
 ## Grounding and citation constrain what can be said
 

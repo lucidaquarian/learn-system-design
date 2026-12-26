@@ -54,7 +54,7 @@ function StampedeScene() {
   const expired = frame >= EXPIRES;
   const spike = progress(frame, SPIKE, 60, easeOutCubic);
   const lit = Math.round(spike * FAN);
-  const originRate = expired ? countUp(frame, SPIKE, 60, 5000) : 2;
+  const originRate = expired ? countUp(frame, SPIKE, 60, 10000) : 2;
   const secondsLeft = Math.max(0, 4 - frame / FPS);
 
   return (

@@ -38,7 +38,7 @@ above.
 
 - **0** — Attacks the line that is easiest to change rather than the largest.
 - **1** — Identifies one dominant line, with no ranking of the rest.
-- **2** — Ranks the lines by size and identifies the three structural causes present here: origin egress at 45 percent offload, storage that is never tiered or expired, and a fixed fleet sized for a 4.5x peak that therefore runs at roughly 22 percent average utilisation.
+- **2** — Ranks the lines by size and identifies the three structural causes present here: origin egress at 45 percent of views, storage that is never tiered or expired, and a fixed fleet sized for a 4.5x peak that therefore runs at roughly 22 percent average utilisation.
 - **3** — Also separates what is growing from what is merely large, and says which lines will have moved again by the time the two quarters are over.
 
 ### 3. Three changes that reach the target

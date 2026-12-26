@@ -13,7 +13,7 @@ widgets: [LatencyLadder]
 quiz: latency-numbers.quiz.json
 exercise: latency-numbers.exercise.md
 glossary_terms: [percentile, round trip time, tail latency, latency, order of magnitude]
-summary: A handful of latency figures, held to one significant figure, will reject more bad designs in ten seconds than a week of profiling will fix. This lesson builds the ladder from a cache reference to a cross-continent round trip, shows how to divide a page budget by it, explains the one rung that no engineering can improve because it is set by the speed of light, and ends on the percentile that actually describes what a user experiences.
+summary: A handful of latency figures, held to one significant figure, will reject more bad designs in ten seconds than a week of profiling will fix. This lesson builds the ladder from a cache reference to a cross-continent round trip, shows how to divide a page budget by it, explains the one rung that engineering cannot remove because it is set by the speed of light, and ends on the percentile that actually describes what a user experiences.
 ---
 
 import { LatencyLadder } from '@course/diagram-kit';
@@ -33,14 +33,15 @@ that rejects a design before it is built.
 
 <LatencyLadder />
 
-Five rungs, and the gaps between them matter more than the values.
+Six rungs, and the gaps between them matter more than the values.
 
 A level-one cache reference is about a nanosecond — call it the unit. Main
 memory is about a hundred of those: still inside the box, but a hundredfold
 step. A random read from an SSD is in the region of a hundred microseconds,
 another thousandfold. A round trip to another machine in the same datacentre is
-roughly half a millisecond. A round trip across the world is about 150
-milliseconds.
+roughly half a millisecond. A seek on a spinning disk is about ten
+milliseconds, which is why random reads moved to SSDs. A round trip across the
+world is about 150 milliseconds.
 
 From the first rung to the last is eight <Term>order of magnitude</Term> steps.
 It is almost impossible to hold that range in your head as numbers, which is why
@@ -56,8 +57,8 @@ round trips inside a datacentre depend on the datacentre. Quote these to four
 significant figures and you will be wrong, and you will be wrong again next year.
 
 The ratios are what survive. Memory is roughly a hundred times a cache
-reference. Leaving the machine costs roughly a thousand times a memory access.
-Leaving the continent costs hundreds of times leaving the machine. Those
+reference. Leaving the machine costs roughly five thousand times a memory
+access. Leaving the continent costs hundreds of times leaving the machine. Those
 relationships have held through every hardware generation, because they come
 from physical distance and interface boundaries rather than from a product.
 
@@ -88,13 +89,14 @@ round trip is 11,200 kilometres, which takes about 56 milliseconds. Real
 measured round trips on that path are nearer 70 to 80 milliseconds, because
 fibre does not run in straight lines and every switch adds a little.
 
-What matters is the floor. No protocol, no hardware, no money removes those 56
-milliseconds. Engineering can close the gap between 80 and 56; it cannot go
-below 56. So when a requirement says a user in Sydney must see a response in 50
-milliseconds, the only designs that satisfy it put something near Sydney. That
-is the entire argument for read replicas near users, for edge caching, and for
-regional deployment — they are not performance tuning, they are the only
-remaining move once distance has been accounted for.
+What matters is the floor. No protocol and no money removes those 56
+milliseconds on a fibre path. Engineering can close the gap between 80 and 56;
+going below 56 takes a faster medium than glass. So when a requirement says a
+user in Sydney must see a response in 50 milliseconds, the only designs that
+satisfy it put something near Sydney. That is the entire argument for read
+replicas near users, for edge caching, and for regional deployment — they are
+not performance tuning, they are the only remaining move once distance has been
+accounted for.
 
 ## The number a user actually experiences
 
@@ -116,7 +118,7 @@ reducing fan-out is often a bigger win than making each call faster.
 
 ## What to carry away
 
-Hold five numbers to one significant figure, hold the gaps between them more
+Hold six numbers to one significant figure, hold the gaps between them more
 firmly than the numbers, and get into the habit of counting boundary crossings
 before writing code. Then ask the question that the ladder exists to answer:
 

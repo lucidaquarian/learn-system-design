@@ -28,7 +28,7 @@
     "prompt": "An account with 50 million followers posts. What makes this qualitatively different from a busy day?",
     "options": [
       { "id": "a", "text": "The post is larger than an ordinary post" },
-      { "id": "b", "text": "A single event generates work several times the system's entire steady-state write rate, and it arrives all at once" },
+      { "id": "b", "text": "A single event generates work forty times the system's entire steady-state write rate, and it arrives all at once" },
       { "id": "c", "text": "Followers of celebrities load their feeds more often" },
       { "id": "d", "text": "The post store's partition for that author becomes hot" },
       { "id": "e", "text": "Ranking cannot score a post with that many viewers" }

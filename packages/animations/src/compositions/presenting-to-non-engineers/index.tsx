@@ -251,13 +251,13 @@ const TRANSLATIONS = [
   {
     key: 'nines',
     from: 'We are at three nines',
-    to: 'About 8 hours a year, and we do not choose when',
+    to: 'About 9 hours a year, and we do not choose when',
     at: 6.0,
   },
   {
     key: 'consistency',
     from: 'Order totals are eventually consistent',
-    to: 'For 10 seconds, two people can see different totals',
+    to: 'Up to 10 seconds, two people see different totals',
     at: 12.0,
   },
   {

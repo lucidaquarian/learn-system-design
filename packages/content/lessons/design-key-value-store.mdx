@@ -151,8 +151,9 @@ is 4, which is not more than 5, and nothing in the client library warns you.
 For the carts, N 3 W 2 R 2 holds the quorum property with one node's worth of
 slack on each side. Note what that means for the availability requirement: with
 W 2 of 3, a write succeeds while one replica is down, and fails when two are.
-To keep accepting writes when two of three are unreachable you must drop to W 1
-and accept that a read at R 2 may not see it.
+To keep accepting writes when two of three are unreachable you either drop to
+W 1, and accept that a read at R 2 may not see it, or let substitutes count
+towards W — the sloppy quorum below.
 
 <Callout kind="tradeoff" title="The dials are per request, not per cluster">
 R and W are arguments, not configuration. The same store can serve a cart read
@@ -237,10 +238,10 @@ thousand times a second lands on N nodes and no amount of rebalancing moves it,
 because the problem is one point on the circle. Replicate that key wider, or
 cache it in the client.
 
-**The tail.** A read at R 2 of 3 waits for the second of three responses, so its
-latency is a middling order statistic of three samples, not the median of one.
-Hedging — issue to all N, answer from the first R — trades traffic for tail
-latency and is usually worth it at these volumes.
+**The tail.** A read at R 2 of 3 asks two replicas and waits for the slower of
+them, so its latency is the worse of two samples. Hedging — issue to all N,
+answer from the first R — trades traffic for tail latency and is usually worth
+it at these volumes.
 
 **Sibling explosion.** A key written concurrently over and over, never read and
 never merged, accumulates siblings until the value is mostly bookkeeping. Cap

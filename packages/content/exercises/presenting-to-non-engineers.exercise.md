@@ -13,10 +13,11 @@ What you know:
 - Replica lag reaches 40 seconds at the Monday morning peak. A receptionist
   who books an appointment and immediately opens the day view can see a
   schedule without it.
-- The fix is to shard by clinic. The engineering estimate is five months: two
-  months of dual-write and backfill work, one month of cutover per shard group
-  across three groups, and a one-to-three-month unknown for the reporting
-  pipeline, which reads across all clinics and has no owner.
+- The fix is to shard by clinic. The engineering estimate is five months of
+  known work — two months of dual-write and backfill, then one month of
+  cutover per shard group across three groups — plus a one-to-three-month
+  unknown for the reporting pipeline, which reads across all clinics and has
+  no owner.
 - Running cost rises from roughly 18,000 to roughly 29,000 a month.
 - During the work, the team can ship approximately one small feature a month
   instead of the usual four.

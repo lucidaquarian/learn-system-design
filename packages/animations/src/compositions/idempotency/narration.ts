@@ -34,7 +34,7 @@ export const cues: Cue[] = [
   {
     from: 46.4,
     to: 52.4,
-    text: 'The server records what that key did, in the same transaction as the work.',
+    text: 'The server records what that key did, and commits that record.',
   },
   {
     from: 52.4,

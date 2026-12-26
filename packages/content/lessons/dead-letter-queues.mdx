@@ -34,10 +34,11 @@ because nothing about the system changes between attempts.
 
 What makes it an outage rather than an error is ordering. A queue hands out its
 oldest message first, and a message that is never acknowledged is never
-removed, so the consumer receives it, fails, and receives it again. Everything
-behind it waits. On a partitioned stream the blast radius is narrower but the
-mechanism is identical: the partition's offset cannot advance past a record the
-consumer will not finish, so that partition stops while its siblings carry on.
+removed, so the consumer receives it, fails, and receives it again. Where order
+is preserved, everything behind it waits. On a partitioned stream the blast
+radius is narrower but the mechanism is identical: the partition's offset
+cannot advance past a record the consumer will not finish, so that partition
+stops while its siblings carry on.
 
 This is why "retry until it works" is not a complete policy. Retries fix
 *transient* failures — a timeout, a brief 503, a lock contention — and a
@@ -46,8 +47,8 @@ deterministic failure, retrying is an infinite loop with a dashboard.
 
 ## The retry limit
 
-Every broker keeps a <Term>delivery attempt count</Term>: how many times it has
-handed a given message out without an acknowledgement. SQS calls it
+Most brokers keep a <Term>delivery attempt count</Term>: how many times they
+have handed a given message out without an acknowledgement. SQS calls it
 `ApproximateReceiveCount`, and the threshold is `maxReceiveCount`; RabbitMQ
 counts rejections against a queue's policy; Kafka has no built-in counter, so
 consumers track attempts themselves and publish to a separate topic.

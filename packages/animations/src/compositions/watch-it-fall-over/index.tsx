@@ -243,6 +243,8 @@ interface Step {
   done: number;
   p50: string;
   p99: string;
+  /** Where the p99 sits on the chart. A step whose p99 never came back is
+   *  pegged at the top gridline and drawn hollow, not as a measurement. */
   p99ms: number;
   errors: string;
   /** What the row says on its own, read across. */
@@ -742,7 +744,15 @@ function RampScene() {
   const measuredCount = ROW_SECONDS.filter((at) => seconds >= at).length;
   const measured = STEPS.slice(0, measuredCount);
   const current = measuredCount > 0 ? (STEPS[measuredCount - 1] as Step) : null;
-  const points = measured.map((s) => ({ x: xForRate(s.offered), y: yForMs(s.p99ms) }));
+  /* The last two steps have no measured p99: the client gives up at eight
+   * seconds, so those requests never came back. They are pegged at the top
+   * gridline and drawn hollow, so the curve is not read as topping out at a
+   * measured ten seconds. */
+  const points = measured.map((s) => ({
+    x: xForRate(s.offered),
+    y: yForMs(s.p99ms),
+    pegged: s.p99 === 'timeout',
+  }));
   const ceiling = progress(frame, 11.5 * FPS, 16, easeInOut);
 
   return (
@@ -889,9 +899,37 @@ function RampScene() {
           strokeLinejoin="round"
         />
       ) : null}
-      {points.map((p) => (
-        <circle key={p.x} cx={p.x} cy={p.y} r={5.5} fill={palette.danger} />
-      ))}
+      {points.map((p) =>
+        p.pegged ? (
+          <circle
+            key={p.x}
+            cx={p.x}
+            cy={p.y}
+            r={5.5}
+            fill={palette.surface}
+            stroke={palette.danger}
+            strokeWidth={2.5}
+          />
+        ) : (
+          <circle key={p.x} cx={p.x} cy={p.y} r={5.5} fill={palette.danger} />
+        ),
+      )}
+      {points.some((p) => p.pegged) ? (
+        <g>
+          <circle
+            cx={1062}
+            cy={184}
+            r={5.5}
+            fill={palette.surface}
+            stroke={palette.danger}
+            strokeWidth={2.5}
+          />
+          {/* 16 characters at 12px, ending clear of the panel edge at 1216. */}
+          <Label x={1076} y={184} size={12} color={palette.textMuted} anchor="start">
+            {'no p99 came back'}
+          </Label>
+        </g>
+      ) : null}
 
       {/* ---- offered against completed ---- */}
       <Panel x={CHART_X} y={352} width={CHART_W} height={PANEL.bottom - 352} />
@@ -1539,7 +1577,7 @@ const USER_STEPS = [
   },
   {
     key: 'error',
-    title: 'About 5 s — an error',
+    title: 'About 8 s — an error',
     note: 'The client gave up. The server is still working on it.',
     at: 2.6,
   },

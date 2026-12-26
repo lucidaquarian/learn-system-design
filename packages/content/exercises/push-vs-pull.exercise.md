@@ -5,8 +5,8 @@ accounts.
 
 - The median account follows 180 others and has 140 followers.
 - The top 400 accounts have between 2 million and 31 million followers.
-- 3% of accounts post more than 20 times a day; the median account posts twice a
-  week.
+- 0.1% of accounts post more than 20 times a day; the median account posts twice
+  a month.
 - Feed reads: 140 million a day, concentrated between 07:00 and 09:00 local time.
 - Posts: 9 million a day.
 - The product requires that a user's own post appears in their own feed
@@ -34,7 +34,7 @@ not give you, derive it and show the derivation.
 
 - **0** — No threshold, or a single global strategy.
 - **1** — Sets a follower threshold with no justification.
-- **2** — Sets a threshold and justifies it from the distribution, and recognises that followers alone is insufficient: the 3% who post more than 20 times a day must be captured by a cost expressed as followers multiplied by posting rate.
+- **2** — Sets a threshold and justifies it from the distribution, and recognises that followers alone is insufficient: the 0.1% who post more than 20 times a day must be captured by a cost expressed as followers multiplied by posting rate.
 - **3** — Also addresses churn across the threshold: a stable merge so posts do not appear, disappear and reappear as an account crosses it, and what happens to posts already distributed when an account is reclassified.
 
 ### 3. Assembling a read

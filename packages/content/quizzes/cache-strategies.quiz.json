@@ -129,7 +129,7 @@
       },
       {
         "id": "b",
-        "text": "Higher write latency and a cache that fills with data that may never be read, in exchange for never serving a value the origin has not accepted"
+        "text": "Higher write latency and a cache that fills with data that may never be read, in exchange for a cache that is never behind the origin"
       },
       {
         "id": "c",
@@ -141,6 +141,6 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "Every write pays for both hops before the caller is told anything, and every written key is cached whether or not it will ever be read back. What you buy is a cache that is never ahead of the origin and a just-written key that is already warm. Option (a) is write-*back*, and confusing the two is the single most common mix-up in this material: write-through waits for both, write-back waits for neither. Note that write-through still performs two writes, so it has to decide what to do when the second one fails."
+    "explanation": "Every write pays for both hops before the caller is told anything, and every written key is cached whether or not it will ever be read back. What you buy is a cache that is never behind the origin and a just-written key that is already warm. Option (a) is write-*back*, and confusing the two is the single most common mix-up in this material: write-through waits for both, write-back waits for neither. Note that write-through still performs two writes, so it has to decide what to do when the second one fails."
   }
 ]

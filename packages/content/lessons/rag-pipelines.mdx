@@ -88,9 +88,11 @@ authorisation failures".
 <Term>Hybrid retrieval</Term> runs both and merges the results. The merge is less
 obvious than it sounds, because the two produce scores on incomparable scales — a
 BM25 score of 14.2 and a cosine similarity of 0.83 cannot be added. The standard
-answer is <Term>reciprocal rank fusion</Term>: score each result by one over its
-rank in each list and sum, so only the ordering is used. It needs no tuning and
-no calibration, which is why it has survived.
+answer is <Term>reciprocal rank fusion</Term>: score each result by
+`1 / (60 + rank)` in each list and sum, so only the ordering is used. The
+constant is fixed at sixty rather than fitted, and damps the influence of
+whatever one engine happened to put first; the method needs no tuning and no
+calibration, which is why it has survived.
 
 ## Retrieve wide, then re-rank narrow
 

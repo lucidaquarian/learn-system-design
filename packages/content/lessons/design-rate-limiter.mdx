@@ -160,8 +160,8 @@ A refusal with no information is an invitation to retry immediately, and a
 thousand callers retrying immediately is the
 [retry storm](/learn/retries-and-timeouts) the limiter was supposed to prevent.
 
-Return `429`, a `Retry-After` with a concrete delay, and the standard trio of
-headers naming the limit, the remaining allowance and the reset time. Scatter
+Return `429`, a `Retry-After` with a concrete delay, and the conventional trio
+of headers naming the limit, the remaining allowance and the reset time. Scatter
 the delay with [jitter](/learn/retries-and-timeouts) rather than giving every
 refused caller the same number, or they return together.
 

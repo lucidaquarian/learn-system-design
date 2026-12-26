@@ -143,7 +143,8 @@ working when everything else has stopped. Four properties make it survivable.
 **It does not run on what it controls.** Configuration serving should not
 depend on the fleet whose configuration it serves. In the incident it did, and
 that is the single change that would have shortened a fifteen-minute recovery
-to about thirty seconds.
+to about twelve: the undo would have been one action at the moment somebody
+suspected configuration, rather than a search for another way in.
 
 **Clients keep the last good value.** An agent that cannot reach the
 configuration service should continue with the value it already has, not fail

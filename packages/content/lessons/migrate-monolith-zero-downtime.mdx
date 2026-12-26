@@ -150,9 +150,9 @@ none, something has been missed — every real migration retires something.
 The plan is only as good as its worst step, so each stage gets its answer
 written down before the stage begins.
 
-Shadow reads run and are compared but not served: rollback is deleting a
-comparison job. Dual writes are on and reads come from the old side: rollback is
-turning off the new write path, and the new store is discarded. Reads move at
+Dual writes are on and reads come from the old side: rollback is turning off the
+new write path, and the new store is discarded. Shadow reads run and are
+compared but not served: rollback is deleting a comparison job. Reads move at
 one percent, then ten, then half: rollback is lowering a number, and the budget
 for lowering it is stated as an error rate per route rather than as somebody's
 judgement at two in the morning. Reads are fully moved and writes still go to

@@ -7,7 +7,7 @@ export const cues: Cue[] = [
   { from: 8.0, to: 14.4, text: 'Nothing in that is about the migration. It is about there being one place for it to run.' },
   { from: 14.4, to: 20.0, text: 'A cell is a complete copy of the service, serving a fixed slice of your customers.' },
   { from: 20.0, to: 26.0, text: 'Own compute, own data, own cache, and no runtime dependency on any other cell.' },
-  { from: 26.0, to: 32.4, text: 'With nine, the same migration reaches an eleventh of them, and eight healthy copies remain.' },
+  { from: 26.0, to: 32.4, text: 'With nine, the same migration reaches a ninth of them, and eight healthy copies remain.' },
   { from: 32.4, to: 38.0, text: 'How many customers may one failure take out? That is a question the business can answer.' },
   { from: 38.0, to: 44.0, text: 'By tenant, by region, or by workload class.' },
   { from: 44.0, to: 50.4, text: 'Two sites with one idle means a failure reaches everyone until you switch.' },

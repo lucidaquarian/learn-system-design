@@ -81,7 +81,7 @@
       },
       {
         "id": "b",
-        "text": "The fleet arrives after the spike has passed, so for the duration of the spike it behaves like a fixed-capacity system that has been under-provisioned"
+        "text": "The fleet arrives two-thirds of the way through the spike, so for most of it the service behaves like a fixed-capacity system that has been under-provisioned"
       },
       {
         "id": "c",
@@ -93,7 +93,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "Autoscaling reacts to load it has already failed to serve, and a reaction that takes eight minutes cannot help a spike that lasts twelve: a fleet that reacts too slowly is a bigger machine with extra steps. Option (c) overstates it - on a gradual ramp the fleet tracks demand well, which is exactly the case autoscaling suits - so the lesson is about matching the strategy to the shape of the load rather than declaring one strategy better."
+    "explanation": "Autoscaling reacts to load it has already failed to serve, and a reaction that takes eight minutes misses two-thirds of a spike that lasts twelve: a fleet that reacts too slowly is a bigger machine with extra steps. Option (c) overstates it - on a gradual ramp the fleet tracks demand well, which is exactly the case autoscaling suits - so the lesson is about matching the strategy to the shape of the load rather than declaring one strategy better."
   },
   {
     "id": "vertical-vs-horizontal-q5",

@@ -33,7 +33,7 @@ export const cues: Cue[] = [
   {
     from: 34.5,
     to: 41.0,
-    text: '"Sign in with" is OIDC. "Connect your account" is OAuth.',
+    text: '"Sign in with" is the question OIDC answers. "Connect your account" is OAuth.',
   },
   {
     from: 41.0,

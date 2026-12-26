@@ -21,7 +21,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "150,000 GB at eight cents a GB-month is about $12,000, against roughly $320 for eleven provisioned vCPUs and about $1,080 of egress. Option (a) is the near miss and is the default assumption almost every first model makes: compute feels like the system, so it feels like the bill. It is metered in fractions of a cent per hour, and at this request rate the whole fleet is a rounding error beside the data it is serving."
+    "explanation": "150,000 GB at eight cents a GB-month is about $12,000, against roughly $320 for eleven provisioned vCPUs and about $1,080 of egress. Option (a) is the near miss and is the default assumption almost every first model makes: compute feels like the system, so it feels like the bill. It is metered in cents per vCPU-hour, and one vCPU-hour serves tens of thousands of requests, so at this request rate the whole fleet is a rounding error beside the data it is serving."
   },
   {
     "id": "cost-modelling-q2",
@@ -45,7 +45,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "Egress goes from 12,000 GB to 160,000 GB, or roughly $1,080 to $14,400, and overtakes storage. The point is that which line dominates is a property of the workload rather than of the provider. Option (c) is the near miss and is true in direction but not in magnitude: serialising a larger body does cost some CPU, but compute is priced in fractions of a cent per hour against nine cents per gigabyte moved, so the bandwidth term moves the total and the CPU term does not."
+    "explanation": "Egress goes from 12,000 GB to 160,000 GB, or roughly $1,080 to $14,400, and overtakes storage. The point is that which line dominates is a property of the workload rather than of the provider. Option (c) is the near miss and is true in direction but not in magnitude: serialising a larger body does cost some CPU, but compute is priced at four cents per vCPU-hour and one vCPU-hour serves tens of thousands of requests, against nine cents for every gigabyte moved, so the bandwidth term moves the total and the CPU term does not."
   },
   {
     "id": "cost-modelling-q3",

@@ -1,15 +1,15 @@
 [
   {
     "id": "cdns-q1",
-    "prompt": "Your CDN is deployed and configured, but the hit rate at the edge is 3%. What is the effect on users far from your origin, compared with having no CDN at all?",
+    "prompt": "Your CDN is deployed and configured, but the hit rate at the edge is 3%. What has it bought users far from your origin?",
     "options": [
-      { "id": "a", "text": "Roughly the same, since misses pass straight through" },
-      { "id": "b", "text": "Slightly worse, because almost every request now pays the short hop to the edge and then the long one to the origin" },
-      { "id": "c", "text": "Much better, because the CDN still terminates the connection nearby" },
-      { "id": "d", "text": "Much worse, because the edge adds a full round trip per asset" }
+      { "id": "a", "text": "Nothing at all — a miss passes straight through, so the edge is pure overhead" },
+      { "id": "b", "text": "Almost nothing from the caching, since nearly every request still travels to the origin, but a real saving on the handshakes, which now terminate at the edge" },
+      { "id": "c", "text": "Most of their page load, because the edge is nearby" },
+      { "id": "d", "text": "A slower page, because the edge adds a full round trip per asset" }
     ],
     "correct_option_id": "b",
-    "explanation": "A miss costs the hop to the edge plus the fetch from the origin, so at a near-zero hit rate the network is overhead. Option (c) is the near miss and contains a real effect — terminating TLS at the edge genuinely saves handshake round trips, and for a dynamic API that alone can justify routing through a CDN — but it does not rescue a cache configured so badly that it never serves a stored object. Hit rate, not presence, is the number that decides whether caching was worth it."
+    "explanation": "At a 3% hit rate the cache is answering almost nothing, so the thing you bought the CDN for is not happening: hit rate, not presence, is what decides whether the caching was worth it. What survives is the connection — the user's handshakes terminate a few milliseconds away rather than 230, and the long leg runs over a connection the edge already holds, which for a far user is worth more than the couple of milliseconds the detour adds to a miss. Option (a) is the near miss and is the common over-correction: a miss really does cost the short hop plus the long one, but calling the whole arrangement pure overhead ignores the handshakes it took off the ocean. Option (d) is wrong on the mechanism — the edge sits roughly on the path to the origin, so a miss costs a couple of milliseconds more, not a whole extra round trip."
   },
   {
     "id": "cdns-q2",

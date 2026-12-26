@@ -60,7 +60,7 @@
       { "id": "d", "text": "The records have a stable, well-known shape" }
     ],
     "correct_option_id": "c",
-    "explanation": "Ad-hoc queryability and enforced invariants — uniqueness, referential integrity, check constraints — are the two things no other family gives you, and both are expensive to rebuild in application code. Option (d) is the near miss: a stable schema is comfortable in a relational store, but it is equally comfortable in a document store, so it does not decide anything. Terabytes (a) is not a differentiator at this point, and sub-millisecond reads (b) argue for a cache or a key-value store in front, not against relational storage."
+    "explanation": "Ad-hoc queryability and enforced invariants — above all referential integrity, which no other family enforces — are the two things you would be giving up, and both are expensive to rebuild in application code. Option (d) is the near miss: a stable schema is comfortable in a relational store, but it is equally comfortable in a document store, so it does not decide anything. Terabytes (a) is not a differentiator at this point, and sub-millisecond reads (b) argue for a cache or a key-value store in front, not against relational storage."
   },
   {
     "id": "database-families-q5",

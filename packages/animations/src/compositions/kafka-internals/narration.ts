@@ -29,7 +29,7 @@ export const cues: Cue[] = [
   {
     from: 33.5,
     to: 39.5,
-    text: 'Records with the same key always land in the same partition, in order.',
+    text: 'Records with the same key land in the same partition, in order.',
   },
   {
     from: 39.5,

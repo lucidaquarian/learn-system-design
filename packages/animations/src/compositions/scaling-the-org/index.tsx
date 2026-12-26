@@ -430,7 +430,7 @@ function TeamScene() {
         />
         {/* Gap labels sit under their box, never in the 76px gap between two. */}
         <Label x={214} y={368} size={15} color={palette.cache}>
-          {'collaborate, with an end date'}
+          {'facilitate, with an end date'}
         </Label>
         <rect
           x={CONTENT.left}
@@ -450,16 +450,16 @@ function TeamScene() {
           color={palette.cache}
           anchor="start"
         >
-          {'The expensive mode'}
+          {'The temporary mode'}
         </Label>
         {/* 42 characters at 15px is the ceiling in this card. */}
         <Caption
           x={CONTENT.left + 20}
           y={450}
           lines={[
-            'Collaboration costs the most to run, so',
-            'use it deliberately and put an end date',
-            'on it when you do.',
+            'Facilitating is close work that ends by',
+            'design, so the end date is part of the',
+            'engagement, not an afterthought.',
           ]}
           size={15}
           anchor="start"

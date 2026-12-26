@@ -274,7 +274,7 @@ const STALE_SIDE: readonly [string, string][] = [
 
 const STRICT_SIDE: readonly [string, string][] = [
   ['Extra round trips per read', '2'],
-  ['Added latency at p99', '90 ms'],
+  ['Added latency per read', '90 ms'],
   ['Refuses to answer, per year', '26 min'],
   ['To build, then to operate', '3 eng-months'],
 ];

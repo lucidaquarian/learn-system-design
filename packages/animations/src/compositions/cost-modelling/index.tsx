@@ -238,9 +238,12 @@ function UnitEconomicsScene() {
  *
  * The widget is the diagram here, as the hash ring is in `consistent-hashing`.
  * Splitting these beats across scenes would unmount and rebuild the chart under
- * a viewer who is watching one row overtake another. Each beat changes a single
- * input, so the bars re-sort rather than reappear, and the row at the top
+ * a viewer who is watching one row overtake another. A beat re-prices the same
+ * lines, so the bars re-sort rather than reappear, and the row at the top
  * changes identity three times — which is the whole argument of the lesson.
+ *
+ * The third beat moves three inputs together, because no single input makes
+ * idle compute the biggest line while storage dominates the default bill.
  */
 interface BillBeat {
   /** Seconds from the start of this scene. */
@@ -287,7 +290,7 @@ function BillScene() {
 const COMMITMENT_NOTE: readonly string[][] = [
   ['Nothing committed.', 'Every hour can be given back.'],
   ['Paid for a year', 'whether it is used or not.'],
-  ['Reclaimed at a few', 'minutes of notice.'],
+  ['Reclaimed at 30 seconds', 'to two minutes of notice.'],
 ];
 
 const CARD_HEIGHT = 330;

@@ -655,7 +655,7 @@ function ConstraintsScene() {
               ]
             : [
                 'The platform enforces what the previous lesson asked you to do by discipline.',
-                'A twenty-minute job does not fit, and chunking it is real work.',
+                'A twenty-minute job may not fit, and chunking it is real work.',
               ]
         }
         tone={phase === 'pool' ? palette.danger : palette.route}

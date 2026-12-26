@@ -21,8 +21,8 @@ import { HttpVersionCompare } from '@course/diagram-kit';
 One backend, three teams asking for an interface. The partner team wants
 something they can document and hand to a company you will never meet. The
 payments team wants to call a function in another service and get a typed answer
-back. The mobile team wants one round trip where today there are five, because
-the fifth one happens on a train.
+back. The mobile team wants one round trip where today there are three,
+because the third one happens on a train.
 
 Those are three different requests, and the industry has three answers to them.
 None of the three is a better version of the others.
@@ -81,8 +81,8 @@ code from it in each language. What you buy for that:
   than by name, so there is no repeated `"customer_id":` in the bytes, and no
   JSON parse at either end.
 - **Streaming in both directions**, because it runs over HTTP/2 and uses one
-  connection with many concurrent streams rather than one request per
-  connection.
+  connection with many concurrent streams rather than one response at a time
+  per connection.
 
 <HttpVersionCompare />
 
@@ -91,8 +91,8 @@ What it costs. The wire is now opaque: you cannot read a request in a log, and
 a public API needs a proxy translating to gRPC-Web or to JSON. Every caller
 needs your schema, which means you now ship a schema to people, and a caller
 built against last month's copy is a coupling you have to manage deliberately.
-And because the method name lives inside the body rather than in a URL, a cache
-or a load balancer cannot route or store by it.
+And because every call is a `POST` with a binary body, a cache cannot store
+the response, even though a proxy can still route by method.
 
 Those costs are nearly free inside your own network, where every caller is a
 service you deploy and nothing between the two hosts needs to understand the
@@ -101,11 +101,11 @@ service-to-service.
 
 ## GraphQL: one round trip, and the bill for it
 
-The mobile screen that needed five REST calls needs one GraphQL query. The
+The mobile screen that needed three REST calls needs one GraphQL query. The
 client stops <Term>under-fetching</Term> — making a call, reading an id out of
 the response, and making another call for it — and stops
 <Term>over-fetching</Term> too, because the response contains the fields it
-asked for and nothing else. On a slow link, collapsing five dependent round
+asked for and nothing else. On a slow link, collapsing three dependent round
 trips into one is the difference between a screen that loads and a screen that
 spins.
 
@@ -115,8 +115,8 @@ and each order's customer, and the naive execution runs one query for the orders
 and then fifty more, one per customer — the client's N+1 problem moved, not
 removed. The fix is batching: a resolver does not query immediately, it records
 what it was asked for, and at the end of the tick one query fetches all fifty
-customers by id. Every production GraphQL server does this, and it is not
-optional.
+customers by id. Every production GraphQL server needs an answer to this
+problem, and batching is the usual one.
 
 Two more costs follow. HTTP caching mostly stops working, because every query is
 a `POST` to one URL, so the cacheable unit is no longer the response — teams

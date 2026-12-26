@@ -52,7 +52,7 @@ getting those decisions in the right order.
 <Figures
   items={[
     { label: 'Ingest', value: '480k points/s' },
-    { label: 'Active series', value: '14M' },
+    { label: 'Active series', value: '4.8M' },
     { label: 'Raw resolution', value: '10 s' },
     { label: 'Longest query window', value: '13 months' },
     { label: 'Dashboard p95', value: 'under 2 s' },
@@ -116,9 +116,9 @@ A typical ladder of <Term>retention tier</Term>s:
 | medium  | 1 minute   | 30 days   | 1/6           |
 | coarse  | 5 minutes  | 13 months | 1/30          |
 
-The three tiers together cost about as much as nine days of raw data, for
-thirteen months of history. That is the trade, and it is almost always worth
-making.
+The three tiers together cost about as much as twenty-five days of raw data,
+for thirteen months of history. That is the trade, and it is almost always
+worth making.
 
 What it costs is detail you cannot get back, and the loss is not uniform. A
 rollup must store *several* aggregates per bucket — minimum, maximum, sum and

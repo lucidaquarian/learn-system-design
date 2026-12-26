@@ -60,11 +60,12 @@ breaker closes; if it fails, it opens again and waits out another cooldown.
 <CircuitBreaker />
 
 The thresholds are where the judgement is. *Consecutive failures* is the simple
-rule and is wrong for a dependency that is failing 40% of the time — it may
-never see five in a row while serving a plainly broken service. *Error rate over
-a rolling window* catches that, and needs a minimum request volume to go with
-it, or the first failed request of a quiet minute is a 100% error rate and trips
-the breaker on a sample of one.
+rule and is wrong for a dependency that is failing 40% of the time — five in a
+row takes about 160 calls to arrive, so the breaker trips on volume and luck
+rather than on how broken the dependency is. *Error rate over a rolling window*
+catches that, and needs a minimum request volume to go with it, or the first
+failed request of a quiet minute is a 100% error rate and trips the breaker on
+a sample of one.
 
 The cooldown is a bet about recovery time. Too short and you hammer a service
 that is still restarting; too long and you keep refusing traffic after the

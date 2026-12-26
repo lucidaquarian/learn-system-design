@@ -183,9 +183,9 @@ and it shows up twice.
 forty thousand in Manhattan, so the same query has wildly different cost
 depending on where it is asked. The fix is to vary precision by density: use
 longer, smaller cells where the data is dense, which means the query has to
-know which precision applies to its area. Quadtrees do this by construction; a
-geohash deployment does it by keeping a density map and choosing a length per
-region.
+know which precision applies to its area — and scan more than nine of them to
+still cover the radius. Quadtrees do this by construction; a geohash
+deployment does it by keeping a density map and choosing a length per region.
 
 **In the partitioning.** If the cell id is the <Term>partition key</Term>, then
 the machine holding Manhattan's cells takes a disproportionate share of both

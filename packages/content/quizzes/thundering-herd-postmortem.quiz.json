@@ -121,7 +121,7 @@
   },
   {
     "id": "herd-q6",
-    "prompt": "After coalescing was enabled, the herd was still arriving at roughly the same rate and the service was fine. What does that reveal about the original failure?",
+    "prompt": "After coalescing was enabled, the herd was still arriving at roughly the same rate and the service was serving again. What does that reveal about the original failure?",
     "options": [
       {
         "id": "a",
@@ -129,7 +129,7 @@
       },
       {
         "id": "b",
-        "text": "The traffic volume was always within capacity; what broke the system was that each miss reached the database independently"
+        "text": "The volume was not what broke it; what broke the system was that each miss reached the database independently"
       },
       {
         "id": "c",
@@ -141,6 +141,6 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "8,400 requests a second against a cache is an ordinary afternoon; the same rate against a database that normally sees 66 reads a second is an outage. The only difference between those two sentences is whether a miss multiplies. Option (a) is the near miss and is worth checking — herds do decay — but the arrival rate was still several times baseline when service was restored, which is what makes the comparison informative."
+    "explanation": "8,400 requests a second against a warm cache is a question of fleet size; the same rate against a database that normally sees 66 reads a second is an outage. The only difference between those two sentences is whether a miss multiplies. Option (a) is the near miss and is worth checking — herds do decay — but the arrival rate was still several times baseline when service was restored, which is what makes the comparison informative."
   }
 ]

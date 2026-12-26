@@ -671,7 +671,10 @@ function SkewScene() {
         <Caption
           x={CONTENT.centreX}
           y={546}
-          lines={['A quadtree does it by construction; a geohash deployment keeps a density map.']}
+          lines={[
+            'A quadtree does it by construction; a geohash deployment keeps a density map.',
+            'Smaller cells mean a query must touch more than nine to cover the radius.',
+          ]}
           size={17}
           color={palette.textMuted}
         />

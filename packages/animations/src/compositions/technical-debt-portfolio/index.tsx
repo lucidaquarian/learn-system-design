@@ -309,7 +309,7 @@ function QuadrantScene() {
 /* ------------------------------------------------------------------ scene 3 */
 
 const PROXIES: readonly { name: string; value: string; against: string }[] = [
-  { name: 'Incident share', value: '4 of the last 9', against: 'two of nine for everywhere else' },
+  { name: 'Incident share', value: '4 of the last 9', against: 'five of nine for everywhere else' },
   { name: 'Change failure rate', value: '22%', against: 'the rest of the system runs at 7%' },
   { name: 'Time to ship the same change', value: '3.1x', against: 'measured on four comparable features' },
   { name: 'Where the team pads estimates', value: 'always', against: 'padding is well-calibrated fear' },

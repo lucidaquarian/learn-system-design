@@ -22,7 +22,7 @@ export const cues: Cue[] = [
   {
     from: 20.4,
     to: 28.4,
-    text: 'And two minutes on evolution becomes a fifth of the round: migration, ownership, the pager.',
+    text: 'And two minutes on evolution becomes fifteen per cent of the round: migration, ownership, the pager.',
   },
   {
     from: 28.4,

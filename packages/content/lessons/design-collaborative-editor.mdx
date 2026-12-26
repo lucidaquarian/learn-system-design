@@ -43,10 +43,10 @@ the same instant.
 - Ana inserts `X` at position 1, intending `AXBC`.
 - Ben deletes position 1, intending `AC`.
 
-Each change arrives at the other side and is applied as sent. Ana now has
-`AXC`. Ben applies Ana's insert at position 1 and gets `AXC` as well — or
-`XAC`, depending on whether his delete shifted the index first. The two
-documents may agree or may not, and nothing in the system knows which happened.
+Each change arrives at the other side and is applied as sent. Ben's delete at
+position 1 lands on `AXBC` and removes Ana's `X`, so Ana now has `ABC`. Ben
+applies Ana's insert at position 1 of `AC` and gets `AXC`. The two documents
+disagree, and nothing in the system knows it.
 
 That is the entire problem of collaborative editing, and every technique below
 is a way of answering it.

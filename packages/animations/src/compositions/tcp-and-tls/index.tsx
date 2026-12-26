@@ -118,7 +118,7 @@ const RUNGS: readonly Rung[] = [
 const LADDER_STATE = [
   { heading: 'TCP: one round trip before data', trips: 1, tone: 'ok' },
   { heading: 'TLS 1.3 on top: one more', trips: 2, tone: 'warn' },
-  { heading: 'Resumed: the keys are already known', trips: 1, tone: 'ok' },
+  { heading: 'Resumed with early data: no TLS RTT', trips: 1, tone: 'ok' },
 ] as const;
 
 /** What the first round trip is actually buying, which is why it is not waste. */
@@ -260,7 +260,7 @@ function LadderScene() {
         </Label>
         {[
           { id: 'cold', name: 'Cold', trips: 2, beat: 1 },
-          { id: 'resumed', name: 'Resumed', trips: 1, beat: 2 },
+          { id: 'resumed', name: 'Resumed, early data', trips: 1, beat: 2 },
           { id: 'reused', name: 'Reused', trips: 0, beat: -1 },
         ].map((entry, i) => {
           const here = entry.beat === beat || (beat === 0 && entry.id === 'cold');
@@ -515,7 +515,7 @@ function StackScene() {
           x={WIDTH / 2}
           y={CONTENT.bottom - 44}
           lines={[
-            'Two round trips cold, one resumed, on the left two. One round trip cold on the right.',
+            'Two round trips cold, one with early data, on the left two. One round trip cold on the right.',
             'Some networks block the UDP port QUIC uses, so HTTP/3 must be able to fall back to HTTP/2.',
           ]}
           size={FONT.caption}

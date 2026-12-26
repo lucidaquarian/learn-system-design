@@ -49,8 +49,8 @@ fleet out of rotation. This is normal; it happens twice a week. The remaining
 two thirds can serve about 800 a second, and 900 are arriving.
 
 Note how small the trigger is. Nothing failed. The deploy did exactly what it
-was designed to do, and the capacity it removed was less than a tenth of the
-day's peak-to-trough swing.
+was designed to do, and the shortfall it left was about a tenth of the arriving
+load.
 
 **T+7, the amplification.** With arrivals slightly above capacity, queues form
 and latency rises. It crosses the client's three-second timeout. Now every call
@@ -71,8 +71,8 @@ shorten it — it is spent before anybody has the chance to act.
 
 **T+12, the point of no return.** The deploy finishes. The payments fleet is
 whole, at full capacity, and serving about one request in twenty. Offered load
-is 4,350 a second against a capacity of 1,200: three and a half times. Every
-request that times out generates two more, and those time out as well.
+is 2,700 a second against a capacity of 1,200: more than double. Every request
+that times out generates two more, and those time out as well.
 
 The trigger is gone and the incident is not. This is the moment to look for in
 any amplification incident, because it is the moment after which fixing the
@@ -95,7 +95,7 @@ incident. If offered load is flat and success falls, the cause is inside the
 service — a shared resource, a bad deploy, a dependency. If offered load climbs
 as success falls, the system is amplifying, and the climb is a consequence
 rather than a cause. Getting this backwards is the most expensive mistake
-available in the first ten minutes: a team that reads 4,350 attempts a second
+available in the first ten minutes: a team that reads 2,700 attempts a second
 as a traffic spike starts adding capacity, and capacity is not what is short.
 
 **Latency.** The p99 does something specific and worth recognising: it rises,
@@ -131,7 +131,7 @@ team's own schedule, is not a mitigation. The reason this incident ended at
 T+16 rather than T+60 is that the value was a server-controlled configuration
 the edge honoured, which is a design decision somebody made a year earlier.
 
-**Afterwards**, the question is why 900 requests a second could become 4,350.
+**Afterwards**, the question is why 900 requests a second could become 2,700.
 Three answers, in descending order of how much they help.
 
 A <Term>retry budget</Term> caps retries as a fraction of successful traffic —

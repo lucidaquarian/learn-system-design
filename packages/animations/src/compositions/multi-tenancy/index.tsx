@@ -686,7 +686,7 @@ const GATES = [
   },
   {
     where: 'In the database',
-    body: 'Row-level security applies the predicate whether or not the caller remembered.',
+    body: 'Row-level security adds the predicate, unless you connect as the table owner.',
   },
   {
     where: 'In the test suite',

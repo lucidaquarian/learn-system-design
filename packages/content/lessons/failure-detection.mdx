@@ -102,7 +102,7 @@ for routing, replica placement and load balancing, where a few seconds of
 disagreement is cheap and self-correcting. It is not sufficient for anything
 requiring exactly one actor, because it never guarantees a single view. That is
 why systems that use gossip for membership still run consensus for leadership:
-Cassandra gossips, and reaches for Paxos when it needs a single decision.
+Consul gossips about who is alive, and runs Raft to decide who leads.
 
 Which gives the shape to copy. Use a cheap, adaptive detector to decide where
 to send traffic, and let a protocol that actually agrees decide who is in

@@ -73,7 +73,7 @@
   },
   {
     "id": "retry-storm-q4",
-    "prompt": "Which single change would most reliably have prevented 900 requests a second from becoming 4,350?",
+    "prompt": "Which single change would most reliably have prevented 900 requests a second from becoming 2,700?",
     "options": [
       {
         "id": "a",

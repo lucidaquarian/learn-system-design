@@ -9,7 +9,7 @@
       },
       {
         "id": "b",
-        "text": "Close to 890 seconds, because the CDN can refill from a gateway copy that is already nearly 300 seconds old and then hold it for a further 600"
+        "text": "Close to 900 seconds, because the CDN can refill from a gateway copy that is already nearly 300 seconds old and then hold it for a further 600"
       },
       {
         "id": "c",
@@ -21,7 +21,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "Each tier's expiry measures the age of its own copy, not the age of the data, so chaining tiers chains the ages. The CDN entry that expires at t=290 revalidates against a gateway copy computed at t=0 and still fresh, then marks those same bytes fresh for another 600 seconds. Option (a) is the intuitive answer and is what makes this failure surprising in production; the exact sum in option (d) overstates it slightly, because the refill happens when the outer entry expires rather than at the last possible instant."
+    "explanation": "Each tier's expiry measures the age of its own copy, not the age of the data, so chaining tiers chains the ages. A CDN node holding no copy of its own fetches at t=290 from a gateway copy computed at t=0 and still fresh, then marks those same bytes fresh for another 600 seconds. Option (a) is the intuitive answer and is what makes this failure surprising in production; the exact sum in option (d) overstates it slightly, because the refill has to happen strictly before the gateway's copy expires."
   },
   {
     "id": "cache-tiers-q2",
@@ -117,7 +117,7 @@
       }
     ],
     "correct_option_id": "b",
-    "explanation": "The first hop that answers correctly sits immediately in front of the stale copy, which locates the problem in a handful of requests rather than by elimination. Cache and age headers make the answer visible without even that: an age of 412 rules out every tier behind the one reporting it. Option (d) is a reasonable check and is worth doing \u2014 if every hop including a direct query is stale, this was never a cache problem \u2014 but starting there tells you nothing about which of four copies is wrong."
+    "explanation": "The first hop that answers correctly sits immediately behind the stale copy, which locates the problem in a handful of requests rather than by elimination. Cache and age headers make the answer visible without even that: an age of 412 rules out every tier behind the one reporting it. Option (d) is a reasonable check and is worth doing \u2014 if every hop including a direct query is stale, this was never a cache problem \u2014 but starting there tells you nothing about which of four copies is wrong."
   },
   {
     "id": "cache-tiers-q6",
@@ -129,7 +129,7 @@
       },
       {
         "id": "b",
-        "text": "It is never stale, because the storage engine invalidates a page as part of the write that changed it \u2014 which makes adding memory to the database one of the cheapest caching wins available"
+        "text": "It is never stale, because writes land in the pool itself, so its pages are the newest copy \u2014 which makes adding memory to the database one of the cheapest caching wins available"
       },
       {
         "id": "c",

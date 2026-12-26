@@ -70,12 +70,12 @@ engineering one.
 
 The surprise in almost every first model is that compute is not the problem.
 
-**Egress** is the usual winner. Compute is metered in fractions of a cent per
-hour and bandwidth leaving the provider's network is metered in cents per
-gigabyte, so a service with large responses pays more to deliver bytes than to
-produce them. The fix is almost never a bigger budget. It is compression, a
-cache at the edge so the bytes leave once instead of a thousand times, or a
-response that is simply smaller.
+**Egress** is the usual winner. Compute is metered in cents per vCPU-hour and a
+vCPU-hour serves tens of thousands of requests, while bandwidth leaving the
+provider's network is metered in cents per gigabyte, so a service with large
+responses pays more to deliver bytes than to produce them. The fix is almost
+never a bigger budget. It is compression, a cache at the edge so the bytes leave
+once instead of a thousand times, or a response that is simply smaller.
 
 **Storage growth** is the one that arrives late and never leaves. Storage cost
 is the integral of your write rate, multiplied by the replication factor, and
@@ -111,8 +111,8 @@ have now. A team that commits to three years of a given instance family has
 quietly priced its own migration away from that family.
 
 <Term>Spot capacity</Term> is the opposite end: 60 to 90 percent off, with the
-provider free to reclaim the machine at a couple of minutes' notice. It is
-excellent for work that can be interrupted and restarted — batch jobs, CI,
+provider free to reclaim the machine at thirty seconds' to two minutes' notice.
+It is excellent for work that can be interrupted and restarted — batch jobs, CI,
 rendering, stateless workers behind a queue — and unusable for anything holding
 state that cannot be rebuilt.
 

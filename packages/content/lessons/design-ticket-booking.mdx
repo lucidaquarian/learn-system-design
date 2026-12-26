@@ -65,8 +65,8 @@ update, and the one that catches people out is <Term>write skew</Term>: two
 transactions each read a set of rows, each makes a decision that is correct
 given what it read, and together they violate a constraint neither could see.
 Booking the last two adjacent seats as two separate pairs is exactly that
-shape — serializable prevents it, snapshot isolation does not, and no amount
-of care in the application layer does either.
+shape — serializable prevents it, snapshot isolation does not, and in the
+application layer only a single claim over the whole set does.
 
 <Callout kind="warning" title="The near miss">
 Raising the isolation level to serializable does close the gap. It also means

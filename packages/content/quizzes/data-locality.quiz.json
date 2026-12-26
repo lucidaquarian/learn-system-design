@@ -24,7 +24,7 @@
       { "id": "d", "text": "Move the whole application to Frankfurt" }
     ],
     "correct_option_id": "b",
-    "explanation": "Moving the decision takes the round trip out of the request path entirely and pays it once, at sign-in, which is the strongest of the three moves because there is no residual lookup at all. Option (a) is the near miss and is a genuine improvement — it moves the data, and would work — but it leaves a cold-cache request paying the full 250 ms, and it introduces a revocation delay that the token approach also has and must answer explicitly. Option (c) renders pages the user may not be allowed to see."
+    "explanation": "Moving the decision takes the round trip out of the request path entirely and pays it once, at sign-in, which here beats caching the result, because there is no residual lookup at all. Option (a) is the near miss and is a genuine improvement — it moves the data, and would work — but it leaves a cold-cache request paying the full 250 ms, and it introduces a revocation delay that the token approach also has and must answer explicitly. Option (c) renders pages the user may not be allowed to see."
   },
   {
     "id": "data-locality-q3",

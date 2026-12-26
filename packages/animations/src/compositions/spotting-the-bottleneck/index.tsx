@@ -1166,8 +1166,8 @@ const THUMB_BAND: readonly BeatBand[] = [
   {
     readout: 'first pass',
     note: [
-      'Put your thumb over each box in turn and ask',
-      'whether a request can still be served.',
+      'Put your thumb over each box and ask whether',
+      'a request can still be served, and fast enough.',
     ],
     tone: 'accent',
   },

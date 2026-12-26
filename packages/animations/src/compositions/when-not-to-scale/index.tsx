@@ -151,7 +151,7 @@ const MACHINE_STATS: readonly { figure: string; note: string }[] = [
 
 /** The worked example the lesson uses: current load against the ceiling, with
  *  the review booked at half of it. */
-const CEILING_LOAD = 400;
+const CEILING_LOAD = 600;
 const CEILING_MAX = 5000;
 const CEILING_TRIPWIRE = 0.5;
 
@@ -250,7 +250,7 @@ function CeilingScene() {
           strokeWidth={2.4}
         />
         <Label x={CONTENT.left + fillWidth + 16} y={trackY + trackHeight / 2} size={20} color={palette.ok} anchor="start">
-          {'400 req/s today'}
+          {'600 req/s today'}
         </Label>
         <Label x={tripwireX} y={trackY + trackHeight + 24} size={18} color={palette.warn}>
           {'review booked here'}

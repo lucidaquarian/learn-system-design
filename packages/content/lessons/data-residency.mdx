@@ -119,17 +119,19 @@ event log, the logs your services write, and — hardest — backups that are
 immutable by design and retained for months because some other obligation says
 they must be.
 
-There are two honest approaches and one that only looks honest.
+There are two honest approaches, a weaker one that regulators accept for
+backups, and one that only looks honest.
 
 The first is to track every derived copy and delete from each, which means
 maintaining a map of where the information flows and accepting that the map is
 a permanent piece of engineering. The second is
 <Term>crypto-shredding</Term>: encrypt each subject's data under a key unique
 to them, and erase by destroying the key — after which the ciphertext
-everywhere, backups included, is unrecoverable. It is the only approach that
-gives a defensible answer about an immutable backup. It also demands a key
-hierarchy from the start, and a careful answer about what else that key
-protects.
+everywhere, backups included, is unrecoverable. It is the strongest answer
+about an immutable backup. It also demands a key hierarchy from the start, and
+a careful answer about what else that key protects. The weaker answer
+regulators also accept is to put the backup beyond use — never read, never
+restored for anything else — until retention overwrites it.
 
 The approach that only looks honest is a deletion flag. A row marked deleted
 that still holds the data has not been erased; it has been hidden from the

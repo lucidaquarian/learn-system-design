@@ -21,7 +21,7 @@
       { "id": "d", "text": "The fraction of checkout requests returning a complete response in under 2 seconds, measured at the load balancer" }
     ],
     "correct_option_id": "d",
-    "explanation": "It is a proportion of events a user cared about, has a threshold rather than an average, and is measured outside the service that might be the broken thing. Option (c) is the near miss and is the one most teams pick: a mean is an aggregate that a long tail hides inside — a service with a 100 ms mean can have 2% of its users waiting 8 seconds, and those 2% are the people filing tickets."
+    "explanation": "It is a proportion of events a user cared about, has a threshold rather than an average, and is measured outside the service that might be the broken thing. Option (c) is the near miss and is the one most teams pick: a mean is an aggregate that a long tail hides inside — a service with a 100 ms mean can have 2% of its users waiting 4 seconds, and those 2% are the people filing tickets."
   },
   {
     "id": "slos-and-error-budgets-q3",
@@ -40,19 +40,19 @@
     "prompt": "What does a burn rate of 14.4 over a one-hour window mean for a 99.9% / 30-day objective?",
     "options": [
       { "id": "a", "text": "14.4% of the budget has been consumed" },
-      { "id": "b", "text": "At this rate the entire 30-day budget is spent in about 2 days, which over an hour is roughly a 2% error rate" },
+      { "id": "b", "text": "At this rate the entire 30-day budget is spent in about 2 days, and one hour at that rate spends 2% of the budget" },
       { "id": "c", "text": "The error rate is 14.4 times the SLO threshold of 0.1%, so 1.44%" },
       { "id": "d", "text": "14.4 alerts have fired in the last hour" }
     ],
     "correct_option_id": "b",
-    "explanation": "Burn rate is measured against the rate that would exactly exhaust the budget over the window, so 14.4 times that rate consumes 30 days of allowance in 30/14.4, about 2 days. Option (c) is the near miss and gets the arithmetic nearly right — the error rate is indeed 14.4 times 0.1%, which is 1.44% — but the figure that makes it alertable is the time to exhaustion, because that is what says whether a human needs to be woken up."
+    "explanation": "Burn rate is measured against the rate that would exactly exhaust the budget over the window, so 14.4 times that rate consumes 30 days of allowance in 30/14.4, about 2 days. Option (c) is the near miss and gets the arithmetic exactly right — the error rate is indeed 14.4 times 0.1%, which is 1.44% — but it answers a different question: the figure that makes a burn rate alertable is the time to exhaustion, because that is what says whether a human needs to be woken up."
   },
   {
     "id": "slos-and-error-budgets-q5",
     "prompt": "Why does the standard burn-rate alert require a shorter window to agree with the longer one?",
     "options": [
       { "id": "a", "text": "To reduce the number of metrics that must be stored" },
-      { "id": "b", "text": "So that a brief blip, which is still visible in the long window after it has ended, does not page anyone" },
+      { "id": "b", "text": "So that the alert for a brief blip, which is still visible in the long window after it has ended, clears when the problem does" },
       { "id": "c", "text": "Because long windows are computed less accurately" },
       { "id": "d", "text": "To make the alert fire sooner" }
     ],

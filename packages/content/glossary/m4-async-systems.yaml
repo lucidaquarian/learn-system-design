@@ -47,7 +47,7 @@ delivery attempt count: How many times a broker has handed a given message to a 
 backpressure: A signal that travels from an overloaded consumer back towards its producer, slowing the rate of arrival rather than absorbing it.
 bounded queue: A buffer with a fixed capacity, so that an arrival into a full buffer must either wait or be refused rather than growing the buffer.
 load shedding: Deliberately refusing some work so that the work that is accepted is still served acceptably.
-queue depth: The number of items waiting in a buffer, which is also the wait a newly arriving item is promised at the current drain rate.
+queue depth: The number of items waiting in a buffer, which, divided by the current drain rate, is the wait a newly arriving item is promised.
 
 # event-sourcing-and-cqrs
 event sourcing: Storing a sequence of immutable events as the system of record and deriving current state by replaying them, rather than storing current state and overwriting it.
@@ -81,4 +81,4 @@ online analytical processing: A workload of large aggregate queries over many ro
 columnar storage: Storing each column's values together rather than each row's, so a query reads only the columns it names and compresses them well.
 open table format: A specification that turns a set of files in object storage into a table with schema, snapshots and atomic commits, readable by more than one engine. Apache Iceberg and Delta Lake are the common ones.
 lakehouse: An analytical store built from files in object storage plus an open table format and a catalog, intended to serve the queries a warehouse serves without first loading data into one.
-metastore: The catalog that records which files make up which table, and which version of the table is current, so independent engines agree on what they are reading.
+metastore: The catalog that records which version of each table is current, so independent engines agree on what they are reading.

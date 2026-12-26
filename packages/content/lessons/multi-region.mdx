@@ -22,7 +22,7 @@ overlap.
 
 ## Three reasons, three designs
 
-**Latency.** Users in Singapore wait 160 ms for every round trip to Virginia,
+**Latency.** Users in Singapore wait 220 ms for every round trip to Virginia,
 and a page that makes four sequential calls spends most of a second in flight.
 Putting compute near them fixes this — but only for work that does not need the
 data in Virginia. A read replica nearby fixes reads; a write still crosses the

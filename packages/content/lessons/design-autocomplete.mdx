@@ -51,7 +51,7 @@ Assume 10 billion searches a day, and that a debounced client sends about 6
 requests per search. Illustrative.
 
 **Request rate.** 60 billion requests a day is about **700,000 a second** mean,
-perhaps **2 million** at peak — roughly ten times the traffic of the search
+perhaps **2 million** at peak — roughly six times the traffic of the search
 itself, which is the first surprise of this design.
 
 **The <Term>keystroke budget</Term>.** A fast typist leaves 150 ms between
@@ -170,7 +170,7 @@ the hot ones can be spread deliberately.
 local cache of recently typed prefixes, and cancelling in-flight requests when
 the next character arrives. Without those, the same design faces several times
 the traffic, and much of it is
-[read amplification](/learn/design-url-shortener) for answers nobody will see.
+[read amplification](/learn/indexes) for answers nobody will see.
 
 **The swap**, under memory pressure. Two copies of the index plus the process
 is the real memory figure, and a node sized for one copy will fail at exactly

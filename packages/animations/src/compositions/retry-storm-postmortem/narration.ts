@@ -66,7 +66,7 @@ export const cues: Cue[] = [
   {
     from: 78.4,
     to: 84.4,
-    text: 'Afterwards the question is why nine hundred a second was ever able to become four thousand.',
+    text: 'Afterwards the question is why nine hundred a second was ever able to become two thousand seven hundred.',
   },
   {
     from: 84.4,

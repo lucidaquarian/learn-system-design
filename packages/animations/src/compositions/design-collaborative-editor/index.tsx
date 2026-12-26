@@ -119,7 +119,7 @@ function DivergeScene() {
       op: 'insert("X", 1)',
       intent: ['A', 'X', 'B', 'C'],
       mark: 1,
-      after: ['A', 'X', 'C'],
+      after: ['A', 'B', 'C'],
     },
     {
       name: 'Ben',
@@ -127,7 +127,7 @@ function DivergeScene() {
       op: 'delete(1)',
       intent: ['A', 'C'],
       mark: undefined,
-      after: ['X', 'A', 'C'],
+      after: ['A', 'X', 'C'],
     },
   ] as const;
 

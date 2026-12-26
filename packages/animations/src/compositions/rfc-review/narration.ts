@@ -21,7 +21,7 @@ export const cues: Cue[] = [
   {
     from: 20.4,
     to: 26.4,
-    text: 'Every comment is one of two things, and mixing them up makes reviews drag.',
+    text: 'Most comments are one of two things, and mixing them up makes reviews drag.',
   },
   {
     from: 26.4,

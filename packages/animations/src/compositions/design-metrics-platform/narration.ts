@@ -15,10 +15,10 @@ export const cues: Cue[] = [
   {
     from: 30.0,
     to: 36.0,
-    text: 'Sixteen bytes becomes one and a half, and that is the entry fee, not the answer.',
+    text: 'Sixteen bytes becomes one point four, and that is the entry fee, not the answer.',
   },
   { from: 36.0, to: 42.0, text: 'Nobody looks at ten-second resolution from eight months ago.' },
-  { from: 42.0, to: 47.0, text: 'Three tiers hold thirteen months for the price of nine days of raw data.' },
+  { from: 42.0, to: 47.0, text: 'Three tiers hold thirteen months for the price of twenty-five raw days.' },
   {
     from: 47.0,
     to: 52.0,

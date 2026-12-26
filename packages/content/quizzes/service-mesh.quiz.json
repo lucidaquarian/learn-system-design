@@ -21,7 +21,7 @@
       { "id": "d", "text": "Neither; zone preference requires a service mesh" }
     ],
     "correct_option_id": "b",
-    "explanation": "The decision depends on the caller's location, and only the caller reliably knows that — so the choice has to be made where that fact lives. Option (a) is the near miss: a balancer does see every instance, which is why it can do health and weight well, but it is a shared component that cannot naturally prefer a zone per caller. Option (d) overstates it — a mesh is one way to get this, and a client-side library is another."
+    "explanation": "The decision depends on the caller's location, and only the caller reliably knows that — so the choice has to be made where that fact lives. Option (a) is the near miss: a balancer does see every instance, which is why it can do health and weight well, but it is a shared component, and it prefers a zone per caller only where the platform tells it which zone the caller is in. Option (d) overstates it — a mesh is one way to get this, and a client-side library is another."
   },
   {
     "id": "service-mesh-q3",
@@ -51,7 +51,7 @@
       { "id": "d", "text": "Mutual TLS handshakes are being performed per request" }
     ],
     "correct_option_id": "b",
-    "explanation": "Four hops become eight proxy traversals, and a per-traversal cost of one to three milliseconds at the median is considerably worse at p99 under load — this is the expected bill, not a fault. Option (d) is the near miss and would indeed be a real cause if connections were not being reused, but proxies pool and reuse connections precisely so the handshake is not per request. Control plane slowness (c) delays policy changes; it does not sit in the request path."
+    "explanation": "Four hops become eight proxy traversals, and a cost of one to three milliseconds per call at the median is considerably worse at p99 under load — this is the expected bill, not a fault. Option (d) is the near miss and would indeed be a real cause if connections were not being reused, but proxies pool and reuse connections precisely so the handshake is not per request. Control plane slowness (c) delays policy changes; it does not sit in the request path."
   },
   {
     "id": "service-mesh-q5",

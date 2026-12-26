@@ -26,7 +26,7 @@ export const cues: Cue[] = [
   {
     from: 26.4,
     to: 32.0,
-    text: 'Forty per cent comes from five places, not one, and the early ones pay for the patience.',
+    text: 'Forty per cent comes from six places, not one, and the early ones pay for the patience.',
   },
   {
     from: 32.0,

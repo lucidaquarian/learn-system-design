@@ -66,7 +66,7 @@ Then the clever things happen, and they only work because like sits beside like:
   repeated millions of times, and dictionary or run-length encoding makes it
   tiny. Compression ratios of 5-20x are routine, against perhaps 2-3x on rows.
 - **Vectorised execution.** A run of identical types in contiguous memory can be
-  summed with SIMD instructions, thousands of values per cycle.
+  summed with SIMD instructions, sixteen values at a time.
 - **Statistics and skipping.** Each chunk records the minimum and maximum of each
   column, so a query filtering on `placed_at` can discard whole files without
   reading them.

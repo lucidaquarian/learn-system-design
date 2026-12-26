@@ -41,7 +41,7 @@ derived index: An index treated as reproducible output of a source of record rat
 # --- retrieval pipelines ---------------------------------------------------
 retrieval-augmented generation: Answering a question by retrieving relevant passages from a corpus and giving them to a model as context, rather than relying on what the model learned in training. Usually written RAG.
 hybrid retrieval: Running a keyword search and a vector search over the same corpus and combining the two result lists, so that exact terms and paraphrases are both found.
-reciprocal rank fusion: Combining several ranked lists by scoring each result on the reciprocal of its position in each list and summing, which needs no comparable scores between the lists.
+reciprocal rank fusion: Combining several ranked lists by scoring each result on the reciprocal of a fixed sixty added to its position in each list and summing, which needs no comparable scores between the lists.
 re-ranker: A second, slower and more accurate model that scores a small retrieved candidate set against the query and reorders it before the results are used.
 context window: The maximum number of tokens a model can be given in one call, counting the prompt, the retrieved text and the reply it generates.
 indexing lag: The delay between a document changing and the change being answerable from, covering extraction, chunking, embedding and index commit.

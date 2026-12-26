@@ -785,7 +785,7 @@ const RACE_BEATS = [0, 6, 12] as const;
 const RACE_BAND: readonly BandCopy[] = [
   {
     readout: 'one line of code',
-    note: ['The machine has no single instruction', 'that adds one to a number in memory.'],
+    note: ['Adding one to a number in memory is not', 'one indivisible step, however it compiles.'],
     tone: 'accent',
   },
   {

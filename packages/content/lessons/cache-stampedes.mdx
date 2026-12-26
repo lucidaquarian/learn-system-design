@@ -97,8 +97,8 @@ keys, so it is worth doing for a known-hot set rather than for everything.
 **<Term>stale-while-revalidate</Term>** does the same thing lazily. The entry
 carries two ages: a freshness window and a longer staleness window. Inside the
 first, serve it. Between the two, serve it *and* kick off a background refresh.
-Past the second, actually block. The name comes from the HTTP header that
-implements it, and the same idea is in most cache libraries.
+Past the second, actually block. The name comes from the `Cache-Control`
+directive that implements it, and the same idea is in most cache libraries.
 
 Both make the same trade: a reader may get a value a few seconds older than
 necessary, and in exchange no reader waits on the origin. Given how little

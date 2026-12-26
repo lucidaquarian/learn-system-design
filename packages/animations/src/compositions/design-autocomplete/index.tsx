@@ -166,7 +166,7 @@ function BudgetScene() {
         <Caption
           x={CONTENT.centreX}
           y={538}
-          lines={['Illustrative: 700,000 requests a second mean, 2 million at peak - ten times the search traffic.']}
+          lines={['Illustrative: 700,000 requests a second mean, 2 million at peak - six times the search traffic.']}
           size={17}
           color={palette.textMuted}
         />

@@ -1,7 +1,7 @@
 ## Prompt
 
 A media company runs a subscription video service: around 300,000 concurrent
-streams at peak, 90 engineers in six teams, and a published objective of 99.95%
+streams at peak, 75 engineers in six teams, and a published objective of 99.95%
 on the playback-start path.
 
 On-call today is a single central rotation of five infrastructure engineers

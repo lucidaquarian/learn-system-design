@@ -88,7 +88,7 @@ function StakesScene() {
       <Caption
         x={x0 + panelW / 2}
         y={266}
-        lines={['Illustrative: 50 million a day. A few hundred gigabytes a year.']}
+        lines={['Illustrative: 50 million a day. About fifty terabytes a year.']}
         size={17}
         color={palette.textMuted}
       />

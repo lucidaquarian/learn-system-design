@@ -31,7 +31,7 @@ export const cues: Cue[] = [
   {
     from: 32.4,
     to: 38.4,
-    text: 'Eventual consistency becomes two people seeing different totals, for ten seconds.',
+    text: 'Eventual consistency: two people see different totals, for up to ten seconds.',
   },
   {
     from: 38.4,

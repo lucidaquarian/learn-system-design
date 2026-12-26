@@ -13,15 +13,15 @@
   },
   {
     "id": "circuit-breakers-q2",
-    "prompt": "A dependency is failing about 40% of the time. A breaker configured to open after 5 consecutive failures stays closed for hours. What is wrong?",
+    "prompt": "A dependency that gets about one call a minute is failing 40% of the time. A breaker configured to open after 5 consecutive failures stays closed for hours. What is wrong?",
     "options": [
       { "id": "a", "text": "The threshold is too high; 3 consecutive failures would catch it" },
-      { "id": "b", "text": "Consecutive failures is the wrong measure for a partial failure — five in a row is unlikely at 40%, so the rule never fires on a plainly broken service" },
+      { "id": "b", "text": "Consecutive failures is the wrong measure for a partial failure — it trips on volume and luck rather than on the failure rate, so a plainly broken service can go hours without it firing" },
       { "id": "c", "text": "The breaker is counting timeouts as successes" },
       { "id": "d", "text": "The cooldown is too short, so the breaker reopens before it can count" }
     ],
     "correct_option_id": "b",
-    "explanation": "At a 40% failure rate, five consecutive failures happen about once in a hundred calls, so a consecutive-failure rule can watch a service drop two requests in five indefinitely and never trip. An error rate over a rolling window is the measure that matches the symptom. Option (a) is the near miss and only moves the problem: three in a row is about 6% likely, so the breaker becomes jumpy under normal noise while still being the wrong shape of rule."
+    "explanation": "At a 40% failure rate it takes about 160 calls on average to see five in a row, so the rule trips on volume and luck rather than on the failure rate: within seconds on a busy endpoint, and not for hours on one as quiet as this. An error rate over a rolling window is the measure that matches the symptom. Option (a) is the near miss and only moves the problem: three in a row is about 6% likely, so the breaker becomes jumpy under normal noise while still being the wrong shape of rule."
   },
   {
     "id": "circuit-breakers-q3",

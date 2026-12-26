@@ -58,8 +58,8 @@ does, and for most systems it is enough.
 and picks one itself. It costs a library in every language you use, and buys
 one network hop less and a say in the choice: the caller can prefer an instance
 in its own zone, route by a hash of the user id so a cache stays warm, or weigh
-instances by observed latency. A load balancer cannot do the zone-aware part
-well, because it does not know where the caller is standing.
+instances by observed latency. A load balancer does the zone-aware part well
+only where it already knows which zone the caller is in.
 
 The trade is familiar: server-side puts the knowledge in one place that every
 language can use, client-side puts it in every caller and lets each caller be

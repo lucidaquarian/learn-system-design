@@ -669,11 +669,11 @@ function RotationScene() {
       </g>
 
       <Label x={CONTENT.centreX} y={430} size={18} color={palette.text}>
-        {'An alert should mean the error budget is being spent fast enough to matter.'}
+        {'An alert should mean the error budget is burning, or a cliff is coming.'}
       </Label>
       <Label x={CONTENT.centreX} y={458} size={16} color={palette.textMuted}>
         {
-          'That is what burn-rate alerting computes, and it is the test for whether a page has earned the night.'
+          'Burn-rate alerting computes the first; saturation and expiry alerts cover the second.'
         }
       </Label>
       <Label x={CONTENT.centreX} y={492} size={16} color={palette.textMuted}>

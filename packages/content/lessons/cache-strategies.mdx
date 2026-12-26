@@ -81,7 +81,7 @@ origin and gets v1. Before it stores anything, a writer updates the origin to v2
 and deletes the key — deleting nothing, because the reader has not written yet.
 The reader then stores v1, and the cache now holds a stale value with no pending
 invalidation behind it. The window is small and the fix is not obvious; it is
-the subject of the next lesson.
+the subject of the invalidation lesson.
 
 <Callout kind="warning" title="The distinction worth keeping">
 Losing a write and serving a stale read are not the same failure. Only

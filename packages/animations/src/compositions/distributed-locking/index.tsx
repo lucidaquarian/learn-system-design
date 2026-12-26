@@ -87,7 +87,7 @@ function PromiseScene() {
         fill={palette.accent}
         style={{ fontFamily: MONO_STACK }}
       >
-        {'SETNX lock:job:42 1 EX 30'}
+        {'SET lock:job:42 1 NX EX 30'}
       </text>
 
       {[

@@ -45,7 +45,11 @@ const FAMILIES: readonly Family[] = [
   { name: 'Relational', goodAt: 'Unplanned questions', example: 'Postgres', cue: 6.0 },
   { name: 'Document', goodAt: 'Whole-record reads', example: 'MongoDB', cue: 12.4 },
   { name: 'Wide-column', goodAt: 'Ordered writes at volume', example: 'Cassandra', cue: 18.4 },
-  { name: 'Key-value', goodAt: 'Point lookups', example: 'Redis', cue: 24.9 },
+  /* Memcached, not Redis: the narration over this card says the store never
+     looks inside the value, which is true of Memcached and not of Redis's
+     sorted sets and hashes. Nine characters, the same as Cassandra above, so
+     the centred mono label cannot overflow the 264-wide card. */
+  { name: 'Key-value', goodAt: 'Point lookups', example: 'Memcached', cue: 24.9 },
 ];
 
 /** The miniature data layout drawn inside each card, in card-local coordinates
@@ -450,7 +454,10 @@ const LOSSES = [
   },
   {
     heading: 'Constraints',
-    detail: 'Uniqueness moves into your code, where it is a read-then-write race',
+    /* Not "uniqueness moves into your code" flat: a document store with a
+       unique index still enforces it. 59 characters, under the 68 the widest
+       row beside it already holds. */
+    detail: 'What the store will not enforce becomes a race in your code',
     cue: 11.5,
   },
   {

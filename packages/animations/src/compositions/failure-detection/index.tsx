@@ -642,7 +642,7 @@ function GossipScene() {
         color={palette.textMuted}
         opacity={0.18 + 0.82 * verdict}
       >
-        {'Cassandra does both, and does not confuse them'}
+        {'Consul does both, and does not confuse them'}
       </Label>
     </Stage>
   );

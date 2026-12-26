@@ -35,7 +35,7 @@ that your argument depends on.
 
 - **0** — Accepts or rejects `hash(account_id)` without analysis.
 - **1** — Notes that it serves the dashboard query but does not examine the distribution.
-- **2** — Confirms that it makes patterns 2 and 3 single-shard, and identifies the fatal problem: one account is 31% of the data and traffic, so one shard carries roughly ten times the median shard's load regardless of shard count.
+- **2** — Confirms that it makes patterns 2 and 3 single-shard, and identifies the fatal problem: one account is 31% of the data and traffic, so at 32 shards one shard carries about ten times an even share — and at least 31% of all load at any shard count.
 - **3** — Also shows that adding shards does not help this, because the skew is a property of a single key rather than of the boundaries.
 
 ### 3. Handling the skewed accounts

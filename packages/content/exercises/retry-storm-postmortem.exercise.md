@@ -27,7 +27,7 @@ report to the business about what this cost and what the fix costs.
 - **0** — Treats the incident as a 40-second database failover and stops, or blames the session team.
 - **1** — Identifies retries as the amplifier without quantifying them or explaining the eleven-minute tail.
 - **2** — Works the arithmetic: three retries per request turns 14,000 into up to 56,000 offered, and the observed 46,000 is consistent with that. Explains the tail as a self-sustaining loop — the gateway's own overload keeps producing the timeouts that produce the retries — so the trigger's repair does not end it.
-- **3** — Also identifies the missing jitter as why the load arrives in waves at one, two, four and eight seconds rather than spread, notes that an 8-second timeout means each failed attempt occupies a connection for 8 seconds before it is counted, and separates the amount of amplification caused by retrying timeouts from retrying explicit errors.
+- **3** — Also identifies the missing jitter as why the load arrives in waves at one, two and four seconds rather than spread, notes that an 8-second timeout means each failed attempt occupies a connection for 8 seconds before it is counted, and separates the amount of amplification caused by retrying timeouts from retrying explicit errors.
 
 ### 2. The dashboard panel
 

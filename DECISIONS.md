@@ -879,3 +879,36 @@ the frame a cue began. So `captionOpacity` is pinned by `narration.test.ts`, and
 twice: on fixtures, and as a property of the real corpus — every back-to-back boundary in
 all 155 narration files is asserted to render at full opacity, so a lesson added later that
 reintroduces the blink fails the gate rather than shipping.
+
+## D-038 — when a lesson and its widget disagree, the one that can be derived wins
+
+The corpus audit turned up dozens of cases where a lesson's prose, its narration, its
+on-screen text and the widget embedded beside it gave different numbers for the same thing.
+Somebody has to decide which is authoritative, and "the widget, because it is code" is the
+wrong rule — it is only right when the widget actually computes the figure.
+
+The rule used, in order:
+
+1. **A figure a function produces is authoritative.** `consistent-hashing` quoted 19.4% for
+   a one-position ring where `hash-ring.ts` gives 28.4%; the lesson changed. `cost-modelling`
+   said a 4 KB response makes the bill a compute bill where `costModel()` makes it 95%
+   storage; the caption changed. Run the function before deciding.
+2. **Hand-written widget data is not evidence.** `IncidentReplay`'s retry-storm series peaks
+   at 4,350 attempts a second, which nothing computes — and which 900 originals under the
+   lesson's own two-retry policy cannot reach, the ceiling being 2,700. The widget changed,
+   not the lesson, because the lesson's figure is derivable and the widget's is a literal
+   somebody typed.
+3. **Where neither is derivable, the lesson wins and the widget follows**, because the script
+   is where the reasoning is written down and the widget is an illustration of it. That is
+   how `incident-to-redesign` went from ninety per cent to seventy in two on-screen strings
+   rather than the other way.
+
+The corollary is the expensive one: **a figure a lesson quotes should be pinned by a test.**
+Every `remapFraction` case in `hash-ring.test.ts` built its rings with 200 replicas, so the
+single figure `consistent-hashing` states outright was the only number in the lesson nothing
+asserted — and it was the number that was wrong. The test now asserts 28.4% against modulo's
+80.1% directly.
+
+Module workers may not edit `packages/diagram-kit/**`, so the appliers reported widget
+changes rather than making them and those landed in their own commit ahead of the content,
+per the rule at the top of this file about shared visuals invalidating renders.

@@ -487,8 +487,11 @@ function OrderingScene() {
  * Two runs of the same backfill, drawn complete at frame 0: the fast one and
  * the one that took the rate from a signal.
  */
-const FAST_P99 = [0.18, 0.2, 0.62, 0.86, 0.9, 0.88, 0.84, 0.3, 0.2, 0.19] as const;
-const SLOW_P99 = [0.18, 0.21, 0.26, 0.24, 0.27, 0.25, 0.26, 0.24, 0.22, 0.2] as const;
+/* The axis below has a zero origin and the objective is drawn at 0.45, so the panel captions
+ * only hold if the fast series roughly doubles off its baseline and breaches that line, and the
+ * throttled one stays flat well under it. Keep both baselines equal: it is the same system. */
+const FAST_P99 = [0.26, 0.28, 0.42, 0.5, 0.54, 0.53, 0.5, 0.34, 0.28, 0.27] as const;
+const SLOW_P99 = [0.26, 0.27, 0.29, 0.28, 0.3, 0.29, 0.29, 0.28, 0.27, 0.26] as const;
 
 function ThrottlePanel({
   x,

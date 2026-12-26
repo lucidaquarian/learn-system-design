@@ -66,7 +66,7 @@ const FEED_FIGURES: readonly FeedFigure[] = [
     at: 11.6,
     figure: '3.5 k/s',
     what: 'Posts at peak',
-    detail: '100 million a day - three orders of magnitude rarer than reads.',
+    detail: '100 million a day - about thirty times rarer than reads.',
     tone: 'muted',
   },
   {
@@ -366,7 +366,7 @@ function CelebrityScene() {
           strokeWidth={1.4}
         />
         <Label x={CONTENT.centreX} y={286} size={21} weight={600} color={palette.warn}>
-          {'Several times the whole system\u2019s steady write rate, caused by one person'}
+          {'Forty times the whole system\u2019s steady write rate, caused by one person'}
         </Label>
       </g>
 

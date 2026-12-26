@@ -14,7 +14,7 @@ It calls seven downstream services synchronously on the main checkout path:
 | payments        | 100%              | 120 ms  | 900 ms  | 3,000 ms| 99.9%        |
 | loyalty         | 34%               | 20 ms   | 180 ms  | 1,000 ms| 99.5%        |
 | recommendations | 100%              | 30 ms   | 1,100 ms| 1,000 ms| 99.0%        |
-| tax             | 100%              | 15 ms   | 60 ms   | 400 ms  | 300 ms p99.9 |
+| tax             | 100%              | 15 ms   | 60 ms   | 400 ms  | 99.99%       |
 
 Last month's incident: recommendations degraded to a p50 of 900 ms without
 failing. Within 90 seconds the order service was answering nothing, and

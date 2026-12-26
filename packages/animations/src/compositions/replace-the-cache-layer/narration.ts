@@ -16,7 +16,7 @@ export const cues: Cue[] = [
   {
     from: 14.0,
     to: 20.0,
-    text: 'A cold cache would present twenty times the origin\u2019s capacity. Ninety per cent would double its load.',
+    text: 'A cold cache would present twenty times the origin\u2019s capacity. Ninety per cent, twice its ceiling.',
   },
   {
     from: 20.0,

@@ -48,7 +48,7 @@ never heard of your capacity. Use it.
 - **Latency percentiles.** p50 and p99 at least. Measure only successful
   responses, or fast failures will flatter you: a 500 returned in one millisecond
   drags the median down beautifully.
-- **Error rate.** Non-2xx responses plus timeouts, as a share of requests sent.
+- **Error rate.** Failed responses plus timeouts, as a share of requests sent.
 
 Each lies alone. Throughput can look healthy while errors climb, because failing
 is quick. A great p50 says nothing about the tail. Zero errors at forty seconds a

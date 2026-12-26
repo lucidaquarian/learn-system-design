@@ -9,9 +9,9 @@ own code — and each verdict was then given to a second reviewer whose instruct
 was to refute it. Six verdicts were overturned on that pass. What follows records
 the outcome, not the first opinion.
 
-Two of this file's own claims turned out to be false. They are corrected in place
-below and called out here, because a reviewer-facing file that overstates what has
-been checked is worse than one that admits uncertainty:
+Three of this file's own claims turned out to be false. They are corrected in
+place below and called out here, because a reviewer-facing file that overstates
+what has been checked is worse than one that admits uncertainty:
 
 - It said `Arrow.dashed` had **no caller anywhere**. There are fourteen, across
   nine compositions, and the commit that added the line adding them is the same
@@ -19,6 +19,9 @@ been checked is worse than one that admits uncertainty:
 - It said both `add-a-cache` and `watch-it-fall-over` disclaim their performance
   figures in prose. Neither did. The only disclaimer in the module was a source
   comment no learner can see.
+- It said every quantitative claim in `consistent-hashing` is pinned by a test.
+  The one figure the lesson quotes outright was the one figure no test touched,
+  and it was wrong. See **Measured by code, not by opinion** below.
 
 ---
 
@@ -110,11 +113,19 @@ Every quantitative claim in `consistent-hashing` is produced by
 `packages/diagram-kit/src/lib/hash-ring.ts` and pinned in
 `packages/diagram-kit/src/__tests__/hash-ring.test.ts`. The tests previously
 asserted only the _direction_ (`> 1.3`, `< 1.2`) while this file claimed the
-figures themselves were checked; they now assert the figures:
+figures themselves were checked; they now assert the figures.
+
+That sentence was also, for a while, this file's third false claim. Every
+`remapFraction` case built its rings with 200 replicas, so the one figure the
+lesson quotes outright — the one-position ring, which is what "What a new server
+actually costs" is about — was the single number in the lesson that no test
+pinned, and it shipped as 19.4% when the library gives 28.4%. The row is in the
+table now and the test asserts it:
 
 | Claim in the lesson or narration                              | Asserted value |
 | ------------------------------------------------------------- | -------------- |
 | Modulo 4 → 5 relocates ~80% of keys                           | 80.1%          |
+| The one-position ring relocates, for the same change          | 28.4%          |
 | The ring relocates ~1/N when the Nth node joins               | 1/N            |
 | Four servers, one position each                               | 1.94×          |
 | Five servers, one position each (what the video shows at 60s) | 2.42×          |
@@ -214,3 +225,61 @@ a source, which needs a human to approve and nobody was watching, so both froze
 for ninety minutes without returning anything. Both claims were then settled from
 search results instead. Worth knowing before handing a background reader a task
 that depends on a site the container cannot reach.
+
+---
+
+## The corpus audit — 150 lessons that had never had a second reader
+
+Everything above concerns lessons somebody already had doubts about. The other
+150 were written in the Phase 3 fan-out, one worker per module, and had been
+read by nobody but their author. In December 2026 each module went to an
+independent reader restricted to seven checkable kinds of error — a lesson
+contradicting its own figures, an absolute with a nameable counterexample,
+behaviour stated flat that is version-dependent, a wrong attribution, an
+internal contradiction between a lesson's own artefacts, a wrong quiz answer
+key, and a plain factual error — each finding requiring a named primary source
+or the exact other text in the course that it contradicts. Wording, structure
+and "this topic is missing" were ruled out of scope.
+
+That returned 179 findings. Each went to an adversarial reader told to kill it;
+20 died, 150 survived and 9 came back without a verdict. The survivors were
+applied one module at a time, and each module's diff then went to a second
+reader who was judging the edits rather than the findings.
+
+**What the audit found, by kind.** The two largest categories were a lesson
+contradicting its own numbers (53) and its artefacts contradicting each other
+(37) — prose against caption, caption against widget, quiz explanation against
+the answer it is explaining. That is the signature of the fan-out: a worker
+writing an MDX script, a narration file, a composition and a quiz for the same
+lesson in one pass, changing a figure in one of them and not the rest. The
+remainder were absolutes with counterexamples (20), attributions (12), plain
+factual errors (12), wrong quiz keys (4) and version-dependent claims (3). Of
+the 141 confirmed findings, 93 were in prose, 18 on screen, 17 in a quiz, 9 in
+an exercise rubric and 4 in narration.
+
+**None of it was reachable by the gate.** `pnpm validate` checks narration
+timing, word counts, widget declarations and link resolution; `pnpm coverage`
+measures how much of the frame a scene fills. Neither reads a sentence. Nothing
+in the repository checks that the option marked correct in a quiz is correct,
+and four were not.
+
+**The second readers earned their place.** They judged 157 applied edits and
+rejected 8, every one of them repaired rather than reverted. The most valuable
+catch was in `what-a-database-does`, where the applier fixed a real
+mis-attribution of ACID and introduced a different one in the replacement — the
+exact failure this pass exists to prevent. Another found, by grepping the module
+for the figure it had just corrected, a second copy of the same wrong
+cross-reference in `why-cache`'s quiz that no finding had reported.
+
+**Four fixes needed a file the appliers were not allowed to touch**, and the
+widgets turned out to carry the same errors as the lessons beside them. Those
+landed separately, because a widget change invalidates the renders of every
+lesson that embeds it: `IncidentReplay`'s retry-storm series peaked at 4,350
+attempts a second where 900 originals under a two-retry policy cannot exceed
+2,700, and its config-change timeline attempted a configuration rollback three
+minutes before the same timeline says anybody suspected configuration;
+`CostModeler`'s caption named three cases of which two are false against the
+widget's own `costModel()`; `RaftElection` printed the majority threshold as
+"3 of 4 live nodes" directly above a footer written to reject that exact
+phrasing; `VectorClocks` gave two wall-clock readings for the process it labels
+"clock correct" that do not match that process's own event times.

@@ -15,9 +15,9 @@ What you know:
   five restarts from zero.
 - Three processors, each with a different settlement file format and a
   different arrival time between 01:00 and 04:00 UTC.
-- Finance needs the previous day's reconciliation complete by 07:00 local, and
-  wants to move to continuous reconciliation "eventually", but has not asked
-  for it.
+- Finance needs the previous day's reconciliation complete by 11:00 UTC, which
+  is 07:00 for the finance team, and wants to move to continuous
+  reconciliation "eventually", but has not asked for it.
 - Your team is four engineers. Two are on a payouts project that the VP has
   committed to a customer for the end of next quarter.
 - The platform team will not accept a new Kafka topic without a named owner and
@@ -46,7 +46,7 @@ could reasonably argue for it.
 
 - **0** — Describes the job as slow or unmaintainable with no figures.
 - **1** — Quotes the six-hour runtime but derives nothing from it.
-- **2** — Builds the problem from the numbers given: 4.2 million transactions a day at 6 percent monthly growth, a six-hour job with no checkpointing against a window that opens at 04:00 and must close by 07:00, and the arithmetic showing when the current approach breaks regardless of any incident — roughly the point at which growth alone consumes the remaining margin.
+- **2** — Builds the problem from the numbers given: 4.2 million transactions a day at 6 percent monthly growth, a six-hour job with no checkpointing that cannot start before the last settlement file lands at 04:00 UTC, against an 11:00 UTC close it currently clears with about an hour to spare — and the arithmetic for when growth alone consumes that hour, which at 6 percent a month is under three months, before any incident.
 - **3** — Also separates the two distinct failures hiding in one symptom — the job is too slow, and it cannot resume — and shows that they have different fixes with different costs, so the document can propose one without the other.
 
 ### 3. Options, including one argued at its strongest

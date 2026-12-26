@@ -42,7 +42,7 @@ prompt does not give you, derive it and show the derivation.
 
 - **0** — Does not connect the design to the incidents.
 - **1** — Addresses one of them.
-- **2** — Shows that single-point token validation removes the drift that caused the expired-token incident, and that a gateway-level per-client limit is the only place the partner's total traffic is visible.
+- **2** — Shows that single-point token validation removes the drift that caused the expired-token incident, and that a gateway-level per-client limit makes the partner's total traffic visible in one place.
 - **3** — Also says what the limit should be and how it was derived, and what the partner experiences when they exceed it — including whether they can tell a limit from an outage.
 
 ### 4. Not becoming a bottleneck

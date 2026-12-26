@@ -44,8 +44,8 @@ the publish happened.
 
 Every durable database already maintains an ordered, committed record of every
 change: the write-ahead log, which exists so the database can recover and so
-replicas can follow. Postgres calls it the WAL, MySQL the binlog, SQL Server the
-transaction log.
+replicas can follow. Postgres calls it the WAL, SQL Server the transaction log;
+MySQL keeps a separate binlog for replicas.
 
 <Term>Change data capture</Term> is reading that log and turning it into an
 <Term>event stream</Term>. A CDC connector connects as if it were a replica,

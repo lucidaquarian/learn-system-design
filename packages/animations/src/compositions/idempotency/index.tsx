@@ -332,7 +332,7 @@ function KeyScene() {
       <Lifelines bottom={LANE_TOP + 372} />
       <Messages messages={KEY_FIRST} opacity={1} />
 
-      {/* The key store, written in the same transaction as the charge. */}
+      {/* The key store: the outcome, committed under the key itself. */}
       <g opacity={stored}>
         <rect
           x={LANES[1]!.x - 250}
@@ -355,7 +355,7 @@ function KeyScene() {
           {'idem_7f3a → done, ch_1'}
         </text>
         <Label x={LANES[1]!.x + 262} y={storeY} size={14} color={palette.textMuted} anchor="start">
-          {'same transaction as the charge'}
+          {'the outcome, stored by key'}
         </Label>
       </g>
 

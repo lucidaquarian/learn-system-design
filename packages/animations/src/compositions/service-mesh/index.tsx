@@ -750,7 +750,7 @@ function SidecarScene() {
             </Label>
             {hop.added ? (
               <Label x={280 + i * 180} y={442} size={14} weight={650} color={palette.danger}>
-                {'+1 to 3 ms'}
+                {'+ under 1 ms'}
               </Label>
             ) : null}
             {i < 4 ? (

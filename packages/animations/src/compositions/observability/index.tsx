@@ -293,7 +293,7 @@ function CardinalityScene() {
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
       <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
-        {'One label, four million series'}
+        {'One label, nearly three billion series'}
       </Label>
 
       {LABEL_SETS.map((set, i) => {

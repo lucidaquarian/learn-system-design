@@ -49,7 +49,7 @@ const JOB_KINDS: readonly {
     at: 10.1,
     title: 'Delayed',
     example: 'run in 30 days',
-    lines: ['Nothing for a month, then an', 'exact moment. No queue and no', 'process lives that long, so it', 'has to be in storage.'],
+    lines: ['Nothing for a month, then an', 'exact moment. A queue hands', 'work straight out, so it has', 'to wait in storage.'],
   },
 ];
 

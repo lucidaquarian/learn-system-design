@@ -117,7 +117,7 @@ const INCIDENT_BAND = [
   },
   {
     readout: '200 of 200 threads',
-    note: ['Held by a service that nine renders in ten', 'never needed in the first place.'],
+    note: ['Held by a service that seven renders in ten', 'never needed in the first place.'],
     tone: 'danger' as const,
   },
   {
@@ -200,7 +200,7 @@ function IncidentScene() {
         {'200 waiting on recommendations, at eight seconds each'}
       </Label>
       <Label x={poolX} y={poolY + 8 * pitch + 50} size={16} color={palette.textMuted} anchor="start">
-        {'0 serving the nine renders in ten that do not need it'}
+        {'0 serving the seven renders in ten that do not need it'}
       </Label>
 
       {/* ---- offered against served ---- */}
@@ -259,7 +259,7 @@ function IncidentScene() {
       {[
         { key: 'dep', text: 'Recommendations: 40 ms \u2192 8 s' },
         { key: 'pool', text: 'One pool, every dependency' },
-        { key: 'need', text: '90% of renders never use it' },
+        { key: 'need', text: '70% of renders never use it' },
       ].map((fact, i) => {
         const w = 374;
         const x = CONTENT.left + i * (w + 15);
@@ -465,7 +465,7 @@ const CANDIDATES = [
     key: 'bulkhead',
     name: 'Bulkhead and a shorter timeout',
     cost: '2 days',
-    removes: 'Recommendations exhausts its own twenty threads and nothing else.',
+    removes: 'Recommendations exhausts its own thirty threads and nothing else.',
     verdict: 'Do it this week',
     tone: 'ok' as const,
     at: 5.6,

@@ -27,7 +27,7 @@
       { "id": "d", "text": "v7 and v6 are concurrent and must be merged" }
     ],
     "correct_option_id": "b",
-    "explanation": "A quorum read routinely returns disagreeing replicas; the guarantee is that the newest is among them, not that they agree. Option (a) is the near miss and is the intuitive one — majority vote — but it is exactly backwards, since the replicas that missed the write will always outnumber the one that has it when W is at its minimum."
+    "explanation": "A quorum read routinely returns disagreeing replicas; the guarantee is that the newest is among them, not that they agree. Option (a) is the near miss and is the intuitive one — majority vote — but it is exactly backwards: the overlap promises only that one responder is current, so in the worst case (which is this one) a single fresh copy is outvoted by two stale ones."
   },
   {
     "id": "quorums-q3",
