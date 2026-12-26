@@ -155,14 +155,21 @@ rejected work are in `CLAUDE.md`, and they matter more than they sound:
   reports how much of the content area each one reaches. Measuring the geometry a scene
   _declares_ is not the same as measuring the image.
 
+That last rule is not advice. All 155 finished videos were swept by rendering 1,262 frames — one
+at the midpoint of every other narration cue — and reading them as pictures, with a second reader
+on each flagged frame to refute it from the image. It found 89 real text collisions across 41
+lessons, 17 of them bad enough to make a word unreadable, on videos where `validate`, `coverage`,
+the linter and the type checker were all green. `CONTENT-REVIEW.md` has the numbers.
+
 ## Where the reasoning is
 
 - **`DECISIONS.md`** — every choice made along the way, why, and what it cost. Several entries
   record things that were built, rendered and then rejected on the frames.
 - **`CONTENT-REVIEW.md`** — every technical claim anyone was less than certain about, each
   checked against a primary source and each verdict then given to a second reader told to refute
-  it. It records the outcome rather than the first opinion, including the claims this file itself
-  got wrong.
+  it, plus the frame-by-frame sweep of the finished videos. It records the outcome rather than
+  the first opinion, including the claims this file itself got wrong and the roughly one in three
+  review findings that a second reader killed.
 - **`PROGRESS.md`** — generated from the content tree; which lessons are complete and what any
   incomplete one is blocked on.
 - **`CLAUDE.md`** — the working notes for continuing the build.
