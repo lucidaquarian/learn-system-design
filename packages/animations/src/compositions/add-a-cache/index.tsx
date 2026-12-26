@@ -7,20 +7,16 @@ import {
   Database,
   FONT,
   Label,
-  MONO_STACK,
   Packet,
   Server,
   Stage,
-  countUp,
-  fadeIn,
+  easeInOut,
   heldEmphasis,
-  interpolate,
   packetTravel,
-  pulse,
-  riseIn,
-  stagger,
+  progress,
   usePalette,
   withAlpha,
+  type Palette,
   type Point,
 } from '@course/diagram-kit';
 import { LessonVideo } from '../../lib/LessonVideo';
@@ -33,262 +29,394 @@ export const title = 'Adding a Cache and Watching It Help';
 export const durationInFrames = narrationDuration(cues);
 export { cues };
 
-/** The module's shared layout. The cache finally occupies the gap the first two
- *  videos left between the app instance and the database. */
-const ROW_Y = CONTENT.centreY;
-const CLIENT_X = 175;
-const APP_X = 500;
-const CACHE_X = 800;
-const DB_X = 1090;
+/* ------------------------------------------------------------------ shared
+ * Every scene is composed at frame 0 and the narration cue only moves the
+ * emphasis. Built the other way round — one `fadeIn` per cue — this lesson
+ * spent its first seconds assembling itself in front of the viewer: the
+ * opening scene was three boxes on a wide dark frame while the first sentence
+ * was spoken. See CLAUDE.md, "Composing a scene".
+ */
 
-const APP_RIGHT = APP_X + 84;
-const CACHE_LEFT = CACHE_X - 76;
-const CACHE_RIGHT = CACHE_X + 76;
-const DB_LEFT = DB_X - 74;
+/** Emphasis keyed to a scene-local cue in seconds, held from the first frame. */
+const beat = (frame: number, at: number, rest = 0.45, duration = 14): number =>
+  heldEmphasis(frame, at * FPS, rest, duration);
 
-/** The bypass the app takes on a miss, routed under the cache on purpose: in
- *  cache-aside the cache never talks to the database. */
-const MISS_PATH: Point[] = [
-  { x: APP_X, y: ROW_Y + 42 },
-  { x: APP_X, y: 500 },
-  { x: DB_X, y: 500 },
-  { x: DB_X, y: ROW_Y + 62 },
-];
+/** A focus ring that opens on its cue over something already on screen. */
+const ringAt = (frame: number, at: number, duration = 14): number =>
+  progress(frame, at * FPS, duration, easeInOut);
 
-/** The write path for the staleness scene, routed over the cache so it does not
- *  collide with the two panels along the bottom. */
-const WRITE_PATH: Point[] = [
-  { x: APP_X, y: ROW_Y - 42 },
-  { x: APP_X, y: 186 },
-  { x: DB_X, y: 186 },
-  { x: DB_X, y: ROW_Y - 62 },
-];
+/** Which beat a scene is in, for a readout that must always carry a line. */
+const beatIndex = (frame: number, beats: readonly number[]): number =>
+  beats.reduce<number>((best, at, i) => (frame >= at * FPS ? i : best), 0);
 
-/** A labelled number, used for every before/after measurement in this lesson. */
-function Stat({
+type Tone = keyof Palette;
+const toneOf = (palette: Palette, tone: Tone): string => palette[tone];
+
+/** The module's shared layout: one row, the same four x positions every time. */
+const COL = { client: 175, app: 500, cache: 800, db: 1090 } as const;
+/** Half-widths of the four node shapes, so arrows meet their edges. */
+const HALF = { client: 54, app: 74, cache: 70, db: 66 } as const;
+
+/** A bordered block. Panels are drawn at frame 0; only their contents dim. */
+function Panel({
   x,
   y,
-  value,
-  label,
-  colour,
-  size = 36,
+  width,
+  height,
+  tone,
+  opacity = 1,
+  fill,
 }: {
   x: number;
   y: number;
-  value: string;
-  label: string;
-  colour: string;
-  size?: number;
+  width: number;
+  height: number;
+  tone?: string;
+  opacity?: number;
+  fill?: string;
 }) {
+  const palette = usePalette();
   return (
-    <g>
-      <text
-        x={x}
-        y={y}
-        textAnchor="middle"
-        fontSize={size}
-        fontWeight={700}
-        fill={colour}
-        style={{ fontFamily: MONO_STACK }}
-      >
-        {value}
-      </text>
-      <Caption x={x} y={y + 26} lines={[label]} size={15} />
-    </g>
+    <rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={12}
+      fill={fill ?? palette.surface}
+      stroke={tone ?? palette.border}
+      strokeWidth={1.4}
+      opacity={opacity}
+    />
   );
 }
 
-/** Scene 1 — the system from lesson two, and its baseline numbers. */
+/* ------------------------------------------------------------------ scene 1
+ * The system from lesson two, the four numbers worth recording, and the
+ * lopsided traffic that makes a cache worth trying at all. All three bands are
+ * on screen from frame 0; the cues light the readouts and then the skew.
+ */
+interface BaselineCard {
+  title: string;
+  value: string;
+  note: string;
+  tone: Tone;
+}
+
+const BASELINE_CARDS: BaselineCard[] = [
+  { title: 'Latency', value: '9 / 34 ms', note: 'p50 and p99, both, always', tone: 'text' },
+  { title: 'Throughput', value: '500 /s', note: 'served, not just offered', tone: 'compute' },
+  { title: 'Database queries', value: '500 /s', note: 'one lookup per redirect', tone: 'data' },
+  {
+    title: 'Where the time goes',
+    value: 'the lookup',
+    note: 'most of a request waits here',
+    tone: 'warn',
+  },
+];
+
+/** A Zipf-ish profile: a few codes fetched constantly, a very long tail. */
+const SKEW_BARS = 28;
+const SKEW_BASE = 592;
+const skewHeight = (i: number): number => 204 / Math.pow(i + 1, 0.62);
+
 function BaselineScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
 
-  const NUMBERS = 5.1 * FPS;
-  const SKEW = 10.6 * FPS;
+  const numbers = beat(frame, 5.1, 0.42);
+  const skew = beat(frame, 10.6, 0.4);
+  const rowY = 268;
 
-  const load = packetTravel(Math.max(0, frame - 12) % 38, 0, 26, [
-    { x: CLIENT_X + 58, y: ROW_Y },
-    { x: APP_X, y: ROW_Y },
-    { x: DB_LEFT, y: ROW_Y },
+  const load = packetTravel(Math.max(0, frame - 10) % 46, 0, 32, [
+    { x: COL.client + HALF.client, y: rowY },
+    { x: COL.app, y: rowY },
+    { x: COL.db - HALF.db, y: rowY },
   ]);
+
+  const cardWidth = 276;
+  const cardGap = (CONTENT.right - CONTENT.left - 4 * cardWidth) / 3;
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <g>
-        <Client x={CLIENT_X} y={ROW_Y} label="client" />
-        <Arrow
-          from={{ x: CLIENT_X + 58, y: ROW_Y }}
-          to={{ x: APP_X - 84, y: ROW_Y }}
-          progress={fadeIn(frame, 4, 12)}
-          color={palette.client}
-        />
-        <Server x={APP_X} y={ROW_Y} width={148} label="instance" />
-        <Arrow
-          from={{ x: APP_RIGHT, y: ROW_Y }}
-          to={{ x: DB_LEFT, y: ROW_Y }}
-          progress={fadeIn(frame, 10, 16)}
-          color={palette.data}
-          label="one lookup per redirect"
-        />
-        <Database
-          x={DB_X}
-          y={ROW_Y}
-          width={132}
-          height={112}
-          label="links"
-          highlight={frame >= SKEW ? fadeIn(frame, SKEW, 14) : 0}
-        />
-      </g>
+      <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
+        {'Measure first, or you cannot tell whether it helped'}
+      </Label>
 
-      {frame >= 12 ? <Packet at={load.point} size={14} color={palette.packet} trail={20} /> : null}
+      {/* ---- the four numbers to record, full width across the top ---- */}
+      {BASELINE_CARDS.map((card, i) => {
+        const x = CONTENT.left + i * (cardWidth + cardGap);
+        const tone = toneOf(palette, card.tone);
+        return (
+          <g key={card.title}>
+            <Panel x={x} y={96} width={cardWidth} height={92} />
+            <rect x={x} y={96} width={cardWidth} height={3} rx={1.5} fill={tone} />
+            {/* 24 characters at 13px is the ceiling inside this card. */}
+            <Label
+              x={x + 16}
+              y={122}
+              size={13}
+              color={palette.textMuted}
+              anchor="start"
+              weight={600}
+            >
+              {card.title}
+            </Label>
+            <Label
+              x={x + 16}
+              y={150}
+              size={26}
+              weight={700}
+              color={tone}
+              anchor="start"
+              mono
+              opacity={numbers}
+            >
+              {card.value}
+            </Label>
+            <Label
+              x={x + 16}
+              y={174}
+              size={13}
+              color={palette.textMuted}
+              anchor="start"
+              opacity={numbers}
+            >
+              {card.note}
+            </Label>
+          </g>
+        );
+      })}
 
-      <Caption
-        x={DB_X}
-        y={142}
-        lines={['the same few links,', 'over and over']}
-        size={19}
-        color={palette.text}
-        opacity={fadeIn(frame, SKEW, 14)}
+      {/* ---- the system the numbers came off ---- */}
+      <Client x={COL.client} y={rowY} label="client" />
+      <Arrow
+        from={{ x: COL.client + HALF.client, y: rowY }}
+        to={{ x: COL.app - HALF.app, y: rowY }}
+        color={palette.client}
+        width={2.4}
       />
+      <Server x={COL.app} y={rowY} width={148} label="instance" />
+      <Arrow
+        from={{ x: COL.app + HALF.app, y: rowY }}
+        to={{ x: COL.db - HALF.db, y: rowY }}
+        color={palette.data}
+        width={2.4}
+        label="one lookup per redirect"
+      />
+      <Database
+        x={COL.db}
+        y={rowY}
+        width={132}
+        height={112}
+        label="links"
+        highlight={ringAt(frame, 10.6)}
+      />
+      <Packet at={load.point} size={14} color={palette.packet} trail={20} />
 
-      <g opacity={fadeIn(frame, NUMBERS, 14)}>
-        <rect
-          x={240}
-          y={430}
-          width={800}
-          height={116}
-          rx={14}
-          fill={palette.surface}
-          stroke={palette.border}
-          strokeWidth={2}
-        />
-        <Label x={640} y={458} size={13} color={palette.textMuted} weight={700}>
-          {'Baseline, at a steady 500 redirects per second'}
+      {/* ---- why a cache is worth trying at all ---- */}
+      <g opacity={skew}>
+        <Label x={CONTENT.left} y={364} size={15} color={palette.textMuted} anchor="start">
+          {'Lookups a second, by link'}
         </Label>
-        <Stat x={390} y={510} value="9 ms" label="p50" colour={palette.text} />
-        <Stat x={640} y={510} value="34 ms" label="p99" colour={palette.text} />
-        <Stat x={900} y={510} value="500 /s" label="database queries" colour={palette.data} />
+        {Array.from({ length: SKEW_BARS }, (_, i) => {
+          const pitch = (CONTENT.right - CONTENT.left) / SKEW_BARS;
+          const h = skewHeight(i);
+          const popular = i < 4;
+          return (
+            <rect
+              key={i}
+              x={CONTENT.left + i * pitch}
+              y={SKEW_BASE - h}
+              width={30}
+              height={h}
+              rx={4}
+              fill={withAlpha(palette.data, popular ? 0.85 : 0.4)}
+              stroke={palette.data}
+              strokeWidth={popular ? 1.6 : 1}
+            />
+          );
+        })}
+        <Caption
+          x={230}
+          y={404}
+          lines={['a handful of codes,', 'fetched constantly']}
+          size={16}
+          color={palette.text}
+          anchor="start"
+          lineHeight={1.5}
+        />
+        <Label x={560} y={452} size={16} color={palette.textMuted} anchor="start">
+          {'the rest, fetched once or twice ever'}
+        </Label>
+        <Caption
+          x={CONTENT.right}
+          y={404}
+          lines={['500 /s in total,', 'the same answer over and over']}
+          size={16}
+          color={palette.text}
+          anchor="end"
+          lineHeight={1.5}
+        />
       </g>
     </Stage>
   );
 }
 
-/** Scene 2 — look, miss, fetch, store, and then a hit. */
+/* ------------------------------------------------------------------ scene 2
+ * Look, miss, fetch, store. The diagram, the four lines and both notes are all
+ * drawn at frame 0; the cue moves a highlight down the code and lights one of
+ * the two verdicts, so no part of the frame waits its turn to exist.
+ */
+interface Step {
+  code: string;
+  /** SVG collapses leading whitespace, so the nesting is an x offset. */
+  indent: number;
+  note: string;
+  at: number;
+  tone: Tone;
+}
+
+const STEPS: Step[] = [
+  { code: 'url = cache.get(code)', indent: 0, note: '1. look', at: 0.6, tone: 'cache' },
+  { code: 'if url is null:', indent: 0, note: '2. a miss', at: 5.5, tone: 'warn' },
+  {
+    code: 'url = db.lookup(code)',
+    indent: 1,
+    note: '3. fetch from the source',
+    at: 11,
+    tone: 'data',
+  },
+  {
+    code: 'cache.set(code, url, ttl=60s)',
+    indent: 1,
+    note: '4. store, with an expiry',
+    at: 16.5,
+    tone: 'cache',
+  },
+];
+
+const STEP_BEATS = STEPS.map((s) => s.at);
+
 function CacheAsideScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
 
-  const LOOK = 0.6 * FPS;
-  const MISS = 5.5 * FPS;
-  const FETCH = 11 * FPS;
-  const STORE = 16.5 * FPS;
-  const HIT = 19.5 * FPS;
+  const rowY = 272;
+  const MISS = 5.5;
+  const FETCH = 11;
+  const STORE = 16.5;
+  const stored = frame >= STORE * FPS;
+  const active = beatIndex(frame, STEP_BEATS);
 
-  const lookHop = packetTravel(frame, LOOK + 8, 22, [
-    { x: APP_RIGHT, y: ROW_Y },
-    { x: CACHE_LEFT, y: ROW_Y },
+  /* Routed under the row and up the far side of the cylinder: in cache-aside
+   * the cache never talks to the database, and a leg up the middle would run
+   * straight through the database's own label. */
+  const missPath: Point[] = [
+    { x: COL.app, y: rowY + 37 },
+    { x: COL.app, y: 392 },
+    { x: 1184, y: 392 },
+    { x: 1184, y: rowY },
+  ];
+  const missEnd: Point = { x: COL.db + HALF.db + 4, y: rowY };
+
+  const lookHop = packetTravel(frame, 0.9 * FPS, 22, [
+    { x: COL.app + HALF.app, y: rowY },
+    { x: COL.cache - HALF.cache, y: rowY },
   ]);
-  const missHop = packetTravel(frame, FETCH, 34, MISS_PATH);
-  const storeHop = packetTravel(frame, STORE, 20, [
-    { x: APP_RIGHT, y: ROW_Y - 26 },
-    { x: CACHE_LEFT, y: ROW_Y - 26 },
+  const missHop = packetTravel(frame, FETCH * FPS, 38, [...missPath, missEnd]);
+  const storeHop = packetTravel(frame, STORE * FPS, 20, [
+    { x: COL.app + HALF.app, y: rowY - 24 },
+    { x: COL.cache - HALF.cache, y: rowY - 24 },
   ]);
-  const hitHop = packetTravel(frame, HIT + 6, 22, [
-    { x: CACHE_LEFT, y: ROW_Y + 26 },
-    { x: APP_RIGHT, y: ROW_Y + 26 },
+  const hitHop = packetTravel(frame, (STORE + 3.4) * FPS, 22, [
+    { x: COL.cache - HALF.cache, y: rowY + 24 },
+    { x: COL.app + HALF.app, y: rowY + 24 },
   ]);
 
-  const steps = [
-    { at: LOOK, text: '1. look' },
-    { at: MISS, text: '2. miss' },
-    { at: FETCH, text: '3. fetch from the source' },
-    { at: STORE, text: '4. store, with an expiry' },
+  const verdicts = [
+    { key: 'miss', text: 'Miss', x: 747, tone: palette.warn, live: frame >= MISS * FPS && !stored },
+    { key: 'hit', text: 'Hit', x: 853, tone: palette.ok, live: stored },
   ];
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label x={WIDTH / 2} y={76} size={FONT.heading} color={palette.textMuted}>
+      <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
         {'Cache-aside: the cache never talks to the database'}
       </Label>
 
-      <Client x={CLIENT_X} y={ROW_Y} label="client" />
-      <Arrow
-        from={{ x: CLIENT_X + 58, y: ROW_Y }}
-        to={{ x: APP_X - 84, y: ROW_Y }}
-        progress={fadeIn(frame, 2, 10)}
-        color={palette.client}
-      />
-      <Server x={APP_X} y={ROW_Y} width={148} label="instance" />
+      {/* ---- what the pattern is, in one line, full width ---- */}
+      <Panel x={CONTENT.left} y={96} width={CONTENT.right - CONTENT.left} height={54} />
+      <Label x={CONTENT.left + 24} y={123} size={17} color={palette.text} anchor="start">
+        {'Ask the cache first. On a miss, fetch from the source of truth and put the answer back.'}
+      </Label>
+      <Label x={CONTENT.right - 24} y={123} size={15} color={palette.textMuted} anchor="end">
+        {'usually Redis or Memcached'}
+      </Label>
 
+      {/* ---- both verdicts drawn, one of them live ---- */}
+      {verdicts.map((v) => (
+        <g key={v.key}>
+          <rect
+            x={v.x - 47}
+            y={170}
+            width={94}
+            height={42}
+            rx={9}
+            fill={v.live ? withAlpha(v.tone, 0.2) : 'none'}
+            stroke={v.tone}
+            strokeWidth={v.live ? 2 : 1.4}
+            opacity={v.live ? 1 : 0.4}
+            {...(v.live ? {} : { strokeDasharray: '5 5' })}
+          />
+          <Label x={v.x} y={191} size={21} weight={700} color={v.tone} opacity={v.live ? 1 : 0.42}>
+            {v.text}
+          </Label>
+        </g>
+      ))}
+
+      {/* ---- the request path ---- */}
+      <Client x={COL.client} y={rowY} label="client" />
       <Arrow
-        from={{ x: APP_RIGHT, y: ROW_Y }}
-        to={{ x: CACHE_LEFT, y: ROW_Y }}
-        progress={fadeIn(frame, LOOK, 12)}
+        from={{ x: COL.client + HALF.client, y: rowY }}
+        to={{ x: COL.app - HALF.app, y: rowY }}
+        color={palette.client}
+        width={2.4}
+      />
+      <Server x={COL.app} y={rowY} width={148} label="instance" />
+      <Arrow
+        from={{ x: COL.app + HALF.app, y: rowY }}
+        to={{ x: COL.cache - HALF.cache, y: rowY }}
         color={palette.cache}
         width={2.4}
       />
       <Cache
-        x={CACHE_X}
-        y={ROW_Y}
+        x={COL.cache}
+        y={rowY}
         width={140}
         height={92}
         label="cache"
-        sublabel={frame >= STORE ? 'k3f9x2 -> example.com' : 'empty'}
-        highlight={frame >= STORE ? fadeIn(frame, STORE, 12) : 0}
-        opacity={fadeIn(frame, LOOK, 12)}
+        sublabel={stored ? 'k3f9qz to example.com' : 'empty'}
+        highlight={stored ? ringAt(frame, STORE, 12) : 0}
       />
-
       <Arrow
-        from={MISS_PATH[0] as Point}
-        to={MISS_PATH[3] as Point}
-        via={[MISS_PATH[1] as Point, MISS_PATH[2] as Point]}
-        progress={fadeIn(frame, FETCH - 6, 16)}
+        from={missPath[0] as Point}
+        to={missEnd}
+        via={missPath.slice(1)}
         color={palette.data}
         width={2.4}
         label="only on a miss"
-        labelOffset={22}
+        labelOffset={-14}
       />
       <Database
-        x={DB_X}
-        y={ROW_Y}
+        x={COL.db}
+        y={rowY}
         width={132}
         height={112}
         label="links"
         sublabel="source of truth"
+        highlight={frame >= FETCH * FPS ? ringAt(frame, FETCH, 12) : 0}
       />
-
-      {/* the miss verdict, replaced by the hit once the entry is stored */}
-      <g opacity={frame >= STORE ? 0 : fadeIn(frame, MISS, 12)}>
-        <rect
-          x={CACHE_X - 54}
-          y={200}
-          width={108}
-          height={42}
-          rx={9}
-          fill={withAlpha(palette.warn, 0.18)}
-          stroke={palette.warn}
-          strokeWidth={2}
-        />
-        <Label x={CACHE_X} y={221} size={22} weight={700} color={palette.warn}>
-          {'Miss'}
-        </Label>
-      </g>
-
-      <g opacity={fadeIn(frame, HIT, 12)}>
-        <rect
-          x={CACHE_X - 48}
-          y={200}
-          width={96}
-          height={42}
-          rx={9}
-          fill={withAlpha(palette.ok, 0.18)}
-          stroke={palette.ok}
-          strokeWidth={2}
-        />
-        <Label x={CACHE_X} y={221} size={22} weight={700} color={palette.ok}>
-          {'Hit'}
-        </Label>
-      </g>
 
       {lookHop.visible ? (
         <Packet at={lookHop.point} size={14} color={palette.cache} trail={18} />
@@ -301,436 +429,669 @@ function CacheAsideScene() {
       ) : null}
       {hitHop.visible ? <Packet at={hitHop.point} size={14} color={palette.ok} trail={18} /> : null}
 
-      {steps.map((step, i) => (
-        <Label
-          key={step.text}
-          x={110}
-          y={440 + i * 34}
-          size={21}
-          anchor="start"
-          weight={600}
-          color={i === 1 ? palette.warn : palette.text}
-          opacity={heldEmphasis(frame, step.at, 0.4, 12)}
-        >
-          {step.text}
-        </Label>
-      ))}
-
-      <Caption
-        x={CACHE_X}
-        y={ROW_Y + 128}
-        lines={['the next reader never reaches the database']}
-        size={19}
-        color={palette.ok}
-        opacity={fadeIn(frame, HIT, 12)}
-      />
-    </Stage>
-  );
-}
-
-/** Scene 3 — a hundred lookups, four of which miss. */
-function HitRateScene() {
-  const frame = useCurrentFrame();
-  const palette = usePalette();
-
-  const MISSES = new Set([7, 23, 58, 81]);
-  const cell = 32;
-  const gap = 7;
-  const gridX = 140;
-  const gridY = 137;
-  const gridMidX = gridX + (10 * cell + 9 * gap) / 2;
-  const shown = Math.round(interpolate(frame, [6, 66], [0, 100]));
-  const RESULT = 4.6 * FPS;
-
-  return (
-    <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label x={gridMidX} y={104} size={FONT.heading} color={palette.textMuted}>
-        {'one hundred lookups'}
+      {/* ---- the four lines, with the live one marked ---- */}
+      <Panel x={CONTENT.left} y={416} width={676} height={180} />
+      <Label x={CONTENT.left + 24} y={444} size={15} color={palette.textMuted} anchor="start">
+        {'Four lines, in the application'}
       </Label>
-
-      {/*
-        All hundred slots are outlined from the first frame and fill in over the
-        next two seconds. Built up from nothing, this scene opened on two rows
-        huddled in a corner under a heading that said "one hundred lookups" —
-        the count the scene is about was the one thing you could not see. An
-        outline the fill lands in costs nothing and keeps the shape honest.
-      */}
-      {Array.from({ length: 100 }, (_, i) => {
-        const row = Math.floor(i / 10);
-        const col = i % 10;
-        const isMiss = MISSES.has(i);
-        const filled = i < shown;
+      {STEPS.map((step, i) => {
+        const y = 482 + i * 30;
+        const tone = toneOf(palette, step.tone);
+        const live = active === i;
         return (
-          <rect
-            key={i}
-            x={gridX + col * (cell + gap)}
-            y={gridY + row * (cell + gap)}
-            width={cell}
-            height={cell}
-            rx={6}
-            fill={filled ? (isMiss ? palette.data : withAlpha(palette.cache, 0.8)) : 'none'}
-            stroke={
-              filled ? (isMiss ? palette.data : palette.cache) : withAlpha(palette.cache, 0.3)
-            }
-            strokeWidth={1.5}
-            {...(filled ? {} : { strokeDasharray: '3 3' })}
-          />
-        );
-      })}
-
-      <g opacity={fadeIn(frame, RESULT, 14)}>
-        <text
-          x={880}
-          y={270}
-          textAnchor="middle"
-          fontSize={96}
-          fontWeight={700}
-          fill={palette.cache}
-          style={{ fontFamily: MONO_STACK }}
-        >
-          {`${countUp(frame, RESULT, 26, 96).toFixed(0)}%`}
-        </text>
-        <Label x={880} y={316} size={22} color={palette.textMuted}>
-          {'hit rate'}
-        </Label>
-
-        <g opacity={fadeIn(frame, RESULT + 22, 14)}>
-          <text
-            x={880}
-            y={406}
-            textAnchor="middle"
-            fontSize={38}
-            fontWeight={700}
-            fill={palette.text}
-            style={{ fontFamily: MONO_STACK }}
-          >
-            {'500 /s'}
-          </text>
-          <text
-            x={880}
-            y={462}
-            textAnchor="middle"
-            fontSize={38}
-            fontWeight={700}
-            fill={palette.ok}
-            style={{ fontFamily: MONO_STACK }}
-          >
-            {'20 /s'}
-          </text>
-          <Caption x={880} y={500} lines={['what the database is still asked for']} size={16} />
-        </g>
-      </g>
-
-      <Caption
-        x={gridMidX}
-        y={548}
-        lines={['amber: served from the cache', 'purple: went to the database']}
-        size={16}
-        opacity={fadeIn(frame, RESULT, 14)}
-      />
-    </Stage>
-  );
-}
-
-/** Scene 4 — the before/after bars, and why the tail did not move. */
-function ResultScene() {
-  const frame = useCurrentFrame();
-  const palette = usePalette();
-
-  const WHY = 6 * FPS;
-  const CLOSER = 12.5 * FPS;
-
-  const barX = 360;
-  const scale = 11.5;
-  const rows = [
-    { label: 'p50', before: 9, after: 4, y: 186 },
-    { label: 'p99', before: 34, after: 20, y: 320 },
-  ];
-
-  return (
-    <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label x={WIDTH / 2} y={92} size={FONT.heading} color={palette.textMuted}>
-        {'The same 500 requests a second, measured again'}
-      </Label>
-
-      {rows.map((row, i) => {
-        const grow = fadeIn(frame, stagger(i, 10), 20);
-        return (
-          <g key={row.label} opacity={fadeIn(frame, stagger(i, 8), 12)}>
-            <Label x={150} y={row.y + 32} size={30} anchor="start" weight={700}>
-              {row.label}
+          <g key={step.note}>
+            <rect
+              x={CONTENT.left + 12}
+              y={y - 15}
+              width={652}
+              height={30}
+              rx={6}
+              fill={withAlpha(tone, live ? 0.16 : 0)}
+              stroke={tone}
+              strokeWidth={1.4}
+              opacity={live ? ringAt(frame, step.at, 10) * 0.9 : 0}
+            />
+            {/* 31 monospace characters at 17px is the ceiling before the note. */}
+            <Label
+              x={CONTENT.left + 28 + step.indent * 22}
+              y={y}
+              size={17}
+              anchor="start"
+              mono
+              color={live ? palette.text : palette.textMuted}
+            >
+              {step.code}
             </Label>
-            {[
-              { value: row.before, y: row.y, colour: palette.textMuted, tag: 'before' },
-              { value: row.after, y: row.y + 48, colour: palette.ok, tag: 'after' },
-            ].map((bar) => (
-              <g key={bar.tag}>
-                <text
-                  x={barX - 14}
-                  y={bar.y + 25}
-                  textAnchor="end"
-                  fontSize={16}
-                  fill={bar.colour}
-                  opacity={grow}
-                >
-                  {bar.tag}
-                </text>
-                <rect
-                  x={barX}
-                  y={bar.y}
-                  width={bar.value * scale * grow}
-                  height={38}
-                  rx={7}
-                  fill={withAlpha(bar.colour, 0.32)}
-                  stroke={bar.colour}
-                  strokeWidth={2}
-                />
-                <text
-                  x={barX + bar.value * scale * grow + 16}
-                  y={bar.y + 26}
-                  fontSize={24}
-                  fontWeight={700}
-                  fill={bar.colour}
-                  style={{ fontFamily: MONO_STACK }}
-                  opacity={grow}
-                >
-                  {`${bar.value} ms`}
-                </text>
-              </g>
-            ))}
+            <Label
+              x={470}
+              y={y}
+              size={15}
+              anchor="start"
+              weight={live ? 650 : 400}
+              color={live ? tone : palette.textMuted}
+            >
+              {step.note}
+            </Label>
           </g>
         );
       })}
 
-      <g opacity={fadeIn(frame, WHY, 14)}>
-        <rect
-          x={150}
-          y={452}
-          width={980}
-          height={106}
-          rx={12}
-          fill={palette.surface}
-          stroke={palette.data}
-          strokeWidth={2}
-        />
-        <Caption
-          x={640}
-          y={492}
-          lines={[
-            'The slowest request in a hundred is one of the four in a hundred that missed,',
-            'and a miss now pays for the cache lookup as well as the database query.',
-          ]}
-          size={20}
-          color={palette.text}
-          lineHeight={1.45}
-        />
-      </g>
-
-      <Label
-        x={WIDTH / 2}
-        y={584}
-        size={23}
-        weight={700}
-        color={palette.accent}
-        opacity={fadeIn(frame, CLOSER, 14)}
-      >
-        {'A cache moves the median a long way and the tail hardly at all'}
+      {/* ---- what the shape of the pattern buys and costs ---- */}
+      <Panel x={764} y={416} width={CONTENT.right - 764} height={180} />
+      <Label x={788} y={444} size={15} color={palette.textMuted} anchor="start">
+        {'What the pattern does not do'}
+      </Label>
+      <Caption
+        x={788}
+        y={478}
+        lines={['The cache never talks to the database.', 'The application is in charge of both.']}
+        size={15}
+        color={palette.text}
+        anchor="start"
+        lineHeight={1.6}
+      />
+      <line x1={788} y1={524} x2={1192} y2={524} stroke={palette.border} strokeWidth={1} />
+      <Label x={788} y={550} size={15} color={palette.textMuted} anchor="start">
+        {'If the cache is unavailable'}
+      </Label>
+      <Label x={788} y={578} size={15} color={palette.ok} anchor="start">
+        {'Reads fall through: slower, not broken.'}
       </Label>
     </Stage>
   );
 }
 
-/** Scene 5 — two copies of one fact, and the two blunt tools for it. */
+/* ------------------------------------------------------------------ scene 3
+ * A hundred lookups, four of which miss. The complete grid is drawn at frame 0
+ * — it is the one thing the scene is about, and building it up a row at a time
+ * left the count invisible for the seconds the count was being explained.
+ */
+const MISSES = new Set([7, 23, 58, 81]);
+const CELL = 40;
+const CELL_GAP = 8;
+const GRID_X = CONTENT.left;
+const GRID_Y = 124;
+
+function HitRateScene() {
+  const frame = useCurrentFrame();
+  const palette = usePalette();
+
+  const RESULT = 6;
+  const result = beat(frame, RESULT, 0.42);
+  const aside = beat(frame, RESULT, 0.5);
+  const missRing = ringAt(frame, RESULT, 16);
+  const rightX = 568;
+  const rightMid = (rightX + CONTENT.right) / 2;
+
+  return (
+    <Stage width={WIDTH} height={HEIGHT} background={false}>
+      <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
+        {'Hit rate: the share of lookups that find what they wanted'}
+      </Label>
+
+      <Label x={CONTENT.left} y={106} size={16} color={palette.textMuted} anchor="start">
+        {'One hundred lookups'}
+      </Label>
+      {Array.from({ length: 100 }, (_, i) => {
+        const row = Math.floor(i / 10);
+        const col = i % 10;
+        const miss = MISSES.has(i);
+        const x = GRID_X + col * (CELL + CELL_GAP);
+        const y = GRID_Y + row * (CELL + CELL_GAP);
+        return (
+          <g key={i}>
+            <rect
+              x={x}
+              y={y}
+              width={CELL}
+              height={CELL}
+              rx={7}
+              fill={withAlpha(miss ? palette.data : palette.cache, 0.8)}
+              stroke={miss ? palette.data : palette.cache}
+              strokeWidth={1.5}
+            />
+            {miss ? (
+              <rect
+                x={x - 5}
+                y={y - 5}
+                width={CELL + 10}
+                height={CELL + 10}
+                rx={10}
+                fill="none"
+                stroke={palette.text}
+                strokeWidth={2}
+                opacity={missRing * 0.9}
+              />
+            ) : null}
+          </g>
+        );
+      })}
+
+      {/* ---- the number itself ---- */}
+      <Panel x={rightX} y={GRID_Y} width={CONTENT.right - rightX} height={140} />
+      <Label x={rightMid} y={160} size={19} color={palette.text} mono>
+        {'hit rate = hits / (hits + misses)'}
+      </Label>
+      <Label
+        x={rightMid}
+        y={216}
+        size={30}
+        weight={700}
+        color={palette.cache}
+        mono
+        opacity={result}
+      >
+        {'96 / (96 + 4) = 96%'}
+      </Label>
+
+      {/* ---- and what it takes off the database ---- */}
+      <Panel x={rightX} y={280} width={CONTENT.right - rightX} height={140} />
+      <Label x={rightMid} y={312} size={15} color={palette.textMuted}>
+        {'What the database is still asked for'}
+      </Label>
+      <g opacity={result}>
+        <Label x={712} y={362} size={30} weight={700} color={palette.textMuted} mono>
+          {'500 /s'}
+        </Label>
+        <Arrow
+          from={{ x: 790, y: 362 }}
+          to={{ x: 1000, y: 362 }}
+          color={palette.ok}
+          width={2.4}
+          label="4 in 100 still miss"
+          labelOffset={-18}
+        />
+        <Label x={1072} y={362} size={30} weight={700} color={palette.ok} mono>
+          {'20 /s'}
+        </Label>
+        <Label x={712} y={398} size={13} color={palette.textMuted}>
+          {'before'}
+        </Label>
+        <Label x={1072} y={398} size={13} color={palette.textMuted}>
+          {'after'}
+        </Label>
+      </g>
+
+      {/* ---- the legend, and what a low number would be telling you ---- */}
+      <Panel x={rightX} y={436} width={CONTENT.right - rightX} height={160} />
+      {[
+        { key: 'hit', tone: palette.cache, text: '96 served from the cache', y: 468 },
+        { key: 'miss', tone: palette.data, text: '4 went to the database', y: 504 },
+      ].map((row) => (
+        <g key={row.key}>
+          <rect
+            x={rightX + 24}
+            y={row.y - 11}
+            width={22}
+            height={22}
+            rx={5}
+            fill={withAlpha(row.tone, 0.8)}
+            stroke={row.tone}
+            strokeWidth={1.5}
+          />
+          <Label x={rightX + 58} y={row.y} size={16} color={palette.text} anchor="start">
+            {row.text}
+          </Label>
+        </g>
+      ))}
+      <Caption
+        x={rightX + 24}
+        y={552}
+        lines={[
+          'Keys too specific, an expiry too short, or a working',
+          'set too big: a low hit rate is a diagnosis, not a dead end.',
+        ]}
+        size={15}
+        color={palette.textMuted}
+        anchor="start"
+        lineHeight={1.6}
+        opacity={aside}
+      />
+    </Stage>
+  );
+}
+
+/* ------------------------------------------------------------------ scene 4
+ * The same load measured again, and the arithmetic that explains why the tail
+ * did not move with the median. Both bars of both rows are drawn at the start:
+ * the comparison *is* the scene, so there is nothing to withhold.
+ */
+interface BarRow {
+  label: string;
+  before: number;
+  after: number;
+  y: number;
+}
+
+const BAR_ROWS: BarRow[] = [
+  { label: 'p50', before: 9, after: 4, y: 158 },
+  { label: 'p99', before: 34, after: 20, y: 268 },
+];
+
+const BAR_X = 180;
+const BAR_SCALE = 10;
+
+function ResultScene() {
+  const frame = useCurrentFrame();
+  const palette = usePalette();
+
+  const WHY = 6;
+  const CLOSER = 12.5;
+  const grow = progress(frame, 0, 18, easeInOut);
+  const why = beat(frame, WHY, 0.45);
+  const closer = beat(frame, CLOSER, 0.4);
+  const rightX = 696;
+
+  return (
+    <Stage width={WIDTH} height={HEIGHT} background={false}>
+      <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
+        {'The same 500 requests a second, measured again'}
+      </Label>
+
+      {/* ---- latency, before and after ---- */}
+      <Panel x={CONTENT.left} y={96} width={608} height={284} />
+      <Label x={CONTENT.left + 24} y={126} size={15} color={palette.textMuted} anchor="start">
+        {'Response time, in milliseconds'}
+      </Label>
+      {BAR_ROWS.map((row) => (
+        <g key={row.label}>
+          <Label x={80} y={row.y + 44} size={24} weight={700} color={palette.text} anchor="start">
+            {row.label}
+          </Label>
+          {[
+            { tag: 'before', value: row.before, y: row.y, colour: palette.textMuted },
+            { tag: 'after', value: row.after, y: row.y + 50, colour: palette.ok },
+          ].map((bar) => (
+            <g key={bar.tag}>
+              <Label x={172} y={bar.y + 19} size={13} color={bar.colour} anchor="end">
+                {bar.tag}
+              </Label>
+              <rect
+                x={BAR_X}
+                y={bar.y}
+                width={bar.value * BAR_SCALE * grow}
+                height={38}
+                rx={7}
+                fill={withAlpha(bar.colour, 0.32)}
+                stroke={bar.colour}
+                strokeWidth={2}
+              />
+              <Label
+                x={BAR_X + bar.value * BAR_SCALE * grow + 14}
+                y={bar.y + 19}
+                size={22}
+                weight={700}
+                color={bar.colour}
+                anchor="start"
+                mono
+              >
+                {`${bar.value} ms`}
+              </Label>
+            </g>
+          ))}
+        </g>
+      ))}
+
+      {/* ---- and what the database was asked for ---- */}
+      <Panel x={CONTENT.left} y={396} width={608} height={200} />
+      <Label x={CONTENT.left + 24} y={426} size={15} color={palette.textMuted} anchor="start">
+        {'And what the database was asked for'}
+      </Label>
+      <Label x={230} y={484} size={34} weight={700} color={palette.textMuted} mono>
+        {'500 /s'}
+      </Label>
+      <Arrow from={{ x: 320, y: 484 }} to={{ x: 430, y: 484 }} color={palette.ok} width={2.4} />
+      <Label x={520} y={484} size={34} weight={700} color={palette.ok} mono>
+        {'20 /s'}
+      </Label>
+      <Label x={230} y={520} size={13} color={palette.textMuted}>
+        {'before'}
+      </Label>
+      <Label x={520} y={520} size={13} color={palette.textMuted}>
+        {'after'}
+      </Label>
+      <Label x={CONTENT.left + 24} y={562} size={15} color={palette.text} anchor="start">
+        {'A twenty-fifth of the reads it carried before.'}
+      </Label>
+
+      {/* ---- why the tail barely moved ---- */}
+      <Panel x={rightX} y={96} width={CONTENT.right - rightX} height={500} />
+      <Label x={rightX + 24} y={126} size={17} weight={650} color={palette.text} anchor="start">
+        {'Why the tail barely moved'}
+      </Label>
+      <g opacity={why}>
+        <Caption
+          x={rightX + 24}
+          y={172}
+          lines={[
+            '96 in 100 are hits. 4 in 100 miss.',
+            'The slowest 1 in 100 sits inside that 4,',
+            'so p99 still measures a miss, and a miss',
+            'now pays for the cache lookup as well.',
+          ]}
+          size={16}
+          color={palette.text}
+          anchor="start"
+          lineHeight={1.62}
+        />
+        <rect
+          x={rightX + 24}
+          y={286}
+          width={CONTENT.right - rightX - 48}
+          height={100}
+          rx={10}
+          fill={palette.surfaceAlt}
+        />
+        <Label x={956} y={318} size={23} color={palette.text} mono>
+          {'0.96 + 0.04x = 0.99'}
+        </Label>
+        <Label x={956} y={358} size={23} weight={700} color={palette.accent} mono>
+          {'x = 0.75'}
+        </Label>
+        <Caption
+          x={rightX + 24}
+          y={420}
+          lines={[
+            'The overall p99 is now the 75th percentile',
+            'of the misses, where it used to be the 99th',
+            'of everything: a far less extreme point of',
+            'the same distribution.',
+          ]}
+          size={16}
+          color={palette.textMuted}
+          anchor="start"
+          lineHeight={1.62}
+        />
+      </g>
+      <Caption
+        x={rightX + 24}
+        y={540}
+        lines={['A cache moves the typical request a long', 'way, and the tail hardly at all.']}
+        size={17}
+        color={palette.accent}
+        anchor="start"
+        lineHeight={1.6}
+        opacity={closer}
+      />
+    </Stage>
+  );
+}
+
+/* ------------------------------------------------------------------ scene 5
+ * One fact in two places, the window in which they disagree, and the two blunt
+ * instruments for it. One scene, three beats: the write is drawn into a
+ * diagram that is already standing, rather than cutting to a new one.
+ */
+interface Tool {
+  key: string;
+  title: string;
+  lines: string[];
+  tone: Tone;
+  x: number;
+}
+
+const TOOLS: Tool[] = [
+  {
+    key: 'ttl',
+    title: 'A time to live',
+    lines: [
+      'Bounds how wrong you can be: 60 seconds,',
+      'guaranteed, with no extra code. It costs hit rate.',
+    ],
+    tone: 'warn',
+    x: CONTENT.left,
+  },
+  {
+    key: 'delete',
+    title: 'Delete the key on write',
+    lines: [
+      'Closes the window in the common case. If the',
+      'delete fails, the expiry is the backstop.',
+    ],
+    tone: 'ok',
+    x: 652,
+  },
+];
+
 function StalenessScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
 
-  const WRITE = 1.6 * FPS;
-  const STALE = 5.6 * FPS;
-  const TTL = 11.5 * FPS;
-  const DELETE = 15.5 * FPS;
+  const WRITE = 6;
+  const TOOLS_AT = 12;
+  const written = frame >= WRITE * FPS;
+  const windowLit = beat(frame, WRITE, 0.4);
+  const tools = beat(frame, TOOLS_AT, 0.4);
+  const rowY = 220;
 
-  const deleted = frame >= DELETE + 16;
+  const writePath: Point[] = [
+    { x: COL.app, y: rowY + 37 },
+    { x: COL.app, y: 340 },
+    { x: 1184, y: 340 },
+    { x: 1184, y: rowY },
+  ];
+  const writeEnd: Point = { x: COL.db + HALF.db + 4, y: rowY };
+  const writeHop = packetTravel(frame, WRITE * FPS, 34, [...writePath, writeEnd]);
+
+  const railY = 404;
+  const WRITE_X = 200;
+  const EXPIRY_X = 880;
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label x={WIDTH / 2} y={100} size={FONT.heading} color={palette.textMuted}>
+      <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
         {'Two copies of one fact'}
       </Label>
 
-      <Client x={CLIENT_X} y={ROW_Y} label="editor" />
-      <Server x={APP_X} y={ROW_Y} width={148} label="instance" />
+      <Panel x={CONTENT.left} y={96} width={CONTENT.right - CONTENT.left} height={54} />
+      <Label x={CONTENT.left + 24} y={123} size={17} color={palette.text} anchor="start">
+        {'Before this lesson, one fact lived in one place. Now the mapping exists twice.'}
+      </Label>
+      <Label x={CONTENT.right - 24} y={123} size={15} color={palette.textMuted} anchor="end">
+        {'and the copies can disagree'}
+      </Label>
+
+      {/* ---- the write, landing on one copy only ---- */}
+      <Client x={COL.client} y={rowY} label="editor" />
       <Arrow
-        from={{ x: CLIENT_X + 58, y: ROW_Y }}
-        to={{ x: APP_X - 84, y: ROW_Y }}
-        progress={fadeIn(frame, WRITE, 12)}
+        from={{ x: COL.client + HALF.client, y: rowY }}
+        to={{ x: COL.app - HALF.app, y: rowY }}
         color={palette.client}
+        width={2.4}
         label="edit the link"
       />
+      <Server x={COL.app} y={rowY} width={148} label="instance" />
       <Arrow
-        from={WRITE_PATH[0] as Point}
-        to={WRITE_PATH[3] as Point}
-        via={[WRITE_PATH[1] as Point, WRITE_PATH[2] as Point]}
-        progress={fadeIn(frame, WRITE + 10, 16)}
-        color={palette.data}
+        from={{ x: COL.app + HALF.app, y: rowY }}
+        to={{ x: COL.cache - HALF.cache, y: rowY }}
+        color={palette.cache}
         width={2.4}
+        dashed
+        label="reads still come here"
       />
-      <Database
-        x={DB_X}
-        y={ROW_Y}
-        width={132}
-        height={112}
-        label="links"
-        {...(frame >= STALE ? { sublabel: 'the NEW destination' } : {})}
-        status={frame >= STALE ? 'ok' : 'idle'}
-      />
-
       <Cache
-        x={CACHE_X}
-        y={ROW_Y}
+        x={COL.cache}
+        y={rowY}
         width={140}
         height={92}
         label="cache"
-        sublabel={deleted ? 'empty again' : 'still the OLD destination'}
-        status={deleted ? 'idle' : frame >= STALE ? 'danger' : 'idle'}
+        sublabel={written ? 'still example.com/old' : 'example.com/old'}
+        status={written ? 'danger' : 'idle'}
+        highlight={written ? ringAt(frame, WRITE, 14) : 0}
       />
+      <Arrow
+        from={writePath[0] as Point}
+        to={writeEnd}
+        via={writePath.slice(1)}
+        color={palette.data}
+        width={2.4}
+        label="only the database is written"
+        labelOffset={-14}
+      />
+      <Database
+        x={COL.db}
+        y={rowY}
+        width={132}
+        height={112}
+        label="links"
+        sublabel={written ? 'now example.com/new' : 'example.com/old'}
+        status={written ? 'ok' : 'idle'}
+      />
+      {writeHop.visible ? (
+        <Packet at={writeHop.point} size={14} color={palette.data} trail={18} label="write" />
+      ) : null}
 
-      <g
-        opacity={
-          fadeIn(frame, STALE, 12) *
-          (1 - fadeIn(frame, TTL - 10, 10)) *
-          (0.65 + 0.35 * pulse(Math.max(0, frame - STALE), 36))
-        }
-      >
+      {/* ---- the window you just agreed to ---- */}
+      <g opacity={windowLit}>
+        <Panel x={CONTENT.left} y={railY} width={CONTENT.right - CONTENT.left} height={40} />
         <rect
-          x={330}
-          y={452}
-          width={620}
-          height={92}
-          rx={12}
-          fill={palette.surface}
-          stroke={palette.danger}
-          strokeWidth={2}
+          x={WRITE_X}
+          y={railY}
+          width={EXPIRY_X - WRITE_X}
+          height={40}
+          fill={withAlpha(palette.danger, 0.22)}
         />
-        <Caption
-          x={640}
-          y={492}
-          lines={['Until that entry expires, every reader', 'still gets the old destination.']}
-          size={22}
-          color={palette.danger}
-          lineHeight={1.45}
-        />
-      </g>
-
-      <g opacity={fadeIn(frame, TTL, 14)}>
         <rect
-          x={250}
-          y={452}
-          width={360}
-          height={104}
-          rx={12}
-          fill={palette.surface}
-          stroke={palette.warn}
-          strokeWidth={2}
+          x={EXPIRY_X}
+          y={railY}
+          width={CONTENT.right - EXPIRY_X}
+          height={40}
+          rx={8}
+          fill={withAlpha(palette.ok, 0.16)}
         />
-        <Label x={430} y={488} size={24} weight={700} color={palette.warn}>
-          {'expiry'}
+        {[WRITE_X, EXPIRY_X].map((x) => (
+          <line
+            key={x}
+            x1={x}
+            y1={railY}
+            x2={x}
+            y2={railY + 40}
+            stroke={palette.text}
+            strokeWidth={2}
+          />
+        ))}
+        <Label x={WRITE_X + 6} y={390} size={15} color={palette.text} anchor="start">
+          {'the write commits'}
         </Label>
-        <Caption
-          x={430}
-          y={520}
-          lines={['bounds how wrong you can be,', 'and costs you hit rate']}
-          size={17}
-        />
+        <Label x={EXPIRY_X + 6} y={390} size={15} color={palette.text} anchor="start">
+          {'the entry expires'}
+        </Label>
+        <Label x={132} y={424} size={13} color={palette.textMuted}>
+          {'in step'}
+        </Label>
+        <Label x={540} y={424} size={14} color={palette.danger}>
+          {'every reader still gets the old destination, for up to 60 seconds'}
+        </Label>
+        <Label x={1048} y={424} size={14} color={palette.ok}>
+          {'the next reader takes the miss'}
+        </Label>
+        <Label x={CONTENT.left} y={468} size={15} color={palette.textMuted} anchor="start">
+          {'A stale read: the two copies disagree until the entry expires.'}
+        </Label>
       </g>
 
-      <g opacity={fadeIn(frame, DELETE, 14)}>
-        <rect
-          x={670}
-          y={452}
-          width={360}
-          height={104}
-          rx={12}
-          fill={palette.surface}
-          stroke={palette.ok}
-          strokeWidth={2}
-        />
-        <Label x={850} y={488} size={24} weight={700} color={palette.ok}>
-          {'delete on write'}
-        </Label>
-        <Caption
-          x={850}
-          y={520}
-          lines={['closes most of the window,', 'but not the gap after the commit']}
-          size={17}
-        />
-      </g>
+      {/* ---- the two blunt instruments ---- */}
+      {TOOLS.map((tool) => {
+        const tone = toneOf(palette, tool.tone);
+        return (
+          <g key={tool.key} opacity={tools}>
+            <Panel x={tool.x} y={488} width={564} height={108} tone={tone} />
+            <Label x={tool.x + 24} y={518} size={18} weight={700} color={tone} anchor="start">
+              {tool.title}
+            </Label>
+            <Caption
+              x={tool.x + 24}
+              y={550}
+              lines={tool.lines}
+              size={15}
+              color={palette.text}
+              anchor="start"
+              lineHeight={1.6}
+            />
+          </g>
+        );
+      })}
     </Stage>
   );
 }
 
-/** Scene 6 — the finished system, and what is still unknown about it. */
+/* ------------------------------------------------------------------ scene 6
+ * The closing card: the finished system, its numbers, and the one number
+ * nobody has measured yet.
+ */
+interface Readout {
+  value: string;
+  label: string;
+  tone: Tone;
+}
+
+const CLOSING_READOUTS: Readout[] = [
+  { value: '4 ms', label: 'p50, was 9', tone: 'ok' },
+  { value: '20 ms', label: 'p99, was 34', tone: 'text' },
+  { value: '20 /s', label: 'database, was 500', tone: 'data' },
+  { value: '? /s', label: 'capacity, unmeasured', tone: 'danger' },
+];
+
 function NowScene() {
   const frame = useCurrentFrame();
   const palette = usePalette();
-  const { opacity, dy } = riseIn(frame, 0, 18, 14);
+  const rowY = 250;
+  const settle = progress(frame, 0, 16, easeInOut);
 
   return (
     <Stage width={WIDTH} height={HEIGHT} background={false}>
-      <Label x={WIDTH / 2} y={124} size={FONT.heading} color={palette.textMuted}>
+      <Label x={CONTENT.centreX} y={CONTENT.top + 18} size={FONT.heading} color={palette.textMuted}>
         {'What you have now'}
       </Label>
 
-      <g opacity={opacity} transform={`translate(0 ${dy})`}>
-        <Client x={CLIENT_X} y={ROW_Y} label="client" />
-        <Arrow
-          from={{ x: CLIENT_X + 58, y: ROW_Y }}
-          to={{ x: APP_X - 84, y: ROW_Y }}
-          progress={fadeIn(frame, 4, 12)}
-          color={palette.client}
-          width={2.4}
-        />
-        <Server x={APP_X} y={ROW_Y} width={148} label="instance" sublabel="stateless" />
-        <Arrow
-          from={{ x: APP_RIGHT, y: ROW_Y }}
-          to={{ x: CACHE_LEFT, y: ROW_Y }}
-          progress={fadeIn(frame, 10, 14)}
-          color={palette.cache}
-          width={2.4}
-        />
-        <Cache
-          x={CACHE_X}
-          y={ROW_Y}
-          width={140}
-          height={92}
-          label="cache"
-          sublabel="96% hit rate"
-        />
-        <Arrow
-          from={{ x: CACHE_RIGHT, y: ROW_Y }}
-          to={{ x: DB_LEFT, y: ROW_Y }}
-          progress={fadeIn(frame, 16, 14)}
-          color={palette.data}
-          width={2.4}
-          dashed
-          label="20 /s"
-        />
-        <Database x={DB_X} y={ROW_Y} width={132} height={112} label="links" />
-      </g>
+      <Client x={COL.client} y={rowY} label="client" />
+      <Arrow
+        from={{ x: COL.client + HALF.client, y: rowY }}
+        to={{ x: COL.app - HALF.app, y: rowY }}
+        color={palette.client}
+        width={2.4}
+      />
+      <Server x={COL.app} y={rowY} width={148} label="instance" sublabel="stateless" />
+      <Arrow
+        from={{ x: COL.app + HALF.app, y: rowY }}
+        to={{ x: COL.cache - HALF.cache, y: rowY }}
+        color={palette.cache}
+        width={2.4}
+      />
+      <Cache x={COL.cache} y={rowY} width={140} height={92} label="cache" sublabel="96% hit rate" />
+      <Arrow
+        from={{ x: COL.cache + HALF.cache, y: rowY }}
+        to={{ x: COL.db - HALF.db, y: rowY }}
+        color={palette.data}
+        width={2.4}
+        dashed
+        label="20 /s"
+      />
+      <Database x={COL.db} y={rowY} width={132} height={112} label="links" />
 
-      <g opacity={fadeIn(frame, 28, 14)}>
-        <Stat x={430} y={458} value="4 ms" label="p50" colour={palette.ok} />
-        <Stat x={640} y={458} value="20 ms" label="p99" colour={palette.text} />
-        <Stat x={870} y={458} value="? /s" label="capacity" colour={palette.danger} />
-      </g>
+      <Panel x={CONTENT.left} y={396} width={CONTENT.right - CONTENT.left} height={104} />
+      {CLOSING_READOUTS.map((readout, i) => {
+        const x = CONTENT.left + 138 + i * 292;
+        const tone = toneOf(palette, readout.tone);
+        return (
+          <g key={readout.label} opacity={settle}>
+            <Label x={x} y={442} size={32} weight={700} color={tone} mono>
+              {readout.value}
+            </Label>
+            <Label x={x} y={476} size={14} color={palette.textMuted}>
+              {readout.label}
+            </Label>
+          </g>
+        );
+      })}
 
       <Label
-        x={WIDTH / 2}
-        y={544}
-        size={26}
+        x={CONTENT.centreX}
+        y={552}
+        size={24}
         weight={700}
         color={palette.accent}
-        opacity={fadeIn(frame, 44, 14)}
+        opacity={settle}
       >
         {'Next: find the limits on purpose'}
       </Label>
